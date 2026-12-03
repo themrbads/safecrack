@@ -336,7 +336,7 @@ function Live({ s, me, now, history }) {
                 {FEEDS.map((k, i) => (
                   <div key={k} className="price">
                     <span className="muted small">{k} now</span>
-                    <b className="num">${s.prices[k].price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b>
+                    <b className="num">${s.prices[k].price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>
                     <span className={`num small ${move(i) >= 0 ? "up" : "down"}`}>
                       {move(i) >= 0 ? "▲ +" : "▼ "}
                       {move(i).toFixed(3)}% since lock
@@ -402,7 +402,7 @@ function Live({ s, me, now, history }) {
   );
 }
 
-function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeedback }) {
+function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeedback, canInstall, iosHint, onInstall }) {
   const [confirm, setConfirm] = useState(false);
   const [answer, setAnswer] = useState("");
   const [copied, setCopied] = useState(false);
@@ -526,6 +526,18 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
           New wallet
         </button>
       )}
+      {(canInstall || iosHint) && (
+        <>
+          <h2 className="section-title">Put it on your phone</h2>
+          {canInstall ? (
+            <button className="secondary" onClick={onInstall}>
+              Install Potshot
+            </button>
+          ) : (
+            <p className="fine">In Safari, tap Share, then Add to Home Screen. Potshot opens full screen like an app.</p>
+          )}
+        </>
+      )}
       <p className="fine about">
         <a href="../">What is Potshot?</a> · <a href="https://github.com/themrbads/potshot">Code</a>
       </p>
@@ -572,6 +584,46 @@ function Reveal({ round, s, entries, onClose }) {
 }
 
 // ---------- app ----------
+// True on laptop and desktop widths, where the app spreads into columns.
+function useWide() {
+  const q = "(min-width: 1024px)";
+  const [wide, setWide] = useState(() => matchMedia(q).matches);
+  useEffect(() => {
+    const m = matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+// The browser's own install offer (Chrome, Edge, Android). iPhone Safari has none, so we explain instead.
+function useInstall() {
+  const [offer, setOffer] = useState(null);
+  const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  useEffect(() => {
+    const keep = (e) => {
+      e.preventDefault();
+      setOffer(e);
+    };
+    const done = () => setOffer(null);
+    addEventListener("beforeinstallprompt", keep);
+    addEventListener("appinstalled", done);
+    return () => {
+      removeEventListener("beforeinstallprompt", keep);
+      removeEventListener("appinstalled", done);
+    };
+  }, []);
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  async function install() {
+    if (!offer) return;
+    offer.prompt();
+    await offer.userChoice;
+    setOffer(null);
+  }
+  return { canInstall: !!offer && !installed, iosHint: ios && !installed, install };
+}
+
 export default function App() {
   const [wallet, setWallet] = useState(loadWallet);
   const owner = wallet.publicKey.toBase58();
@@ -588,6 +640,8 @@ export default function App() {
   const [asked, setAsked] = useState(() => readJson(`potshot.asked.${owner}`, false));
   const offset = useRef(0);
   const now = useNow(offset.current);
+  const wide = useWide();
+  const { canInstall, iosHint, install } = useInstall();
 
   const shared = useMemo(() => {
     const raw = new URLSearchParams(location.search).get("tail");
@@ -730,6 +784,19 @@ export default function App() {
           </svg>
           Potshot<span className="badge">devnet</span>
         </a>
+        <nav className="tabs" aria-label="Main">
+          {TABS.map((t) => (
+            <button key={t} className={t === tab ? "on" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>
+              <Icon name={t} />
+              {t}
+            </button>
+          ))}
+        </nav>
+        {canInstall && (
+          <button className="install" onClick={install}>
+            Install app
+          </button>
+        )}
         <button className="balance" onClick={() => setTab("You")} aria-label={`Balance ${usdc(me?.usdc ?? 0)} play-USDC`}>
           <span className="num">{usdc(me?.usdc ?? 0)}</span> <span className="unit">play-USDC</span>
         </button>
@@ -753,8 +820,14 @@ export default function App() {
       )}
 
       {s && (
-        <main>
-          {tab !== "You" && <PotBoard s={s} now={now} />}
+        <main className={wide ? "split" : ""}>
+          {(wide || tab !== "You") && (
+            <aside className="rail" aria-label="This round">
+              <PotBoard s={s} now={now} />
+              {wide && tab !== "Live" && <Live s={s} me={me} now={now} history={history} />}
+            </aside>
+          )}
+          <div className="pane">
           {funding === "working" && <p className="note">Setting up your wallet with 50 play-USDC…</p>}
           {funding?.startsWith("failed") && (
             <div className="note bad">
@@ -768,8 +841,22 @@ export default function App() {
           {tab === "Tail" && <Tail s={s} me={me} onBuy={onBuy} step={step} shared={shared} onShare={onShare} />}
           {tab === "Live" && <Live s={s} me={me} now={now} history={history} />}
           {tab === "You" && (
-            <You s={s} me={me} wallet={wallet} history={history} onFaucet={onFaucet} onReset={() => setWallet(resetWallet())} busy={busy} feedback={wantFeedback} onFeedback={onFeedback} />
+            <You
+              s={s}
+              me={me}
+              wallet={wallet}
+              history={history}
+              onFaucet={onFaucet}
+              onReset={() => setWallet(resetWallet())}
+              busy={busy}
+              feedback={wantFeedback}
+              onFeedback={onFeedback}
+              canInstall={canInstall}
+              iosHint={iosHint}
+              onInstall={install}
+            />
           )}
+          </div>
         </main>
       )}
 
@@ -788,14 +875,6 @@ export default function App() {
         )}
       </div>
 
-      <nav className="tabs" aria-label="Main">
-        {TABS.map((t) => (
-          <button key={t} className={t === tab ? "on" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>
-            <Icon name={t} />
-            {t}
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

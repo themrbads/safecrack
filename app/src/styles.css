@@ -810,4 +810,101 @@ section {
   .primary:hover:not(:disabled) {
     background: oklch(0.87 0.14 78);
   }
+  .tabs button:hover:not(.on) {
+    color: var(--ink);
+  }
+}
+
+/* layout pieces shared by every width */
+.rail,
+.pane {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+  min-width: 0;
+}
+.install {
+  display: none;
+}
+
+/* Laptop and desktop: a real web layout. Tabs move to a top nav, your calls take the
+   main column, and the pot plus the running round sit beside them, so watching never
+   means switching tabs. */
+@media (min-width: 1024px) {
+  .app {
+    max-width: 1200px;
+    padding: 0 var(--s6) var(--s8);
+  }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    gap: var(--s5);
+    margin: 0 calc(-1 * var(--s6)) var(--s6);
+    padding: var(--s3) var(--s6);
+    /* Paint the bar and its bottom line out to the window edges. border-image outset
+       only draws, so it never adds a sideways scroll. */
+    border-image: linear-gradient(to top, var(--line-soft) 1px, oklch(0.17 0.014 165 / 0.96) 1px) fill 0 / 0 / 0 100vmax;
+  }
+  .tabs {
+    position: static;
+    margin-right: auto;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    border: 0;
+    gap: var(--s1);
+  }
+  .tabs button {
+    flex: none;
+    max-width: none;
+    min-height: 44px;
+    grid-auto-flow: column;
+    gap: var(--s2);
+    padding: 0 var(--s4);
+    font-size: 0.9375rem;
+  }
+  .tabs .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .install {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 var(--s4);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  main.split {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-areas: "pane rail";
+    gap: var(--s7);
+    align-items: start;
+  }
+  main.split .pane {
+    grid-area: pane;
+  }
+  main.split .rail {
+    grid-area: rail;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .buy {
+    bottom: var(--s4);
+  }
+  .toast-slot {
+    left: auto;
+    right: var(--s6);
+    transform: none;
+    bottom: var(--s6);
+    width: 400px;
+  }
 }

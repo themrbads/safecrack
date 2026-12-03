@@ -3,6 +3,7 @@
 
 import "./tokens.css";
 import "./landing.css";
+import "./sw-register.js";
 import { getState, usdc, mmss, short, explorer } from "./api.js";
 import { renderRoll } from "./roll.js";
 
