@@ -66,6 +66,28 @@ CI runs the same two commands on every push (see `.github/workflows/ci.yml`). It
 
 Program id (devnet): `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`. [View on explorer](https://explorer.solana.com/address/67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n?cluster=devnet)
 
+## Play it
+
+The phone app is at https://themrbads.github.io/potshot/. It makes a throwaway wallet in your browser, so you don't need a wallet app or SOL. Tap the banner to get 50 play-USDC, then buy a ticket. The server pays the network fees.
+
+The app talks to the ops server for reads, the faucet and fee relaying. To point it at a server, open the app with `?api=https://your-server` once, and it remembers that address. Or set the `API_URL` repo variable before the Pages build.
+
+## Run the ops side
+
+```
+cd ops && npm ci
+npm run setup     # once: ops + resolver keys, play-USDC mint, both pools
+npm run crank     # opens rounds, records Pyth prices, settles, pays winners
+npm run server    # read API, faucet and fee relayer on :8787
+node smoke.mjs    # three fresh wallets buy and tail tickets through the relayer
+```
+
+Set `RPC_URL` to a devnet RPC that allows `getProgramAccounts`. The public endpoint rate-limits quickly. Keys stay in `~/.config/solana/`, and nothing secret is in this repo or the app bundle.
+
+The relayer only co-signs a transaction holding one Potshot `enter` instruction on a known pool, where the relayer is just the fee and rent payer. The faucet only tops up wallets holding less than 25 play-USDC.
+
+To run the app locally: `cd app && npm ci && npm run dev`. It uses `http://localhost:8787` by default.
+
 ## License
 
 MIT

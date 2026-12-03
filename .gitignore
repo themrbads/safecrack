@@ -18,3 +18,4 @@ ops/logs/
 !ops/package-lock.json
 !app/package-lock.json
 dist/
+!ops/slates/*.json

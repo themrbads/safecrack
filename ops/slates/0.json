@@ -1,0 +1,16 @@
+{
+  "round": 0,
+  "lockAt": "2026-12-03T18:59:07.867Z",
+  "endAt": "2026-12-03T18:59:37.867Z",
+  "questions": [
+    "Test: home wins",
+    "Test: over 2.5 goals",
+    "Test: both score",
+    "Test: red card",
+    "Test: penalty"
+  ],
+  "source": "test round, not a real match",
+  "result": "YNYNN",
+  "resultSource": "test round, no real match; result chosen by hand",
+  "sourceSha256": "de8867c98382da911ec19bacd8e23abf0a6b38c4e1b1ad46241eced42d29fc80"
+}
