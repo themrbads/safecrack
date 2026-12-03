@@ -11,11 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SOLANA_VERSION: 3.1.14
+  # Match the cluster: devnet and mainnet run Agave 4.4.2. Older CLIs misread
+  # which SBPF versions are deployable (SIMD-0500 allows only v3).
+  SOLANA_VERSION: 4.4.2
   ANCHOR_VERSION: 1.2.2
-  # Anchor 1.2 defaults to SBPFv3, which devnet and mainnet have not activated
-  # (SIMD-0178). Devnet also refuses new v0 deploys. v2 is live on both.
-  ANCHOR_BUILD_SBF_ARCH: v2
 
 jobs:
   program:
