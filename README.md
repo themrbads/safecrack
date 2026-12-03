@@ -56,11 +56,11 @@ programs/potshot/tests/
 You need Rust 1.89, Solana CLI 3.1.x and Anchor 1.2.2.
 
 ```
-ANCHOR_BUILD_SBF_ARCH=v0 anchor build --ignore-keys
+ANCHOR_BUILD_SBF_ARCH=v2 anchor build --ignore-keys
 cargo test
 ```
 
-`ANCHOR_BUILD_SBF_ARCH=v0` matters. Anchor 1.2 builds SBPFv3 by default, and devnet does not accept that yet.
+`ANCHOR_BUILD_SBF_ARCH=v2` matters. Anchor 1.2 builds SBPFv3 by default, which no cluster has turned on yet (SIMD-0178). Devnet also refuses new v0 deploys. SBPF v2 is live on devnet and mainnet.
 
 CI runs the same two commands on every push (see `.github/workflows/ci.yml`). It also runs a gitleaks secret scan.
 

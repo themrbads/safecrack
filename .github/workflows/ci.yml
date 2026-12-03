@@ -13,8 +13,9 @@ concurrency:
 env:
   SOLANA_VERSION: 3.1.14
   ANCHOR_VERSION: 1.2.2
-  # Anchor 1.2 defaults to SBPFv3, which devnet has not activated (SIMD-0178).
-  ANCHOR_BUILD_SBF_ARCH: v0
+  # Anchor 1.2 defaults to SBPFv3, which devnet and mainnet have not activated
+  # (SIMD-0178). Devnet also refuses new v0 deploys. v2 is live on both.
+  ANCHOR_BUILD_SBF_ARCH: v2
 
 jobs:
   program:
