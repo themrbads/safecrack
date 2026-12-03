@@ -13,6 +13,20 @@ const FIVE = [0, 1, 2, 3, 4];
 const EMPTY = [null, null, null, null, null];
 const bit = (mask, i) => (mask >> i) & 1;
 const score = (picks, mask) => FIVE.filter((i) => bit(picks, i) === bit(mask, i)).length;
+// Lay confirmed tickets the round server hasn't reported yet over its state, so the board,
+// ticket count and balance move the moment a ticket is in rather than a refresh later.
+function withPending(st, pending, owner) {
+  return pending.reduce((acc, p) => {
+    const taking = acc.taking.map((r) =>
+      r.id !== p.roundId
+        ? r
+        : { ...r, tickets: r.tickets + 1, stakes: r.stakes + acc.pool.stake, pickCounts: r.pickCounts.map((c, i) => (i === p.picks ? c + 1 : c)) },
+    );
+    const ticket = { address: p.sig, roundId: p.roundId, owner, picks: p.picks, poster: p.poster ?? null };
+    const me = acc.me ? { ...acc.me, usdc: acc.me.usdc - acc.pool.stake } : acc.me;
+    return { ...acc, taking, tickets: [...acc.tickets, ticket], me };
+  }, st);
+}
 const holds = (s, owner, roundId, picks) => s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
 const toMask = (picks) => picks.reduce((m, p, i) => (p ? m | (1 << i) : m), 0);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -333,7 +347,8 @@ function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding, o
     feel.tick(v);
     setDraft(picks.map((p, j) => (j === i ? v : p)));
   };
-  const funds = funding === "working" || busy;
+  // "done" means the faucet sent it but the balance hasn't shown up yet: don't offer it twice.
+  const funds = funding === "working" || funding === "done" || busy;
   const canBuy = ready && !owned && !buying && !broke;
   keys.current = (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select")) return;
@@ -1000,6 +1015,7 @@ export default function App() {
   const [wallet, setWallet] = useState(loadWallet);
   const owner = wallet.publicKey.toBase58();
   const [s, setS] = useState(null);
+  const pending = useRef([]);
   const [err, setErr] = useState(null);
   const [tab, setTab] = useState(() => (new URLSearchParams(location.search).get("tail") ? "Tail" : "Play"));
   const [toast, setToast] = useState(null);
@@ -1037,7 +1053,9 @@ export default function App() {
     try {
       const st = await getState(owner);
       offset.current = st.now - Date.now() / 1000;
-      setS(st);
+      // Drop pending tickets once the server lists them (or after a minute, whatever happened).
+      pending.current = pending.current.filter((p) => p.owner === owner && Date.now() - p.at < 60_000 && !holds(st, owner, p.roundId, p.picks));
+      setS(withPending(st, pending.current, owner));
       setErr(null);
     } catch (e) {
       setErr(e.message);
@@ -1080,6 +1098,9 @@ export default function App() {
       })
       .catch((e) => setFunding(`failed: ${e.message}`));
   }, [me, owner, funding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (funding === "done" && me?.usdc > 0) setFunding(null);
+  }, [me, funding]);
 
   async function onFaucet() {
     setBusy(true);
@@ -1102,11 +1123,17 @@ export default function App() {
       const next = [...history, entry];
       setHistory(next);
       writeJson(`safecrack.history.${owner}`, next);
+      // The ticket is confirmed, so show it now: the round server can lag a moment behind,
+      // and "the vault just got 5 heavier" next to the old total reads like a bug.
+      const p = { sig, owner, roundId: args.roundId, picks: args.picks, poster: args.poster, at: Date.now() };
+      pending.current = [...pending.current, p];
+      setS((prev) => (prev ? withPending(prev, [p], owner) : prev));
       setLastBuy(entry);
       feel.lockIn();
       if (args.poster) say("Tailed. If you both crack it, they get 5% of your share.");
       setTab("Play");
-      setTimeout(refresh, 1200);
+      setTimeout(refresh, 1500);
+      setTimeout(refresh, 5000);
     } catch (e) {
       say(
         e.message.includes("RoundLocked")
