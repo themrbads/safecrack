@@ -748,17 +748,18 @@ kbd {
   outline-offset: 1px;
 }
 .crowd-grid i {
-  width: 2.5px;
-  height: 8px;
+  width: clamp(3px, 0.8vw, 4px);
+  height: clamp(9px, 2.4vw, 11px);
   border-radius: 1px;
-  background: var(--ink-3);
-  opacity: 0.6;
+  opacity: 0.85;
 }
 .crowd-grid i.u {
-  translate: 0 -2px;
+  background: var(--yes);
+  translate: 0 -3px;
 }
 .crowd-grid i.d {
-  translate: 0 2px;
+  background: var(--no);
+  translate: 0 3px;
 }
 .crowd-grid b {
   position: absolute;

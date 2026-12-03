@@ -13,18 +13,46 @@ const FIVE = [0, 1, 2, 3, 4];
 const EMPTY = [null, null, null, null, null];
 const bit = (mask, i) => (mask >> i) & 1;
 const score = (picks, mask) => FIVE.filter((i) => bit(picks, i) === bit(mask, i)).length;
-// Lay confirmed tickets the round server hasn't reported yet over its state, so the board,
-// ticket count and balance move the moment a ticket is in rather than a refresh later.
-function withPending(st, pending, owner) {
-  return pending.reduce((acc, p) => {
+// A ticket that is confirmed on chain shows at once, even though the round server can lag:
+// its reads aren't one snapshot, so the balance, the ticket list and the round's counts can
+// each catch up at a different moment. `expect` records where each number must have got to;
+// we show whichever is further along, server or expectation, until the server has it all.
+function expectAfterBuy(s, owner, { sig, roundId, picks, poster }) {
+  const r = s.taking.find((x) => x.id === roundId);
+  return {
+    sig,
+    owner,
+    roundId,
+    picks,
+    poster: poster ?? null,
+    at: Date.now(),
+    tickets: (r?.tickets ?? 0) + 1,
+    stakes: (r?.stakes ?? 0) + s.pool.stake,
+    pickCount: (r?.pickCounts[picks] ?? 0) + 1,
+    usdc: s.me ? s.me.usdc - s.pool.stake : null,
+  };
+}
+const caughtUp = (st, e) => {
+  const r = st.taking.find((x) => x.id === e.roundId);
+  return (!r || r.tickets >= e.tickets) && (e.usdc == null || !st.me || st.me.usdc <= e.usdc) && holds(st, e.owner, e.roundId, e.picks);
+};
+function withExpected(st, expected) {
+  return expected.reduce((acc, e) => {
     const taking = acc.taking.map((r) =>
-      r.id !== p.roundId
+      r.id !== e.roundId
         ? r
-        : { ...r, tickets: r.tickets + 1, stakes: r.stakes + acc.pool.stake, pickCounts: r.pickCounts.map((c, i) => (i === p.picks ? c + 1 : c)) },
+        : {
+            ...r,
+            tickets: Math.max(r.tickets, e.tickets),
+            stakes: Math.max(r.stakes, e.stakes),
+            pickCounts: r.pickCounts.map((c, i) => (i === e.picks ? Math.max(c, e.pickCount) : c)),
+          },
     );
-    const ticket = { address: p.sig, roundId: p.roundId, owner, picks: p.picks, poster: p.poster ?? null };
-    const me = acc.me ? { ...acc.me, usdc: acc.me.usdc - acc.pool.stake } : acc.me;
-    return { ...acc, taking, tickets: [...acc.tickets, ticket], me };
+    const tickets = holds(acc, e.owner, e.roundId, e.picks)
+      ? acc.tickets
+      : [...acc.tickets, { address: e.sig, roundId: e.roundId, owner: e.owner, picks: e.picks, poster: e.poster }];
+    const me = acc.me && e.usdc != null ? { ...acc.me, usdc: Math.min(acc.me.usdc, e.usdc) } : acc.me;
+    return { ...acc, taking, tickets, me };
   }, st);
 }
 const holds = (s, owner, roundId, picks) => s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
@@ -1053,9 +1081,9 @@ export default function App() {
     try {
       const st = await getState(owner);
       offset.current = st.now - Date.now() / 1000;
-      // Drop pending tickets once the server lists them (or after a minute, whatever happened).
-      pending.current = pending.current.filter((p) => p.owner === owner && Date.now() - p.at < 60_000 && !holds(st, owner, p.roundId, p.picks));
-      setS(withPending(st, pending.current, owner));
+      // Forget an expectation once the server has caught up on it (or after a minute, whatever happened).
+      pending.current = pending.current.filter((e) => e.owner === owner && Date.now() - e.at < 60_000 && !caughtUp(st, e));
+      setS(withExpected(st, pending.current));
       setErr(null);
     } catch (e) {
       setErr(e.message);
@@ -1123,11 +1151,9 @@ export default function App() {
       const next = [...history, entry];
       setHistory(next);
       writeJson(`safecrack.history.${owner}`, next);
-      // The ticket is confirmed, so show it now: the round server can lag a moment behind,
-      // and "the vault just got 5 heavier" next to the old total reads like a bug.
-      const p = { sig, owner, roundId: args.roundId, picks: args.picks, poster: args.poster, at: Date.now() };
-      pending.current = [...pending.current, p];
-      setS((prev) => (prev ? withPending(prev, [p], owner) : prev));
+      const e = expectAfterBuy(s, owner, { sig, ...args });
+      pending.current = [...pending.current, e];
+      setS((prev) => (prev ? withExpected(prev, [e]) : prev));
       setLastBuy(entry);
       feel.lockIn();
       if (args.poster) say("Tailed. If you both crack it, they get 5% of your share.");
