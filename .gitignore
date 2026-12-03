@@ -15,3 +15,6 @@ test-ledger/
 !ops/package.json
 !app/package.json
 ops/logs/
+!ops/package-lock.json
+!app/package-lock.json
+dist/
