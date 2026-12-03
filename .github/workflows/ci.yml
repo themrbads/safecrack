@@ -62,7 +62,6 @@ jobs:
 
       - name: Format check
         run: cargo fmt --all -- --check
-        continue-on-error: true
 
       - name: Unit and LiteSVM tests
         run: cargo test -- --nocapture

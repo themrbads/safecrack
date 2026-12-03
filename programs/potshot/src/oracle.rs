@@ -45,8 +45,14 @@ pub fn parse(data: &[u8], feed_id: &[u8; 32], max_conf_bps: u16) -> Result<Price
         data[..8] == PRICE_UPDATE_V2_DISCRIMINATOR,
         PotshotError::BadOracleData
     );
-    require!(data[LEVEL_OFFSET] == LEVEL_FULL, PotshotError::OracleNotFullyVerified);
-    require!(&data[FEED_ID..FEED_ID + 32] == feed_id, PotshotError::WrongFeedId);
+    require!(
+        data[LEVEL_OFFSET] == LEVEL_FULL,
+        PotshotError::OracleNotFullyVerified
+    );
+    require!(
+        &data[FEED_ID..FEED_ID + 32] == feed_id,
+        PotshotError::WrongFeedId
+    );
 
     let price = i64::from_le_bytes(bytes8(data, PRICE));
     let conf = u64::from_le_bytes(bytes8(data, CONF));

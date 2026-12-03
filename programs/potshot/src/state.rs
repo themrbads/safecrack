@@ -44,7 +44,9 @@ pub struct Leg {
     pub label: [u8; LABEL_LEN],
 }
 
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug, Default)]
+#[derive(
+    AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug, Default,
+)]
 pub struct PricePoint {
     pub price: i64,
     pub expo: i32,
@@ -143,7 +145,10 @@ impl CreatePoolArgs {
     pub fn validate(&self) -> Result<()> {
         require!(self.stake > 0, PotshotError::BadPoolConfig);
         require!(self.poster_cut_bps <= 2_000, PotshotError::BadPoolConfig);
-        require!(self.valve_rounds == 0 || self.valve_rounds >= 2, PotshotError::BadPoolConfig);
+        require!(
+            self.valve_rounds == 0 || self.valve_rounds >= 2,
+            PotshotError::BadPoolConfig
+        );
         match self.kind {
             POOL_ORACLE => {
                 require!(self.round_secs >= 60, PotshotError::BadPoolConfig);
@@ -151,7 +156,10 @@ impl CreatePoolArgs {
                     (10..=600).contains(&self.price_window_secs),
                     PotshotError::BadPoolConfig
                 );
-                require!((1..=1_000).contains(&self.max_conf_bps), PotshotError::BadPoolConfig);
+                require!(
+                    (1..=1_000).contains(&self.max_conf_bps),
+                    PotshotError::BadPoolConfig
+                );
                 require!(
                     (1..=MAX_FEEDS as u8).contains(&self.n_feeds),
                     PotshotError::BadPoolConfig
@@ -169,7 +177,10 @@ impl CreatePoolArgs {
             }
             POOL_MANUAL => {
                 require!(self.n_feeds == 0, PotshotError::BadPoolConfig);
-                require!(self.resolver != Pubkey::default(), PotshotError::BadPoolConfig);
+                require!(
+                    self.resolver != Pubkey::default(),
+                    PotshotError::BadPoolConfig
+                );
                 for leg in self.legs.iter() {
                     require!(leg.kind == LEG_MANUAL, PotshotError::BadLeg);
                 }

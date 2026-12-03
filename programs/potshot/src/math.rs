@@ -27,8 +27,12 @@ pub fn leg_result(
             let b = leg.b as usize;
             let (sb, eb) = (scaled(&start[b])?, scaled(&end[b])?);
             // (ea - sa) / sa > (eb - sb) / sb, cross-multiplied (sa, sb > 0)
-            let left = (ea - sa).checked_mul(sb).ok_or(PotshotError::MathOverflow)?;
-            let right = (eb - sb).checked_mul(sa).ok_or(PotshotError::MathOverflow)?;
+            let left = (ea - sa)
+                .checked_mul(sb)
+                .ok_or(PotshotError::MathOverflow)?;
+            let right = (eb - sb)
+                .checked_mul(sa)
+                .ok_or(PotshotError::MathOverflow)?;
             Ok(left > right)
         }
         LEG_MOVES => {
@@ -139,8 +143,16 @@ mod tests {
 
     #[test]
     fn different_exponents_compare_exactly() {
-        let a = PricePoint { price: 15, expo: -1, publish_ts: 1 };
-        let b = PricePoint { price: 150, expo: -2, publish_ts: 1 };
+        let a = PricePoint {
+            price: 15,
+            expo: -1,
+            publish_ts: 1,
+        };
+        let b = PricePoint {
+            price: 150,
+            expo: -2,
+            publish_ts: 1,
+        };
         assert_eq!(scaled(&a).unwrap(), scaled(&b).unwrap());
     }
 

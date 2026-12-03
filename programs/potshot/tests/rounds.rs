@@ -1,11 +1,6 @@
 mod common;
 
-use {
-    anchor_lang::prelude::Pubkey,
-    common::*,
-    potshot::state::*,
-    solana_signer::Signer,
-};
+use {anchor_lang::prelude::Pubkey, common::*, potshot::state::*, solana_signer::Signer};
 
 /// Round 0: nobody hits, the pot carries. Round 1: an original pick and its
 /// tail both hit; they split stakes + carry and the poster gets 5% of the tail's share.
@@ -62,7 +57,10 @@ fn carry_then_win_with_tail_cut() {
     assert_eq!(env.pool_state().rounds_without_win, 0);
 
     // Tail wins: poster token account is required.
-    assert_fails(env.claim(1, &dave.pubkey(), dave_t, 0b00010, None), "PosterAccountMissing");
+    assert_fails(
+        env.claim(1, &dave.pubkey(), dave_t, 0b00010, None),
+        "PosterAccountMissing",
+    );
     assert_ok(env.claim(1, &dave.pubkey(), dave_t, 0b00010, Some(alice_t)));
     let cut = 15 * USDC * 500 / 10_000;
     assert_eq!(env.balance(&dave_t), 95 * USDC + 15 * USDC - cut);
@@ -72,7 +70,9 @@ fn carry_then_win_with_tail_cut() {
     assert_eq!(env.balance(&alice_t), 90 * USDC + cut + 15 * USDC);
 
     // Double claim fails: the ticket is gone.
-    assert!(env.claim(1, &alice.pubkey(), alice_t, 0b00010, None).is_err());
+    assert!(env
+        .claim(1, &alice.pubkey(), alice_t, 0b00010, None)
+        .is_err());
 
     // Remaining tickets (round 0 alice/carol, round 1 eve) are losers; the
     // vault holds exactly the carry plus unpaid open stakes: zero here.
@@ -153,7 +153,10 @@ fn oracle_checks() {
     let good_btc = || PythUpdate::new(BTC_FEED_ID, usd(50_000.0), lock0 + 2);
 
     // Published before the lock: not usable for this round.
-    env.set_prices(PythUpdate::new(SOL_FEED_ID, usd(100.0), lock0 - 1), PythUpdate::new(BTC_FEED_ID, usd(50_000.0), lock0 - 1));
+    env.set_prices(
+        PythUpdate::new(SOL_FEED_ID, usd(100.0), lock0 - 1),
+        PythUpdate::new(BTC_FEED_ID, usd(50_000.0), lock0 - 1),
+    );
     assert_fails(env.record_price(0, 0), "NoValidPrice");
 
     // Partially verified update.
@@ -163,7 +166,10 @@ fn oracle_checks() {
     assert_fails(env.record_price(0, 0), "OracleNotFullyVerified");
 
     // Wrong feed id behind the right address.
-    env.set_prices(PythUpdate::new(BTC_FEED_ID, usd(100.0), lock0 + 2), good_btc());
+    env.set_prices(
+        PythUpdate::new(BTC_FEED_ID, usd(100.0), lock0 + 2),
+        good_btc(),
+    );
     assert_fails(env.record_price(0, 0), "WrongFeedId");
 
     // Confidence wider than 0.5%.
@@ -177,19 +183,28 @@ fn oracle_checks() {
     let data = PythUpdate::new(SOL_FEED_ID, usd(100.0), lock0 + 2).pack();
     env.put(fake, Pubkey::new_unique(), data);
     let feeds = env.feeds;
-    assert_fails(env.record_price_with(0, 0, fake, Some(feeds[1])), "WrongFeedAccount");
+    assert_fails(
+        env.record_price_with(0, 0, fake, Some(feeds[1])),
+        "WrongFeedAccount",
+    );
     let data = PythUpdate::new(SOL_FEED_ID, usd(100.0), lock0 + 2).pack();
     env.put(feeds[0], Pubkey::new_unique(), data);
     assert_fails(env.record_price(0, 0), "BadOracleOwner");
 
     // Missing second feed.
-    env.set_prices(PythUpdate::new(SOL_FEED_ID, usd(100.0), lock0 + 2), good_btc());
+    env.set_prices(
+        PythUpdate::new(SOL_FEED_ID, usd(100.0), lock0 + 2),
+        good_btc(),
+    );
     assert_fails(env.record_price_with(0, 0, feeds[0], None), "MissingFeed");
 
     // Valid now; the first valid price sticks, later ones are ignored.
     assert_ok(env.record_price(0, 0));
     env.set_time(lock0 + 30);
-    env.set_prices(PythUpdate::new(SOL_FEED_ID, usd(120.0), lock0 + 29), PythUpdate::new(BTC_FEED_ID, usd(60_000.0), lock0 + 29));
+    env.set_prices(
+        PythUpdate::new(SOL_FEED_ID, usd(120.0), lock0 + 29),
+        PythUpdate::new(BTC_FEED_ID, usd(60_000.0), lock0 + 29),
+    );
     assert_ok(env.record_price(0, 0));
     let r = env.round_state(0);
     assert_eq!(r.start[0].price, usd(100.0));
@@ -198,7 +213,10 @@ fn oracle_checks() {
     // Too late for the end window.
     let end0 = lock0 + ROUND_SECS as i64;
     env.set_time(end0 + WINDOW as i64 + 5);
-    env.set_prices(PythUpdate::new(SOL_FEED_ID, usd(100.0), end0 + WINDOW as i64 + 1), PythUpdate::new(BTC_FEED_ID, usd(50_000.0), end0 + WINDOW as i64 + 1));
+    env.set_prices(
+        PythUpdate::new(SOL_FEED_ID, usd(100.0), end0 + WINDOW as i64 + 1),
+        PythUpdate::new(BTC_FEED_ID, usd(50_000.0), end0 + WINDOW as i64 + 1),
+    );
     assert_fails(env.record_price(0, 1), "NoValidPrice");
 }
 

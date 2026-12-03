@@ -132,7 +132,10 @@ pub mod potshot {
 
         let slot = &mut round.pick_counts[picks as usize];
         *slot = slot.checked_add(1).ok_or(PotshotError::MathOverflow)?;
-        round.tickets = round.tickets.checked_add(1).ok_or(PotshotError::MathOverflow)?;
+        round.tickets = round
+            .tickets
+            .checked_add(1)
+            .ok_or(PotshotError::MathOverflow)?;
         round.stakes = round
             .stakes
             .checked_add(pool.stake)
@@ -145,7 +148,11 @@ pub mod potshot {
         ticket.owner = owner;
         ticket.picks = picks;
         ticket.has_poster = has_poster;
-        ticket.poster = if has_poster { poster } else { Pubkey::default() };
+        ticket.poster = if has_poster {
+            poster
+        } else {
+            Pubkey::default()
+        };
         ticket.rent_payer = ctx.accounts.payer.key();
         ticket.bump = ctx.bumps.ticket;
 
@@ -181,12 +188,20 @@ pub mod potshot {
         ];
         let mut stored = false;
         for i in 0..pool.n_feeds as usize {
-            let points = if phase == 0 { &mut round.start } else { &mut round.end };
+            let points = if phase == 0 {
+                &mut round.start
+            } else {
+                &mut round.end
+            };
             if points[i].publish_ts != 0 {
                 continue;
             }
             let info = feeds[i].ok_or(PotshotError::MissingFeed)?;
-            require_keys_eq!(info.key(), pool.feed_accounts[i], PotshotError::WrongFeedAccount);
+            require_keys_eq!(
+                info.key(),
+                pool.feed_accounts[i],
+                PotshotError::WrongFeedAccount
+            );
             let point = oracle::read(info, &pool.feed_ids[i], pool.max_conf_bps)?;
             if point.publish_ts < boundary || point.publish_ts > window_end {
                 continue;
@@ -214,7 +229,11 @@ pub mod potshot {
     /// Manual pools only: the resolver posts the answers once the round ends.
     /// `source_hash` commits to the published source (e.g. a hash of the
     /// final score page) so anyone can check it later.
-    pub fn resolve_manual(ctx: Context<ResolveManual>, mask: u8, source_hash: [u8; 32]) -> Result<()> {
+    pub fn resolve_manual(
+        ctx: Context<ResolveManual>,
+        mask: u8,
+        source_hash: [u8; 32],
+    ) -> Result<()> {
         let pool = &ctx.accounts.pool;
         require!(pool.kind == POOL_MANUAL, PotshotError::NotManualPool);
         require!(mask <= ALL_LEGS_MASK, PotshotError::BadPicks);
@@ -244,7 +263,10 @@ pub mod potshot {
             Clock::get()?.unix_timestamp >= round.end_ts,
             PotshotError::RoundNotEnded
         );
-        require!(round.prev == pool.last_closed, PotshotError::PreviousRoundOpen);
+        require!(
+            round.prev == pool.last_closed,
+            PotshotError::PreviousRoundOpen
+        );
 
         if pool.kind == POOL_ORACLE {
             let n = pool.n_feeds as usize;
@@ -311,7 +333,10 @@ pub mod potshot {
         let pool = &mut ctx.accounts.pool;
         let round = &mut ctx.accounts.round;
         require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
-        require!(round.prev == pool.last_closed, PotshotError::PreviousRoundOpen);
+        require!(
+            round.prev == pool.last_closed,
+            PotshotError::PreviousRoundOpen
+        );
 
         let allowed = if pool.kind == POOL_ORACLE {
             let n = pool.n_feeds as usize;
@@ -347,7 +372,9 @@ pub mod potshot {
         let (to_owner, to_poster) = match round.state {
             ROUND_VOID => (pool.stake, 0),
             ROUND_SETTLED => {
-                if round.winners > 0 && math::score(ticket.picks, round.result_mask) == round.paid_score {
+                if round.winners > 0
+                    && math::score(ticket.picks, round.result_mask) == round.paid_score
+                {
                     let cut = if ticket.has_poster {
                         math::poster_cut(round.share, pool.poster_cut_bps)
                     } else {
@@ -389,7 +416,11 @@ pub mod potshot {
                 .poster_token
                 .as_ref()
                 .ok_or(PotshotError::PosterAccountMissing)?;
-            require_keys_eq!(poster_token.owner, ticket.poster, PotshotError::WrongTokenOwner);
+            require_keys_eq!(
+                poster_token.owner,
+                ticket.poster,
+                PotshotError::WrongTokenOwner
+            );
             require_keys_eq!(poster_token.mint, pool.mint, PotshotError::WrongMint);
             token::transfer_checked(
                 CpiContext::new_with_signer(

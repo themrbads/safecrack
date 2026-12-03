@@ -35,7 +35,13 @@ pub fn label(s: &str) -> [u8; LABEL_LEN] {
 }
 
 pub fn leg(kind: u8, a: u8, b: u8, bps: u16, text: &str) -> Leg {
-    Leg { kind, a, b, bps, label: label(text) }
+    Leg {
+        kind,
+        a,
+        b,
+        bps,
+        label: label(text),
+    }
 }
 
 /// The SOL/BTC slate from the design: SOL up, BTC up, SOL beats BTC,
@@ -77,7 +83,14 @@ pub struct PythUpdate {
 
 impl PythUpdate {
     pub fn new(feed_id: [u8; 32], price: i64, publish_ts: i64) -> Self {
-        Self { feed_id, price, conf: (price / 10_000) as u64, expo: -8, publish_ts, level: 1 }
+        Self {
+            feed_id,
+            price,
+            conf: (price / 10_000) as u64,
+            expo: -8,
+            publish_ts,
+            level: 1,
+        }
     }
 
     pub fn pack(&self) -> Vec<u8> {
@@ -123,7 +136,11 @@ pub fn vault_pda(pool: &Pubkey) -> Pubkey {
 }
 
 pub fn round_pda(pool: &Pubkey, id: u64) -> Pubkey {
-    Pubkey::find_program_address(&[ROUND_SEED, pool.as_ref(), &id.to_le_bytes()], &potshot::id()).0
+    Pubkey::find_program_address(
+        &[ROUND_SEED, pool.as_ref(), &id.to_le_bytes()],
+        &potshot::id(),
+    )
+    .0
 }
 
 pub fn ticket_pda(round: &Pubkey, owner: &Pubkey, picks: u8) -> Pubkey {
@@ -144,7 +161,10 @@ pub fn fail_log(res: &TransactionResult) -> String {
 /// Assert the transaction failed and its logs mention `needle`
 /// (an Anchor error name like "RoundLocked").
 pub fn assert_fails(res: TransactionResult, needle: &str) {
-    assert!(res.is_err(), "expected failure with {needle}, but it succeeded");
+    assert!(
+        res.is_err(),
+        "expected failure with {needle}, but it succeeded"
+    );
     let logs = fail_log(&res);
     assert!(logs.contains(needle), "expected {needle} in logs:\n{logs}");
 }
@@ -158,7 +178,10 @@ pub fn assert_ok(res: TransactionResult) {
 impl Env {
     pub fn new() -> Self {
         let mut svm = LiteSVM::new().with_transaction_history(0);
-        let bytes = include_bytes!(concat!(env!("CARGO_TARGET_TMPDIR"), "/../deploy/potshot.so"));
+        let bytes = include_bytes!(concat!(
+            env!("CARGO_TARGET_TMPDIR"),
+            "/../deploy/potshot.so"
+        ));
         svm.add_program(potshot::id(), bytes).unwrap();
 
         let payer = Keypair::new();
@@ -190,7 +213,13 @@ impl Env {
         self.svm
             .set_account(
                 address,
-                Account { lamports: 1_000_000_000, data, owner, executable: false, rent_epoch: 0 },
+                Account {
+                    lamports: 1_000_000_000,
+                    data,
+                    owner,
+                    executable: false,
+                    rent_epoch: 0,
+                },
             )
             .unwrap();
     }
@@ -286,10 +315,21 @@ impl Env {
         self.vault = vault_pda(&self.pool);
     }
 
-    pub fn open_round_as(&mut self, id: u64, lock: i64, end: i64, authority: &Keypair) -> TransactionResult {
+    pub fn open_round_as(
+        &mut self,
+        id: u64,
+        lock: i64,
+        end: i64,
+        authority: &Keypair,
+    ) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
             potshot::id(),
-            &potshot::instruction::OpenRound { round_id: id, lock_ts: lock, end_ts: end }.data(),
+            &potshot::instruction::OpenRound {
+                round_id: id,
+                lock_ts: lock,
+                end_ts: end,
+            }
+            .data(),
             potshot::accounts::OpenRound {
                 pool: self.pool,
                 round: round_pda(&self.pool, id),
@@ -316,7 +356,14 @@ impl Env {
         (user, token)
     }
 
-    pub fn enter(&mut self, round_id: u64, user: &Keypair, token: Pubkey, picks: u8, poster: Pubkey) -> TransactionResult {
+    pub fn enter(
+        &mut self,
+        round_id: u64,
+        user: &Keypair,
+        token: Pubkey,
+        picks: u8,
+        poster: Pubkey,
+    ) -> TransactionResult {
         let round = round_pda(&self.pool, round_id);
         let ix = Instruction::new_with_bytes(
             potshot::id(),
@@ -345,7 +392,13 @@ impl Env {
         self.put(feeds[1], receiver, btc.pack());
     }
 
-    pub fn record_price_with(&mut self, round_id: u64, phase: u8, feed0: Pubkey, feed1: Option<Pubkey>) -> TransactionResult {
+    pub fn record_price_with(
+        &mut self,
+        round_id: u64,
+        phase: u8,
+        feed0: Pubkey,
+        feed1: Option<Pubkey>,
+    ) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
             potshot::id(),
             &potshot::instruction::RecordPrice { phase }.data(),
@@ -379,8 +432,11 @@ impl Env {
         let ix = Instruction::new_with_bytes(
             potshot::id(),
             &potshot::instruction::Settle {}.data(),
-            potshot::accounts::Settle { pool: self.pool, round: round_pda(&self.pool, round_id) }
-                .to_account_metas(None),
+            potshot::accounts::Settle {
+                pool: self.pool,
+                round: round_pda(&self.pool, round_id),
+            }
+            .to_account_metas(None),
         );
         self.send(&[ix], &[])
     }
@@ -402,7 +458,11 @@ impl Env {
     pub fn resolve(&mut self, round_id: u64, mask: u8, resolver: &Keypair) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
             potshot::id(),
-            &potshot::instruction::ResolveManual { mask, source_hash: [7; 32] }.data(),
+            &potshot::instruction::ResolveManual {
+                mask,
+                source_hash: [7; 32],
+            }
+            .data(),
             potshot::accounts::ResolveManual {
                 pool: self.pool,
                 round: round_pda(&self.pool, round_id),
@@ -413,7 +473,14 @@ impl Env {
         self.send(&[ix], &[resolver])
     }
 
-    pub fn claim(&mut self, round_id: u64, owner: &Pubkey, owner_token: Pubkey, picks: u8, poster_token: Option<Pubkey>) -> TransactionResult {
+    pub fn claim(
+        &mut self,
+        round_id: u64,
+        owner: &Pubkey,
+        owner_token: Pubkey,
+        picks: u8,
+        poster_token: Option<Pubkey>,
+    ) -> TransactionResult {
         let round = round_pda(&self.pool, round_id);
         let ix = Instruction::new_with_bytes(
             potshot::id(),
