@@ -22,7 +22,7 @@ custom-panic = []
 
 [dependencies]
 anchor-lang = "1.2.2"
-anchor-spl = { version = "1.2.2", default-features = false, features = ["token", "solana-v3"] }
+anchor-spl = "1.2.2"
 
 [dev-dependencies]
 # Cargo.lock pins LiteSVM's Rust-1.89-compatible dependency graph.
