@@ -1,44 +1,65 @@
-/* Potshot design tokens, shared by the landing page and the app.
-   Dark-first "race-day tote board": tinted neutrals, amber only for money and the main action,
-   mint for YES, coral for NO. Colours in OKLCH so equal lightness looks equal across hues. */
+/* Safecrack design tokens and shared parts, used by the landing page and the app.
+   The metaphor: every round is a vault with five tumblers. Gunmetal steel for the room,
+   brushed brass only for money and the one main action, teal for YES (the bolt slides open),
+   rose for NO (the bolt stays). YES and NO also differ in lightness, letter and dial direction, so colour is never the only cue. Colours are OKLCH so equal lightness looks equal across hues. */
 
 @font-face {
-  /* Arial sized to Bricolage Grotesque, so the swap to the web font barely moves text. */
-  font-family: "Bricolage Fallback";
+  /* Arial sized to Manrope, so the swap to the web font barely moves text. */
+  font-family: "Manrope Fallback";
   src: local("Arial");
-  size-adjust: 104%;
-  ascent-override: 92%;
-  descent-override: 24%;
+  size-adjust: 103%;
+  ascent-override: 102%;
+  descent-override: 29%;
   line-gap-override: 0%;
+}
+@font-face {
+  /* Condensed fallback for the display face. */
+  font-family: "Shoulders Fallback";
+  src: local("Arial Narrow"), local("Arial");
+  size-adjust: 86%;
+  ascent-override: 110%;
+  descent-override: 28%;
 }
 
 :root {
   color-scheme: dark;
 
-  /* neutrals */
-  --bg: oklch(0.17 0.014 165);
-  --surface-1: oklch(0.21 0.016 165);
-  --surface-2: oklch(0.25 0.018 165);
-  --line: oklch(0.32 0.02 165);
-  --line-soft: oklch(0.27 0.018 165);
-  --ink: oklch(0.95 0.01 150);
-  --ink-2: oklch(0.78 0.015 160);
-  --ink-3: oklch(0.66 0.015 160);
+  /* steel */
+  --bg: oklch(0.155 0.014 255);
+  --bg-deep: oklch(0.12 0.012 255);
+  --surface-1: oklch(0.195 0.016 255);
+  --surface-2: oklch(0.235 0.018 255);
+  --surface-3: oklch(0.28 0.02 255);
+  --line: oklch(0.34 0.022 255);
+  --line-soft: oklch(0.26 0.018 255);
+  --ink: oklch(0.96 0.006 250);
+  --ink-2: oklch(0.81 0.014 250);
+  --ink-3: oklch(0.68 0.016 250);
+
+  /* brass: money and the main action only */
+  --brass: oklch(0.83 0.13 82);
+  --brass-hi: oklch(0.93 0.08 92);
+  --brass-lo: oklch(0.63 0.11 68);
+  --brass-ink: oklch(0.22 0.045 70);
+  --brass-glow: oklch(0.83 0.13 82 / 0.35);
+  --brass-metal: linear-gradient(180deg, var(--brass-hi) 0%, var(--brass) 42%, var(--brass-lo) 100%);
 
   /* meaning */
-  --money: oklch(0.83 0.15 75);
-  --money-ink: oklch(0.25 0.06 70);
-  --yes: oklch(0.8 0.15 162);
-  --yes-ink: oklch(0.24 0.05 165);
-  --no: oklch(0.71 0.17 30);
-  --no-ink: oklch(0.25 0.07 30);
-  --info: oklch(0.78 0.09 230);
+  --yes: oklch(0.84 0.12 185);
+  --yes-dim: oklch(0.84 0.12 185 / 0.14);
+  --yes-ink: oklch(0.22 0.05 190);
+  --no: oklch(0.66 0.17 18);
+  --no-dim: oklch(0.66 0.17 18 / 0.16);
+  --no-ink: oklch(0.2 0.05 18);
+  --info: oklch(0.79 0.1 238);
+  --warn: oklch(0.82 0.14 60);
 
   /* type */
-  --display: "Bricolage Grotesque", "Bricolage Fallback", system-ui, sans-serif;
+  --display: "Big Shoulders Display", "Shoulders Fallback", "Arial Narrow", sans-serif;
+  --body: "Manrope", "Manrope Fallback", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* space (8-pt, with 4 for tight spots) */
+  /* space: 8-pt, with 4 for tight spots */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -54,27 +75,31 @@
   --r3: 18px;
   --r4: 28px;
 
-  /* motion (Material 3 curves) */
+  /* motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --fast: 150ms;
+  --spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --fast: 140ms;
   --mid: 280ms;
-  --slow: 520ms;
+  --slow: 560ms;
 
-  --lift: inset 0 1px 0 oklch(1 0 0 / 0.06);
-  --shadow: 0 1px 1px oklch(0.1 0.02 165 / 0.3), 0 2px 4px oklch(0.1 0.02 165 / 0.3),
-    0 8px 16px oklch(0.1 0.02 165 / 0.3), 0 16px 32px oklch(0.1 0.02 165 / 0.25);
+  /* light comes from above: a bright top edge, a dark bottom edge, then depth */
+  --bevel: inset 0 1px 0 oklch(1 0 0 / 0.07), inset 0 -1px 0 oklch(0 0 0 / 0.35);
+  --well: inset 0 2px 6px oklch(0 0 0 / 0.45), inset 0 -1px 0 oklch(1 0 0 / 0.05);
+  --shadow: 0 1px 1px oklch(0.08 0.02 255 / 0.4), 0 4px 8px oklch(0.08 0.02 255 / 0.3),
+    0 16px 32px oklch(0.08 0.02 255 / 0.35);
 
-  /* a static film grain, to keep the dark gradients from banding */
+  /* static film grain, so the dark gradients don't band */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* fine horizontal brushing for metal plates */
+  --brushed: repeating-linear-gradient(180deg, oklch(1 0 0 / 0.018) 0 1px, transparent 1px 3px);
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
   :root {
-    /* a soft spring with a small overshoot, for the one "stamp" moment */
-    --spring: linear(0, 0.09 4%, 0.35 9.5%, 0.94 21%, 1.07 27%, 1.1 31%, 1.08 36%, 1.01 46%, 0.99 55%, 1);
+    /* a spring with one small overshoot: the tumbler clicking into place */
+    --spring: linear(0, 0.12 4%, 0.42 10%, 0.98 22%, 1.1 29%, 1.12 33%, 1.07 40%, 1.01 50%, 0.99 60%, 1);
   }
 }
 
@@ -91,7 +116,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 1rem/1.5 var(--display);
+  font: 400 1rem/1.55 var(--body);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -100,7 +125,7 @@ body::before {
   position: fixed;
   inset: 0;
   background-image: var(--grain);
-  opacity: 0.035;
+  opacity: 0.04;
   pointer-events: none;
   z-index: 100;
 }
@@ -129,7 +154,7 @@ button:disabled {
 }
 :focus-visible {
   outline: 2px solid var(--info);
-  outline-offset: 2px;
+  outline-offset: 3px;
   border-radius: 6px;
 }
 .num {
@@ -145,7 +170,184 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* Rolling digits: each digit is a 0–9 strip moved by translateY. */
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 52px;
+  padding: 0 var(--s5);
+  border-radius: 999px;
+  font: 700 1rem/1 var(--body);
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  text-align: center;
+  transition:
+    transform var(--fast) var(--ease),
+    box-shadow var(--mid) var(--ease),
+    background-color var(--mid) var(--ease),
+    color var(--mid) var(--ease),
+    opacity var(--mid) var(--ease);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+.btn-primary {
+  background: var(--brass-metal);
+  color: var(--brass-ink);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.5),
+    inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
+    0 6px 20px -6px var(--brass-glow);
+}
+.btn-primary:disabled {
+  background: var(--surface-3);
+  color: var(--ink-3);
+  box-shadow: var(--bevel);
+}
+.btn-ghost {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: var(--bevel), 0 0 0 1px var(--line-soft);
+}
+.btn-ghost:disabled {
+  color: var(--ink-3);
+}
+.btn-small {
+  min-height: 40px;
+  padding: 0 var(--s4);
+  font-size: 0.9rem;
+}
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.55),
+      inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
+      0 10px 28px -6px var(--brass-glow);
+    transform: translateY(-1px);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-3);
+  }
+}
+
+/* ---------- combination pins: the five picks as a row of lock pins ---------- */
+.pins {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+.pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 32px;
+  border-radius: 7px;
+  font: 700 0.78rem/1 var(--mono);
+  background: var(--bg-deep);
+  color: var(--ink-3);
+  box-shadow: var(--well);
+  transition:
+    background-color var(--mid) var(--ease),
+    color var(--mid) var(--ease),
+    transform var(--mid) var(--spring);
+}
+.pin:not(.y, .n, .miss) {
+  outline: 1px dashed var(--ink-3);
+  outline-offset: -1px;
+}
+.pins.small .pin {
+  width: 20px;
+  height: 24px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+}
+.pin.y {
+  background: var(--yes);
+  color: var(--yes-ink);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.4), inset 0 -2px 0 oklch(0 0 0 / 0.2);
+}
+.pin.n {
+  background: var(--no);
+  color: var(--no-ink);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -2px 0 oklch(0 0 0 / 0.2);
+}
+/* a pick that the result went against: hollow, struck through */
+.pin.miss {
+  background: transparent;
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  opacity: 0.7;
+}
+.pin.set {
+  animation: pin-set var(--mid) var(--spring);
+}
+@keyframes pin-set {
+  from {
+    transform: translateY(-6px) scale(0.8);
+  }
+}
+
+/* ---------- tumbler dial: notch up = YES, notch down = NO, sideways = not set ---------- */
+.dial {
+  --turn: 90deg;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 35%, oklch(0.42 0.02 255), oklch(0.24 0.018 255) 62%, oklch(0.18 0.016 255));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.12),
+    0 0 0 3px var(--bg-deep),
+    0 0 0 4px var(--line-soft),
+    0 4px 10px oklch(0 0 0 / 0.4);
+}
+.dial::before {
+  /* knurled ring */
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(oklch(1 0 0 / 0.08) 0 4deg, transparent 4deg 12deg);
+  mask: radial-gradient(circle, transparent 58%, #000 60%);
+}
+.dial i {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--turn));
+  transition: transform var(--slow) var(--spring);
+}
+.dial i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 4px;
+  height: 13px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ink-3);
+  transition: background-color var(--mid) var(--ease), box-shadow var(--mid) var(--ease);
+}
+.dial.y {
+  --turn: 0deg;
+}
+.dial.n {
+  --turn: 180deg;
+}
+.dial.y i::after {
+  background: var(--yes);
+  box-shadow: 0 0 10px var(--yes);
+}
+.dial.n i::after {
+  background: var(--no);
+  box-shadow: 0 0 10px var(--no);
+}
+
+/* ---------- odometer numbers: each digit is a 0–9 strip moved by translateY ---------- */
 .roll {
   display: inline-flex;
   font-family: var(--mono);
@@ -161,13 +363,33 @@ button:disabled {
 .roll-strip {
   display: flex;
   flex-direction: column;
-  transition: transform var(--slow) var(--ease-out);
+  transition: transform 900ms var(--ease-out);
 }
 .roll-strip span {
   height: 1em;
 }
 .roll-static {
   width: auto;
+}
+
+/* ---------- live dot ---------- */
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yes);
+  box-shadow: 0 0 0 0 var(--yes);
+  animation: live 2s var(--ease) infinite;
+}
+@keyframes live {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.84 0.12 185 / 0.6);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px oklch(0.84 0.12 185 / 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -177,5 +399,169 @@ button:disabled {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* ---------- the vault door (markup from vault.js) ---------- */
+.vault {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 100%;
+}
+.vault-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 18px 30px oklch(0.05 0.02 255 / 0.6));
+}
+.v-track {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 3;
+}
+.v-ring {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, opacity var(--mid) var(--ease);
+  filter: drop-shadow(0 0 3px var(--brass-glow));
+}
+.v-edge {
+  fill: none;
+  stroke: oklch(1 0 0 / 0.06);
+  stroke-width: 1;
+}
+.v-recess {
+  fill: oklch(0.17 0.015 255 / 0.55);
+  stroke: oklch(0 0 0 / 0.45);
+  stroke-width: 2;
+}
+.v-bolts circle {
+  fill: oklch(0.44 0.02 255);
+  stroke: oklch(0.14 0.014 255);
+  stroke-width: 1.4;
+}
+.v-dial-face {
+  stroke: oklch(0.12 0.012 255);
+  stroke-width: 2;
+}
+.v-ticks line {
+  stroke: oklch(0.78 0.012 250 / 0.55);
+  stroke-width: 0.9;
+}
+.v-ticks line.t-long {
+  stroke: var(--ink-2);
+  stroke-width: 1.4;
+}
+.v-hub {
+  fill: oklch(0.2 0.016 255);
+  stroke: oklch(1 0 0 / 0.08);
+}
+.v-index {
+  fill: var(--brass);
+}
+.v-dial {
+  transform-origin: 100px 100px;
+  transform-box: view-box;
+}
+.vault.spin .v-dial {
+  animation: dial-hunt 9s var(--ease) infinite;
+}
+@keyframes dial-hunt {
+  0% { transform: rotate(0deg); }
+  22% { transform: rotate(118deg); }
+  30% { transform: rotate(108deg); }
+  52% { transform: rotate(-64deg); }
+  60% { transform: rotate(-56deg); }
+  84% { transform: rotate(200deg); }
+  100% { transform: rotate(360deg); }
+}
+.lamp-well {
+  fill: oklch(0.11 0.012 255);
+  stroke: oklch(1 0 0 / 0.07);
+}
+.lamp-glass {
+  fill: oklch(0.3 0.016 255);
+  transition: fill var(--mid) var(--ease), filter var(--mid) var(--ease);
+}
+.lamp.y .lamp-glass,
+.lamp.hit .lamp-glass {
+  fill: var(--yes);
+  filter: drop-shadow(0 0 4px var(--yes));
+}
+.lamp.n .lamp-glass {
+  fill: var(--no);
+  filter: drop-shadow(0 0 4px var(--no));
+}
+.lamp.hit .lamp-glass {
+  fill: var(--brass-hi);
+  filter: drop-shadow(0 0 5px var(--brass));
+}
+.lamp.miss .lamp-glass {
+  fill: oklch(0.36 0.03 18);
+}
+
+/* ---------- YES / NO keys: two labelled options, nothing preselected ---------- */
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--bg-deep);
+  box-shadow: var(--well);
+}
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border-radius: 12px;
+  font: 800 0.95rem/1 var(--body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  background: linear-gradient(180deg, oklch(0.29 0.02 255), oklch(0.235 0.018 255));
+  box-shadow: var(--bevel), 0 2px 0 oklch(0.1 0.012 255);
+  transition:
+    transform var(--fast) var(--ease),
+    color var(--mid) var(--ease),
+    box-shadow var(--mid) var(--ease);
+}
+.key::before {
+  /* the glyph: a notch up for YES, down for NO, matching the dial */
+  content: "";
+  border-inline: 5px solid transparent;
+}
+.key.y::before {
+  border-bottom: 7px solid currentColor;
+}
+.key.n::before {
+  border-top: 7px solid currentColor;
+}
+.key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--bevel);
+}
+.key.y[aria-pressed="true"] {
+  background: var(--yes);
+  color: var(--yes-ink);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.45), 0 2px 0 oklch(0.45 0.08 190), 0 0 22px -4px var(--yes);
+}
+.key.n[aria-pressed="true"] {
+  background: var(--no);
+  color: var(--no-ink);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), 0 2px 0 oklch(0.38 0.11 18), 0 0 22px -4px var(--no);
+}
+.key:disabled {
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  .key:hover:not(:disabled):not([aria-pressed="true"]) {
+    color: var(--ink);
+    background: linear-gradient(180deg, oklch(0.33 0.022 255), oklch(0.26 0.02 255));
   }
 }

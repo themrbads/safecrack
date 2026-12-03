@@ -2,13 +2,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { loadWallet, resetWallet, faucet, buyTicket, sendFeedback } from "./chain.js";
 import { getState, usdc, short, mmss, explorer } from "./api.js";
 import { renderRoll } from "./roll.js";
+import { setVault } from "./vault.js";
+import * as feel from "./feel.js";
+import { useDevice } from "./device.js";
 
 const TABS = ["Play", "Tail", "Live", "You"];
+const TAB_LABEL = { Play: "Vault", Tail: "Tail", Live: "Live", You: "You" };
 const FEEDS = ["SOL", "BTC"];
+const FIVE = [0, 1, 2, 3, 4];
+const EMPTY = [null, null, null, null, null];
 const bit = (mask, i) => (mask >> i) & 1;
-const score = (picks, mask) => [0, 1, 2, 3, 4].filter((i) => bit(picks, i) === bit(mask, i)).length;
-const holds = (s, owner, roundId, picks) =>
-  s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
+const score = (picks, mask) => FIVE.filter((i) => bit(picks, i) === bit(mask, i)).length;
+const holds = (s, owner, roundId, picks) => s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
+const toMask = (picks) => picks.reduce((m, p, i) => (p ? m | (1 << i) : m), 0);
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- small storage helpers (every access may throw in private mode) ----------
 function readJson(key, fallback) {
@@ -32,24 +40,37 @@ function outcome(entry, s) {
   if (entry.pool !== s.pool.address) return { kind: "old" };
   if (s.taking.some((r) => r.id === entry.roundId)) return { kind: "in" };
   if (s.running?.id === entry.roundId)
-    return { kind: "live", score: s.running.liveMask == null ? null : score(entry.picks, s.running.liveMask) };
+    return {
+      kind: "live",
+      score: s.running.liveMask == null ? null : score(entry.picks, s.running.liveMask),
+    };
   const r = s.recent.find((x) => x.id === entry.roundId);
   if (!r) return { kind: "old" };
   if (r.state === 2) return { kind: "refund", back: s.pool.stake, round: r };
   const sc = score(entry.picks, r.result);
   if (r.winners > 0 && sc === r.paidScore) {
     const cut = entry.poster ? Math.floor((r.share * s.pool.posterCutBps) / 10_000) : 0;
-    return { kind: "won", back: r.share - cut, score: sc, round: r };
+    return { kind: "won", back: r.share - cut, cut, score: sc, round: r };
   }
   return { kind: "lost", back: 0, score: sc, round: r };
 }
 
 function legHelp(leg) {
   const a = FEEDS[leg.a];
-  if (leg.kind === 0) return `Yes if ${a} is higher at the end of the round than at the lock.`;
-  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to end is bigger than ${FEEDS[leg.b]}'s.`;
-  if (leg.kind === 2) return `Yes if ${a} moves more than ${(leg.bps / 100).toFixed(2)}% between lock and end, up or down.`;
+  if (leg.kind === 0) return `Yes if ${a} is higher when the vault opens than at the lock.`;
+  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to open is bigger than ${FEEDS[leg.b]}'s.`;
+  if (leg.kind === 2) return `Yes if ${a} moves more than ${(leg.bps / 100).toFixed(2)}% between lock and open, up or down.`;
   return "Settled by the resolver from the posted source.";
+}
+
+/** How a settled vault ended, for cards and the reveal. */
+function vaultEnd(r) {
+  if (r.state === 2) return { kind: "voided", tag: "Voided" };
+  if (r.winners === 0) return { kind: "held", tag: "Held" };
+  return {
+    kind: "cracked",
+    tag: r.paidScore === 5 ? "Cracked" : `Valve paid ${r.paidScore}/5`,
+  };
 }
 
 function useNow(offset) {
@@ -70,12 +91,24 @@ function Roll({ value, className }) {
   return <span ref={ref} className={className} role="img" />;
 }
 
+/** The vault door. Lamps: "" unset, "y", "n", "hit", "miss". */
+function Vault({ lamps = [], progress = null, spin = false, className = "" }) {
+  const ref = useRef(null);
+  const key = lamps.join(",");
+  useEffect(() => {
+    setVault(ref.current, { lamps, progress, spin });
+  }, [key, progress, spin]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={ref} className={`vault ${className}`} aria-hidden="true" />;
+}
+
 function Icon({ name }) {
   const paths = {
-    Play: "M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3",
+    Play: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M12 3v3.5",
     Tail: "M8 4h9a3 3 0 0 1 3 3v9 M4 8h10a2 2 0 0 1 2 2v10H6a2 2 0 0 1-2-2z",
     Live: "M3 17l5-6 4 3 6-8 3 3",
     You: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0",
+    SoundOn: "M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11",
+    SoundOff: "M4 9v6h4l5 4V5L8 9z M16.5 9.5l5 5 M21.5 9.5l-5 5",
   };
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
@@ -84,14 +117,22 @@ function Icon({ name }) {
   );
 }
 
-function Picks({ picks, result, small, labels }) {
+/** A finished combination as five lock pins. With `result`, wrong pins show hollow and struck. */
+function Pins({ picks, result, small, labels }) {
   return (
-    <span className={`chips ${small ? "small" : ""}`} role="img" aria-label={[0, 1, 2, 3, 4].map((i) => `${labels?.[i] ?? `call ${i + 1}`}: ${bit(picks, i) ? "yes" : "no"}`).join(", ")}>
-      {[0, 1, 2, 3, 4].map((i) => {
+    <span
+      className={`pins ${small ? "small" : ""}`}
+      role="img"
+      aria-label={FIVE.map((i) => {
+        const wrong = result != null && bit(picks, i) !== bit(result, i);
+        return `${labels?.[i] ?? `tumbler ${i + 1}`}: ${bit(picks, i) ? "yes" : "no"}${wrong ? ", wrong" : ""}`;
+      }).join("; ")}
+    >
+      {FIVE.map((i) => {
         const yes = bit(picks, i);
         const wrong = result != null && yes !== bit(result, i);
         return (
-          <span key={i} className={`chip ${yes ? "yes" : "no"} ${wrong ? "miss" : ""}`}>
+          <span key={i} className={`pin ${wrong ? "miss" : yes ? "y" : "n"}`}>
             {yes ? "Y" : "N"}
           </span>
         );
@@ -100,57 +141,180 @@ function Picks({ picks, result, small, labels }) {
   );
 }
 
-function PotBoard({ s, now }) {
+/** A combination still being set: empty slots for tumblers not picked yet. */
+function DraftPins({ picks }) {
+  return (
+    <span className="pins" aria-hidden="true">
+      {picks.map((p, i) => (
+        <span key={`${i}-${p}`} className={`pin ${p === null ? "" : `set ${p ? "y" : "n"}`}`}>
+          {p === null ? "" : p ? "Y" : "N"}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function VaultBoard({ s, now, draft }) {
   const next = s.taking[0];
   const pot = s.pool.carry + (next?.stakes ?? 0);
+  const left = next ? next.lock - now : 0;
+  const progress = next ? Math.min(1, Math.max(0, 1 - left / (2 * s.pool.roundSecs))) : null;
+  const held = s.pool.roundsWithoutWin;
+
+  // The pot grew between polls: float a "+5" off the nameplate.
+  const prev = useRef(pot);
+  const [bump, setBump] = useState(null);
+  useEffect(() => {
+    if (pot > prev.current) setBump({ v: pot - prev.current, id: Date.now() });
+    prev.current = pot;
+  }, [pot]);
+  useEffect(() => {
+    if (!bump) return;
+    const id = setTimeout(() => setBump(null), 2400);
+    return () => clearTimeout(id);
+  }, [bump]);
+
   return (
-    <section className="board" aria-label="Current pot">
-      <div className="board-row">
-        <span className="board-label">{next ? `Pot · round #${next.id}` : "Pot"}</span>
-        {next && (
-          <span className="board-close">
-            closes in <b className="num">{mmss(next.lock - now)}</b>
+    <section className="vboard" aria-label="The open vault">
+      <div className="vb-top">
+        <span className="live-dot" aria-hidden="true" />
+        <span>{next ? `Vault #${next.id}` : "Next vault"}</span>
+        <span className={`vb-close ${next && left < 60 ? "urgent" : ""}`}>
+          {next ? (
+            <>
+              locks in <b className="num">{mmss(left)}</b>
+            </>
+          ) : (
+            "opening soon"
+          )}
+        </span>
+      </div>
+      <div className="vb-door">
+        <Vault lamps={draft ? draft.map((p) => (p === null ? "" : p ? "y" : "n")) : []} progress={progress} spin={!next} className={next ? "" : "waiting"} />
+        <div className="plate">
+          <span className="plate-label">In the vault</span>
+          <Roll value={usdc(pot)} className="pot-num" />
+          <span className="plate-unit">play-USDC</span>
+          {bump && (
+            <span key={bump.id} className="bump num" aria-hidden="true">
+              +{usdc(bump.v)}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="vb-meta">
+        <div>
+          <span>Held</span>
+          <span className="pips" role="img" aria-label={`Held ${held} times in a row; the safety valve pays after ${s.pool.valveRounds}`}>
+            {Array.from({ length: s.pool.valveRounds }, (_, i) => (
+              <i key={i} className={i < held ? "on" : ""} />
+            ))}
           </span>
-        )}
+        </div>
+        <div>
+          <span>Tickets in</span>
+          <b className="num">{next?.tickets ?? 0}</b>
+        </div>
       </div>
-      <div className="pot">
-        <Roll value={usdc(pot)} className="pot-num" />
-        <span className="unit">play-USDC</span>
-      </div>
-      <p className="board-sub">
+      <p className="vb-sub">
         {s.pool.carry > 0
-          ? `${usdc(s.pool.carry)} rolled over from ${s.pool.roundsWithoutWin} round${s.pool.roundsWithoutWin === 1 ? "" : "s"} with no perfect ticket.`
+          ? `${usdc(s.pool.carry)} carried over after ${plural(held, "held vault")}.`
           : next?.tickets
-            ? `${next.tickets} ticket${next.tickets === 1 ? "" : "s"} in so far.`
-            : "Fresh pot. Be the first ticket in."}
+            ? `${plural(next.tickets, "ticket")} in so far.`
+            : "Fresh vault. Be the first combination in."}
       </p>
     </section>
   );
 }
 
-// ---------- tabs ----------
-function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding }) {
-  const round = s.taking[0];
-  const [draft, setDraft] = useState(() => readJson("potshot.draft.v1", { picks: [null, null, null, null, null] }));
-  const [help, setHelp] = useState(null);
-  const picks = draft.picks;
-  useEffect(() => writeJson("potshot.draft.v1", draft), [draft]);
+const STEPS = [
+  ["preparing", "Preparing your ticket"],
+  ["signing", "Signing"],
+  ["sending", "Sending to Solana"],
+];
+function BuyTrack({ step }) {
+  const at = STEPS.findIndex(([k]) => k === step);
+  return (
+    <div className="track" role="status" aria-live="polite">
+      <div className="track-bar" aria-hidden="true">
+        {STEPS.map(([k], j) => (
+          <i key={k} className={j < at ? "done" : j === at ? "now" : ""} />
+        ))}
+      </div>
+      <span>{STEPS[at]?.[1] ?? "Working"}…</span>
+    </div>
+  );
+}
 
-  if (!round) return <p className="empty">The next round opens in a moment.</p>;
+/** All 32 combinations for the open vault, shaded by how many tickets hold each. */
+function Crowd({ round, mine }) {
+  const counts = Array.from({ length: 32 }, (_, m) => round.pickCounts[m] ?? 0);
+  const max = Math.max(1, ...counts);
+  const used = counts.filter(Boolean).length;
+  return (
+    <figure className="crowd">
+      <div className="crowd-grid" role="img" aria-label={`${plural(round.tickets, "ticket")} spread over ${used} of 32 combinations`}>
+        {counts.map((c, m) => (
+          <span key={m} className={`${m === mine ? "is-mine" : ""} ${c ? "has" : ""}`} style={{ "--heat": c / max }} title={`${plural(c, "ticket")}`}>
+            {FIVE.map((i) => (
+              <i key={i} className={bit(m, i) ? "u" : "d"} />
+            ))}
+            {c > 0 && <b className="num">{c}</b>}
+          </span>
+        ))}
+      </div>
+      <figcaption>
+        {round.tickets
+          ? `${plural(round.tickets, "ticket")} on ${used} of 32 combinations in vault #${round.id}. Notches show each combination's calls, up for yes.`
+          : `No tickets in vault #${round.id} yet. Each cell is one of the 32 combinations.`}
+        {mine != null && " Yours is outlined."}
+      </figcaption>
+    </figure>
+  );
+}
+
+// ---------- tabs ----------
+function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding, onFaucet, busy, firstVisit, draft, setDraft, input }) {
+  const round = s.taking[0];
+  const [help, setHelp] = useState(null);
+  const picks = draft;
+  // Keyboard: Y or N sets the next tumbler, Backspace clears the last one, Enter locks it in.
+  // The handler is refreshed every render, so it always sees the current picks.
+  const keys = useRef(null);
+  keys.current = null;
+  useEffect(() => {
+    const on = (e) => keys.current?.(e);
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
+  }, []);
+
+  if (!round)
+    return (
+      <section className="waiting-box">
+        <Vault spin className="waiting" />
+        <p>The next vault opens in a moment.</p>
+      </section>
+    );
+
+  const labels = s.pool.legs.map((l) => l.label);
   if (lastBuy && lastBuy.roundId === round.id)
     return (
       <section className="stamp" aria-live="polite">
-        <div className="stamp-mark" aria-hidden="true">✓</div>
-        <h2>Ticket in</h2>
-        <p className="muted">Round #{lastBuy.roundId} · the pot just grew by {usdc(s.pool.stake)}.</p>
-        <Picks picks={lastBuy.picks} labels={s.pool.legs.map((l) => l.label)} />
-        <p className="fine">Tickets close in {mmss(round.lock - now)}. Then watch it run on the Live tab.</p>
+        <div className="stamp-seal" aria-hidden="true">
+          <Vault lamps={FIVE.map((i) => (bit(lastBuy.picks, i) ? "y" : "n"))} />
+        </div>
+        <p className="kicker">Vault #{lastBuy.roundId}</p>
+        <h2>Combination locked in</h2>
+        <Pins picks={lastBuy.picks} labels={labels} />
+        <p className="muted">
+          The vault just got {usdc(s.pool.stake)} heavier. It locks in {mmss(round.lock - now)}, then you can watch your tumblers on the Live tab.
+        </p>
         <div className="stack">
-          <button className="primary" onClick={() => onShare(lastBuy)}>
+          <button className="btn btn-primary" onClick={() => onShare(lastBuy)}>
             Share so friends can tail it
           </button>
-          <button className="ghost" onClick={onAnother}>
-            Make another ticket
+          <button className="btn btn-ghost" onClick={onAnother}>
+            Set another combination
           </button>
         </div>
       </section>
@@ -158,52 +322,71 @@ function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding })
 
   const picked = picks.filter((p) => p !== null).length;
   const ready = picked === 5;
-  const mask = picks.reduce((m, p, i) => (p ? m | (1 << i) : m), 0);
+  const mask = toMask(picks);
   const owned = ready && holds(s, me?.address, round.id, mask);
-  const broke = (me?.usdc ?? 0) < s.pool.stake;
-  const busy = step !== null;
-  const already = ready ? round.pickCounts[mask] : 0;
-  const set = (i, v) => setDraft({ picks: picks.map((p, j) => (j === i ? v : p)) });
-  const label = busy
-    ? { preparing: "Preparing your ticket…", signing: "Signing…", sending: "Sending to Solana…" }[step]
-    : !ready
-      ? `Pick ${5 - picked} more`
-      : owned
-        ? "You already have this ticket"
-        : broke
-          ? funding === "working" || funding === "done"
-            ? "Adding your play-USDC…"
-            : "Get play-USDC first (You tab)"
-          : `Buy ticket · ${usdc(s.pool.stake)} play-USDC`;
+  const broke = !!me && me.usdc < s.pool.stake;
+  const buying = step !== null;
+  const already = ready ? (round.pickCounts[mask] ?? 0) : 0;
+  const nextUp = picks.findIndex((p) => p === null);
+  const set = (i, v) => {
+    if (picks[i] === v) return; // pressing the chosen key again keeps the pick
+    feel.tick(v);
+    setDraft(picks.map((p, j) => (j === i ? v : p)));
+  };
+  const funds = funding === "working" || busy;
+  const canBuy = ready && !owned && !buying && !broke;
+  keys.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select")) return;
+    const k = e.key.toLowerCase();
+    if ((k === "y" || k === "n") && nextUp >= 0 && !buying) {
+      e.preventDefault();
+      set(nextUp, k === "y");
+    } else if (k === "backspace" && picked > 0 && !buying) {
+      e.preventDefault();
+      const last = picks.findLastIndex((p) => p !== null);
+      setDraft(picks.map((p, j) => (j === last ? null : p)));
+    } else if (k === "enter" && canBuy && !e.target.closest?.("button, a")) {
+      e.preventDefault();
+      onBuy({ roundId: round.id, picks: mask });
+    }
+  };
 
   return (
-    <section aria-labelledby="play-h">
+    <section aria-labelledby="play-h" className="play">
       <div className="section-head">
-        <h2 id="play-h">Make your five calls</h2>
-        <span className="progress num" aria-live="polite">
+        <h2 id="play-h">Set your five tumblers</h2>
+        <span className="count num" aria-live="polite">
           {picked}/5
         </span>
       </div>
-      <div className="meter" aria-hidden="true">
-        <i style={{ width: `${picked * 20}%` }} />
-      </div>
-      <ol className="legs">
+      {firstVisit && <p className="coach">Each tumbler is a yes-or-no call on where prices end up. Set all five right and you split the vault.</p>}
+      <ol className="tumblers">
         {s.pool.legs.map((leg, i) => {
           const yes = round.pickCounts.reduce((sum, c, p) => sum + (bit(p, i) ? c : 0), 0);
-          const pct = round.tickets ? Math.round((100 * yes) / round.tickets) : null;
+          const pct = round.tickets >= 3 ? Math.round((100 * yes) / round.tickets) : null;
+          const p = picks[i];
           return (
-            <li key={i} className={`leg ${picks[i] !== null ? "done" : ""}`}>
-              <div className="leg-main">
-                <div className="leg-q" id={`leg-${i}`}>
-                  {leg.label}?
+            <li key={i} className={`tum ${p === null ? "" : p ? "is-y" : "is-n"} ${i === nextUp ? "next" : ""}`}>
+              <span className={`dial ${p === null ? "" : p ? "y" : "n"}`} aria-hidden="true">
+                <i />
+              </span>
+              <div className="tum-q">
+                <div className="tum-title">
+                  <span className="tum-n num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <b id={`leg-${i}`}>{leg.label}?</b>
                   <button className="hint" aria-expanded={help === i} aria-controls={`help-${i}`} onClick={() => setHelp(help === i ? null : i)}>
                     <span className="visually-hidden">What counts as yes</span>?
                   </button>
+                  {firstVisit && i === 0 && picks.every((x) => x === null) && <span className="start">Start here</span>}
                 </div>
                 {pct !== null && (
                   <div className="lean">
                     <span className="lean-bar" style={{ "--yes-share": `${pct}%` }} aria-hidden="true" />
-                    {pct}% of {round.tickets} say yes
+                    <span>
+                      {pct}% of {round.tickets} set yes
+                    </span>
                   </div>
                 )}
                 {help === i && (
@@ -212,10 +395,9 @@ function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding })
                   </p>
                 )}
               </div>
-              <div className="yn" role="group" aria-labelledby={`leg-${i}`}>
+              <div className="keys" role="group" aria-labelledby={`leg-${i}`}>
                 {[true, false].map((v) => (
-                  <button key={String(v)} className={`yn-btn ${v ? "y" : "n"} ${picks[i] === v ? "on" : ""}`} aria-pressed={picks[i] === v} disabled={busy} onClick={() => set(i, v)}>
-                    {picks[i] === v && <span aria-hidden="true">✓ </span>}
+                  <button key={String(v)} className={`key ${v ? "y" : "n"}`} aria-pressed={p === v} disabled={buying} onClick={() => set(i, v)}>
                     {v ? "Yes" : "No"}
                   </button>
                 ))}
@@ -224,25 +406,51 @@ function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding })
           );
         })}
       </ol>
-      <div className="buy">
-        <div className="buy-line">
-          {ready ? <Picks picks={mask} labels={s.pool.legs.map((l) => l.label)} /> : <span className="muted">Your ticket shows here</span>}
-          {ready && <span className="muted small">{already ? `${already} already on this` : "Nobody has this one yet"}</span>}
+
+      <div className="dock">
+        <div className="dock-row">
+          <DraftPins picks={picks} />
+          <span className="dock-info">
+            {!ready
+              ? `${5 - picked} to set`
+              : owned
+                ? "You already hold this one"
+                : already
+                  ? `${plural(already, "ticket")} already on it`
+                  : "Nobody has this combination yet"}
+          </span>
+          {picked > 0 && !buying && (
+            <button className="link" onClick={() => setDraft(EMPTY)}>
+              Clear
+            </button>
+          )}
         </div>
-        <button className="primary" disabled={!ready || busy || owned || broke} onClick={() => onBuy({ roundId: round.id, picks: mask })}>
-          {busy && <span className="spinner" aria-hidden="true" />}
-          {label}
-        </button>
-        <p className="fine">All 5 right splits the pot. Nobody hits? The whole pot rolls into the next round. Fees are on us.</p>
+        {buying ? (
+          <BuyTrack step={step} />
+        ) : broke ? (
+          <button className="btn btn-primary wide" disabled={funds} onClick={onFaucet}>
+            {funds ? "Adding your play-USDC…" : "Add 50 play-USDC, free"}
+          </button>
+        ) : (
+          <button className="btn btn-primary wide" disabled={!ready || owned} onClick={() => onBuy({ roundId: round.id, picks: mask })}>
+            {!ready ? `Set ${5 - picked} more` : owned ? "Already in this vault" : `Lock it in · ${usdc(s.pool.stake)} play-USDC`}
+          </button>
+        )}
+        {input === "mouse" && (
+          <p className="kbd-hint" aria-hidden="true">
+            <kbd>Y</kbd> <kbd>N</kbd> set the next tumbler · <kbd>⌫</kbd> undo · <kbd>Enter</kbd> lock it in
+          </p>
+        )}
       </div>
+      <p className="fine rules">All five right splits the vault. Nobody cracks it? Everything rolls into the next one. Fees are on us.</p>
     </section>
   );
 }
 
-function Tail({ s, me, onBuy, step, shared, onShare }) {
+function Tail({ s, me, onBuy, step, shared, onShare, draft }) {
   const round = s.taking[0];
-  const busy = step !== null;
-  const broke = (me?.usdc ?? 0) < s.pool.stake;
+  const buying = step !== null;
+  const broke = !!me && me.usdc < s.pool.stake;
   const labels = s.pool.legs.map((l) => l.label);
   const tailsOf = (owner, picks) => s.tickets.filter((x) => x.poster === owner && x.picks === picks).length;
   const originals = s.tickets
@@ -255,7 +463,11 @@ function Tail({ s, me, onBuy, step, shared, onShare }) {
   const tailButton = (owner, picks) => {
     const have = round && holds(s, me?.address, round.id, picks);
     return (
-      <button className="secondary" disabled={!round || busy || have || broke} onClick={() => onBuy({ roundId: round.id, picks, poster: owner })}>
+      <button
+        className="btn btn-ghost btn-small"
+        disabled={!round || buying || have || broke}
+        onClick={() => onBuy({ roundId: round.id, picks, poster: owner })}
+      >
         {have ? "On it" : broke ? "Need play-USDC" : `Tail · ${usdc(s.pool.stake)}`}
       </button>
     );
@@ -264,20 +476,23 @@ function Tail({ s, me, onBuy, step, shared, onShare }) {
   return (
     <section aria-labelledby="tail-h">
       <h2 id="tail-h" className="section-title">
-        Tail a ticket
+        Tail a combination
       </h2>
-      <p className="fine">One tap copies someone's five calls into round #{round?.id ?? "…"}. If your copy wins, they get {s.pool.posterCutBps / 100}% of your share for the call.</p>
+      <p className="fine">
+        One tap copies someone's five calls into vault #{round?.id ?? "…"}. If your copy cracks it, they get {s.pool.posterCutBps / 100}% of your share for the
+        call.
+      </p>
 
       {shared && (
         <div className="shared">
-          <div className="board-label">Shared with you</div>
+          <p className="kicker">Shared with you</p>
           <div className="tail">
             <div>
-              <div className="tail-who num">{shared.owner === me?.address ? "Your ticket" : short(shared.owner)}</div>
-              <Picks picks={shared.picks} labels={labels} />
+              <div className="tail-who num">{shared.owner === me?.address ? "Your combination" : short(shared.owner)}</div>
+              <Pins picks={shared.picks} labels={labels} />
             </div>
             {shared.owner === me?.address ? (
-              <button className="ghost" onClick={() => onShare({ picks: shared.picks })}>
+              <button className="btn btn-ghost btn-small" onClick={() => onShare({ picks: shared.picks })}>
                 Share again
               </button>
             ) : (
@@ -287,17 +502,21 @@ function Tail({ s, me, onBuy, step, shared, onShare }) {
         </div>
       )}
 
+      <h3 className="sub-title">Most tailed</h3>
       {originals.length === 0 ? (
-        <p className="empty">No one else's tickets to tail yet. Buy one and share it, and friends can tail you.</p>
+        <p className="empty">No one else's combinations to tail yet. Lock one in and share it, and friends can tail you.</p>
       ) : (
         <ul className="tails">
-          {originals.map((t) => (
+          {originals.map((t, n) => (
             <li key={t.address} className="tail">
+              <span className="rank num" aria-hidden="true">
+                {n + 1}
+              </span>
               <div>
                 <div className="tail-who num">
-                  {short(t.owner)} <span className="muted">· round #{t.roundId}</span>
+                  {short(t.owner)} <span className="muted">· vault #{t.roundId}</span>
                 </div>
-                <Picks picks={t.picks} small labels={labels} />
+                <Pins picks={t.picks} small labels={labels} />
                 <div className="muted small">{t.tails ? `${t.tails} tailing` : "No tails yet"}</div>
               </div>
               {tailButton(t.owner, t.picks)}
@@ -305,11 +524,18 @@ function Tail({ s, me, onBuy, step, shared, onShare }) {
           ))}
         </ul>
       )}
+
+      {round && (
+        <>
+          <h3 className="sub-title">Where the crowd is</h3>
+          <Crowd round={round} mine={draft.every((p) => p !== null) ? toMask(draft) : null} />
+        </>
+      )}
     </section>
   );
 }
 
-function Live({ s, me, now, history }) {
+function Live({ s, me, now, history, compact }) {
   const r = s.running;
   const labels = s.pool.legs.map((l) => l.label);
   const mine = r ? s.tickets.filter((t) => t.roundId === r.id && t.owner === me?.address) : [];
@@ -319,48 +545,95 @@ function Live({ s, me, now, history }) {
     return st && cur ? ((cur - st) / st) * 100 : null;
   };
   const myIn = (roundId) => history.filter((h) => h.roundId === roundId && h.pool === s.pool.address);
+  const starting = r && r.liveMask == null;
+  const settling = r && !starting && now >= r.end;
+  const best = mine.length ? Math.max(...mine.map((t) => score(t.picks, r.liveMask ?? 0))) : null;
 
   return (
-    <section>
+    <section className={`live${compact ? " compact" : ""}`}>
       {r ? (
         <>
           <div className="section-head">
-            <h2 className="section-title">Round #{r.id} is running</h2>
-            <span className="muted num">ends in {mmss(r.end - now)}</span>
+            <h2 className="section-title">Vault #{r.id} is turning</h2>
+            <span className="muted num">{settling ? "opening" : `opens in ${mmss(r.end - now)}`}</span>
           </div>
-          {r.liveMask == null ? (
-            <p className="empty">Waiting for the start prices from Pyth. This can take up to {Math.round(s.pool.priceWindowSecs / 60)} minutes after the lock.</p>
+          {!compact && (
+            <div className="live-door">
+              <Vault
+                lamps={starting ? [] : FIVE.map((i) => (bit(r.liveMask, i) ? "y" : "n"))}
+                progress={Math.min(1, Math.max(0, (now - r.lock) / (r.end - r.lock)))}
+                spin={!settling}
+              />
+              {best != null && !starting && (
+                <div className="aligned">
+                  <b className="num">{best}/5</b>
+                  <span>aligned now</span>
+                </div>
+              )}
+            </div>
+          )}
+          {starting ? (
+            <div className="note">
+              <p>
+                The door is locked. Waiting for the Pyth start prices, which can take up to {Math.round(s.pool.priceWindowSecs / 60)} minutes after the lock.
+              </p>
+              <div className="thin-bar" aria-hidden="true">
+                <i
+                  style={{
+                    width: `${Math.min(100, (100 * (now - r.lock)) / s.pool.priceWindowSecs)}%`,
+                  }}
+                />
+              </div>
+            </div>
           ) : (
             <>
+              {settling && <p className="note">Time's up. Waiting for the closing prices to open the vault.</p>}
               <div className="prices">
                 {FEEDS.map((k, i) => (
                   <div key={k} className="price">
                     <span className="muted small">{k} now</span>
-                    <b className="num">${s.prices[k].price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>
-                    <span className={`num small ${move(i) >= 0 ? "up" : "down"}`}>
-                      {move(i) >= 0 ? "▲ +" : "▼ "}
-                      {move(i).toFixed(3)}% since lock
+                    <b className="num">
+                      $
+                      {s.prices[k].price.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </b>
+                    <span className={`move ${move(i) >= 0 ? "up" : "down"}`}>
+                      <span className="num">
+                        {move(i) >= 0 ? "▲ +" : "▼ "}
+                        {move(i).toFixed(3)}%
+                      </span>{" "}
+                      since lock
                     </span>
                   </div>
                 ))}
               </div>
-              <ol className="legs live">
-                {s.pool.legs.map((leg, i) => (
-                  <li key={i} className="leg">
-                    <div className="leg-q">{leg.label}?</div>
-                    <span className={`now ${bit(r.liveMask, i) ? "y" : "n"}`}>{bit(r.liveMask, i) ? "Yes so far" : "No so far"}</span>
-                  </li>
-                ))}
+              <ol className="tumblers live-list">
+                {s.pool.legs.map((leg, i) => {
+                  const y = bit(r.liveMask, i);
+                  return (
+                    <li key={i} className={`tum ${y ? "is-y" : "is-n"}`}>
+                      <span className={`dial ${y ? "y" : "n"}`} aria-hidden="true">
+                        <i />
+                      </span>
+                      <div className="tum-q">
+                        <b>{leg.label}?</b>
+                      </div>
+                      <span className={`now ${y ? "y" : "n"}`}>{y ? "Yes so far" : "No so far"}</span>
+                    </li>
+                  );
+                })}
               </ol>
               {mine.length > 0 && (
                 <div className="mine">
-                  <div className="board-label">Your tickets in this round</div>
+                  <p className="kicker">Your combinations</p>
                   {mine.map((t) => {
                     const sc = score(t.picks, r.liveMask);
                     return (
                       <div key={t.address} className="mine-row">
-                        <Picks picks={t.picks} result={r.liveMask} small labels={labels} />
-                        <b className={`num ${sc === 5 ? "hit" : ""}`}>{sc}/5 right now</b>
+                        <Pins picks={t.picks} result={r.liveMask} small labels={labels} />
+                        <b className={`num ${sc === 5 ? "hit" : ""}`}>{sc}/5 aligned</b>
                       </div>
                     );
                   })}
@@ -370,39 +643,45 @@ function Live({ s, me, now, history }) {
           )}
         </>
       ) : (
-        <p className="empty">No round is running yet. The first one starts when tickets close.</p>
+        <p className="empty">No vault is turning yet. The first one starts when tickets lock.</p>
       )}
 
-      <h2 className="section-title">Results</h2>
-      {s.recent.length === 0 && <p className="empty">No finished rounds yet. The first result lands about 15 minutes after the first lock.</p>}
-      <ul className="results">
-        {s.recent.map((x) => {
-          const my = myIn(x.id).map((h) => outcome(h, s));
-          const won = my.filter((o) => o.kind === "won").reduce((a, o) => a + o.back, 0);
-          return (
-            <li key={x.id} className="result">
-              <div className="result-top">
-                <b className="num">#{x.id}</b>
-                {x.state === 2 ? <span className="pill">Voided · stakes refunded</span> : <Picks picks={x.result} small labels={labels} />}
-              </div>
-              <div className="small">
-                {x.state === 2
-                  ? "A price didn't arrive in time."
-                  : x.winners > 0
-                    ? `${x.winners} ${x.paidScore === 5 ? "perfect" : `best (${x.paidScore}/5)`} ticket${x.winners === 1 ? "" : "s"} split ${usdc(x.pot)}.`
-                    : `No perfect ticket. ${usdc(x.pot)} rolled over.`}
-              </div>
-              {won > 0 && <div className="small hit">You won {usdc(won)}.</div>}
-              {won === 0 && x.state === 1 && my.length > 0 && <div className="small muted">Your best: {Math.max(...my.map((o) => o.score ?? 0))}/5.</div>}
-            </li>
-          );
-        })}
-      </ul>
+      {!compact && (
+        <>
+          <h2 className="section-title">Past vaults</h2>
+          {s.recent.length === 0 && <p className="empty">No vaults opened yet. The first result lands about 15 minutes after the first lock.</p>}
+          <ul className="vcards">
+            {s.recent.map((x) => {
+              const my = myIn(x.id).map((h) => outcome(h, s));
+              const won = my.filter((o) => o.kind === "won").reduce((a, o) => a + o.back, 0);
+              const end = vaultEnd(x);
+              return (
+                <li key={x.id} className={`vcard ${end.kind}`}>
+                  <div className="vcard-top">
+                    <b className="num">#{x.id}</b>
+                    <span className={`tag ${end.kind}`}>{end.tag}</span>
+                    {x.state === 1 && <Pins picks={x.result} small labels={labels} />}
+                  </div>
+                  <p className="small">
+                    {x.state === 2
+                      ? "A price was late. Every stake went back."
+                      : x.winners > 0
+                        ? `${plural(x.winners, "ticket")} split ${usdc(x.pot)}.`
+                        : `${usdc(x.pot)} rolled into the next vault.`}
+                  </p>
+                  {won > 0 && <p className="small hit">You won {usdc(won)}.</p>}
+                  {won === 0 && x.state === 1 && my.length > 0 && <p className="small muted">Your best: {Math.max(...my.map((o) => o.score ?? 0))}/5.</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
 
-function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeedback, canInstall, iosHint, onInstall }) {
+function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeedback, canInstall, iosHint, onInstall, sound, onSound }) {
   const [confirm, setConfirm] = useState(false);
   const [answer, setAnswer] = useState("");
   const [copied, setCopied] = useState(false);
@@ -413,6 +692,7 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
   const unknown = outs.length - counted.length;
   const low = (me?.usdc ?? 0) < 25e6;
   const address = wallet.publicKey.toBase58();
+  const labels = s.pool.legs.map((l) => l.label);
 
   async function copy() {
     try {
@@ -425,33 +705,37 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
   }
 
   return (
-    <section>
+    <section className="you">
       <div className="wallet">
-        <div className="board-label">Balance</div>
-        <div className="big num">
-          {usdc(me?.usdc ?? 0)} <span className="unit">play-USDC</span>
+        <p className="kicker">Balance</p>
+        <div className="big">
+          <Roll value={usdc(me?.usdc ?? 0)} className="big-num" /> <span className="unit">play-USDC</span>
         </div>
         <div className="net">
           <div>
-            <span className="muted small">Spent</span>
+            <span>Spent</span>
             <b className="num">{usdc(spent)}</b>
           </div>
           <div>
-            <span className="muted small">Won back</span>
+            <span>Won back</span>
             <b className="num">{usdc(back)}</b>
           </div>
           <div>
-            <span className="muted small">Net</span>
+            <span>Net</span>
             <b className={`num ${back - spent >= 0 ? "up" : "down"}`}>
               {back - spent >= 0 ? "+" : "−"}
               {usdc(Math.abs(back - spent))}
             </b>
           </div>
         </div>
-        {unknown > 0 && <p className="fine">{unknown} older ticket{unknown === 1 ? " is" : "s are"} not counted here.</p>}
-        <button className="primary" disabled={busy || !low} onClick={onFaucet}>
-          {low ? "Get 50 play-USDC" : "Top up when you're under 25"}
-        </button>
+        {unknown > 0 && <p className="fine">{plural(unknown, "older ticket")} not counted here.</p>}
+        {low ? (
+          <button className="btn btn-primary wide" disabled={busy} onClick={onFaucet}>
+            Add 50 play-USDC, free
+          </button>
+        ) : (
+          <p className="fine">Free top-ups open when you're under 25.</p>
+        )}
       </div>
 
       {feedback && (
@@ -464,7 +748,7 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
         >
           <label htmlFor="ask">Would you play this with real money? Why or why not?</label>
           <textarea id="ask" rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={1000} />
-          <button className="secondary" disabled={!answer.trim() || busy}>
+          <button className="btn btn-ghost" disabled={!answer.trim() || busy}>
             Send answer
           </button>
         </form>
@@ -472,7 +756,7 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
 
       <h2 className="section-title">Your tickets</h2>
       {history.length === 0 ? (
-        <p className="empty">No tickets yet. Make your five calls on the Play tab.</p>
+        <p className="empty">No tickets yet. Set your five tumblers on the Vault tab.</p>
       ) : (
         <ul className="history">
           {outs
@@ -482,47 +766,60 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
             .map(({ h, o }) => (
               <li key={h.sig ?? `${h.roundId}-${h.picks}`} className="hist">
                 <span className="num muted">#{h.roundId}</span>
-                <Picks picks={h.picks} result={o.round?.state === 1 ? o.round.result : undefined} small />
-                <span className={`pill ${o.kind}`}>
-                  {{
-                    in: "In",
-                    live: o.score == null ? "Live" : `Live ${o.score}/5`,
-                    won: `Won ${usdc(o.back ?? 0)}`,
-                    lost: `${o.score}/5`,
-                    refund: "Refunded",
-                    old: "Done",
-                  }[o.kind]}
+                <Pins picks={h.picks} result={o.round?.state === 1 ? o.round.result : undefined} small labels={labels} />
+                <span className={`tag ${o.kind}`}>
+                  {
+                    {
+                      in: "In",
+                      live: o.score == null ? "Live" : `Live ${o.score}/5`,
+                      won: `Won ${usdc(o.back ?? 0)}`,
+                      lost: `${o.score}/5`,
+                      refund: "Refunded",
+                      old: "Done",
+                    }[o.kind]
+                  }
                 </span>
               </li>
             ))}
         </ul>
       )}
 
+      <h2 className="section-title">Settings</h2>
+      <div className="setting">
+        <div>
+          <b>Sound and vibration</b>
+          <p className="fine">Tumbler clicks, the door opening and the thud when a vault holds.</p>
+        </div>
+        <button className="switch" role="switch" aria-checked={sound} onClick={onSound}>
+          <span className="visually-hidden">Sound and vibration</span>
+        </button>
+      </div>
+
       <h2 className="section-title">Wallet</h2>
       <div className="addr">
         <span className="mono">{address}</span>
-        <button className="ghost small-btn" onClick={copy}>
+        <button className="btn btn-ghost btn-small" onClick={copy}>
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
       <p className="fine">
-        A throwaway devnet wallet kept in this browser. Play money only, and Potshot pays the network fees. Clearing your browser data loses it.{" "}
+        A throwaway devnet wallet kept in this browser. Play money only, and Safecrack pays the network fees. Clearing your browser data loses it.{" "}
         <a href={explorer(address)}>View on explorer</a>
       </p>
       {confirm ? (
         <div className="confirm" role="group" aria-label="Confirm new wallet">
           <span>Start over with a new wallet? This one and its tickets stay behind.</span>
           <div className="stack-row">
-            <button className="secondary" onClick={() => (setConfirm(false), onReset())}>
+            <button className="btn btn-ghost" onClick={() => (setConfirm(false), onReset())}>
               Yes, new wallet
             </button>
-            <button className="ghost" onClick={() => setConfirm(false)}>
+            <button className="btn btn-ghost" onClick={() => setConfirm(false)}>
               Keep this one
             </button>
           </div>
         </div>
       ) : (
-        <button className="ghost" onClick={() => setConfirm(true)}>
+        <button className="btn btn-ghost" onClick={() => setConfirm(true)}>
           New wallet
         </button>
       )}
@@ -530,73 +827,144 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
         <>
           <h2 className="section-title">Put it on your phone</h2>
           {canInstall ? (
-            <button className="secondary" onClick={onInstall}>
-              Install Potshot
+            <button className="btn btn-ghost" onClick={onInstall}>
+              Install Safecrack
             </button>
           ) : (
-            <p className="fine">In Safari, tap Share, then Add to Home Screen. Potshot opens full screen like an app.</p>
+            <p className="fine">In Safari, tap Share, then Add to Home Screen. Safecrack opens full screen like an app.</p>
           )}
         </>
       )}
       <p className="fine about">
-        <a href="../">What is Potshot?</a> · <a href="https://github.com/themrbads/potshot">Code</a>
+        <a href="../">What is Safecrack?</a> · <a href="https://github.com/themrbads/potshot">Code</a>
       </p>
     </section>
   );
 }
 
-/** The peak moment: a round you played settles, and its calls flip one by one. */
+/**
+ * The peak moment: a vault you played opens and its tumblers settle one by one against
+ * your best combination. The result is already final on chain; the pacing only spaces it
+ * out, and once a tumbler misses the rest settle fast. Skip jumps to the end.
+ */
 function Reveal({ round, s, entries, onClose }) {
   const close = useRef(null);
-  useEffect(() => close.current?.focus(), []);
   const labels = s.pool.legs.map((l) => l.label);
-  const outs = entries.map((h) => outcome(h, s));
-  const won = outs.filter((o) => o.kind === "won").reduce((a, o) => a + o.back, 0);
-  const best = Math.max(...outs.map((o) => o.score ?? 0));
+  const outs = entries.map((h) => ({ h, o: outcome(h, s) }));
+  const won = outs.filter(({ o }) => o.kind === "won").reduce((a, { o }) => a + o.back, 0);
+  const cut = outs.reduce((a, { o }) => a + (o.cut ?? 0), 0);
+  const top = outs.reduce((a, b) => ((b.o.score ?? 0) > (a.o.score ?? 0) ? b : a), outs[0]);
+  const picks = top.h.picks;
+  const best = top.o.score ?? 0;
+  const voided = round.state === 2;
+  const instant = voided || reducedMotion();
+  const [shown, setShown] = useState(instant ? 5 : 0);
+  const done = shown === 5;
+  const hitAt = (i) => bit(picks, i) === bit(round.result, i);
+  const hitsSoFar = FIVE.slice(0, shown).filter(hitAt).length;
+  const slipped = hitsSoFar < shown;
+
+  useEffect(() => {
+    if (done) return;
+    const delay = shown === 0 ? 800 : slipped ? 300 : shown === 4 ? 1600 : 650;
+    const id = setTimeout(() => {
+      feel.resolve(hitAt(shown));
+      setShown(shown + 1);
+    }, delay);
+    return () => clearTimeout(id);
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!done) return;
+    close.current?.focus({ focusVisible: false });
+    if (voided) return;
+    if (won > 0) feel.fanfare();
+    else feel.thud();
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const end = vaultEnd(round);
+  const headline = !done
+    ? slipped
+      ? "A tumbler slipped"
+      : `Vault #${round.id} is opening`
+    : voided
+      ? "Voided. Your stake is back."
+      : won > 0
+        ? round.paidScore === 5
+          ? `Cracked. +${usdc(won)}`
+          : `The valve paid you +${usdc(won)}`
+        : end.kind === "held"
+          ? "Vault held"
+          : "Cracked by others";
+  const subline = done && !voided && won === 0 ? `Your best: ${best} of 5` : null;
+  const lamps = voided ? [] : FIVE.map((i) => (i < shown ? (hitAt(i) ? "hit" : "miss") : bit(picks, i) ? "y" : "n"));
+  const open = done && won > 0;
+
   return (
-    <div className="sheet-wrap" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="reveal-h">
-        <div className="board-label">Round #{round.id} is in</div>
-        <h2 id="reveal-h">{round.state === 2 ? "Voided. Your stake is back." : won > 0 ? `You won ${usdc(won)}!` : `Your best: ${best}/5`}</h2>
-        {round.state === 1 && (
+    <div className="sheet-wrap" onKeyDown={(e) => e.key === "Escape" && (done ? onClose() : setShown(5))}>
+      <div className={`sheet ${open ? "won" : ""}`} role="dialog" aria-modal="true" aria-labelledby="reveal-h">
+        <p className="kicker">Vault #{round.id}</p>
+        <div className={`reveal-door ${open ? "open" : ""} ${done && !open && !voided ? "held" : ""}`}>
+          <Vault lamps={lamps} progress={voided ? null : shown / 5} spin={!done} />
+          {open && !reducedMotion() && (
+            <div className="burst" aria-hidden="true">
+              {Array.from({ length: 14 }, (_, i) => (
+                <i
+                  key={i}
+                  style={{
+                    "--a": `${i * (360 / 14)}deg`,
+                    "--d": `${(i % 3) * 60}ms`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+        <h2 id="reveal-h" aria-live="polite">
+          {headline}
+          {subline && <span className="h-sub">{subline}</span>}
+        </h2>
+        {!voided && (
           <ol className="reveal">
-            {labels.map((l, i) => (
-              <li key={i} style={{ animationDelay: `${i * 140}ms` }}>
-                <span>{l}?</span>
-                <b className={bit(round.result, i) ? "y" : "n"}>{bit(round.result, i) ? "Yes" : "No"}</b>
-              </li>
-            ))}
+            {labels.map((l, i) => {
+              const res = bit(round.result, i);
+              const on = i < shown;
+              return (
+                <li key={i} className={on ? (hitAt(i) ? "r-hit" : "r-miss") : "r-wait"}>
+                  <span className={`pin small ${bit(picks, i) ? "y" : "n"}`}>{bit(picks, i) ? "Y" : "N"}</span>
+                  <span className="r-label">{l}?</span>
+                  <b className={on ? (res ? "y" : "n") : ""}>{on ? (res ? "Yes" : "No") : "…"}</b>
+                </li>
+              );
+            })}
           </ol>
         )}
-        <p className="muted">
-          {round.state === 2
-            ? "A price didn't arrive in time, so every ticket got its 5 back."
-            : round.winners > 0
-              ? `${round.winners} ticket${round.winners === 1 ? "" : "s"} split ${usdc(round.pot)}.`
-              : `Nobody got all five, so ${usdc(round.pot)} rolled into the next pot.`}
-        </p>
-        <button ref={close} className="primary" onClick={onClose}>
-          {won > 0 ? "Nice" : "Next round"}
-        </button>
+        {done && (
+          <p className="muted">
+            {voided
+              ? "A price didn't arrive in time, so every ticket got its stake back and the vault carries on."
+              : won > 0
+                ? `Paid straight to your wallet. ${plural(round.winners, "ticket")} split ${usdc(round.pot)}.${cut ? ` ${usdc(cut)} went to the player you tailed.` : ""}`
+                : round.winners > 0
+                  ? `${plural(round.winners, "ticket")} split ${usdc(round.pot)}.`
+                  : `Nobody got all five, so ${usdc(round.pot)} rolls into the next vault.`}
+          </p>
+        )}
+        {done ? (
+          <button ref={close} className="btn btn-primary wide" onClick={onClose}>
+            {won > 0 ? "Collect and play on" : "To the next vault"}
+          </button>
+        ) : (
+          <button className="btn btn-ghost wide" onClick={() => setShown(5)}>
+            Skip
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
 // ---------- app ----------
-// True on laptop and desktop widths, where the app spreads into columns.
-function useWide() {
-  const q = "(min-width: 1024px)";
-  const [wide, setWide] = useState(() => matchMedia(q).matches);
-  useEffect(() => {
-    const m = matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
-}
-
 // The browser's own install offer (Chrome, Edge, Android). iPhone Safari has none, so we explain instead.
 function useInstall() {
   const [offer, setOffer] = useState(null);
@@ -621,7 +989,11 @@ function useInstall() {
     await offer.userChoice;
     setOffer(null);
   }
-  return { canInstall: !!offer && !installed, iosHint: ios && !installed, install };
+  return {
+    canInstall: !!offer && !installed,
+    iosHint: ios && !installed,
+    install,
+  };
 }
 
 export default function App() {
@@ -635,12 +1007,15 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [funding, setFunding] = useState(null);
   const [lastBuy, setLastBuy] = useState(null);
+  const [draft, setDraftState] = useState(() => readJson("potshot.draft.v1", { picks: EMPTY }).picks);
+  const [sound, setSoundState] = useState(feel.soundOn);
   const [history, setHistory] = useState(() => readJson(`potshot.history.${owner}`, []));
   const [seen, setSeen] = useState(() => readJson(`potshot.seen.${owner}`, []));
   const [asked, setAsked] = useState(() => readJson(`potshot.asked.${owner}`, false));
   const offset = useRef(0);
   const now = useNow(offset.current);
-  const wide = useWide();
+  const dev = useDevice();
+  const wide = dev.form === "desktop";
   const { canInstall, iosHint, install } = useInstall();
 
   const shared = useMemo(() => {
@@ -648,6 +1023,15 @@ export default function App() {
     const m = raw && /^([1-9A-HJ-NP-Za-km-z]{32,44})-(\d{1,2})$/.exec(raw);
     return m && Number(m[2]) < 32 ? { owner: m[1], picks: Number(m[2]) } : null;
   }, []);
+
+  function setDraft(picks) {
+    setDraftState(picks);
+    writeJson("potshot.draft.v1", { picks });
+  }
+  function toggleSound() {
+    feel.setSound(!sound);
+    setSoundState(!sound);
+  }
 
   async function refresh() {
     try {
@@ -667,7 +1051,7 @@ export default function App() {
     refresh();
     const id = setInterval(refresh, 4000);
     return () => clearInterval(id);
-  }, [owner]);
+  }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const me = useMemo(() => (s?.me ? { ...s.me, address: owner } : null), [s, owner]);
 
@@ -695,7 +1079,7 @@ export default function App() {
         say("Your wallet is ready with 50 play-USDC.");
       })
       .catch((e) => setFunding(`failed: ${e.message}`));
-  }, [me, owner, funding]);
+  }, [me, owner, funding]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function onFaucet() {
     setBusy(true);
@@ -719,11 +1103,17 @@ export default function App() {
       setHistory(next);
       writeJson(`potshot.history.${owner}`, next);
       setLastBuy(entry);
-      if (args.poster) say("Tailed. If you both hit, they get 5% of your share.");
+      feel.lockIn();
+      if (args.poster) say("Tailed. If you both crack it, they get 5% of your share.");
       setTab("Play");
       setTimeout(refresh, 1200);
     } catch (e) {
-      say(e.message.includes("RoundLocked") ? "That round just locked. Your picks are kept for the next one." : e.message, "bad");
+      say(
+        e.message.includes("RoundLocked")
+          ? "That vault just locked. Your picks are kept for the next one."
+          : `${e.message}. No play-USDC moved and your picks are still set.`,
+        "bad",
+      );
     } finally {
       setStep(null);
     }
@@ -732,10 +1122,16 @@ export default function App() {
   async function onShare(t) {
     const url = `${location.origin}${location.pathname}?tail=${owner}-${t.picks}`;
     try {
-      if (navigator.share) await navigator.share({ title: "Tail my Potshot ticket", text: "Five calls, one pot. Tail my ticket:", url });
+      // Phones get the share sheet; on a computer a copied link is what people expect.
+      if (dev.mobile && navigator.share)
+        await navigator.share({
+          title: "Tail my Safecrack combination",
+          text: "Five tumblers, one vault. Tail my combination:",
+          url,
+        });
       else {
         await navigator.clipboard.writeText(url);
-        say("Link copied. Anyone who opens it can tail your ticket.");
+        say("Link copied. Anyone who opens it can tail your combination.");
       }
     } catch {
       /* share sheet dismissed */
@@ -756,7 +1152,7 @@ export default function App() {
     }
   }
 
-  // A round you played has a result you haven't seen yet: show the reveal.
+  // A vault you played has a result you haven't seen yet: show the reveal.
   const reveal = useMemo(() => {
     if (!s) return null;
     const mine = history.filter((h) => h.pool === s.pool.address);
@@ -769,51 +1165,61 @@ export default function App() {
     writeJson(`potshot.seen.${owner}`, next);
   }
 
-  const settledRounds = s
-    ? new Set(history.filter((h) => ["won", "lost", "refund"].includes(outcome(h, s).kind)).map((h) => h.roundId)).size
-    : 0;
+  const settledRounds = s ? new Set(history.filter((h) => ["won", "lost", "refund"].includes(outcome(h, s).kind)).map((h) => h.roundId)).size : 0;
   const wantFeedback = !asked && settledRounds >= 3;
+  const showRail = wide || tab === "Play";
 
   return (
     <div className="app">
       <header className="top">
-        <a className="brand" href="../" aria-label="Potshot, about">
+        <a className="brand" href="../" aria-label="Safecrack, about">
           <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
-            <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" strokeWidth="3.5" />
-            <circle cx="16" cy="16" r="4.5" fill="currentColor" />
+            <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="2.5" />
+            <path d="M16 1.5l-2.6 3.6h5.2z" fill="currentColor" />
+            <circle cx="16" cy="16" r="7.5" fill="currentColor" />
+            <rect x="14.9" y="10" width="2.2" height="6" rx="1.1" style={{ fill: "var(--bg)" }} />
           </svg>
-          Potshot<span className="badge">devnet</span>
+          <span>Safecrack</span>
+          <span className="badge">devnet</span>
         </a>
         <nav className="tabs" aria-label="Main">
           {TABS.map((t) => (
             <button key={t} className={t === tab ? "on" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>
               <Icon name={t} />
-              {t}
+              {TAB_LABEL[t]}
             </button>
           ))}
         </nav>
-        {canInstall && (
-          <button className="install" onClick={install}>
-            Install app
+        <div className="top-end">
+          {canInstall && (
+            <button className="btn btn-ghost btn-small install" onClick={install}>
+              Install
+            </button>
+          )}
+          <button className="icon-btn" aria-pressed={sound} onClick={toggleSound} title={sound ? "Sound on" : "Sound off"}>
+            <Icon name={sound ? "SoundOn" : "SoundOff"} />
+            <span className="visually-hidden">Sound and vibration</span>
           </button>
-        )}
-        <button className="balance" onClick={() => setTab("You")} aria-label={`Balance ${usdc(me?.usdc ?? 0)} play-USDC`}>
-          <span className="num">{usdc(me?.usdc ?? 0)}</span> <span className="unit">play-USDC</span>
-        </button>
+          <button className="balance" onClick={() => setTab("You")} aria-label={`Balance ${usdc(me?.usdc ?? 0)} play-USDC`}>
+            <span className="num">{usdc(me?.usdc ?? 0)}</span>
+            <span className="unit">play-USDC</span>
+          </button>
+        </div>
       </header>
 
       {!s && !err && (
         <div className="skeleton" aria-label="Loading">
-          <div className="sk sk-board" />
+          <div className="sk sk-door" />
           <div className="sk sk-row" />
           <div className="sk sk-row" />
           <div className="sk sk-row" />
         </div>
       )}
       {err && !s && (
-        <div className="empty bad" role="alert">
-          <p>Can't reach the Potshot round server right now.</p>
-          <button className="ghost" onClick={refresh}>
+        <div className="empty bad offline" role="alert">
+          <Vault className="waiting" />
+          <p>Can't reach the Safecrack vault server right now.</p>
+          <button className="btn btn-ghost" onClick={refresh}>
             Try again
           </button>
         </div>
@@ -821,46 +1227,66 @@ export default function App() {
 
       {s && (
         <main className={wide ? "split" : ""}>
-          {(wide || tab !== "You") && (
-            <aside className="rail" aria-label="This round">
-              <PotBoard s={s} now={now} />
-              {wide && tab !== "Live" && <Live s={s} me={me} now={now} history={history} />}
+          {showRail && (
+            <aside className="rail" aria-label="This vault">
+              <VaultBoard s={s} now={now} draft={tab === "Play" ? draft : null} />
+              {wide && tab !== "Live" && <Live s={s} me={me} now={now} history={history} compact />}
             </aside>
           )}
           <div className="pane">
-          {funding === "working" && <p className="note">Setting up your wallet with 50 play-USDC…</p>}
-          {funding?.startsWith("failed") && (
-            <div className="note bad">
-              Couldn't fund your wallet ({funding.slice(8)}).{" "}
-              <button className="link" onClick={onFaucet} disabled={busy}>
-                Try again
-              </button>
-            </div>
-          )}
-          {tab === "Play" && <Play s={s} me={me} now={now} onBuy={onBuy} step={step} lastBuy={lastBuy} onShare={onShare} onAnother={() => setLastBuy(null)} funding={funding} />}
-          {tab === "Tail" && <Tail s={s} me={me} onBuy={onBuy} step={step} shared={shared} onShare={onShare} />}
-          {tab === "Live" && <Live s={s} me={me} now={now} history={history} />}
-          {tab === "You" && (
-            <You
-              s={s}
-              me={me}
-              wallet={wallet}
-              history={history}
-              onFaucet={onFaucet}
-              onReset={() => setWallet(resetWallet())}
-              busy={busy}
-              feedback={wantFeedback}
-              onFeedback={onFeedback}
-              canInstall={canInstall}
-              iosHint={iosHint}
-              onInstall={install}
-            />
-          )}
+            {funding === "working" && <p className="note">Setting up your wallet with 50 play-USDC…</p>}
+            {funding?.startsWith("failed") && (
+              <div className="note bad">
+                Couldn't fund your wallet ({funding.slice(8)}).{" "}
+                <button className="link" onClick={onFaucet} disabled={busy}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {tab === "Play" && (
+              <Play
+                s={s}
+                me={me}
+                now={now}
+                onBuy={onBuy}
+                step={step}
+                lastBuy={lastBuy}
+                onShare={onShare}
+                onAnother={() => setLastBuy(null)}
+                funding={funding}
+                onFaucet={onFaucet}
+                busy={busy}
+                firstVisit={history.length === 0}
+                draft={draft}
+                setDraft={setDraft}
+                input={dev.input}
+              />
+            )}
+            {tab === "Tail" && <Tail s={s} me={me} onBuy={onBuy} step={step} shared={shared} onShare={onShare} draft={draft} />}
+            {tab === "Live" && <Live s={s} me={me} now={now} history={history} />}
+            {tab === "You" && (
+              <You
+                s={s}
+                me={me}
+                wallet={wallet}
+                history={history}
+                onFaucet={onFaucet}
+                onReset={() => setWallet(resetWallet())}
+                busy={busy}
+                feedback={wantFeedback}
+                onFeedback={onFeedback}
+                canInstall={canInstall}
+                iosHint={iosHint}
+                onInstall={install}
+                sound={sound}
+                onSound={toggleSound}
+              />
+            )}
           </div>
         </main>
       )}
 
-      {s && reveal && <Reveal round={reveal.round} s={s} entries={reveal.entries} onClose={closeReveal} />}
+      {s && reveal && <Reveal key={reveal.round.id} round={reveal.round} s={s} entries={reveal.entries} onClose={closeReveal} />}
 
       <div className="toast-slot" role="status" aria-live="polite">
         {toast && (
@@ -874,7 +1300,6 @@ export default function App() {
           </div>
         )}
       </div>
-
     </div>
   );
 }

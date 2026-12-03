@@ -3,34 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Potshot · five calls, one pot that rolls over</title>
-    <meta name="description" content="Every 15 minutes, make five yes-or-no calls on SOL and BTC for 5 play-USDC. All five right splits the pot. Nobody hits? The whole pot rolls into the next round. Settled on Solana by Pyth prices." />
-    <meta name="theme-color" content="#121a17" />
+    <title>Safecrack · five tumblers, one vault that keeps growing</title>
+    <meta name="description" content="Every 15 minutes a new vault opens. Set five yes-or-no tumblers on SOL and BTC for 5 play-USDC. Get all five right and split the vault. Nobody cracks it? Everything rolls into the next one. Settled on Solana by Pyth prices." />
+    <meta name="theme-color" content="#0f131b" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="Potshot" />
+    <meta name="apple-mobile-web-app-title" content="Safecrack" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Potshot · five calls, one pot that rolls over" />
-    <meta property="og:description" content="Five yes-or-no calls on SOL and BTC. Perfect tickets split the pot. Nobody hits? It rolls over. On Solana devnet, play money." />
+    <meta property="og:title" content="Safecrack · five tumblers, one vault" />
+    <meta property="og:description" content="Five yes-or-no calls on SOL and BTC. Get all five and split the vault. Nobody does? It rolls over and grows. Solana devnet, play money." />
     <meta property="og:image" content="https://themrbads.github.io/potshot/og.png" />
     <meta property="og:url" content="https://themrbads.github.io/potshot/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="nav">
       <div class="wrap nav-row">
-        <a class="logo" href="./" aria-label="Potshot home">
-          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3.5" /><circle cx="16" cy="16" r="4.5" fill="currentColor" /></svg>
-          Potshot
+        <a class="logo" href="./" aria-label="Safecrack home">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.5" /><path d="M16 1.5l-2.6 3.6h5.2z" fill="currentColor" /><circle cx="16" cy="16" r="7.5" fill="currentColor" /><rect x="14.9" y="10" width="2.2" height="6" rx="1.1" style="fill: var(--bg)" /></svg>
+          Safecrack
         </a>
         <nav class="nav-links" aria-label="Sections">
           <a href="#how">How it works</a>
-          <a href="#verify">Verify it</a>
+          <a href="#try">Practice</a>
+          <a href="#verify">Verify</a>
+          <a href="#faq">FAQ</a>
         </nav>
         <a class="btn btn-primary btn-small" href="./play/">Play a round</a>
       </div>
@@ -38,31 +40,39 @@
 
     <main id="main">
       <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
         <div class="wrap hero-grid">
           <div class="hero-copy">
             <p class="eyebrow"><span class="badge">Devnet</span> Play money on Solana</p>
-            <h1>Five calls. One pot. <span class="accent">Nobody hits? It&nbsp;grows.</span></h1>
+            <h1>Five tumblers. <span>One vault.</span> <em>Crack it, or it gets heavier.</em></h1>
             <p class="lede">
-              Every 15 minutes, make five yes-or-no calls on SOL and BTC for 5 play-USDC. Get all five right and you split the pot. If nobody does, the whole pot rolls into the next round.
+              Every 15 minutes a new vault opens with five yes-or-no calls on SOL and BTC. Set all five right and you split what's inside. If nobody cracks it, everything rolls into the next vault.
             </p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="./play/">Play a round, free</a>
-              <a class="btn btn-ghost" href="https://github.com/themrbads/potshot">Read the code</a>
+              <a class="btn btn-primary" href="./play/">Crack a vault, free</a>
+              <a class="btn btn-ghost" href="#try">Try a practice round</a>
             </div>
             <p class="cta-note">No wallet, no sign-up, no SOL. It runs in your browser.</p>
           </div>
 
-          <figure class="board" aria-labelledby="board-cap">
+          <figure class="board" aria-labelledby="board-cap" data-state="loading">
             <figcaption id="board-cap" class="board-top">
               <span class="live-dot" aria-hidden="true"></span>
-              <span id="b-status">Connecting to the round…</span>
+              <span id="b-status">Finding the open vault…</span>
               <span class="num board-round" id="b-round"></span>
             </figcaption>
-            <div class="board-label">Pot now</div>
-            <div class="board-pot"><span id="b-pot" class="pot-num">—</span><span class="unit">play-USDC</span></div>
+            <div class="board-door">
+              <div class="vault" id="b-vault"></div>
+              <div class="plate">
+                <span class="plate-label">In the vault</span>
+                <span id="b-pot" class="pot-num">—</span>
+                <span class="plate-unit">play-USDC</span>
+              </div>
+            </div>
             <div class="board-meta">
-              <span>Tickets close in <b class="num" id="b-close">--:--</b></span>
-              <span id="b-carry"></span>
+              <div><span>Closes in</span><b class="num" id="b-close">--:--</b></div>
+              <div><span>Held</span><b class="num" id="b-held">–</b></div>
+              <div><span>Settled</span><b class="num" id="b-settled">–</b></div>
             </div>
             <ol class="board-legs" id="b-legs">
               <li><span>SOL ends higher</span><i></i></li>
@@ -71,7 +81,7 @@
               <li><span>SOL moves more than 0.17%</span><i></i></li>
               <li><span>BTC moves more than 0.13%</span><i></i></li>
             </ol>
-            <p class="board-foot" id="b-foot">Bars show how this round's tickets lean: yes on the left, no on the right.</p>
+            <p class="board-foot" id="b-foot">Bars show how players lean on each call: yes on the left, no on the right.</p>
           </figure>
         </div>
       </section>
@@ -79,171 +89,199 @@
       <section class="section" id="how" aria-labelledby="how-h">
         <div class="wrap">
           <p class="kicker">How a round works</p>
-          <h2 id="how-h">Pick five. Watch fifteen minutes. Split or roll.</h2>
-          <ol class="timeline">
+          <h2 id="how-h">Set five. Wait fifteen minutes. Crack it or roll it.</h2>
+          <ol class="steps">
             <li>
-              <span class="t-dot"></span>
-              <b>Tickets open</b>
-              <p>A round takes tickets for up to 30 minutes before it starts. One ticket is five picks for 5 play-USDC.</p>
+              <span class="step-n num">01</span>
+              <b>Set your tumblers</b>
+              <p>A vault takes tickets for up to 30 minutes before it locks. One ticket is five yes-or-no calls for 5 play-USDC.</p>
             </li>
             <li>
-              <span class="t-dot"></span>
-              <b>Lock</b>
+              <span class="step-n num">02</span>
+              <b>The door locks</b>
               <p>Tickets close. The first Pyth price for SOL and BTC after the lock becomes the start price.</p>
             </li>
             <li>
-              <span class="t-dot"></span>
-              <b>15 minutes run</b>
-              <p>Watch each of your calls go right or wrong, live, as prices move.</p>
+              <span class="step-n num">03</span>
+              <b>The dial turns</b>
+              <p>For 15 minutes, watch each of your tumblers line up or slip as prices move.</p>
             </li>
             <li>
-              <span class="t-dot"></span>
-              <b>End</b>
-              <p>The first Pyth price after the end becomes the end price. Every call is now a yes or a no.</p>
+              <span class="step-n num">04</span>
+              <b>The vault opens</b>
+              <p>The first Pyth price after the end settles every call to a yes or a no.</p>
             </li>
-            <li class="t-last">
-              <span class="t-dot"></span>
-              <b>Split or roll</b>
-              <p>Perfect tickets split the pot, paid straight to their wallets. No perfect ticket? The whole pot rolls into the next round.</p>
+            <li class="step-last">
+              <span class="step-n num">05</span>
+              <b>Cracked or held</b>
+              <p>Perfect tickets split the vault, paid straight to their wallets. Nobody perfect? It all rolls into the next vault.</p>
             </li>
           </ol>
+        </div>
+      </section>
 
-          <div class="calls">
-            <div class="calls-copy">
-              <h3>The five calls</h3>
-              <p>The same five for everyone, every round. On recent 15-minute price history each one lands close to 50/50, so it's your read, not a sure thing.</p>
-              <p class="odds"><b class="num">32</b> possible tickets. A random one hits about <b class="num">1&nbsp;in&nbsp;32</b>, so pots often roll over a few times and grow.</p>
+      <section class="section" aria-labelledby="calls-h">
+        <div class="wrap calls">
+          <div class="calls-copy">
+            <p class="kicker">The five tumblers</p>
+            <h2 id="calls-h">Same five calls, every vault.</h2>
+            <p>On recent 15-minute price history each one lands close to 50/50, so it comes down to your read, not a sure thing.</p>
+            <div class="odds">
+              <div class="odds-grid" id="odds-grid" aria-hidden="true"></div>
+              <p><b class="num">32</b> possible combinations. One opens the vault. A random guess cracks it about <b class="num">1&nbsp;in&nbsp;32</b>, so vaults often hold for a few rounds and grow.</p>
             </div>
-            <ol class="call-list">
-              <li><span class="num">1</span> Does SOL end the round higher than it started?</li>
-              <li><span class="num">2</span> Does BTC end higher?</li>
-              <li><span class="num">3</span> Does SOL beat BTC, by percent change?</li>
-              <li><span class="num">4</span> Does SOL move more than 0.17%, up or down?</li>
-              <li><span class="num">5</span> Does BTC move more than 0.13%, up or down?</li>
-            </ol>
+          </div>
+          <ol class="call-list">
+            <li><span class="dial" aria-hidden="true"><i></i></span><div><b>SOL ends higher</b><p>Yes if SOL is higher at the end than at the lock.</p></div></li>
+            <li><span class="dial" aria-hidden="true"><i></i></span><div><b>BTC ends higher</b><p>Yes if BTC is higher at the end than at the lock.</p></div></li>
+            <li><span class="dial" aria-hidden="true"><i></i></span><div><b>SOL beats BTC</b><p>Yes if SOL's percent change is bigger than BTC's.</p></div></li>
+            <li><span class="dial" aria-hidden="true"><i></i></span><div><b>SOL moves more than 0.17%</b><p>Yes if SOL moves that far, up or down.</p></div></li>
+            <li><span class="dial" aria-hidden="true"><i></i></span><div><b>BTC moves more than 0.13%</b><p>Yes if BTC moves that far, up or down.</p></div></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section try-section" id="try" aria-labelledby="try-h">
+        <div class="wrap try">
+          <div class="try-copy">
+            <p class="kicker">Practice round</p>
+            <h2 id="try-h">Feel the tumblers before you play.</h2>
+            <p>Set five calls, then turn the dial. Each tumbler settles at random, like a coin flip. Nothing is staked here.</p>
+            <div class="try-door">
+              <div class="vault" id="t-vault"></div>
+            </div>
+          </div>
+          <div class="try-panel">
+            <ol class="try-legs" id="t-legs"></ol>
+            <div class="try-foot">
+              <span class="pins" id="t-pins" aria-hidden="true"></span>
+              <button class="btn btn-primary" id="t-go" disabled>Set 5 more</button>
+            </div>
+            <p class="try-result" id="t-result" role="status" aria-live="polite"></p>
           </div>
         </div>
       </section>
 
-      <section class="section" aria-labelledby="why-h">
-        <div class="wrap">
-          <p class="kicker">Why it plays differently</p>
-          <h2 id="why-h">The pot is only what players put in.</h2>
-          <div class="bento">
-            <article class="tile tile-big">
-              <h3>No house. No odds.</h3>
-              <p>Nobody prices your ticket or takes the other side. Every stake goes into the pot, with no cut taken from it, and the pot goes to whoever gets all five right.</p>
-              <div class="sum" role="img" aria-label="Pot equals this round's tickets, 40, plus 120 carried over, which is 160">
-                <span class="sum-part"><b class="num">40</b>this round</span>
-                <span class="sum-op" aria-hidden="true">+</span>
-                <span class="sum-part"><b class="num">120</b>carried over</span>
-                <span class="sum-op" aria-hidden="true">=</span>
-                <span class="sum-part sum-total"><b class="num">160</b>pot</span>
-              </div>
-            </article>
-            <article class="tile">
-              <svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h9a3 3 0 0 1 3 3v9M4 8h10a2 2 0 0 1 2 2v10H6a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
-              <h3>Tail any ticket in one tap</h3>
-              <p>Like someone's calls? Copy their five picks with one tap. If you win, they get 5% of your share for the call.</p>
-            </article>
-            <article class="tile">
-              <svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              <h3>Settled by Pyth, not by us</h3>
-              <p>The Solana program reads the Pyth price accounts itself. There is no button anyone can press to pick a result.</p>
-            </article>
-            <article class="tile">
-              <svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              <h3>Never stuck</h3>
-              <p>If a price doesn't arrive in time, the round is voided and every stake comes back. After 8 rounds with no perfect ticket, the best score takes that round's pot.</p>
-            </article>
-            <article class="tile">
-              <svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13h6l-1 8 8-10h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
-              <h3>Nothing to set up</h3>
-              <p>Your browser makes a throwaway wallet and Potshot pays the network fees. Your first ticket takes under a minute.</p>
-            </article>
+      <section class="section" aria-labelledby="roll-h">
+        <div class="wrap roll-sec">
+          <div>
+            <p class="kicker">When nobody cracks it</p>
+            <h2 id="roll-h">The vault keeps everything and gets heavier.</h2>
+            <p class="sec-copy">No house cut is taken from the vault. If no ticket gets all five, the whole amount carries into the next vault, on top of that round's new tickets. After 8 held vaults in a row, a safety valve pays the best score so nothing stays locked forever.</p>
           </div>
+          <figure class="stack-chart" aria-labelledby="stack-cap">
+            <div class="bars" role="img" aria-label="Example: vault 1 holds 40 and rolls over, vault 2 grows to 85, vault 3 to 125, vault 4 reaches 160 and is cracked.">
+              <div class="bar" style="--carry: 0; --new: 40"><span class="bar-v num">40</span><i class="b-carry"></i><i class="b-new"></i><span class="bar-l">Vault 1<br />held</span></div>
+              <div class="bar" style="--carry: 40; --new: 45"><span class="bar-v num">85</span><i class="b-carry"></i><i class="b-new"></i><span class="bar-l">Vault 2<br />held</span></div>
+              <div class="bar" style="--carry: 85; --new: 40"><span class="bar-v num">125</span><i class="b-carry"></i><i class="b-new"></i><span class="bar-l">Vault 3<br />held</span></div>
+              <div class="bar bar-win" style="--carry: 125; --new: 35"><span class="bar-v num">160</span><i class="b-carry"></i><i class="b-new"></i><span class="bar-l">Vault 4<br />cracked</span></div>
+            </div>
+            <figcaption id="stack-cap"><span class="swatch sw-carry"></span>Carried over <span class="swatch sw-new"></span>New tickets <span class="muted">· example numbers</span></figcaption>
+          </figure>
         </div>
       </section>
 
       <section class="section" aria-labelledby="ex-h">
         <div class="wrap example">
           <div>
-            <p class="kicker">One round, worked through</p>
-            <h2 id="ex-h">Ada calls it. Ben tails her. Both win.</h2>
-            <p class="ex-copy">The pot had rolled over from earlier rounds. Two tickets got all five right: Ada's, and Ben's copy of it. They split the pot evenly, and Ben's tail pays Ada 5% of his share for the call.</p>
+            <p class="kicker">One vault, worked through</p>
+            <h2 id="ex-h">Ada cracks it. Ben tails her. Both get paid.</h2>
+            <p class="sec-copy">The vault had rolled over from earlier rounds. Two tickets got all five right: Ada's, and Ben's one-tap copy of it. They split the vault evenly, and because Ben tailed Ada, 5% of his share goes to her for the call.</p>
           </div>
-          <div class="ticket" role="group" aria-label="Payout for the example round">
-            <div class="ticket-row"><span>This round's tickets</span><b class="num">40</b></div>
-            <div class="ticket-row"><span>Carried over</span><b class="num">120</b></div>
-            <div class="ticket-row ticket-strong"><span>Pot</span><b class="num">160</b></div>
-            <div class="ticket-cut" aria-hidden="true"></div>
-            <div class="ticket-row"><span>Perfect tickets</span><b class="num">2 × 80</b></div>
-            <div class="ticket-row"><span>Ben's 5% to Ada</span><b class="num">4</b></div>
-            <div class="ticket-row ticket-strong"><span>Ada gets</span><b class="num money">84</b></div>
-            <div class="ticket-row ticket-strong"><span>Ben gets</span><b class="num money">76</b></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" aria-labelledby="sol-h">
-        <div class="wrap">
-          <p class="kicker">Why Solana</p>
-          <h2 id="sol-h">A pot nobody can touch, settling every 15 minutes.</h2>
-          <div class="facts">
-            <div class="fact">
-              <b>The program holds the pot</b>
-              <p>Stakes sit in a vault the program owns. Payouts follow its rules, so even we can't move the money.</p>
-            </div>
-            <div class="fact">
-              <b>Anyone can settle</b>
-              <p>Recording prices, settling and paying out are open to any wallet. Our bot just does it first. If we disappear, rounds can still finish.</p>
-            </div>
-            <div class="fact">
-              <b>Cheap enough for 5-dollar tickets</b>
-              <p>96 rounds a day with many small tickets only works where a transaction costs a fraction of a cent and confirms in seconds.</p>
-            </div>
+          <div class="receipt" role="group" aria-label="Payout for the example vault">
+            <div class="r-head"><span>Vault</span><b class="num">#212</b></div>
+            <div class="r-row"><span>This round's tickets</span><b class="num">40</b></div>
+            <div class="r-row"><span>Carried over</span><b class="num">120</b></div>
+            <div class="r-row r-strong"><span>In the vault</span><b class="num">160</b></div>
+            <div class="r-cut" aria-hidden="true"></div>
+            <div class="r-row"><span>Perfect tickets</span><b class="num">2 × 80</b></div>
+            <div class="r-row"><span>Ben's 5% to Ada</span><b class="num">4</b></div>
+            <div class="r-row r-strong"><span>Ada gets</span><b class="num money">84</b></div>
+            <div class="r-row r-strong"><span>Ben gets</span><b class="num money">76</b></div>
           </div>
         </div>
       </section>
 
       <section class="section" id="verify" aria-labelledby="verify-h">
         <div class="wrap">
-          <p class="kicker">Verify it</p>
-          <h2 id="verify-h">Every piece is public.</h2>
+          <p class="kicker">Nobody holds the key</p>
+          <h2 id="verify-h">The vault is a Solana program. Check every piece.</h2>
+          <div class="facts">
+            <div class="fact">
+              <b>The program holds the money</b>
+              <p>Stakes sit in a vault account the program owns. Payouts follow its rules, so even we can't move the money.</p>
+            </div>
+            <div class="fact">
+              <b>Pyth decides, not us</b>
+              <p>The program reads the Pyth price accounts itself. There's no button anyone can press to pick a result.</p>
+            </div>
+            <div class="fact">
+              <b>Anyone can settle</b>
+              <p>Recording prices, settling and paying out are open to any wallet. Our bot just does it first. If a price is late, the round is voided and every stake comes back.</p>
+            </div>
+          </div>
           <dl class="verify">
-            <div><dt>Potshot program</dt><dd><a class="num" href="https://explorer.solana.com/address/67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n?cluster=devnet">67nw…7S9n</a></dd></div>
+            <div><dt>Safecrack program</dt><dd><a class="num" href="https://explorer.solana.com/address/67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n?cluster=devnet">67nw…7S9n</a></dd></div>
             <div><dt>SOL/USD price (Pyth)</dt><dd><a class="num" href="https://explorer.solana.com/address/7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE?cluster=devnet">7UVi…LiE</a></dd></div>
             <div><dt>BTC/USD price (Pyth)</dt><dd><a class="num" href="https://explorer.solana.com/address/4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo?cluster=devnet">4cSM…PSPo</a></dd></div>
             <div><dt>Source code</dt><dd><a href="https://github.com/themrbads/potshot">github.com/themrbads/potshot</a></dd></div>
-            <div id="v-pool" hidden><dt>Live pool and its pot</dt><dd><a class="num" href="#"></a></dd></div>
-            <div id="v-played" hidden><dt>Rounds settled so far</dt><dd class="num"></dd></div>
+            <div id="v-pool" hidden><dt>Live vault account</dt><dd><a class="num" href="#"></a></dd></div>
+            <div id="v-played" hidden><dt>Vaults settled so far</dt><dd class="num"></dd></div>
           </dl>
         </div>
       </section>
 
-      <section class="section" aria-labelledby="fair-h">
-        <div class="wrap fair">
-          <h2 id="fair-h">Built to play fair</h2>
-          <ul>
-            <li>Devnet play money only. Nothing here costs real money.</li>
-            <li>Every ticket is 5. No bigger bets, no upsells.</li>
-            <li>The countdown is the real lock time, not a sales trick.</li>
-            <li>Your wallet shows what you spent next to what you won.</li>
-          </ul>
+      <section class="section" id="faq" aria-labelledby="faq-h">
+        <div class="wrap faq">
+          <div>
+            <p class="kicker">Questions</p>
+            <h2 id="faq-h">Before you turn the dial.</h2>
+          </div>
+          <div class="faq-list">
+            <details>
+              <summary>Is this real money?</summary>
+              <p>No. Safecrack runs on Solana devnet with play-USDC that has no value. Your browser gets 50 play-USDC to start, and you can top up for free.</p>
+            </details>
+            <details>
+              <summary>Do I need a wallet or SOL?</summary>
+              <p>No. Your browser makes a throwaway devnet wallet, and Safecrack pays the network fees. Your first ticket takes under a minute.</p>
+            </details>
+            <details>
+              <summary>Who decides if a call was right?</summary>
+              <p>Pyth prices, read by the program on chain. The start price is the first Pyth price after the lock, and the end price is the first one after the end.</p>
+            </details>
+            <details>
+              <summary>What if nobody cracks the vault?</summary>
+              <p>Everything inside rolls into the next vault. After 8 held vaults in a row, the best score of that round takes it, so the money never gets stuck.</p>
+            </details>
+            <details>
+              <summary>What if a price arrives late?</summary>
+              <p>If a price doesn't land within its window, anyone can void the round. Every ticket gets its 5 back and the carried amount stays put.</p>
+            </details>
+            <details>
+              <summary>Is the countdown real?</summary>
+              <p>Yes. It counts to the vault's lock time stored on chain. It never resets, and when it hits zero the program refuses new tickets for that vault.</p>
+            </details>
+            <details>
+              <summary>What does tailing someone mean?</summary>
+              <p>Copying another player's five calls with one tap. If your copy cracks the vault, they get 5% of your share for the call.</p>
+            </details>
+          </div>
         </div>
       </section>
 
       <section class="final" aria-labelledby="final-h">
         <div class="wrap final-box">
-          <h2 id="final-h">The next round closes in <span class="num" id="f-close">a few minutes</span>.</h2>
-          <a class="btn btn-primary" href="./play/">Play a round, free</a>
+          <div class="final-dial dial y" aria-hidden="true"><i></i></div>
+          <h2 id="final-h">The next vault locks in <span class="num" id="f-close">a few minutes</span>.</h2>
+          <a class="btn btn-primary" href="./play/">Crack a vault, free</a>
         </div>
       </section>
     </main>
 
     <footer class="foot">
       <div class="wrap foot-row">
-        <span>Potshot · made for the Solana Perps &amp; Prediction Markets hackathon</span>
+        <span>Safecrack · made for the Solana Perps &amp; Prediction Markets hackathon</span>
         <span><a href="https://github.com/themrbads/potshot">GitHub</a> · MIT · Solana devnet only</span>
       </div>
     </footer>

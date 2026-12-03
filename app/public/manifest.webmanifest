@@ -1,17 +1,33 @@
 {
   "id": "play/",
-  "name": "Potshot",
-  "short_name": "Potshot",
-  "description": "Five calls on SOL and BTC every 15 minutes. Perfect tickets split the pot. Nobody hits? It rolls over. Devnet, play money.",
+  "name": "Safecrack",
+  "short_name": "Safecrack",
+  "description": "Five yes-or-no tumblers on SOL and BTC every 15 minutes. Crack the vault and split it. Nobody does? It rolls over and grows. Devnet, play money.",
   "start_url": "play/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#121a17",
-  "theme_color": "#121a17",
-  "categories": ["games", "entertainment"],
+  "background_color": "#0f131b",
+  "theme_color": "#0f131b",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
