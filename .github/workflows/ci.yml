@@ -71,11 +71,11 @@ jobs:
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
-          name: potshot-build
+          name: safecrack-build
           path: |
-            target/deploy/potshot.so
-            target/idl/potshot.json
-            target/types/potshot.ts
+            target/deploy/safecrack.so
+            target/idl/safecrack.json
+            target/types/safecrack.ts
             Cargo.lock
           if-no-files-found: warn
 

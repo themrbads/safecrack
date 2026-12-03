@@ -5,7 +5,7 @@ import { Buffer } from "buffer";
 import { Keypair, Transaction } from "@solana/web3.js";
 import { call } from "./api.js";
 
-const KEY = "potshot.burner.v1";
+const KEY = "safecrack.burner.v1";
 const COMPUTE_BUDGET = "ComputeBudget111111111111111111111111111111";
 
 export function loadWallet() {

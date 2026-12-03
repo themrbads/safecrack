@@ -1,4 +1,4 @@
-# Potshot
+# Safecrack
 
 A carryover combo pot on Solana. It works like horse racing's Pick 6, but for five quick yes/no calls.
 
@@ -41,13 +41,13 @@ Prices come from the Pyth sponsored push feeds on devnet. The program reads the 
 ## Layout
 
 ```
-programs/potshot/src/
+programs/safecrack/src/
   lib.rs      instructions and account checks
   state.rs    Pool, Round, Ticket, legs, pool settings
   math.rs     leg results, scoring, splits (host unit tests)
   oracle.rs   PriceUpdateV2 reader
   error.rs
-programs/potshot/tests/
+programs/safecrack/tests/
   rounds.rs   LiteSVM end-to-end tests
 app/
   index.html        landing page (live pot board, how it works, verify links)
@@ -75,7 +75,7 @@ Program id (devnet): `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`. [View on ex
 
 ## Play it
 
-The landing page is at https://themrbads.github.io/potshot/ and the app at https://themrbads.github.io/potshot/play/. It works in any browser, and on a phone you can install it to your home screen. The app makes a throwaway wallet in your browser, so you don't need a wallet app or SOL. A new wallet gets 50 play-USDC on its first visit, so you can make five calls and buy a ticket straight away. The server pays the network fees.
+The landing page is at https://themrbads.github.io/safecrack/ and the app at https://themrbads.github.io/safecrack/play/. It works in any browser, and on a phone you can install it to your home screen. The app makes a throwaway wallet in your browser, so you don't need a wallet app or SOL. A new wallet gets 50 play-USDC on its first visit, so you can make five calls and buy a ticket straight away. The server pays the network fees.
 
 The app talks to the ops server for reads, the faucet and fee relaying. To point it at a server, open the app with `?api=https://your-server` once, and it remembers that address. Or set the `API_URL` repo variable before the Pages build.
 
@@ -91,7 +91,7 @@ node smoke.mjs    # three fresh wallets buy and tail tickets through the relayer
 
 Set `RPC_URL` to a devnet RPC that allows `getProgramAccounts`. The public endpoint rate-limits quickly. Keys stay in `~/.config/solana/`, and nothing secret is in this repo or the app bundle.
 
-The relayer only co-signs a transaction holding one Potshot `enter` instruction on a known pool, where the relayer is just the fee and rent payer. The faucet only tops up wallets holding less than 25 play-USDC.
+The relayer only co-signs a transaction holding one Safecrack `enter` instruction on a known pool, where the relayer is just the fee and rent payer. The faucet only tops up wallets holding less than 25 play-USDC.
 
 To run the app locally: `cd app && npm ci && npm run dev`. It uses `http://localhost:8787` by default.
 

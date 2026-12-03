@@ -1,7 +1,7 @@
 // Server address and JSON calls, shared by the landing page and the app.
 // Kept free of Solana code so the landing page stays tiny.
 
-const API_KEY = "potshot.api.v1";
+const API_KEY = "safecrack.api.v1";
 
 // The server can move (a tunnel URL changes on restart), so a link with
 // ?api=https://... overrides the build-time default and is remembered.

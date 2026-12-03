@@ -1,6 +1,6 @@
 name: app
 
-# Builds the phone app and publishes it to GitHub Pages at /potshot/.
+# Builds the phone app and publishes it to GitHub Pages at /safecrack/.
 # The server address comes from the API_URL repo variable, or a ?api= link.
 
 on:
@@ -34,7 +34,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          BASE: /potshot/
+          BASE: /safecrack/
           VITE_API_URL: ${{ vars.API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:

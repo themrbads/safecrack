@@ -19,7 +19,7 @@ import { BN, ROOT, connect, opsKeypair, loadKeypair, loadDeployment, roundPda, s
 
 const SLATES = join(ROOT, "ops/slates");
 const ops = opsKeypair();
-const resolver = loadKeypair("potshot-resolver.json", "POTSHOT_RESOLVER_KEY");
+const resolver = loadKeypair("safecrack-resolver.json", "SAFECRACK_RESOLVER_KEY");
 const { provider, program } = connect(ops);
 const pool = new PublicKey(loadDeployment().sportsPool.address);
 const slateFile = (id) => join(SLATES, `${id}.json`);

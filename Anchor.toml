@@ -3,10 +3,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-potshot = "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+safecrack = "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
 
 [programs.devnet]
-potshot = "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+safecrack = "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
 
 [provider]
 cluster = "devnet"

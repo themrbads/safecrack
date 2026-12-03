@@ -2,7 +2,7 @@
 // (no files to download), are off until the player turns them on, and every call is a
 // no-op where the browser can't do it.
 
-const KEY = "potshot.sound.v1";
+const KEY = "safecrack.sound.v1";
 let ctx = null;
 let on = false;
 try {

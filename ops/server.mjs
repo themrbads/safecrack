@@ -4,7 +4,7 @@
 //   GET  /state[?owner=]  pot, rounds, live prices, tailable tickets, your balance
 //   POST /prepare {owner, roundId, picks, poster?}  unsigned ticket transaction
 //   POST /faucet {owner}  creates the owner's play-USDC account and sends 50 play-USDC
-//   POST /relay  {tx}     co-signs a Potshot `enter` transaction as fee payer and sends it
+//   POST /relay  {tx}     co-signs a Safecrack `enter` transaction as fee payer and sends it
 //   POST /feedback {owner, rounds, answer}  one tester answer, kept in logs/feedback.jsonl
 //
 //   PORT=8787 node server.mjs
@@ -85,14 +85,14 @@ async function faucet(ownerStr) {
   return { status: 200, body: { signature: sig, amount: FAUCET_AMOUNT } };
 }
 
-/** Accept only: optional compute-budget instructions + exactly one Potshot `enter`
+/** Accept only: optional compute-budget instructions + exactly one Safecrack `enter`
  *  where ops is the fee payer and the `payer` account, and appears nowhere else. */
 function checkRelayTx(tx) {
   if (!tx.feePayer?.equals(ops.publicKey)) return "fee payer must be the relayer";
   const enters = [];
   for (const ix of tx.instructions) {
     if (ix.programId.equals(ComputeBudgetProgram.programId)) continue;
-    if (!ix.programId.equals(PROGRAM_ID)) return "only Potshot instructions are relayed";
+    if (!ix.programId.equals(PROGRAM_ID)) return "only Safecrack instructions are relayed";
     if (!Buffer.from(ix.data.subarray(0, 8)).equals(ENTER_DISC)) return "only tickets are relayed";
     enters.push(ix);
   }

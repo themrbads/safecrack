@@ -836,7 +836,7 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
         </>
       )}
       <p className="fine about">
-        <a href="../">What is Safecrack?</a> · <a href="https://github.com/themrbads/potshot">Code</a>
+        <a href="../">What is Safecrack?</a> · <a href="https://github.com/themrbads/safecrack">Code</a>
       </p>
     </section>
   );
@@ -1007,11 +1007,11 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [funding, setFunding] = useState(null);
   const [lastBuy, setLastBuy] = useState(null);
-  const [draft, setDraftState] = useState(() => readJson("potshot.draft.v1", { picks: EMPTY }).picks);
+  const [draft, setDraftState] = useState(() => readJson("safecrack.draft.v1", { picks: EMPTY }).picks);
   const [sound, setSoundState] = useState(feel.soundOn);
-  const [history, setHistory] = useState(() => readJson(`potshot.history.${owner}`, []));
-  const [seen, setSeen] = useState(() => readJson(`potshot.seen.${owner}`, []));
-  const [asked, setAsked] = useState(() => readJson(`potshot.asked.${owner}`, false));
+  const [history, setHistory] = useState(() => readJson(`safecrack.history.${owner}`, []));
+  const [seen, setSeen] = useState(() => readJson(`safecrack.seen.${owner}`, []));
+  const [asked, setAsked] = useState(() => readJson(`safecrack.asked.${owner}`, false));
   const offset = useRef(0);
   const now = useNow(offset.current);
   const dev = useDevice();
@@ -1026,7 +1026,7 @@ export default function App() {
 
   function setDraft(picks) {
     setDraftState(picks);
-    writeJson("potshot.draft.v1", { picks });
+    writeJson("safecrack.draft.v1", { picks });
   }
   function toggleSound() {
     feel.setSound(!sound);
@@ -1045,9 +1045,9 @@ export default function App() {
   }
 
   useEffect(() => {
-    setHistory(readJson(`potshot.history.${owner}`, []));
-    setSeen(readJson(`potshot.seen.${owner}`, []));
-    setAsked(readJson(`potshot.asked.${owner}`, false));
+    setHistory(readJson(`safecrack.history.${owner}`, []));
+    setSeen(readJson(`safecrack.seen.${owner}`, []));
+    setAsked(readJson(`safecrack.asked.${owner}`, false));
     refresh();
     const id = setInterval(refresh, 4000);
     return () => clearInterval(id);
@@ -1067,7 +1067,7 @@ export default function App() {
   // First visit: fund the new wallet without asking, so the first ticket is one screen away.
   useEffect(() => {
     if (!me || me.hasTokenAccount || funding) return;
-    const key = `potshot.funded.${owner}`;
+    const key = `safecrack.funded.${owner}`;
     if (readJson(key, false)) return;
     writeJson(key, true);
     setFunding("working");
@@ -1101,7 +1101,7 @@ export default function App() {
       const entry = { pool: s.pool.address, ...args, sig, at: Date.now() };
       const next = [...history, entry];
       setHistory(next);
-      writeJson(`potshot.history.${owner}`, next);
+      writeJson(`safecrack.history.${owner}`, next);
       setLastBuy(entry);
       feel.lockIn();
       if (args.poster) say("Tailed. If you both crack it, they get 5% of your share.");
@@ -1143,7 +1143,7 @@ export default function App() {
     try {
       await sendFeedback(owner, history.length, answer);
       setAsked(true);
-      writeJson(`potshot.asked.${owner}`, true);
+      writeJson(`safecrack.asked.${owner}`, true);
       say("Thanks, that helps a lot.");
     } catch (e) {
       say(e.message, "bad");
@@ -1162,7 +1162,7 @@ export default function App() {
   function closeReveal() {
     const next = [...seen, `${s.pool.address}:${reveal.round.id}`].slice(-50);
     setSeen(next);
-    writeJson(`potshot.seen.${owner}`, next);
+    writeJson(`safecrack.seen.${owner}`, next);
   }
 
   const settledRounds = s ? new Set(history.filter((h) => ["won", "lost", "refund"].includes(outcome(h, s).kind)).map((h) => h.roundId)).size : 0;

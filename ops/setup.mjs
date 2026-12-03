@@ -4,19 +4,17 @@
 //   node setup.mjs
 
 import { existsSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { Keypair, LAMPORTS_PER_SOL, SystemProgram, PublicKey } from "@solana/web3.js";
 import { createMint, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import {
-  BN, PYTH, LEG, USDC, connect, loadKeypair, opsKeypair, loadDeployment, saveDeployment,
+  BN, PYTH, LEG, USDC, connect, keyPath, loadKeypair, opsKeypair, loadDeployment, saveDeployment,
   poolPda, vaultPda, label, send, log, PROGRAM_ID,
 } from "./lib.mjs";
 
 const ROUND_SECS = 15 * 60;
 
 function ensureKey(file) {
-  const path = join(homedir(), ".config/solana", file);
+  const path = keyPath(file);
   if (!existsSync(path)) {
     const kp = Keypair.generate();
     writeFileSync(path, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600 });
@@ -38,9 +36,9 @@ async function topUp(connection, provider, to, minSol, amountSol) {
   log("sent", amountSol, "SOL to", to.toBase58());
 }
 
-const deployer = loadKeypair("potshot-devnet-deployer.json");
-const ops = ensureKey("potshot-ops.json");
-const resolver = ensureKey("potshot-resolver.json");
+const deployer = loadKeypair("safecrack-devnet-deployer.json");
+const ops = ensureKey("safecrack-ops.json");
+const resolver = ensureKey("safecrack-resolver.json");
 
 const fund = connect(deployer);
 await topUp(fund.connection, fund.provider, ops.publicKey, 1.0, 2.0);

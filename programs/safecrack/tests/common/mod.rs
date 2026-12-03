@@ -7,7 +7,7 @@ use {
         AccountDeserialize, InstructionData, ToAccountMetas,
     },
     litesvm::{types::TransactionResult, LiteSVM},
-    potshot::state::*,
+    safecrack::state::*,
     solana_account::Account,
     solana_keypair::Keypair,
     solana_message::{Message, VersionedMessage},
@@ -95,7 +95,7 @@ impl PythUpdate {
 
     pub fn pack(&self) -> Vec<u8> {
         let mut d = vec![0u8; 134];
-        d[..8].copy_from_slice(&potshot::oracle::PRICE_UPDATE_V2_DISCRIMINATOR);
+        d[..8].copy_from_slice(&safecrack::oracle::PRICE_UPDATE_V2_DISCRIMINATOR);
         d[40] = self.level;
         d[41..73].copy_from_slice(&self.feed_id);
         d[73..81].copy_from_slice(&self.price.to_le_bytes());
@@ -126,19 +126,19 @@ pub struct Env {
 pub fn pool_pda(creator: &Pubkey, pool_id: u16) -> Pubkey {
     Pubkey::find_program_address(
         &[POOL_SEED, creator.as_ref(), &pool_id.to_le_bytes()],
-        &potshot::id(),
+        &safecrack::id(),
     )
     .0
 }
 
 pub fn vault_pda(pool: &Pubkey) -> Pubkey {
-    Pubkey::find_program_address(&[VAULT_SEED, pool.as_ref()], &potshot::id()).0
+    Pubkey::find_program_address(&[VAULT_SEED, pool.as_ref()], &safecrack::id()).0
 }
 
 pub fn round_pda(pool: &Pubkey, id: u64) -> Pubkey {
     Pubkey::find_program_address(
         &[ROUND_SEED, pool.as_ref(), &id.to_le_bytes()],
-        &potshot::id(),
+        &safecrack::id(),
     )
     .0
 }
@@ -146,7 +146,7 @@ pub fn round_pda(pool: &Pubkey, id: u64) -> Pubkey {
 pub fn ticket_pda(round: &Pubkey, owner: &Pubkey, picks: u8) -> Pubkey {
     Pubkey::find_program_address(
         &[TICKET_SEED, round.as_ref(), owner.as_ref(), &[picks]],
-        &potshot::id(),
+        &safecrack::id(),
     )
     .0
 }
@@ -180,9 +180,9 @@ impl Env {
         let mut svm = LiteSVM::new().with_transaction_history(0);
         let bytes = include_bytes!(concat!(
             env!("CARGO_TARGET_TMPDIR"),
-            "/../deploy/potshot.so"
+            "/../deploy/safecrack.so"
         ));
-        svm.add_program(potshot::id(), bytes).unwrap();
+        svm.add_program(safecrack::id(), bytes).unwrap();
 
         let payer = Keypair::new();
         let creator = Keypair::new();
@@ -293,9 +293,9 @@ impl Env {
     pub fn create_pool_ix(&self, args: CreatePoolArgs, mint: Pubkey) -> Instruction {
         let pool = pool_pda(&self.creator.pubkey(), args.pool_id);
         Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::CreatePool { args }.data(),
-            potshot::accounts::CreatePool {
+            safecrack::id(),
+            &safecrack::instruction::CreatePool { args }.data(),
+            safecrack::accounts::CreatePool {
                 creator: self.creator.pubkey(),
                 pool,
                 mint,
@@ -323,14 +323,14 @@ impl Env {
         authority: &Keypair,
     ) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::OpenRound {
+            safecrack::id(),
+            &safecrack::instruction::OpenRound {
                 round_id: id,
                 lock_ts: lock,
                 end_ts: end,
             }
             .data(),
-            potshot::accounts::OpenRound {
+            safecrack::accounts::OpenRound {
                 pool: self.pool,
                 round: round_pda(&self.pool, id),
                 payer: self.payer.pubkey(),
@@ -366,9 +366,9 @@ impl Env {
     ) -> TransactionResult {
         let round = round_pda(&self.pool, round_id);
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::Enter { picks, poster }.data(),
-            potshot::accounts::Enter {
+            safecrack::id(),
+            &safecrack::instruction::Enter { picks, poster }.data(),
+            safecrack::accounts::Enter {
                 pool: self.pool,
                 round,
                 ticket: ticket_pda(&round, &user.pubkey(), picks),
@@ -386,7 +386,7 @@ impl Env {
     }
 
     pub fn set_prices(&mut self, sol: PythUpdate, btc: PythUpdate) {
-        let receiver = potshot::oracle::PYTH_RECEIVER;
+        let receiver = safecrack::oracle::PYTH_RECEIVER;
         let feeds = self.feeds;
         self.put(feeds[0], receiver, sol.pack());
         self.put(feeds[1], receiver, btc.pack());
@@ -400,9 +400,9 @@ impl Env {
         feed1: Option<Pubkey>,
     ) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::RecordPrice { phase }.data(),
-            potshot::accounts::RecordPrice {
+            safecrack::id(),
+            &safecrack::instruction::RecordPrice { phase }.data(),
+            safecrack::accounts::RecordPrice {
                 pool: self.pool,
                 round: round_pda(&self.pool, round_id),
                 feed0,
@@ -430,9 +430,9 @@ impl Env {
 
     pub fn settle(&mut self, round_id: u64) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::Settle {}.data(),
-            potshot::accounts::Settle {
+            safecrack::id(),
+            &safecrack::instruction::Settle {}.data(),
+            safecrack::accounts::Settle {
                 pool: self.pool,
                 round: round_pda(&self.pool, round_id),
             }
@@ -443,9 +443,9 @@ impl Env {
 
     pub fn void_round(&mut self, round_id: u64, authority: &Keypair) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::VoidRound {}.data(),
-            potshot::accounts::VoidRound {
+            safecrack::id(),
+            &safecrack::instruction::VoidRound {}.data(),
+            safecrack::accounts::VoidRound {
                 pool: self.pool,
                 round: round_pda(&self.pool, round_id),
                 authority: authority.pubkey(),
@@ -457,13 +457,13 @@ impl Env {
 
     pub fn resolve(&mut self, round_id: u64, mask: u8, resolver: &Keypair) -> TransactionResult {
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::ResolveManual {
+            safecrack::id(),
+            &safecrack::instruction::ResolveManual {
                 mask,
                 source_hash: [7; 32],
             }
             .data(),
-            potshot::accounts::ResolveManual {
+            safecrack::accounts::ResolveManual {
                 pool: self.pool,
                 round: round_pda(&self.pool, round_id),
                 resolver: resolver.pubkey(),
@@ -483,9 +483,9 @@ impl Env {
     ) -> TransactionResult {
         let round = round_pda(&self.pool, round_id);
         let ix = Instruction::new_with_bytes(
-            potshot::id(),
-            &potshot::instruction::Claim {}.data(),
-            potshot::accounts::Claim {
+            safecrack::id(),
+            &safecrack::instruction::Claim {}.data(),
+            safecrack::accounts::Claim {
                 pool: self.pool,
                 round,
                 ticket: ticket_pda(&round, owner, picks),

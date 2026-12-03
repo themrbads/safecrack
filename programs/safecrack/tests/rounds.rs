@@ -1,6 +1,6 @@
 mod common;
 
-use {anchor_lang::prelude::Pubkey, common::*, potshot::state::*, solana_signer::Signer};
+use {anchor_lang::prelude::Pubkey, common::*, safecrack::state::*, solana_signer::Signer};
 
 /// Round 0: nobody hits, the pot carries. Round 1: an original pick and its
 /// tail both hit; they split stakes + carry and the poster gets 5% of the tail's share.

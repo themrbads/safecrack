@@ -1,4 +1,4 @@
-//! Potshot: a carryover combo pot. Every round asks five yes/no questions;
+//! Safecrack: a carryover combo pot. Every round asks five yes/no questions;
 //! tickets that get all five right split the pot, and when nobody does the
 //! whole pot rolls into the next round.
 
@@ -10,13 +10,13 @@ pub mod state;
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
-use error::PotshotError;
+use error::SafecrackError;
 use state::*;
 
 declare_id!("67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n");
 
 #[program]
-pub mod potshot {
+pub mod safecrack {
     use super::*;
 
     pub fn create_pool(ctx: Context<CreatePool>, args: CreatePoolArgs) -> Result<()> {
@@ -67,27 +67,27 @@ pub mod potshot {
         let now = Clock::get()?.unix_timestamp;
         let pool = &mut ctx.accounts.pool;
         let (lock_ts, end_ts) = if pool.kind == POOL_ORACLE {
-            require!(round_id >= pool.next_round, PotshotError::RoundIdTooLow);
+            require!(round_id >= pool.next_round, SafecrackError::RoundIdTooLow);
             let secs = pool.round_secs as i64;
             let offset = i64::try_from(round_id)
                 .ok()
                 .and_then(|id| id.checked_mul(secs))
-                .ok_or(PotshotError::MathOverflow)?;
+                .ok_or(SafecrackError::MathOverflow)?;
             let lock = pool
                 .first_lock_ts
                 .checked_add(offset)
-                .ok_or(PotshotError::MathOverflow)?;
-            require!(lock > now, PotshotError::RoundAlreadyLocked);
-            require!(lock - now <= 2 * secs, PotshotError::RoundTooFarAhead);
+                .ok_or(SafecrackError::MathOverflow)?;
+            require!(lock > now, SafecrackError::RoundAlreadyLocked);
+            require!(lock - now <= 2 * secs, SafecrackError::RoundTooFarAhead);
             (lock, lock + secs)
         } else {
             require_keys_eq!(
                 ctx.accounts.authority.key(),
                 pool.resolver,
-                PotshotError::Unauthorized
+                SafecrackError::Unauthorized
             );
-            require!(round_id == pool.next_round, PotshotError::RoundIdTooLow);
-            require!(lock_ts > now && end_ts > lock_ts, PotshotError::BadTimes);
+            require!(round_id == pool.next_round, SafecrackError::RoundIdTooLow);
+            require!(lock_ts > now && end_ts > lock_ts, SafecrackError::BadTimes);
             (lock_ts, end_ts)
         };
 
@@ -102,19 +102,21 @@ pub mod potshot {
         round.bump = ctx.bumps.round;
 
         pool.last_opened = round_id;
-        pool.next_round = round_id.checked_add(1).ok_or(PotshotError::MathOverflow)?;
+        pool.next_round = round_id
+            .checked_add(1)
+            .ok_or(SafecrackError::MathOverflow)?;
         Ok(())
     }
 
     /// Buy a ticket. `poster` is the wallet whose ticket this one tails
     /// (default pubkey for an original pick); it earns a cut if this wins.
     pub fn enter(ctx: Context<Enter>, picks: u8, poster: Pubkey) -> Result<()> {
-        require!(picks <= ALL_LEGS_MASK, PotshotError::BadPicks);
+        require!(picks <= ALL_LEGS_MASK, SafecrackError::BadPicks);
         let now = Clock::get()?.unix_timestamp;
         let pool = &ctx.accounts.pool;
         let round = &mut ctx.accounts.round;
-        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
-        require!(now < round.lock_ts, PotshotError::RoundLocked);
+        require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
+        require!(now < round.lock_ts, SafecrackError::RoundLocked);
 
         token::transfer_checked(
             CpiContext::new(
@@ -131,15 +133,15 @@ pub mod potshot {
         )?;
 
         let slot = &mut round.pick_counts[picks as usize];
-        *slot = slot.checked_add(1).ok_or(PotshotError::MathOverflow)?;
+        *slot = slot.checked_add(1).ok_or(SafecrackError::MathOverflow)?;
         round.tickets = round
             .tickets
             .checked_add(1)
-            .ok_or(PotshotError::MathOverflow)?;
+            .ok_or(SafecrackError::MathOverflow)?;
         round.stakes = round
             .stakes
             .checked_add(pool.stake)
-            .ok_or(PotshotError::MathOverflow)?;
+            .ok_or(SafecrackError::MathOverflow)?;
 
         let owner = ctx.accounts.owner.key();
         let has_poster = poster != Pubkey::default() && poster != owner;
@@ -171,13 +173,13 @@ pub mod potshot {
     /// the round's lock (phase 0) or end (phase 1). Anyone can call it.
     pub fn record_price(ctx: Context<RecordPrice>, phase: u8) -> Result<()> {
         let pool = &ctx.accounts.pool;
-        require!(pool.kind == POOL_ORACLE, PotshotError::NotOraclePool);
+        require!(pool.kind == POOL_ORACLE, SafecrackError::NotOraclePool);
         let round = &mut ctx.accounts.round;
-        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
         let boundary = match phase {
             0 => round.lock_ts,
             1 => round.end_ts,
-            _ => return err!(PotshotError::BadPhase),
+            _ => return err!(SafecrackError::BadPhase),
         };
         let window_end = boundary + pool.price_window_secs as i64;
         let round_key = round.key();
@@ -196,11 +198,11 @@ pub mod potshot {
             if points[i].publish_ts != 0 {
                 continue;
             }
-            let info = feeds[i].ok_or(PotshotError::MissingFeed)?;
+            let info = feeds[i].ok_or(SafecrackError::MissingFeed)?;
             require_keys_eq!(
                 info.key(),
                 pool.feed_accounts[i],
-                PotshotError::WrongFeedAccount
+                SafecrackError::WrongFeedAccount
             );
             let point = oracle::read(info, &pool.feed_ids[i], pool.max_conf_bps)?;
             if point.publish_ts < boundary || point.publish_ts > window_end {
@@ -222,7 +224,7 @@ pub mod potshot {
         let all_set = points[..pool.n_feeds as usize]
             .iter()
             .all(|p| p.publish_ts != 0);
-        require!(stored || all_set, PotshotError::NoValidPrice);
+        require!(stored || all_set, SafecrackError::NoValidPrice);
         Ok(())
     }
 
@@ -235,14 +237,14 @@ pub mod potshot {
         source_hash: [u8; 32],
     ) -> Result<()> {
         let pool = &ctx.accounts.pool;
-        require!(pool.kind == POOL_MANUAL, PotshotError::NotManualPool);
-        require!(mask <= ALL_LEGS_MASK, PotshotError::BadPicks);
+        require!(pool.kind == POOL_MANUAL, SafecrackError::NotManualPool);
+        require!(mask <= ALL_LEGS_MASK, SafecrackError::BadPicks);
         let round = &mut ctx.accounts.round;
-        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
-        require!(!round.has_result, PotshotError::ResultAlreadySet);
+        require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
+        require!(!round.has_result, SafecrackError::ResultAlreadySet);
         require!(
             Clock::get()?.unix_timestamp >= round.end_ts,
-            PotshotError::RoundNotEnded
+            SafecrackError::RoundNotEnded
         );
         round.result_mask = mask;
         round.has_result = true;
@@ -258,32 +260,32 @@ pub mod potshot {
     pub fn settle(ctx: Context<Settle>) -> Result<()> {
         let pool = &mut ctx.accounts.pool;
         let round = &mut ctx.accounts.round;
-        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
         require!(
             Clock::get()?.unix_timestamp >= round.end_ts,
-            PotshotError::RoundNotEnded
+            SafecrackError::RoundNotEnded
         );
         require!(
             round.prev == pool.last_closed,
-            PotshotError::PreviousRoundOpen
+            SafecrackError::PreviousRoundOpen
         );
 
         if pool.kind == POOL_ORACLE {
             let n = pool.n_feeds as usize;
             let ready = round.start[..n].iter().all(|p| p.publish_ts != 0)
                 && round.end[..n].iter().all(|p| p.publish_ts != 0);
-            require!(ready, PotshotError::PricesMissing);
+            require!(ready, SafecrackError::PricesMissing);
             round.result_mask = math::result_mask(&pool.legs, &round.start, &round.end)?;
             round.has_result = true;
         } else {
-            require!(round.has_result, PotshotError::NoResult);
+            require!(round.has_result, SafecrackError::NoResult);
         }
 
         let mask = round.result_mask;
         let pot = round
             .stakes
             .checked_add(pool.carry)
-            .ok_or(PotshotError::MathOverflow)?;
+            .ok_or(SafecrackError::MathOverflow)?;
         round.pot = pot;
 
         let mut paid_score = NO_SCORE;
@@ -332,10 +334,10 @@ pub mod potshot {
         let now = Clock::get()?.unix_timestamp;
         let pool = &mut ctx.accounts.pool;
         let round = &mut ctx.accounts.round;
-        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
         require!(
             round.prev == pool.last_closed,
-            PotshotError::PreviousRoundOpen
+            SafecrackError::PreviousRoundOpen
         );
 
         let allowed = if pool.kind == POOL_ORACLE {
@@ -350,7 +352,7 @@ pub mod potshot {
                 && (ctx.accounts.authority.key() == pool.resolver
                     || now > round.end_ts + MANUAL_GRACE_SECS)
         };
-        require!(allowed, PotshotError::CannotVoidYet);
+        require!(allowed, SafecrackError::CannotVoidYet);
 
         round.state = ROUND_VOID;
         pool.last_closed = round.id;
@@ -385,7 +387,7 @@ pub mod potshot {
                     (0, 0)
                 }
             }
-            _ => return err!(PotshotError::RoundNotFinished),
+            _ => return err!(SafecrackError::RoundNotFinished),
         };
 
         let creator = pool.creator;
@@ -415,13 +417,13 @@ pub mod potshot {
                 .accounts
                 .poster_token
                 .as_ref()
-                .ok_or(PotshotError::PosterAccountMissing)?;
+                .ok_or(SafecrackError::PosterAccountMissing)?;
             require_keys_eq!(
                 poster_token.owner,
                 ticket.poster,
-                PotshotError::WrongTokenOwner
+                SafecrackError::WrongTokenOwner
             );
-            require_keys_eq!(poster_token.mint, pool.mint, PotshotError::WrongMint);
+            require_keys_eq!(poster_token.mint, pool.mint, SafecrackError::WrongMint);
             token::transfer_checked(
                 CpiContext::new_with_signer(
                     ctx.accounts.token_program.key(),
@@ -518,8 +520,8 @@ pub struct Enter<'info> {
     pub payer: Signer<'info>,
     #[account(
         mut,
-        constraint = owner_token.mint == pool.mint @ PotshotError::WrongMint,
-        constraint = owner_token.owner == owner.key() @ PotshotError::WrongTokenOwner,
+        constraint = owner_token.mint == pool.mint @ SafecrackError::WrongMint,
+        constraint = owner_token.owner == owner.key() @ SafecrackError::WrongTokenOwner,
     )]
     pub owner_token: Account<'info, TokenAccount>,
     #[account(mut, address = pool.vault)]
@@ -544,7 +546,7 @@ pub struct RecordPrice<'info> {
 
 #[derive(Accounts)]
 pub struct ResolveManual<'info> {
-    #[account(has_one = resolver @ PotshotError::Unauthorized)]
+    #[account(has_one = resolver @ SafecrackError::Unauthorized)]
     pub pool: Account<'info, Pool>,
     #[account(mut, has_one = pool)]
     pub round: Account<'info, Round>,
@@ -588,8 +590,8 @@ pub struct Claim<'info> {
     pub mint: Account<'info, Mint>,
     #[account(
         mut,
-        constraint = owner_token.mint == pool.mint @ PotshotError::WrongMint,
-        constraint = owner_token.owner == ticket.owner @ PotshotError::WrongTokenOwner,
+        constraint = owner_token.mint == pool.mint @ SafecrackError::WrongMint,
+        constraint = owner_token.owner == ticket.owner @ SafecrackError::WrongTokenOwner,
     )]
     pub owner_token: Account<'info, TokenAccount>,
     /// Required only when a tailed ticket wins.

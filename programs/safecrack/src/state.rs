@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::error::PotshotError;
+use crate::error::SafecrackError;
 
 pub const POOL_SEED: &[u8] = b"pool";
 pub const VAULT_SEED: &[u8] = b"vault";
@@ -143,26 +143,26 @@ pub struct CreatePoolArgs {
 
 impl CreatePoolArgs {
     pub fn validate(&self) -> Result<()> {
-        require!(self.stake > 0, PotshotError::BadPoolConfig);
-        require!(self.poster_cut_bps <= 2_000, PotshotError::BadPoolConfig);
+        require!(self.stake > 0, SafecrackError::BadPoolConfig);
+        require!(self.poster_cut_bps <= 2_000, SafecrackError::BadPoolConfig);
         require!(
             self.valve_rounds == 0 || self.valve_rounds >= 2,
-            PotshotError::BadPoolConfig
+            SafecrackError::BadPoolConfig
         );
         match self.kind {
             POOL_ORACLE => {
-                require!(self.round_secs >= 60, PotshotError::BadPoolConfig);
+                require!(self.round_secs >= 60, SafecrackError::BadPoolConfig);
                 require!(
                     (10..=600).contains(&self.price_window_secs),
-                    PotshotError::BadPoolConfig
+                    SafecrackError::BadPoolConfig
                 );
                 require!(
                     (1..=1_000).contains(&self.max_conf_bps),
-                    PotshotError::BadPoolConfig
+                    SafecrackError::BadPoolConfig
                 );
                 require!(
                     (1..=MAX_FEEDS as u8).contains(&self.n_feeds),
-                    PotshotError::BadPoolConfig
+                    SafecrackError::BadPoolConfig
                 );
                 for leg in self.legs.iter() {
                     let n = self.n_feeds;
@@ -172,20 +172,20 @@ impl CreatePoolArgs {
                         LEG_MOVES => leg.a < n && leg.bps > 0,
                         _ => false,
                     };
-                    require!(ok, PotshotError::BadLeg);
+                    require!(ok, SafecrackError::BadLeg);
                 }
             }
             POOL_MANUAL => {
-                require!(self.n_feeds == 0, PotshotError::BadPoolConfig);
+                require!(self.n_feeds == 0, SafecrackError::BadPoolConfig);
                 require!(
                     self.resolver != Pubkey::default(),
-                    PotshotError::BadPoolConfig
+                    SafecrackError::BadPoolConfig
                 );
                 for leg in self.legs.iter() {
-                    require!(leg.kind == LEG_MANUAL, PotshotError::BadLeg);
+                    require!(leg.kind == LEG_MANUAL, SafecrackError::BadLeg);
                 }
             }
-            _ => return err!(PotshotError::BadPoolConfig),
+            _ => return err!(SafecrackError::BadPoolConfig),
         }
         Ok(())
     }

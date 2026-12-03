@@ -4,7 +4,7 @@
 
 use anchor_lang::prelude::*;
 
-use crate::error::PotshotError;
+use crate::error::SafecrackError;
 use crate::state::PricePoint;
 
 /// Pyth Solana receiver program: rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ
@@ -34,24 +34,28 @@ fn bytes8(data: &[u8], at: usize) -> [u8; 8] {
 }
 
 pub fn read(account: &AccountInfo, feed_id: &[u8; 32], max_conf_bps: u16) -> Result<PricePoint> {
-    require_keys_eq!(*account.owner, PYTH_RECEIVER, PotshotError::BadOracleOwner);
+    require_keys_eq!(
+        *account.owner,
+        PYTH_RECEIVER,
+        SafecrackError::BadOracleOwner
+    );
     let data = account.try_borrow_data()?;
     parse(&data, feed_id, max_conf_bps)
 }
 
 pub fn parse(data: &[u8], feed_id: &[u8; 32], max_conf_bps: u16) -> Result<PricePoint> {
-    require!(data.len() >= MIN_LEN, PotshotError::BadOracleData);
+    require!(data.len() >= MIN_LEN, SafecrackError::BadOracleData);
     require!(
         data[..8] == PRICE_UPDATE_V2_DISCRIMINATOR,
-        PotshotError::BadOracleData
+        SafecrackError::BadOracleData
     );
     require!(
         data[LEVEL_OFFSET] == LEVEL_FULL,
-        PotshotError::OracleNotFullyVerified
+        SafecrackError::OracleNotFullyVerified
     );
     require!(
         &data[FEED_ID..FEED_ID + 32] == feed_id,
-        PotshotError::WrongFeedId
+        SafecrackError::WrongFeedId
     );
 
     let price = i64::from_le_bytes(bytes8(data, PRICE));
@@ -61,11 +65,11 @@ pub fn parse(data: &[u8], feed_id: &[u8; 32], max_conf_bps: u16) -> Result<Price
     let expo = i32::from_le_bytes(expo_bytes);
     let publish_ts = i64::from_le_bytes(bytes8(data, PUBLISH_TIME));
 
-    require!(price > 0, PotshotError::BadPrice);
-    require!(publish_ts > 0, PotshotError::BadOracleData);
+    require!(price > 0, SafecrackError::BadPrice);
+    require!(publish_ts > 0, SafecrackError::BadOracleData);
     require!(
         (conf as u128) * 10_000 <= (max_conf_bps as u128) * (price as u128),
-        PotshotError::ConfidenceTooWide
+        SafecrackError::ConfidenceTooWide
     );
     Ok(PricePoint {
         price,

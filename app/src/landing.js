@@ -2,6 +2,7 @@
 // The page reads fine without any of this; the board only fills in when the round
 // server answers.
 
+import "./storage-keys.js"; // must run before anything reads localStorage
 import "./tokens.css";
 import "./landing.css";
 import "./sw-register.js";

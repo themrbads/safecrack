@@ -1,5 +1,5 @@
 [package]
-name = "potshot"
+name = "safecrack"
 version = "0.1.0"
 description = "Carryover combo pot: five yes/no legs, perfect tickets split the pot, misses roll it over"
 edition.workspace = true
@@ -8,7 +8,7 @@ license = "MIT"
 
 [lib]
 crate-type = ["cdylib", "lib"]
-name = "potshot"
+name = "safecrack"
 
 [features]
 default = []

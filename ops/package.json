@@ -1,8 +1,8 @@
 {
-  "name": "potshot-ops",
+  "name": "safecrack-ops",
   "private": true,
   "type": "module",
-  "description": "Devnet setup, crank, faucet and fee relayer for Potshot",
+  "description": "Devnet setup, crank, faucet and fee relayer for Safecrack",
   "scripts": {
     "setup": "node setup.mjs",
     "crank": "node crank.mjs",

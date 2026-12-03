@@ -2,16 +2,16 @@
 
 use anchor_lang::prelude::*;
 
-use crate::error::PotshotError;
+use crate::error::SafecrackError;
 use crate::state::*;
 
 /// Price in units of 1e-12, so feeds with different exponents compare exactly.
 pub fn scaled(p: &PricePoint) -> Result<i128> {
-    let shift = p.expo.checked_add(12).ok_or(PotshotError::BadExponent)?;
-    require!((0..=24).contains(&shift), PotshotError::BadExponent);
+    let shift = p.expo.checked_add(12).ok_or(SafecrackError::BadExponent)?;
+    require!((0..=24).contains(&shift), SafecrackError::BadExponent);
     (p.price as i128)
         .checked_mul(10i128.pow(shift as u32))
-        .ok_or_else(|| error!(PotshotError::MathOverflow))
+        .ok_or_else(|| error!(SafecrackError::MathOverflow))
 }
 
 pub fn leg_result(
@@ -29,23 +29,23 @@ pub fn leg_result(
             // (ea - sa) / sa > (eb - sb) / sb, cross-multiplied (sa, sb > 0)
             let left = (ea - sa)
                 .checked_mul(sb)
-                .ok_or(PotshotError::MathOverflow)?;
+                .ok_or(SafecrackError::MathOverflow)?;
             let right = (eb - sb)
                 .checked_mul(sa)
-                .ok_or(PotshotError::MathOverflow)?;
+                .ok_or(SafecrackError::MathOverflow)?;
             Ok(left > right)
         }
         LEG_MOVES => {
             let moved = (ea - sa)
                 .abs()
                 .checked_mul(10_000)
-                .ok_or(PotshotError::MathOverflow)?;
+                .ok_or(SafecrackError::MathOverflow)?;
             let limit = (leg.bps as i128)
                 .checked_mul(sa)
-                .ok_or(PotshotError::MathOverflow)?;
+                .ok_or(SafecrackError::MathOverflow)?;
             Ok(moved > limit)
         }
-        _ => err!(PotshotError::BadLeg),
+        _ => err!(SafecrackError::BadLeg),
     }
 }
 

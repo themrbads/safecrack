@@ -1,4 +1,4 @@
-// Potshot service worker: makes the site installable and opens fast on repeat visits.
+// Safecrack service worker: makes the site installable and opens fast on repeat visits.
 // Pages are network-first so a new deploy shows up at once; hashed build files are cache-first.
 // Round data comes from the round server on another origin and is never cached here.
 const CACHE = "safecrack-v2";

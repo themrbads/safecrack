@@ -19,7 +19,7 @@ export { BN };
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(here, "..");
-export const IDL = JSON.parse(readFileSync(join(ROOT, "idl/potshot.json"), "utf8"));
+export const IDL = JSON.parse(readFileSync(join(ROOT, "idl/safecrack.json"), "utf8"));
 export const PROGRAM_ID = new PublicKey(IDL.address);
 export const DEPLOYMENT_FILE = join(ROOT, "deployments/devnet.json");
 
@@ -41,23 +41,35 @@ export const USDC = 1_000_000;
 
 const CONFIG_DIR = join(homedir(), ".config");
 
+// Key files, env vars and the RPC file made before the rename to Safecrack keep their
+// potshot names, so every lookup falls back to the old name and existing setups keep working.
+const legacy = (name) => name.replace(/^safecrack/, "potshot").replace(/^SAFECRACK_/, "POTSHOT_");
+
 /** RPC URL: $RPC_URL, else the private Helius file, else public devnet. */
 export function rpcUrl() {
   if (process.env.RPC_URL) return process.env.RPC_URL;
-  const f = join(CONFIG_DIR, "potshot/devnet-rpc.url");
-  if (existsSync(f)) return readFileSync(f, "utf8").trim();
+  for (const dir of ["safecrack", legacy("safecrack")]) {
+    const f = join(CONFIG_DIR, dir, "devnet-rpc.url");
+    if (existsSync(f)) return readFileSync(f, "utf8").trim();
+  }
   return "https://api.devnet.solana.com";
+}
+
+/** ~/.config/solana/<file>, or the same key under its old potshot- name if only that exists. */
+export function keyPath(file) {
+  const path = join(CONFIG_DIR, "solana", file);
+  const old = join(CONFIG_DIR, "solana", legacy(file));
+  return !existsSync(path) && existsSync(old) ? old : path;
 }
 
 /** Load a keypair from $<ENV> (JSON array) or ~/.config/solana/<file>. */
 export function loadKeypair(file, envName) {
-  const raw = envName && process.env[envName]
-    ? process.env[envName]
-    : readFileSync(join(CONFIG_DIR, "solana", file), "utf8");
+  const env = envName && (process.env[envName] || process.env[legacy(envName)]);
+  const raw = env || readFileSync(keyPath(file), "utf8");
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw)));
 }
 
-export const opsKeypair = () => loadKeypair("potshot-ops.json", "POTSHOT_OPS_KEY");
+export const opsKeypair = () => loadKeypair("safecrack-ops.json", "SAFECRACK_OPS_KEY");
 
 export function connect(signer) {
   const connection = new Connection(rpcUrl(), "confirmed");

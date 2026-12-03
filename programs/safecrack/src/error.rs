@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 #[error_code]
-pub enum PotshotError {
+pub enum SafecrackError {
     #[msg("Pool settings are out of range")]
     BadPoolConfig,
     #[msg("A leg is not valid for this pool")]

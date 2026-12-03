@@ -1,3 +1,4 @@
+import "./storage-keys.js"; // must run before anything reads localStorage
 import "./polyfill.js"; // must run before web3.js loads
 import "./sw-register.js";
 import { createRoot } from "react-dom/client";
