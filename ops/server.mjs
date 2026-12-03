@@ -5,10 +5,12 @@
 //   POST /prepare {owner, roundId, picks, poster?}  unsigned ticket transaction
 //   POST /faucet {owner}  creates the owner's play-USDC account and sends 50 play-USDC
 //   POST /relay  {tx}     co-signs a Potshot `enter` transaction as fee payer and sends it
+//   POST /feedback {owner, rounds, answer}  one tester answer, kept in logs/feedback.jsonl
 //
 //   PORT=8787 node server.mjs
 
 import { createServer } from "node:http";
+import { appendFileSync } from "node:fs";
 import { PublicKey, Transaction, ComputeBudgetProgram } from "@solana/web3.js";
 import {
   getAssociatedTokenAddressSync,
@@ -134,6 +136,14 @@ createServer(async (req, res) => {
       const { owner } = await readBody(req);
       const r = await faucet(owner);
       return json(res, r.status, r.body);
+    }
+    if (req.method === "POST" && req.url === "/feedback") {
+      const { owner, rounds, answer } = await readBody(req);
+      const text = String(answer ?? "").trim().slice(0, 1000);
+      if (!text) return json(res, 400, { error: "empty answer" });
+      const line = { at: new Date().toISOString(), owner: new PublicKey(owner).toBase58(), rounds: Number(rounds) || 0, answer: text };
+      appendFileSync(new URL("./logs/feedback.jsonl", import.meta.url), JSON.stringify(line) + "\n");
+      return json(res, 200, { ok: true });
     }
     if (req.method === "POST" && req.url === "/relay") {
       const { tx } = await readBody(req);

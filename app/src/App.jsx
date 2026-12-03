@@ -1,14 +1,58 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadWallet, resetWallet, getState, faucet, buyTicket, short, usdc } from "./chain.js";
+import { loadWallet, resetWallet, faucet, buyTicket, sendFeedback } from "./chain.js";
+import { getState, usdc, short, mmss, explorer } from "./api.js";
+import { renderRoll } from "./roll.js";
 
-const TABS = ["Play", "Tail", "Live", "Wallet"];
+const TABS = ["Play", "Tail", "Live", "You"];
+const FEEDS = ["SOL", "BTC"];
 const bit = (mask, i) => (mask >> i) & 1;
 const score = (picks, mask) => [0, 1, 2, 3, 4].filter((i) => bit(picks, i) === bit(mask, i)).length;
-// Tickets in rounds the server is tracking carry a roundId; use them to find your own.
 const holds = (s, owner, roundId, picks) =>
   s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
 
-function useClock(offset) {
+// ---------- small storage helpers (every access may throw in private mode) ----------
+function readJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** What a ticket you bought came to, from the rounds the server reports. */
+function outcome(entry, s) {
+  if (entry.pool !== s.pool.address) return { kind: "old" };
+  if (s.taking.some((r) => r.id === entry.roundId)) return { kind: "in" };
+  if (s.running?.id === entry.roundId)
+    return { kind: "live", score: s.running.liveMask == null ? null : score(entry.picks, s.running.liveMask) };
+  const r = s.recent.find((x) => x.id === entry.roundId);
+  if (!r) return { kind: "old" };
+  if (r.state === 2) return { kind: "refund", back: s.pool.stake, round: r };
+  const sc = score(entry.picks, r.result);
+  if (r.winners > 0 && sc === r.paidScore) {
+    const cut = entry.poster ? Math.floor((r.share * s.pool.posterCutBps) / 10_000) : 0;
+    return { kind: "won", back: r.share - cut, score: sc, round: r };
+  }
+  return { kind: "lost", back: 0, score: sc, round: r };
+}
+
+function legHelp(leg) {
+  const a = FEEDS[leg.a];
+  if (leg.kind === 0) return `Yes if ${a} is higher at the end of the round than at the lock.`;
+  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to end is bigger than ${FEEDS[leg.b]}'s.`;
+  if (leg.kind === 2) return `Yes if ${a} moves more than ${(leg.bps / 100).toFixed(2)}% between lock and end, up or down.`;
+  return "Settled by the resolver from the posted source.";
+}
+
+function useNow(offset) {
   const [t, setT] = useState(() => Date.now() / 1000 + offset);
   useEffect(() => {
     const id = setInterval(() => setT(Date.now() / 1000 + offset), 1000);
@@ -17,21 +61,37 @@ function useClock(offset) {
   return t;
 }
 
-function mmss(secs) {
-  if (secs <= 0) return "0:00";
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
+// ---------- pieces ----------
+function Roll({ value, className }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) renderRoll(ref.current, value);
+  }, [value]);
+  return <span ref={ref} className={className} role="img" />;
 }
 
-function Picks({ picks, result, small }) {
+function Icon({ name }) {
+  const paths = {
+    Play: "M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3",
+    Tail: "M8 4h9a3 3 0 0 1 3 3v9 M4 8h10a2 2 0 0 1 2 2v10H6a2 2 0 0 1-2-2z",
+    Live: "M3 17l5-6 4 3 6-8 3 3",
+    You: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0",
+  };
   return (
-    <span className={`chips ${small ? "small" : ""}`}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+      <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Picks({ picks, result, small, labels }) {
+  return (
+    <span className={`chips ${small ? "small" : ""}`} role="img" aria-label={[0, 1, 2, 3, 4].map((i) => `${labels?.[i] ?? `call ${i + 1}`}: ${bit(picks, i) ? "yes" : "no"}`).join(", ")}>
       {[0, 1, 2, 3, 4].map((i) => {
         const yes = bit(picks, i);
-        const right = result == null ? null : yes === bit(result, i);
+        const wrong = result != null && yes !== bit(result, i);
         return (
-          <span key={i} className={`chip ${yes ? "yes" : "no"} ${right === false ? "miss" : ""}`}>
+          <span key={i} className={`chip ${yes ? "yes" : "no"} ${wrong ? "miss" : ""}`}>
             {yes ? "Y" : "N"}
           </span>
         );
@@ -40,164 +100,246 @@ function Picks({ picks, result, small }) {
   );
 }
 
-function PotBoard({ s, clock }) {
+function PotBoard({ s, now }) {
   const next = s.taking[0];
   const pot = s.pool.carry + (next?.stakes ?? 0);
   return (
-    <section className="board">
-      <div className="board-label">{next ? `Pot for round #${next.id}` : "Pot"}</div>
+    <section className="board" aria-label="Current pot">
+      <div className="board-row">
+        <span className="board-label">{next ? `Pot · round #${next.id}` : "Pot"}</span>
+        {next && (
+          <span className="board-close">
+            closes in <b className="num">{mmss(next.lock - now)}</b>
+          </span>
+        )}
+      </div>
       <div className="pot">
-        {usdc(pot)}
+        <Roll value={usdc(pot)} className="pot-num" />
         <span className="unit">play-USDC</span>
       </div>
-      <div className="board-sub">
+      <p className="board-sub">
         {s.pool.carry > 0
-          ? `${usdc(s.pool.carry)} rolled over from ${s.pool.roundsWithoutWin} round${s.pool.roundsWithoutWin === 1 ? "" : "s"} with no perfect ticket`
-          : "Fresh pot. Nobody has rolled it over yet."}
-      </div>
-      {s.running && (
-        <div className="board-note">
-          Round #{s.running.id} is live with {usdc(s.running.stakes)} in it. If nobody gets 5/5, that rolls in too.
-        </div>
-      )}
-      {next && (
-        <div className="countdown">
-          Tickets close in <b>{mmss(next.lock - clock)}</b>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function Play({ s, me, clock, onBuy, busy }) {
-  const round = s.taking[0];
-  const [picks, setPicks] = useState([null, null, null, null, null]);
-  if (!round) return <p className="empty">The next round opens in a moment.</p>;
-  const mask = picks.reduce((m, p, i) => (p ? m | (1 << i) : m), 0);
-  const ready = picks.every((p) => p !== null);
-  const owned = ready && holds(s, me?.address, round.id, mask);
-  const lean = (i) => {
-    if (!round.tickets) return null;
-    const yes = round.pickCounts.reduce((sum, c, p) => sum + (bit(p, i) ? c : 0), 0);
-    return Math.round((100 * yes) / round.tickets);
-  };
-  const short$ = (me?.usdc ?? 0) < s.pool.stake;
-  return (
-    <section>
-      <h2 className="section-title">
-        Round #{round.id}
-        <span className="muted"> · runs {s.pool.roundSecs / 60} min after tickets close</span>
-      </h2>
-      <ol className="legs">
-        {s.pool.legs.map((leg, i) => (
-          <li key={i} className="leg">
-            <div className="leg-q">
-              {leg.label}?
-              {lean(i) !== null && <span className="lean">{lean(i)}% of {round.tickets} say yes</span>}
-            </div>
-            <div className="yn">
-              {[true, false].map((v) => (
-                <button
-                  key={String(v)}
-                  className={`yn-btn ${v ? "y" : "n"} ${picks[i] === v ? "on" : ""}`}
-                  onClick={() => setPicks(picks.map((p, j) => (j === i ? v : p)))}
-                  aria-pressed={picks[i] === v}
-                >
-                  {v ? "Yes" : "No"}
-                </button>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="buy">
-        <div className="buy-line">
-          {ready ? <Picks picks={mask} /> : <span className="muted">Pick all five</span>}
-          <span className="muted">
-            {ready && round.pickCounts[mask] > 0 ? `${round.pickCounts[mask]} already on this` : ready ? "Nobody has this yet" : ""}
-          </span>
-        </div>
-        <button
-          className="primary"
-          disabled={!ready || busy || owned || short$}
-          onClick={() => onBuy({ roundId: round.id, picks: mask })}
-        >
-          {owned ? "You have this ticket" : short$ ? "Get play-USDC first" : `Buy ticket · ${usdc(s.pool.stake)} play-USDC`}
-        </button>
-        <p className="fine">
-          Get all 5 right and split the pot with the other perfect tickets. Nobody does? The whole pot rolls into the next round.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function Tail({ s, me, onBuy, busy }) {
-  const takingIds = new Set(s.taking.map((r) => r.id));
-  const originals = s.tickets.filter((t) => takingIds.has(t.roundId) && !t.poster && t.owner !== me?.address);
-  if (!originals.length) return <p className="empty">No tickets to tail yet. Buy one and others can tail you.</p>;
-  const tailsOf = (t) => s.tickets.filter((x) => x.poster === t.owner && x.round === t.round && x.picks === t.picks).length;
-  return (
-    <section>
-      <h2 className="section-title">Tail a ticket</h2>
-      <p className="fine">
-        One tap copies their five picks. If you win, they get {s.pool.posterCutBps / 100}% of your share for the call.
+          ? `${usdc(s.pool.carry)} rolled over from ${s.pool.roundsWithoutWin} round${s.pool.roundsWithoutWin === 1 ? "" : "s"} with no perfect ticket.`
+          : next?.tickets
+            ? `${next.tickets} ticket${next.tickets === 1 ? "" : "s"} in so far.`
+            : "Fresh pot. Be the first ticket in."}
       </p>
-      <ul className="tails">
-        {originals.map((t) => {
-          const have = holds(s, me?.address, t.roundId, t.picks);
-          const lock = s.taking.find((r) => r.id === t.roundId)?.lock;
+    </section>
+  );
+}
+
+// ---------- tabs ----------
+function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding }) {
+  const round = s.taking[0];
+  const [draft, setDraft] = useState(() => readJson("potshot.draft.v1", { picks: [null, null, null, null, null] }));
+  const [help, setHelp] = useState(null);
+  const picks = draft.picks;
+  useEffect(() => writeJson("potshot.draft.v1", draft), [draft]);
+
+  if (!round) return <p className="empty">The next round opens in a moment.</p>;
+  if (lastBuy && lastBuy.roundId === round.id)
+    return (
+      <section className="stamp" aria-live="polite">
+        <div className="stamp-mark" aria-hidden="true">✓</div>
+        <h2>Ticket in</h2>
+        <p className="muted">Round #{lastBuy.roundId} · the pot just grew by {usdc(s.pool.stake)}.</p>
+        <Picks picks={lastBuy.picks} labels={s.pool.legs.map((l) => l.label)} />
+        <p className="fine">Tickets close in {mmss(round.lock - now)}. Then watch it run on the Live tab.</p>
+        <div className="stack">
+          <button className="primary" onClick={() => onShare(lastBuy)}>
+            Share so friends can tail it
+          </button>
+          <button className="ghost" onClick={onAnother}>
+            Make another ticket
+          </button>
+        </div>
+      </section>
+    );
+
+  const picked = picks.filter((p) => p !== null).length;
+  const ready = picked === 5;
+  const mask = picks.reduce((m, p, i) => (p ? m | (1 << i) : m), 0);
+  const owned = ready && holds(s, me?.address, round.id, mask);
+  const broke = (me?.usdc ?? 0) < s.pool.stake;
+  const busy = step !== null;
+  const already = ready ? round.pickCounts[mask] : 0;
+  const set = (i, v) => setDraft({ picks: picks.map((p, j) => (j === i ? v : p)) });
+  const label = busy
+    ? { preparing: "Preparing your ticket…", signing: "Signing…", sending: "Sending to Solana…" }[step]
+    : !ready
+      ? `Pick ${5 - picked} more`
+      : owned
+        ? "You already have this ticket"
+        : broke
+          ? funding === "working" || funding === "done"
+            ? "Adding your play-USDC…"
+            : "Get play-USDC first (You tab)"
+          : `Buy ticket · ${usdc(s.pool.stake)} play-USDC`;
+
+  return (
+    <section aria-labelledby="play-h">
+      <div className="section-head">
+        <h2 id="play-h">Make your five calls</h2>
+        <span className="progress num" aria-live="polite">
+          {picked}/5
+        </span>
+      </div>
+      <div className="meter" aria-hidden="true">
+        <i style={{ width: `${picked * 20}%` }} />
+      </div>
+      <ol className="legs">
+        {s.pool.legs.map((leg, i) => {
+          const yes = round.pickCounts.reduce((sum, c, p) => sum + (bit(p, i) ? c : 0), 0);
+          const pct = round.tickets ? Math.round((100 * yes) / round.tickets) : null;
           return (
-            <li key={t.address} className="tail">
-              <div>
-                <div className="tail-who">
-                  {short(t.owner)} <span className="muted">· round #{t.roundId}</span>
+            <li key={i} className={`leg ${picks[i] !== null ? "done" : ""}`}>
+              <div className="leg-main">
+                <div className="leg-q" id={`leg-${i}`}>
+                  {leg.label}?
+                  <button className="hint" aria-expanded={help === i} aria-controls={`help-${i}`} onClick={() => setHelp(help === i ? null : i)}>
+                    <span className="visually-hidden">What counts as yes</span>?
+                  </button>
                 </div>
-                <Picks picks={t.picks} small />
-                <div className="muted small">{tailsOf(t) ? `${tailsOf(t)} tailing` : "No tails yet"}</div>
+                {pct !== null && (
+                  <div className="lean">
+                    <span className="lean-bar" style={{ "--yes-share": `${pct}%` }} aria-hidden="true" />
+                    {pct}% of {round.tickets} say yes
+                  </div>
+                )}
+                {help === i && (
+                  <p className="help" id={`help-${i}`}>
+                    {legHelp(leg)}
+                  </p>
+                )}
               </div>
-              <button
-                className="secondary"
-                disabled={busy || have || (me?.usdc ?? 0) < s.pool.stake || (lock && lock <= s.now)}
-                onClick={() => onBuy({ roundId: t.roundId, picks: t.picks, poster: t.owner })}
-              >
-                {have ? "Have it" : "Tail"}
-              </button>
+              <div className="yn" role="group" aria-labelledby={`leg-${i}`}>
+                {[true, false].map((v) => (
+                  <button key={String(v)} className={`yn-btn ${v ? "y" : "n"} ${picks[i] === v ? "on" : ""}`} aria-pressed={picks[i] === v} disabled={busy} onClick={() => set(i, v)}>
+                    {picks[i] === v && <span aria-hidden="true">✓ </span>}
+                    {v ? "Yes" : "No"}
+                  </button>
+                ))}
+              </div>
             </li>
           );
         })}
-      </ul>
+      </ol>
+      <div className="buy">
+        <div className="buy-line">
+          {ready ? <Picks picks={mask} labels={s.pool.legs.map((l) => l.label)} /> : <span className="muted">Your ticket shows here</span>}
+          {ready && <span className="muted small">{already ? `${already} already on this` : "Nobody has this one yet"}</span>}
+        </div>
+        <button className="primary" disabled={!ready || busy || owned || broke} onClick={() => onBuy({ roundId: round.id, picks: mask })}>
+          {busy && <span className="spinner" aria-hidden="true" />}
+          {label}
+        </button>
+        <p className="fine">All 5 right splits the pot. Nobody hits? The whole pot rolls into the next round. Fees are on us.</p>
+      </div>
     </section>
   );
 }
 
-function Live({ s, me, clock }) {
-  const r = s.running;
-  const myLive = r ? s.tickets.filter((t) => t.roundId === r.id && t.owner === me?.address) : [];
-  const move = (i, key) => {
-    const st = r?.start?.[i]?.price;
-    const now = s.prices[key]?.price;
-    return st && now ? ((now - st) / st) * 100 : null;
+function Tail({ s, me, onBuy, step, shared, onShare }) {
+  const round = s.taking[0];
+  const busy = step !== null;
+  const broke = (me?.usdc ?? 0) < s.pool.stake;
+  const labels = s.pool.legs.map((l) => l.label);
+  const tailsOf = (owner, picks) => s.tickets.filter((x) => x.poster === owner && x.picks === picks).length;
+  const originals = s.tickets
+    .filter((t) => !t.poster && t.owner !== me?.address)
+    .filter((t, i, all) => all.findIndex((x) => x.owner === t.owner && x.picks === t.picks) === i)
+    .map((t) => ({ ...t, tails: tailsOf(t.owner, t.picks) }))
+    .sort((a, b) => b.tails - a.tails)
+    .slice(0, 20);
+
+  const tailButton = (owner, picks) => {
+    const have = round && holds(s, me?.address, round.id, picks);
+    return (
+      <button className="secondary" disabled={!round || busy || have || broke} onClick={() => onBuy({ roundId: round.id, picks, poster: owner })}>
+        {have ? "On it" : broke ? "Need play-USDC" : `Tail · ${usdc(s.pool.stake)}`}
+      </button>
+    );
   };
+
+  return (
+    <section aria-labelledby="tail-h">
+      <h2 id="tail-h" className="section-title">
+        Tail a ticket
+      </h2>
+      <p className="fine">One tap copies someone's five calls into round #{round?.id ?? "…"}. If your copy wins, they get {s.pool.posterCutBps / 100}% of your share for the call.</p>
+
+      {shared && (
+        <div className="shared">
+          <div className="board-label">Shared with you</div>
+          <div className="tail">
+            <div>
+              <div className="tail-who num">{shared.owner === me?.address ? "Your ticket" : short(shared.owner)}</div>
+              <Picks picks={shared.picks} labels={labels} />
+            </div>
+            {shared.owner === me?.address ? (
+              <button className="ghost" onClick={() => onShare({ picks: shared.picks })}>
+                Share again
+              </button>
+            ) : (
+              tailButton(shared.owner, shared.picks)
+            )}
+          </div>
+        </div>
+      )}
+
+      {originals.length === 0 ? (
+        <p className="empty">No one else's tickets to tail yet. Buy one and share it, and friends can tail you.</p>
+      ) : (
+        <ul className="tails">
+          {originals.map((t) => (
+            <li key={t.address} className="tail">
+              <div>
+                <div className="tail-who num">
+                  {short(t.owner)} <span className="muted">· round #{t.roundId}</span>
+                </div>
+                <Picks picks={t.picks} small labels={labels} />
+                <div className="muted small">{t.tails ? `${t.tails} tailing` : "No tails yet"}</div>
+              </div>
+              {tailButton(t.owner, t.picks)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Live({ s, me, now, history }) {
+  const r = s.running;
+  const labels = s.pool.legs.map((l) => l.label);
+  const mine = r ? s.tickets.filter((t) => t.roundId === r.id && t.owner === me?.address) : [];
+  const move = (i) => {
+    const st = r?.start?.[i]?.price;
+    const cur = s.prices[FEEDS[i]]?.price;
+    return st && cur ? ((cur - st) / st) * 100 : null;
+  };
+  const myIn = (roundId) => history.filter((h) => h.roundId === roundId && h.pool === s.pool.address);
+
   return (
     <section>
       {r ? (
         <>
-          <h2 className="section-title">
-            Round #{r.id} is live <span className="muted">· ends in {mmss(r.end - clock)}</span>
-          </h2>
+          <div className="section-head">
+            <h2 className="section-title">Round #{r.id} is running</h2>
+            <span className="muted num">ends in {mmss(r.end - now)}</span>
+          </div>
           {r.liveMask == null ? (
-            <p className="empty">Waiting for the start prices from Pyth…</p>
+            <p className="empty">Waiting for the start prices from Pyth. This can take up to {Math.round(s.pool.priceWindowSecs / 60)} minutes after the lock.</p>
           ) : (
             <>
               <div className="prices">
-                {[["SOL", 0], ["BTC", 1]].map(([k, i]) => (
+                {FEEDS.map((k, i) => (
                   <div key={k} className="price">
-                    <span>{k}</span>
-                    <b>${s.prices[k].price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b>
-                    <span className={move(i, k) >= 0 ? "up" : "down"}>
-                      {move(i, k) >= 0 ? "+" : ""}
-                      {move(i, k).toFixed(3)}%
+                    <span className="muted small">{k} now</span>
+                    <b className="num">${s.prices[k].price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b>
+                    <span className={`num small ${move(i) >= 0 ? "up" : "down"}`}>
+                      {move(i) >= 0 ? "▲ +" : "▼ "}
+                      {move(i).toFixed(3)}% since lock
                     </span>
                   </div>
                 ))}
@@ -206,19 +348,22 @@ function Live({ s, me, clock }) {
                 {s.pool.legs.map((leg, i) => (
                   <li key={i} className="leg">
                     <div className="leg-q">{leg.label}?</div>
-                    <span className={`now ${bit(r.liveMask, i) ? "y" : "n"}`}>{bit(r.liveMask, i) ? "Yes right now" : "No right now"}</span>
+                    <span className={`now ${bit(r.liveMask, i) ? "y" : "n"}`}>{bit(r.liveMask, i) ? "Yes so far" : "No so far"}</span>
                   </li>
                 ))}
               </ol>
-              {myLive.length > 0 && (
+              {mine.length > 0 && (
                 <div className="mine">
-                  <div className="section-title small">Your tickets in this round</div>
-                  {myLive.map((t) => (
-                    <div key={t.address} className="mine-row">
-                      <Picks picks={t.picks} result={r.liveMask} small />
-                      <b className={score(t.picks, r.liveMask) === 5 ? "hit" : ""}>{score(t.picks, r.liveMask)}/5 right now</b>
-                    </div>
-                  ))}
+                  <div className="board-label">Your tickets in this round</div>
+                  {mine.map((t) => {
+                    const sc = score(t.picks, r.liveMask);
+                    return (
+                      <div key={t.address} className="mine-row">
+                        <Picks picks={t.picks} result={r.liveMask} small labels={labels} />
+                        <b className={`num ${sc === 5 ? "hit" : ""}`}>{sc}/5 right now</b>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </>
@@ -227,67 +372,228 @@ function Live({ s, me, clock }) {
       ) : (
         <p className="empty">No round is running yet. The first one starts when tickets close.</p>
       )}
+
       <h2 className="section-title">Results</h2>
-      {s.recent.length === 0 && <p className="empty">No finished rounds yet.</p>}
+      {s.recent.length === 0 && <p className="empty">No finished rounds yet. The first result lands about 15 minutes after the first lock.</p>}
       <ul className="results">
-        {s.recent.map((x) => (
-          <li key={x.id} className="result">
-            <div>
-              <b>#{x.id}</b> {x.state === 2 ? <span className="muted">voided, stakes refunded</span> : <Picks picks={x.result} small />}
-            </div>
-            <div className="small">
-              {x.state === 2
-                ? ""
-                : x.winners > 0
-                  ? `${x.winners} ${x.paidScore === 5 ? "perfect" : `best (${x.paidScore}/5)`} ticket${x.winners === 1 ? "" : "s"} split ${usdc(x.pot)}`
-                  : `No 5/5. ${usdc(x.pot)} rolled over`}
-            </div>
-          </li>
-        ))}
+        {s.recent.map((x) => {
+          const my = myIn(x.id).map((h) => outcome(h, s));
+          const won = my.filter((o) => o.kind === "won").reduce((a, o) => a + o.back, 0);
+          return (
+            <li key={x.id} className="result">
+              <div className="result-top">
+                <b className="num">#{x.id}</b>
+                {x.state === 2 ? <span className="pill">Voided · stakes refunded</span> : <Picks picks={x.result} small labels={labels} />}
+              </div>
+              <div className="small">
+                {x.state === 2
+                  ? "A price didn't arrive in time."
+                  : x.winners > 0
+                    ? `${x.winners} ${x.paidScore === 5 ? "perfect" : `best (${x.paidScore}/5)`} ticket${x.winners === 1 ? "" : "s"} split ${usdc(x.pot)}.`
+                    : `No perfect ticket. ${usdc(x.pot)} rolled over.`}
+              </div>
+              {won > 0 && <div className="small hit">You won {usdc(won)}.</div>}
+              {won === 0 && x.state === 1 && my.length > 0 && <div className="small muted">Your best: {Math.max(...my.map((o) => o.score ?? 0))}/5.</div>}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
 
-function Wallet({ wallet, me, onFaucet, onReset, busy }) {
+function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeedback }) {
   const [confirm, setConfirm] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [copied, setCopied] = useState(false);
+  const outs = history.map((h) => ({ h, o: outcome(h, s) }));
+  const counted = outs.filter(({ o }) => o.kind !== "old");
+  const spent = counted.length * s.pool.stake;
+  const back = counted.reduce((sum, { o }) => sum + (o.back ?? 0), 0);
+  const unknown = outs.length - counted.length;
+  const low = (me?.usdc ?? 0) < 25e6;
+  const address = wallet.publicKey.toBase58();
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard blocked */
+    }
+  }
+
   return (
     <section>
-      <h2 className="section-title">Your wallet</h2>
       <div className="wallet">
-        <div className="muted small">Address</div>
-        <div className="mono">{wallet.publicKey.toBase58()}</div>
-        <div className="muted small">Balance</div>
-        <div className="big">{usdc(me?.usdc ?? 0)} play-USDC</div>
+        <div className="board-label">Balance</div>
+        <div className="big num">
+          {usdc(me?.usdc ?? 0)} <span className="unit">play-USDC</span>
+        </div>
+        <div className="net">
+          <div>
+            <span className="muted small">Spent</span>
+            <b className="num">{usdc(spent)}</b>
+          </div>
+          <div>
+            <span className="muted small">Won back</span>
+            <b className="num">{usdc(back)}</b>
+          </div>
+          <div>
+            <span className="muted small">Net</span>
+            <b className={`num ${back - spent >= 0 ? "up" : "down"}`}>
+              {back - spent >= 0 ? "+" : "−"}
+              {usdc(Math.abs(back - spent))}
+            </b>
+          </div>
+        </div>
+        {unknown > 0 && <p className="fine">{unknown} older ticket{unknown === 1 ? " is" : "s are"} not counted here.</p>}
+        <button className="primary" disabled={busy || !low} onClick={onFaucet}>
+          {low ? "Get 50 play-USDC" : "Top up when you're under 25"}
+        </button>
       </div>
-      <button className="primary" disabled={busy} onClick={onFaucet}>
-        Get 50 play-USDC
-      </button>
+
+      {feedback && (
+        <form
+          className="ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onFeedback(answer);
+          }}
+        >
+          <label htmlFor="ask">Would you play this with real money? Why or why not?</label>
+          <textarea id="ask" rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={1000} />
+          <button className="secondary" disabled={!answer.trim() || busy}>
+            Send answer
+          </button>
+        </form>
+      )}
+
+      <h2 className="section-title">Your tickets</h2>
+      {history.length === 0 ? (
+        <p className="empty">No tickets yet. Make your five calls on the Play tab.</p>
+      ) : (
+        <ul className="history">
+          {outs
+            .slice()
+            .reverse()
+            .slice(0, 30)
+            .map(({ h, o }) => (
+              <li key={h.sig ?? `${h.roundId}-${h.picks}`} className="hist">
+                <span className="num muted">#{h.roundId}</span>
+                <Picks picks={h.picks} result={o.round?.state === 1 ? o.round.result : undefined} small />
+                <span className={`pill ${o.kind}`}>
+                  {{
+                    in: "In",
+                    live: o.score == null ? "Live" : `Live ${o.score}/5`,
+                    won: `Won ${usdc(o.back ?? 0)}`,
+                    lost: `${o.score}/5`,
+                    refund: "Refunded",
+                    old: "Done",
+                  }[o.kind]}
+                </span>
+              </li>
+            ))}
+        </ul>
+      )}
+
+      <h2 className="section-title">Wallet</h2>
+      <div className="addr">
+        <span className="mono">{address}</span>
+        <button className="ghost small-btn" onClick={copy}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
       <p className="fine">
-        This is a throwaway wallet kept in this browser, on Solana devnet. Play money only. You never need SOL: Potshot pays the network fees.
+        A throwaway devnet wallet kept in this browser. Play money only, and Potshot pays the network fees. Clearing your browser data loses it.{" "}
+        <a href={explorer(address)}>View on explorer</a>
       </p>
       {confirm ? (
-        <div className="confirm">
-          <span>Start over with a new wallet? Tickets on this one stay with it.</span>
-          <button className="secondary" onClick={() => (setConfirm(false), onReset())}>Yes, new wallet</button>
-          <button className="ghost" onClick={() => setConfirm(false)}>Cancel</button>
+        <div className="confirm" role="group" aria-label="Confirm new wallet">
+          <span>Start over with a new wallet? This one and its tickets stay behind.</span>
+          <div className="stack-row">
+            <button className="secondary" onClick={() => (setConfirm(false), onReset())}>
+              Yes, new wallet
+            </button>
+            <button className="ghost" onClick={() => setConfirm(false)}>
+              Keep this one
+            </button>
+          </div>
         </div>
       ) : (
-        <button className="ghost" onClick={() => setConfirm(true)}>New wallet</button>
+        <button className="ghost" onClick={() => setConfirm(true)}>
+          New wallet
+        </button>
       )}
+      <p className="fine about">
+        <a href="../">What is Potshot?</a> · <a href="https://github.com/themrbads/potshot">Code</a>
+      </p>
     </section>
   );
 }
 
+/** The peak moment: a round you played settles, and its calls flip one by one. */
+function Reveal({ round, s, entries, onClose }) {
+  const close = useRef(null);
+  useEffect(() => close.current?.focus(), []);
+  const labels = s.pool.legs.map((l) => l.label);
+  const outs = entries.map((h) => outcome(h, s));
+  const won = outs.filter((o) => o.kind === "won").reduce((a, o) => a + o.back, 0);
+  const best = Math.max(...outs.map((o) => o.score ?? 0));
+  return (
+    <div className="sheet-wrap" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="reveal-h">
+        <div className="board-label">Round #{round.id} is in</div>
+        <h2 id="reveal-h">{round.state === 2 ? "Voided. Your stake is back." : won > 0 ? `You won ${usdc(won)}!` : `Your best: ${best}/5`}</h2>
+        {round.state === 1 && (
+          <ol className="reveal">
+            {labels.map((l, i) => (
+              <li key={i} style={{ animationDelay: `${i * 140}ms` }}>
+                <span>{l}?</span>
+                <b className={bit(round.result, i) ? "y" : "n"}>{bit(round.result, i) ? "Yes" : "No"}</b>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="muted">
+          {round.state === 2
+            ? "A price didn't arrive in time, so every ticket got its 5 back."
+            : round.winners > 0
+              ? `${round.winners} ticket${round.winners === 1 ? "" : "s"} split ${usdc(round.pot)}.`
+              : `Nobody got all five, so ${usdc(round.pot)} rolled into the next pot.`}
+        </p>
+        <button ref={close} className="primary" onClick={onClose}>
+          {won > 0 ? "Nice" : "Next round"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- app ----------
 export default function App() {
   const [wallet, setWallet] = useState(loadWallet);
+  const owner = wallet.publicKey.toBase58();
   const [s, setS] = useState(null);
   const [err, setErr] = useState(null);
-  const [tab, setTab] = useState("Play");
+  const [tab, setTab] = useState(() => (new URLSearchParams(location.search).get("tail") ? "Tail" : "Play"));
   const [toast, setToast] = useState(null);
+  const [step, setStep] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [funding, setFunding] = useState(null);
+  const [lastBuy, setLastBuy] = useState(null);
+  const [history, setHistory] = useState(() => readJson(`potshot.history.${owner}`, []));
+  const [seen, setSeen] = useState(() => readJson(`potshot.seen.${owner}`, []));
+  const [asked, setAsked] = useState(() => readJson(`potshot.asked.${owner}`, false));
   const offset = useRef(0);
-  const owner = wallet.publicKey.toBase58();
+  const now = useNow(offset.current);
+
+  const shared = useMemo(() => {
+    const raw = new URLSearchParams(location.search).get("tail");
+    const m = raw && /^([1-9A-HJ-NP-Za-km-z]{32,44})-(\d{1,2})$/.exec(raw);
+    return m && Number(m[2]) < 32 ? { owner: m[1], picks: Number(m[2]) } : null;
+  }, []);
 
   async function refresh() {
     try {
@@ -301,24 +607,48 @@ export default function App() {
   }
 
   useEffect(() => {
+    setHistory(readJson(`potshot.history.${owner}`, []));
+    setSeen(readJson(`potshot.seen.${owner}`, []));
+    setAsked(readJson(`potshot.asked.${owner}`, false));
     refresh();
     const id = setInterval(refresh, 4000);
     return () => clearInterval(id);
   }, [owner]);
 
-  const clock = useClock(offset.current);
   const me = useMemo(() => (s?.me ? { ...s.me, address: owner } : null), [s, owner]);
 
   function say(text, kind = "ok") {
-    setToast({ text, kind });
-    setTimeout(() => setToast(null), 4500);
+    setToast({ text, kind, id: Date.now() });
   }
+  useEffect(() => {
+    if (!toast || toast.kind === "bad") return;
+    const id = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(id);
+  }, [toast]);
 
-  async function onBuy(args) {
+  // First visit: fund the new wallet without asking, so the first ticket is one screen away.
+  useEffect(() => {
+    if (!me || me.hasTokenAccount || funding) return;
+    const key = `potshot.funded.${owner}`;
+    if (readJson(key, false)) return;
+    writeJson(key, true);
+    setFunding("working");
+    faucet(owner)
+      .then(() => {
+        setFunding("done");
+        refresh();
+        setTimeout(refresh, 1500);
+        say("Your wallet is ready with 50 play-USDC.");
+      })
+      .catch((e) => setFunding(`failed: ${e.message}`));
+  }, [me, owner, funding]);
+
+  async function onFaucet() {
     setBusy(true);
     try {
-      await buyTicket(wallet, { programId: s.programId, ...args });
-      say(args.poster ? "Tailed. Good luck to you both." : "Ticket in. Good luck.");
+      await faucet(owner);
+      setFunding("done");
+      say("50 play-USDC on the way.");
       setTimeout(refresh, 1500);
     } catch (e) {
       say(e.message, "bad");
@@ -327,12 +657,44 @@ export default function App() {
     }
   }
 
-  async function onFaucet() {
+  async function onBuy(args) {
+    try {
+      const sig = await buyTicket(wallet, { programId: s.programId, ...args }, setStep);
+      const entry = { pool: s.pool.address, ...args, sig, at: Date.now() };
+      const next = [...history, entry];
+      setHistory(next);
+      writeJson(`potshot.history.${owner}`, next);
+      setLastBuy(entry);
+      if (args.poster) say("Tailed. If you both hit, they get 5% of your share.");
+      setTab("Play");
+      setTimeout(refresh, 1200);
+    } catch (e) {
+      say(e.message.includes("RoundLocked") ? "That round just locked. Your picks are kept for the next one." : e.message, "bad");
+    } finally {
+      setStep(null);
+    }
+  }
+
+  async function onShare(t) {
+    const url = `${location.origin}${location.pathname}?tail=${owner}-${t.picks}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Tail my Potshot ticket", text: "Five calls, one pot. Tail my ticket:", url });
+      else {
+        await navigator.clipboard.writeText(url);
+        say("Link copied. Anyone who opens it can tail your ticket.");
+      }
+    } catch {
+      /* share sheet dismissed */
+    }
+  }
+
+  async function onFeedback(answer) {
     setBusy(true);
     try {
-      await faucet(owner);
-      say("50 play-USDC on the way.");
-      setTimeout(refresh, 2000);
+      await sendFeedback(owner, history.length, answer);
+      setAsked(true);
+      writeJson(`potshot.asked.${owner}`, true);
+      say("Thanks, that helps a lot.");
     } catch (e) {
       say(e.message, "bad");
     } finally {
@@ -340,42 +702,96 @@ export default function App() {
     }
   }
 
+  // A round you played has a result you haven't seen yet: show the reveal.
+  const reveal = useMemo(() => {
+    if (!s) return null;
+    const mine = history.filter((h) => h.pool === s.pool.address);
+    const r = s.recent.find((x) => !seen.includes(`${s.pool.address}:${x.id}`) && mine.some((h) => h.roundId === x.id));
+    return r ? { round: r, entries: mine.filter((h) => h.roundId === r.id) } : null;
+  }, [s, history, seen]);
+  function closeReveal() {
+    const next = [...seen, `${s.pool.address}:${reveal.round.id}`].slice(-50);
+    setSeen(next);
+    writeJson(`potshot.seen.${owner}`, next);
+  }
+
+  const settledRounds = s
+    ? new Set(history.filter((h) => ["won", "lost", "refund"].includes(outcome(h, s).kind)).map((h) => h.roundId)).size
+    : 0;
+  const wantFeedback = !asked && settledRounds >= 3;
+
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">
-          Potshot<span className="dev">devnet</span>
-        </div>
-        <button className="balance" onClick={() => setTab("Wallet")}>
-          {usdc(me?.usdc ?? 0)} <span>play-USDC</span>
+        <a className="brand" href="../" aria-label="Potshot, about">
+          <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" strokeWidth="3.5" />
+            <circle cx="16" cy="16" r="4.5" fill="currentColor" />
+          </svg>
+          Potshot<span className="badge">devnet</span>
+        </a>
+        <button className="balance" onClick={() => setTab("You")} aria-label={`Balance ${usdc(me?.usdc ?? 0)} play-USDC`}>
+          <span className="num">{usdc(me?.usdc ?? 0)}</span> <span className="unit">play-USDC</span>
         </button>
       </header>
 
-      {!s && !err && <p className="empty">Loading the pot…</p>}
-      {err && !s && <p className="empty bad">Can't reach the Potshot server. {err}</p>}
+      {!s && !err && (
+        <div className="skeleton" aria-label="Loading">
+          <div className="sk sk-board" />
+          <div className="sk sk-row" />
+          <div className="sk sk-row" />
+          <div className="sk sk-row" />
+        </div>
+      )}
+      {err && !s && (
+        <div className="empty bad" role="alert">
+          <p>Can't reach the Potshot round server right now.</p>
+          <button className="ghost" onClick={refresh}>
+            Try again
+          </button>
+        </div>
+      )}
 
       {s && (
         <main>
-          {tab !== "Wallet" && <PotBoard s={s} clock={clock} />}
-          {me && !me.hasTokenAccount && tab !== "Wallet" && (
-            <button className="banner" onClick={onFaucet} disabled={busy}>
-              New here? Tap to get 50 play-USDC and buy your first ticket.
-            </button>
+          {tab !== "You" && <PotBoard s={s} now={now} />}
+          {funding === "working" && <p className="note">Setting up your wallet with 50 play-USDC…</p>}
+          {funding?.startsWith("failed") && (
+            <div className="note bad">
+              Couldn't fund your wallet ({funding.slice(8)}).{" "}
+              <button className="link" onClick={onFaucet} disabled={busy}>
+                Try again
+              </button>
+            </div>
           )}
-          {tab === "Play" && <Play s={s} me={me} clock={clock} onBuy={onBuy} busy={busy} />}
-          {tab === "Tail" && <Tail s={s} me={me} onBuy={onBuy} busy={busy} />}
-          {tab === "Live" && <Live s={s} me={me} clock={clock} />}
-          {tab === "Wallet" && (
-            <Wallet wallet={wallet} me={me} onFaucet={onFaucet} onReset={() => setWallet(resetWallet())} busy={busy} />
+          {tab === "Play" && <Play s={s} me={me} now={now} onBuy={onBuy} step={step} lastBuy={lastBuy} onShare={onShare} onAnother={() => setLastBuy(null)} funding={funding} />}
+          {tab === "Tail" && <Tail s={s} me={me} onBuy={onBuy} step={step} shared={shared} onShare={onShare} />}
+          {tab === "Live" && <Live s={s} me={me} now={now} history={history} />}
+          {tab === "You" && (
+            <You s={s} me={me} wallet={wallet} history={history} onFaucet={onFaucet} onReset={() => setWallet(resetWallet())} busy={busy} feedback={wantFeedback} onFeedback={onFeedback} />
           )}
         </main>
       )}
 
-      {toast && <div className={`toast ${toast.kind}`} role="status">{toast.text}</div>}
+      {s && reveal && <Reveal round={reveal.round} s={s} entries={reveal.entries} onClose={closeReveal} />}
 
-      <nav className="tabs">
+      <div className="toast-slot" role="status" aria-live="polite">
+        {toast && (
+          <div key={toast.id} className={`toast ${toast.kind}`}>
+            <span>{toast.text}</span>
+            {toast.kind === "bad" && (
+              <button className="link" onClick={() => setToast(null)}>
+                Dismiss
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <nav className="tabs" aria-label="Main">
         {TABS.map((t) => (
-          <button key={t} className={t === tab ? "on" : ""} onClick={() => setTab(t)}>
+          <button key={t} className={t === tab ? "on" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>
+            <Icon name={t} />
             {t}
           </button>
         ))}

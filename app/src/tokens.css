@@ -1,0 +1,181 @@
+/* Potshot design tokens, shared by the landing page and the app.
+   Dark-first "race-day tote board": tinted neutrals, amber only for money and the main action,
+   mint for YES, coral for NO. Colours in OKLCH so equal lightness looks equal across hues. */
+
+@font-face {
+  /* Arial sized to Bricolage Grotesque, so the swap to the web font barely moves text. */
+  font-family: "Bricolage Fallback";
+  src: local("Arial");
+  size-adjust: 104%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* neutrals */
+  --bg: oklch(0.17 0.014 165);
+  --surface-1: oklch(0.21 0.016 165);
+  --surface-2: oklch(0.25 0.018 165);
+  --line: oklch(0.32 0.02 165);
+  --line-soft: oklch(0.27 0.018 165);
+  --ink: oklch(0.95 0.01 150);
+  --ink-2: oklch(0.78 0.015 160);
+  --ink-3: oklch(0.66 0.015 160);
+
+  /* meaning */
+  --money: oklch(0.83 0.15 75);
+  --money-ink: oklch(0.25 0.06 70);
+  --yes: oklch(0.8 0.15 162);
+  --yes-ink: oklch(0.24 0.05 165);
+  --no: oklch(0.71 0.17 30);
+  --no-ink: oklch(0.25 0.07 30);
+  --info: oklch(0.78 0.09 230);
+
+  /* type */
+  --display: "Bricolage Grotesque", "Bricolage Fallback", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* space (8-pt, with 4 for tight spots) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  --r1: 8px;
+  --r2: 12px;
+  --r3: 18px;
+  --r4: 28px;
+
+  /* motion (Material 3 curves) */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --fast: 150ms;
+  --mid: 280ms;
+  --slow: 520ms;
+
+  --lift: inset 0 1px 0 oklch(1 0 0 / 0.06);
+  --shadow: 0 1px 1px oklch(0.1 0.02 165 / 0.3), 0 2px 4px oklch(0.1 0.02 165 / 0.3),
+    0 8px 16px oklch(0.1 0.02 165 / 0.3), 0 16px 32px oklch(0.1 0.02 165 / 0.25);
+
+  /* a static film grain, to keep the dark gradients from banding */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    /* a soft spring with a small overshoot, for the one "stamp" moment */
+    --spring: linear(0, 0.09 4%, 0.35 9.5%, 0.94 21%, 1.07 27%, 1.1 31%, 1.08 36%, 1.01 46%, 0.99 55%, 1);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.5 var(--display);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: 0.035;
+  pointer-events: none;
+  z-index: 100;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  margin: 0;
+}
+p {
+  text-wrap: pretty;
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Rolling digits: each digit is a 0–9 strip moved by translateY. */
+.roll {
+  display: inline-flex;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.roll-digit {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  width: 1ch;
+}
+.roll-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--slow) var(--ease-out);
+}
+.roll-strip span {
+  height: 1em;
+}
+.roll-static {
+  width: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

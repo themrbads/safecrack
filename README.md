@@ -49,6 +49,13 @@ programs/potshot/src/
   error.rs
 programs/potshot/tests/
   rounds.rs   LiteSVM end-to-end tests
+app/
+  index.html        landing page (live pot board, how it works, verify links)
+  play/index.html   the phone app (Play, Tail, Live, You)
+  src/tokens.css    shared design tokens: colours, type, spacing, motion
+ops/
+  setup.mjs   mint, pools   crank.mjs  opens, prices, settles, pays
+  server.mjs  reads, faucet, fee relay, feedback   resolve.mjs  sports results
 ```
 
 ## Build and test
@@ -68,7 +75,7 @@ Program id (devnet): `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`. [View on ex
 
 ## Play it
 
-The phone app is at https://themrbads.github.io/potshot/. It makes a throwaway wallet in your browser, so you don't need a wallet app or SOL. Tap the banner to get 50 play-USDC, then buy a ticket. The server pays the network fees.
+The landing page is at https://themrbads.github.io/potshot/ and the phone app at https://themrbads.github.io/potshot/play/. The app makes a throwaway wallet in your browser, so you don't need a wallet app or SOL. A new wallet gets 50 play-USDC on its first visit, so you can make five calls and buy a ticket straight away. The server pays the network fees.
 
 The app talks to the ops server for reads, the faucet and fee relaying. To point it at a server, open the app with `?api=https://your-server` once, and it remembers that address. Or set the `API_URL` repo variable before the Pages build.
 
