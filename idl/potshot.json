@@ -1,0 +1,1429 @@
+{
+  "address": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+  "metadata": {
+    "name": "potshot",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Carryover combo pot: five yes/no legs, perfect tickets split the pot, misses roll it over"
+  },
+  "instructions": [
+    {
+      "name": "claim",
+      "docs": [
+        "Pay out (or refund) a ticket and close it. Anyone can call it, so a",
+        "crank can pay winners without them coming back."
+      ],
+      "discriminator": [
+        62,
+        198,
+        214,
+        193,
+        213,
+        159,
+        108,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "relations": [
+            "ticket"
+          ]
+        },
+        {
+          "name": "ticket",
+          "writable": true
+        },
+        {
+          "name": "rent_payer",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "owner_token",
+          "writable": true
+        },
+        {
+          "name": "poster_token",
+          "docs": [
+            "Required only when a tailed ticket wins."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_pool",
+      "discriminator": [
+        233,
+        146,
+        209,
+        142,
+        207,
+        104,
+        64,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "args.pool_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "Classic SPL Token mints only; the owner check rejects Token-2022."
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "CreatePoolArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "enter",
+      "docs": [
+        "Buy a ticket. `poster` is the wallet whose ticket this one tails",
+        "(default pubkey for an original pick); it earns a cut if this wins."
+      ],
+      "discriminator": [
+        139,
+        49,
+        209,
+        114,
+        88,
+        91,
+        77,
+        134
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "docs": [
+            "Pays rent and fees; the relayer in the app, or the owner themselves."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "owner_token",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "picks",
+          "type": "u8"
+        },
+        {
+          "name": "poster",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "open_round",
+      "docs": [
+        "Oracle pools: anyone may open a round on the fixed schedule, at most",
+        "two rounds ahead. Manual pools: only the resolver, with its own times."
+      ],
+      "discriminator": [
+        66,
+        235,
+        123,
+        240,
+        8,
+        35,
+        185,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "arg",
+                "path": "round_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Must be the resolver for manual pools; anyone for oracle pools."
+          ],
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "round_id",
+          "type": "u64"
+        },
+        {
+          "name": "lock_ts",
+          "type": "i64"
+        },
+        {
+          "name": "end_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "record_price",
+      "docs": [
+        "Store the first valid Pyth price published inside the window after",
+        "the round's lock (phase 0) or end (phase 1). Anyone can call it."
+      ],
+      "discriminator": [
+        210,
+        113,
+        46,
+        101,
+        107,
+        218,
+        83,
+        51
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "feed0",
+          "docs": [
+            "layout checked in `oracle::read`."
+          ]
+        },
+        {
+          "name": "feed1",
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "phase",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "resolve_manual",
+      "docs": [
+        "Manual pools only: the resolver posts the answers once the round ends.",
+        "`source_hash` commits to the published source (e.g. a hash of the",
+        "final score page) so anyone can check it later."
+      ],
+      "discriminator": [
+        64,
+        38,
+        4,
+        174,
+        253,
+        126,
+        73,
+        213
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "resolver",
+          "signer": true,
+          "relations": [
+            "pool"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "mask",
+          "type": "u8"
+        },
+        {
+          "name": "source_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Close the books on a round, in order. Anyone can call it."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "void_round",
+      "docs": [
+        "Cancel a round whose prices never came (or a manual round nobody",
+        "resolved). Every ticket gets its stake back; the carry is untouched."
+      ],
+      "discriminator": [
+        102,
+        72,
+        126,
+        187,
+        12,
+        18,
+        16,
+        96
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Pool",
+      "discriminator": [
+        241,
+        154,
+        109,
+        4,
+        17,
+        177,
+        109,
+        188
+      ]
+    },
+    {
+      "name": "Round",
+      "discriminator": [
+        87,
+        127,
+        165,
+        51,
+        73,
+        78,
+        116,
+        174
+      ]
+    },
+    {
+      "name": "Ticket",
+      "discriminator": [
+        41,
+        228,
+        24,
+        165,
+        78,
+        90,
+        235,
+        200
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Claimed",
+      "discriminator": [
+        217,
+        192,
+        123,
+        72,
+        108,
+        150,
+        248,
+        33
+      ]
+    },
+    {
+      "name": "ManualResolved",
+      "discriminator": [
+        130,
+        10,
+        216,
+        253,
+        45,
+        180,
+        230,
+        136
+      ]
+    },
+    {
+      "name": "PoolCreated",
+      "discriminator": [
+        202,
+        44,
+        41,
+        88,
+        104,
+        220,
+        157,
+        82
+      ]
+    },
+    {
+      "name": "PriceRecorded",
+      "discriminator": [
+        107,
+        12,
+        17,
+        105,
+        161,
+        231,
+        5,
+        164
+      ]
+    },
+    {
+      "name": "RoundSettled",
+      "discriminator": [
+        249,
+        225,
+        66,
+        54,
+        157,
+        200,
+        234,
+        222
+      ]
+    },
+    {
+      "name": "RoundVoided",
+      "discriminator": [
+        236,
+        16,
+        226,
+        252,
+        168,
+        201,
+        103,
+        69
+      ]
+    },
+    {
+      "name": "TicketEntered",
+      "discriminator": [
+        201,
+        29,
+        113,
+        10,
+        10,
+        251,
+        13,
+        242
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadPoolConfig",
+      "msg": "Pool settings are out of range"
+    },
+    {
+      "code": 6001,
+      "name": "BadLeg",
+      "msg": "A leg is not valid for this pool"
+    },
+    {
+      "code": 6002,
+      "name": "RoundIdTooLow",
+      "msg": "Round id is below the pool's next round"
+    },
+    {
+      "code": 6003,
+      "name": "RoundTooFarAhead",
+      "msg": "Round can only be opened shortly before it locks"
+    },
+    {
+      "code": 6004,
+      "name": "RoundAlreadyLocked",
+      "msg": "Round lock time has already passed"
+    },
+    {
+      "code": 6005,
+      "name": "BadTimes",
+      "msg": "Lock and end times are not valid"
+    },
+    {
+      "code": 6006,
+      "name": "Unauthorized",
+      "msg": "Only the pool's resolver can do this"
+    },
+    {
+      "code": 6007,
+      "name": "RoundNotOpen",
+      "msg": "Round is not open"
+    },
+    {
+      "code": 6008,
+      "name": "RoundLocked",
+      "msg": "Round is locked; no more tickets"
+    },
+    {
+      "code": 6009,
+      "name": "BadPicks",
+      "msg": "Picks must be a 5-bit value"
+    },
+    {
+      "code": 6010,
+      "name": "WrongMint",
+      "msg": "Token account has the wrong mint"
+    },
+    {
+      "code": 6011,
+      "name": "WrongTokenOwner",
+      "msg": "Token account belongs to someone else"
+    },
+    {
+      "code": 6012,
+      "name": "NotOraclePool",
+      "msg": "This pool is not settled by prices"
+    },
+    {
+      "code": 6013,
+      "name": "NotManualPool",
+      "msg": "This pool is not resolved by hand"
+    },
+    {
+      "code": 6014,
+      "name": "BadPhase",
+      "msg": "Phase must be 0 (start) or 1 (end)"
+    },
+    {
+      "code": 6015,
+      "name": "WrongFeedAccount",
+      "msg": "Price account does not match the pool"
+    },
+    {
+      "code": 6016,
+      "name": "MissingFeed",
+      "msg": "Second price account is missing"
+    },
+    {
+      "code": 6017,
+      "name": "BadOracleOwner",
+      "msg": "Price account is not owned by the Pyth receiver"
+    },
+    {
+      "code": 6018,
+      "name": "BadOracleData",
+      "msg": "Price account data is not a PriceUpdateV2"
+    },
+    {
+      "code": 6019,
+      "name": "OracleNotFullyVerified",
+      "msg": "Price update is only partially verified"
+    },
+    {
+      "code": 6020,
+      "name": "WrongFeedId",
+      "msg": "Price account is for a different feed"
+    },
+    {
+      "code": 6021,
+      "name": "BadPrice",
+      "msg": "Price must be positive"
+    },
+    {
+      "code": 6022,
+      "name": "ConfidenceTooWide",
+      "msg": "Price confidence interval is too wide"
+    },
+    {
+      "code": 6023,
+      "name": "BadExponent",
+      "msg": "Exponent is outside the supported range"
+    },
+    {
+      "code": 6024,
+      "name": "NoValidPrice",
+      "msg": "No price was published inside the round's window yet"
+    },
+    {
+      "code": 6025,
+      "name": "RoundNotEnded",
+      "msg": "Round has not ended yet"
+    },
+    {
+      "code": 6026,
+      "name": "PricesMissing",
+      "msg": "Prices for this round are not all recorded"
+    },
+    {
+      "code": 6027,
+      "name": "NoResult",
+      "msg": "The round has no result yet"
+    },
+    {
+      "code": 6028,
+      "name": "ResultAlreadySet",
+      "msg": "Result is already set"
+    },
+    {
+      "code": 6029,
+      "name": "PreviousRoundOpen",
+      "msg": "The round before this one must be settled or voided first"
+    },
+    {
+      "code": 6030,
+      "name": "CannotVoidYet",
+      "msg": "Round cannot be voided yet"
+    },
+    {
+      "code": 6031,
+      "name": "RoundNotFinished",
+      "msg": "Round is not finished"
+    },
+    {
+      "code": 6032,
+      "name": "PosterAccountMissing",
+      "msg": "Poster token account is required for a tail's win"
+    },
+    {
+      "code": 6033,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "Claimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "ticket",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "to_owner",
+            "type": "u64"
+          },
+          {
+            "name": "poster",
+            "type": "pubkey"
+          },
+          {
+            "name": "to_poster",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreatePoolArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u16"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          },
+          {
+            "name": "poster_cut_bps",
+            "type": "u16"
+          },
+          {
+            "name": "round_secs",
+            "type": "u32"
+          },
+          {
+            "name": "price_window_secs",
+            "type": "u32"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "valve_rounds",
+            "type": "u8"
+          },
+          {
+            "name": "n_feeds",
+            "type": "u8"
+          },
+          {
+            "name": "feed_ids",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "feed_accounts",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "legs",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Leg"
+                  }
+                },
+                5
+              ]
+            }
+          },
+          {
+            "name": "resolver",
+            "type": "pubkey"
+          },
+          {
+            "name": "first_lock_ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Leg",
+      "docs": [
+        "One yes/no question. `a`/`b` index into the pool's feeds.",
+        "Up: end(a) > start(a). Beats: %change(a) > %change(b).",
+        "Moves: |%change(a)| > bps / 10_000. Manual: answered by the resolver."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "a",
+            "type": "u8"
+          },
+          {
+            "name": "b",
+            "type": "u8"
+          },
+          {
+            "name": "bps",
+            "type": "u16"
+          },
+          {
+            "name": "label",
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ManualResolved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "mask",
+            "type": "u8"
+          },
+          {
+            "name": "source_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_id",
+            "type": "u16"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          },
+          {
+            "name": "poster_cut_bps",
+            "type": "u16"
+          },
+          {
+            "name": "round_secs",
+            "type": "u32"
+          },
+          {
+            "name": "price_window_secs",
+            "type": "u32"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "valve_rounds",
+            "type": "u8"
+          },
+          {
+            "name": "n_feeds",
+            "type": "u8"
+          },
+          {
+            "name": "feed_ids",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "feed_accounts",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "legs",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Leg"
+                  }
+                },
+                5
+              ]
+            }
+          },
+          {
+            "name": "resolver",
+            "type": "pubkey"
+          },
+          {
+            "name": "first_lock_ts",
+            "type": "i64"
+          },
+          {
+            "name": "carry",
+            "docs": [
+              "Money no round has won yet; joins the next settled round's pot."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "next_round",
+            "type": "u64"
+          },
+          {
+            "name": "last_opened",
+            "type": "u64"
+          },
+          {
+            "name": "last_closed",
+            "type": "u64"
+          },
+          {
+            "name": "rounds_without_win",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PricePoint",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "expo",
+            "type": "i32"
+          },
+          {
+            "name": "publish_ts",
+            "docs": [
+              "0 means not recorded yet."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "phase",
+            "type": "u8"
+          },
+          {
+            "name": "feed",
+            "type": "u8"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "expo",
+            "type": "i32"
+          },
+          {
+            "name": "publish_ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Round",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "prev",
+            "docs": [
+              "Id of the round opened before this one (NONE for the first).",
+              "Rounds settle in this order so the carry moves forward exactly once."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lock_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          },
+          {
+            "name": "start",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "PricePoint"
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "end",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "PricePoint"
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "has_result",
+            "type": "bool"
+          },
+          {
+            "name": "result_mask",
+            "type": "u8"
+          },
+          {
+            "name": "pick_counts",
+            "docs": [
+              "Tickets per pick combination, so settling never loops over tickets."
+            ],
+            "type": {
+              "array": [
+                "u32",
+                32
+              ]
+            }
+          },
+          {
+            "name": "tickets",
+            "type": "u32"
+          },
+          {
+            "name": "stakes",
+            "type": "u64"
+          },
+          {
+            "name": "pot",
+            "type": "u64"
+          },
+          {
+            "name": "paid_score",
+            "type": "u8"
+          },
+          {
+            "name": "winners",
+            "type": "u32"
+          },
+          {
+            "name": "share",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "result_mask",
+            "type": "u8"
+          },
+          {
+            "name": "pot",
+            "type": "u64"
+          },
+          {
+            "name": "paid_score",
+            "type": "u8"
+          },
+          {
+            "name": "winners",
+            "type": "u32"
+          },
+          {
+            "name": "share",
+            "type": "u64"
+          },
+          {
+            "name": "carry",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundVoided",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "round_id",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ticket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "picks",
+            "docs": [
+              "Bit i set = \"yes\" on leg i."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "has_poster",
+            "type": "bool"
+          },
+          {
+            "name": "poster",
+            "docs": [
+              "Owner of the ticket this one tailed; gets `poster_cut_bps` of a win."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "rent_payer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TicketEntered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "picks",
+            "type": "u8"
+          },
+          {
+            "name": "poster",
+            "type": "pubkey"
+          }
+        ]
+      }
+    }
+  ]
+}

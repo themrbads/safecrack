@@ -1,0 +1,18 @@
+{
+  "name": "potshot-ops",
+  "private": true,
+  "type": "module",
+  "description": "Devnet setup, crank, faucet and fee relayer for Potshot",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "crank": "node crank.mjs",
+    "server": "node server.mjs",
+    "resolve": "node resolve.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.98.4"
+  }
+}

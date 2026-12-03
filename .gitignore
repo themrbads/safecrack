@@ -11,3 +11,7 @@ test-ledger/
 !idl/*.json
 .env
 .env.*
+!deployments/*.json
+!ops/package.json
+!app/package.json
+ops/logs/
