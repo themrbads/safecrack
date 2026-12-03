@@ -1,0 +1,634 @@
+//! Potshot: a carryover combo pot. Every round asks five yes/no questions;
+//! tickets that get all five right split the pot, and when nobody does the
+//! whole pot rolls into the next round.
+
+pub mod error;
+pub mod math;
+pub mod oracle;
+pub mod state;
+
+use anchor_lang::prelude::*;
+use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
+
+use error::PotshotError;
+use state::*;
+
+declare_id!("67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n");
+
+#[program]
+pub mod potshot {
+    use super::*;
+
+    pub fn create_pool(ctx: Context<CreatePool>, args: CreatePoolArgs) -> Result<()> {
+        args.validate()?;
+        let pool = &mut ctx.accounts.pool;
+        pool.creator = ctx.accounts.creator.key();
+        pool.pool_id = args.pool_id;
+        pool.kind = args.kind;
+        pool.mint = ctx.accounts.mint.key();
+        pool.vault = ctx.accounts.vault.key();
+        pool.stake = args.stake;
+        pool.poster_cut_bps = args.poster_cut_bps;
+        pool.round_secs = args.round_secs;
+        pool.price_window_secs = args.price_window_secs;
+        pool.max_conf_bps = args.max_conf_bps;
+        pool.valve_rounds = args.valve_rounds;
+        pool.n_feeds = args.n_feeds;
+        pool.feed_ids = args.feed_ids;
+        pool.feed_accounts = args.feed_accounts;
+        pool.legs = args.legs;
+        pool.resolver = args.resolver;
+        pool.first_lock_ts = args.first_lock_ts;
+        pool.carry = 0;
+        pool.next_round = 0;
+        pool.last_opened = NONE;
+        pool.last_closed = NONE;
+        pool.rounds_without_win = 0;
+        pool.bump = ctx.bumps.pool;
+
+        emit!(PoolCreated {
+            pool: pool.key(),
+            creator: pool.creator,
+            kind: pool.kind,
+            mint: pool.mint,
+            stake: pool.stake,
+        });
+        Ok(())
+    }
+
+    /// Oracle pools: anyone may open a round on the fixed schedule, at most
+    /// two rounds ahead. Manual pools: only the resolver, with its own times.
+    pub fn open_round(
+        ctx: Context<OpenRound>,
+        round_id: u64,
+        lock_ts: i64,
+        end_ts: i64,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let pool = &mut ctx.accounts.pool;
+        let (lock_ts, end_ts) = if pool.kind == POOL_ORACLE {
+            require!(round_id >= pool.next_round, PotshotError::RoundIdTooLow);
+            let secs = pool.round_secs as i64;
+            let offset = i64::try_from(round_id)
+                .ok()
+                .and_then(|id| id.checked_mul(secs))
+                .ok_or(PotshotError::MathOverflow)?;
+            let lock = pool
+                .first_lock_ts
+                .checked_add(offset)
+                .ok_or(PotshotError::MathOverflow)?;
+            require!(lock > now, PotshotError::RoundAlreadyLocked);
+            require!(lock - now <= 2 * secs, PotshotError::RoundTooFarAhead);
+            (lock, lock + secs)
+        } else {
+            require_keys_eq!(
+                ctx.accounts.authority.key(),
+                pool.resolver,
+                PotshotError::Unauthorized
+            );
+            require!(round_id == pool.next_round, PotshotError::RoundIdTooLow);
+            require!(lock_ts > now && end_ts > lock_ts, PotshotError::BadTimes);
+            (lock_ts, end_ts)
+        };
+
+        let round = &mut ctx.accounts.round;
+        round.pool = pool.key();
+        round.id = round_id;
+        round.prev = pool.last_opened;
+        round.lock_ts = lock_ts;
+        round.end_ts = end_ts;
+        round.state = ROUND_OPEN;
+        round.paid_score = NO_SCORE;
+        round.bump = ctx.bumps.round;
+
+        pool.last_opened = round_id;
+        pool.next_round = round_id.checked_add(1).ok_or(PotshotError::MathOverflow)?;
+        Ok(())
+    }
+
+    /// Buy a ticket. `poster` is the wallet whose ticket this one tails
+    /// (default pubkey for an original pick); it earns a cut if this wins.
+    pub fn enter(ctx: Context<Enter>, picks: u8, poster: Pubkey) -> Result<()> {
+        require!(picks <= ALL_LEGS_MASK, PotshotError::BadPicks);
+        let now = Clock::get()?.unix_timestamp;
+        let pool = &ctx.accounts.pool;
+        let round = &mut ctx.accounts.round;
+        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(now < round.lock_ts, PotshotError::RoundLocked);
+
+        token::transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.owner_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.vault.to_account_info(),
+                    authority: ctx.accounts.owner.to_account_info(),
+                },
+            ),
+            pool.stake,
+            ctx.accounts.mint.decimals,
+        )?;
+
+        let slot = &mut round.pick_counts[picks as usize];
+        *slot = slot.checked_add(1).ok_or(PotshotError::MathOverflow)?;
+        round.tickets = round.tickets.checked_add(1).ok_or(PotshotError::MathOverflow)?;
+        round.stakes = round
+            .stakes
+            .checked_add(pool.stake)
+            .ok_or(PotshotError::MathOverflow)?;
+
+        let owner = ctx.accounts.owner.key();
+        let has_poster = poster != Pubkey::default() && poster != owner;
+        let ticket = &mut ctx.accounts.ticket;
+        ticket.round = round.key();
+        ticket.owner = owner;
+        ticket.picks = picks;
+        ticket.has_poster = has_poster;
+        ticket.poster = if has_poster { poster } else { Pubkey::default() };
+        ticket.rent_payer = ctx.accounts.payer.key();
+        ticket.bump = ctx.bumps.ticket;
+
+        emit!(TicketEntered {
+            pool: pool.key(),
+            round: round.key(),
+            round_id: round.id,
+            owner,
+            picks,
+            poster: ticket.poster,
+        });
+        Ok(())
+    }
+
+    /// Store the first valid Pyth price published inside the window after
+    /// the round's lock (phase 0) or end (phase 1). Anyone can call it.
+    pub fn record_price(ctx: Context<RecordPrice>, phase: u8) -> Result<()> {
+        let pool = &ctx.accounts.pool;
+        require!(pool.kind == POOL_ORACLE, PotshotError::NotOraclePool);
+        let round = &mut ctx.accounts.round;
+        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        let boundary = match phase {
+            0 => round.lock_ts,
+            1 => round.end_ts,
+            _ => return err!(PotshotError::BadPhase),
+        };
+        let window_end = boundary + pool.price_window_secs as i64;
+        let round_key = round.key();
+
+        let feeds: [Option<&AccountInfo>; MAX_FEEDS] = [
+            Some(ctx.accounts.feed0.as_ref()),
+            ctx.accounts.feed1.as_ref().map(|f| f.as_ref()),
+        ];
+        let mut stored = false;
+        for i in 0..pool.n_feeds as usize {
+            let points = if phase == 0 { &mut round.start } else { &mut round.end };
+            if points[i].publish_ts != 0 {
+                continue;
+            }
+            let info = feeds[i].ok_or(PotshotError::MissingFeed)?;
+            require_keys_eq!(info.key(), pool.feed_accounts[i], PotshotError::WrongFeedAccount);
+            let point = oracle::read(info, &pool.feed_ids[i], pool.max_conf_bps)?;
+            if point.publish_ts < boundary || point.publish_ts > window_end {
+                continue;
+            }
+            points[i] = point;
+            stored = true;
+            emit!(PriceRecorded {
+                round: round_key,
+                phase,
+                feed: i as u8,
+                price: point.price,
+                expo: point.expo,
+                publish_ts: point.publish_ts,
+            });
+        }
+
+        let points = if phase == 0 { &round.start } else { &round.end };
+        let all_set = points[..pool.n_feeds as usize]
+            .iter()
+            .all(|p| p.publish_ts != 0);
+        require!(stored || all_set, PotshotError::NoValidPrice);
+        Ok(())
+    }
+
+    /// Manual pools only: the resolver posts the answers once the round ends.
+    /// `source_hash` commits to the published source (e.g. a hash of the
+    /// final score page) so anyone can check it later.
+    pub fn resolve_manual(ctx: Context<ResolveManual>, mask: u8, source_hash: [u8; 32]) -> Result<()> {
+        let pool = &ctx.accounts.pool;
+        require!(pool.kind == POOL_MANUAL, PotshotError::NotManualPool);
+        require!(mask <= ALL_LEGS_MASK, PotshotError::BadPicks);
+        let round = &mut ctx.accounts.round;
+        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(!round.has_result, PotshotError::ResultAlreadySet);
+        require!(
+            Clock::get()?.unix_timestamp >= round.end_ts,
+            PotshotError::RoundNotEnded
+        );
+        round.result_mask = mask;
+        round.has_result = true;
+        emit!(ManualResolved {
+            round: round.key(),
+            mask,
+            source_hash,
+        });
+        Ok(())
+    }
+
+    /// Close the books on a round, in order. Anyone can call it.
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        let pool = &mut ctx.accounts.pool;
+        let round = &mut ctx.accounts.round;
+        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(
+            Clock::get()?.unix_timestamp >= round.end_ts,
+            PotshotError::RoundNotEnded
+        );
+        require!(round.prev == pool.last_closed, PotshotError::PreviousRoundOpen);
+
+        if pool.kind == POOL_ORACLE {
+            let n = pool.n_feeds as usize;
+            let ready = round.start[..n].iter().all(|p| p.publish_ts != 0)
+                && round.end[..n].iter().all(|p| p.publish_ts != 0);
+            require!(ready, PotshotError::PricesMissing);
+            round.result_mask = math::result_mask(&pool.legs, &round.start, &round.end)?;
+            round.has_result = true;
+        } else {
+            require!(round.has_result, PotshotError::NoResult);
+        }
+
+        let mask = round.result_mask;
+        let pot = round
+            .stakes
+            .checked_add(pool.carry)
+            .ok_or(PotshotError::MathOverflow)?;
+        round.pot = pot;
+
+        let mut paid_score = NO_SCORE;
+        let mut winners = round.pick_counts[mask as usize];
+        if winners > 0 {
+            paid_score = LEGS as u8;
+        } else if round.tickets > 0
+            && pool.valve_rounds > 0
+            && pool.rounds_without_win as u16 + 1 >= pool.valve_rounds as u16
+        {
+            let (best, count) = math::best_score(&round.pick_counts, mask);
+            paid_score = best;
+            winners = count;
+        }
+
+        let (share, dust) = math::split(pot, winners);
+        round.paid_score = paid_score;
+        round.winners = winners;
+        round.share = share;
+        pool.carry = dust;
+        if winners > 0 {
+            pool.rounds_without_win = 0;
+        } else if round.tickets > 0 {
+            pool.rounds_without_win = pool.rounds_without_win.saturating_add(1);
+        }
+        round.state = ROUND_SETTLED;
+        pool.last_closed = round.id;
+
+        emit!(RoundSettled {
+            pool: pool.key(),
+            round: round.key(),
+            round_id: round.id,
+            result_mask: mask,
+            pot,
+            paid_score,
+            winners,
+            share,
+            carry: pool.carry,
+        });
+        Ok(())
+    }
+
+    /// Cancel a round whose prices never came (or a manual round nobody
+    /// resolved). Every ticket gets its stake back; the carry is untouched.
+    pub fn void_round(ctx: Context<VoidRound>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let pool = &mut ctx.accounts.pool;
+        let round = &mut ctx.accounts.round;
+        require!(round.state == ROUND_OPEN, PotshotError::RoundNotOpen);
+        require!(round.prev == pool.last_closed, PotshotError::PreviousRoundOpen);
+
+        let allowed = if pool.kind == POOL_ORACLE {
+            let n = pool.n_feeds as usize;
+            let window = pool.price_window_secs as i64;
+            let start_missing = round.start[..n].iter().any(|p| p.publish_ts == 0);
+            let end_missing = round.end[..n].iter().any(|p| p.publish_ts == 0);
+            (start_missing && now > round.lock_ts + window)
+                || (end_missing && now > round.end_ts + window)
+        } else {
+            !round.has_result
+                && (ctx.accounts.authority.key() == pool.resolver
+                    || now > round.end_ts + MANUAL_GRACE_SECS)
+        };
+        require!(allowed, PotshotError::CannotVoidYet);
+
+        round.state = ROUND_VOID;
+        pool.last_closed = round.id;
+        emit!(RoundVoided {
+            pool: pool.key(),
+            round: round.key(),
+            round_id: round.id,
+        });
+        Ok(())
+    }
+
+    /// Pay out (or refund) a ticket and close it. Anyone can call it, so a
+    /// crank can pay winners without them coming back.
+    pub fn claim(ctx: Context<Claim>) -> Result<()> {
+        let pool = &ctx.accounts.pool;
+        let round = &ctx.accounts.round;
+        let ticket = &ctx.accounts.ticket;
+
+        let (to_owner, to_poster) = match round.state {
+            ROUND_VOID => (pool.stake, 0),
+            ROUND_SETTLED => {
+                if round.winners > 0 && math::score(ticket.picks, round.result_mask) == round.paid_score {
+                    let cut = if ticket.has_poster {
+                        math::poster_cut(round.share, pool.poster_cut_bps)
+                    } else {
+                        0
+                    };
+                    (round.share - cut, cut)
+                } else {
+                    (0, 0)
+                }
+            }
+            _ => return err!(PotshotError::RoundNotFinished),
+        };
+
+        let creator = pool.creator;
+        let pool_id = pool.pool_id.to_le_bytes();
+        let seeds: &[&[u8]] = &[POOL_SEED, creator.as_ref(), &pool_id, &[pool.bump]];
+        let signer = &[seeds];
+        let decimals = ctx.accounts.mint.decimals;
+
+        if to_owner > 0 {
+            token::transfer_checked(
+                CpiContext::new_with_signer(
+                    ctx.accounts.token_program.key(),
+                    TransferChecked {
+                        from: ctx.accounts.vault.to_account_info(),
+                        mint: ctx.accounts.mint.to_account_info(),
+                        to: ctx.accounts.owner_token.to_account_info(),
+                        authority: ctx.accounts.pool.to_account_info(),
+                    },
+                    signer,
+                ),
+                to_owner,
+                decimals,
+            )?;
+        }
+        if to_poster > 0 {
+            let poster_token = ctx
+                .accounts
+                .poster_token
+                .as_ref()
+                .ok_or(PotshotError::PosterAccountMissing)?;
+            require_keys_eq!(poster_token.owner, ticket.poster, PotshotError::WrongTokenOwner);
+            require_keys_eq!(poster_token.mint, pool.mint, PotshotError::WrongMint);
+            token::transfer_checked(
+                CpiContext::new_with_signer(
+                    ctx.accounts.token_program.key(),
+                    TransferChecked {
+                        from: ctx.accounts.vault.to_account_info(),
+                        mint: ctx.accounts.mint.to_account_info(),
+                        to: poster_token.to_account_info(),
+                        authority: ctx.accounts.pool.to_account_info(),
+                    },
+                    signer,
+                ),
+                to_poster,
+                decimals,
+            )?;
+        }
+
+        emit!(Claimed {
+            round: round.key(),
+            ticket: ticket.key(),
+            owner: ticket.owner,
+            to_owner,
+            poster: ticket.poster,
+            to_poster,
+        });
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(args: CreatePoolArgs)]
+pub struct CreatePool<'info> {
+    #[account(mut)]
+    pub creator: Signer<'info>,
+    #[account(
+        init,
+        payer = creator,
+        space = 8 + Pool::INIT_SPACE,
+        seeds = [POOL_SEED, creator.key().as_ref(), &args.pool_id.to_le_bytes()],
+        bump,
+    )]
+    pub pool: Account<'info, Pool>,
+    /// Classic SPL Token mints only; the owner check rejects Token-2022.
+    pub mint: Account<'info, Mint>,
+    #[account(
+        init,
+        payer = creator,
+        seeds = [VAULT_SEED, pool.key().as_ref()],
+        bump,
+        token::mint = mint,
+        token::authority = pool,
+    )]
+    pub vault: Account<'info, TokenAccount>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(round_id: u64)]
+pub struct OpenRound<'info> {
+    #[account(mut)]
+    pub pool: Account<'info, Pool>,
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + Round::INIT_SPACE,
+        seeds = [ROUND_SEED, pool.key().as_ref(), &round_id.to_le_bytes()],
+        bump,
+    )]
+    pub round: Account<'info, Round>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    /// Must be the resolver for manual pools; anyone for oracle pools.
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(picks: u8)]
+pub struct Enter<'info> {
+    pub pool: Account<'info, Pool>,
+    #[account(mut, has_one = pool)]
+    pub round: Account<'info, Round>,
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + Ticket::INIT_SPACE,
+        seeds = [TICKET_SEED, round.key().as_ref(), owner.key().as_ref(), &[picks]],
+        bump,
+    )]
+    pub ticket: Account<'info, Ticket>,
+    pub owner: Signer<'info>,
+    /// Pays rent and fees; the relayer in the app, or the owner themselves.
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(
+        mut,
+        constraint = owner_token.mint == pool.mint @ PotshotError::WrongMint,
+        constraint = owner_token.owner == owner.key() @ PotshotError::WrongTokenOwner,
+    )]
+    pub owner_token: Account<'info, TokenAccount>,
+    #[account(mut, address = pool.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    #[account(address = pool.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RecordPrice<'info> {
+    pub pool: Account<'info, Pool>,
+    #[account(mut, has_one = pool)]
+    pub round: Account<'info, Round>,
+    /// CHECK: address matched against `pool.feed_accounts[0]`, owner and
+    /// layout checked in `oracle::read`.
+    pub feed0: UncheckedAccount<'info>,
+    /// CHECK: same checks as `feed0`, against `pool.feed_accounts[1]`.
+    pub feed1: Option<UncheckedAccount<'info>>,
+}
+
+#[derive(Accounts)]
+pub struct ResolveManual<'info> {
+    #[account(has_one = resolver @ PotshotError::Unauthorized)]
+    pub pool: Account<'info, Pool>,
+    #[account(mut, has_one = pool)]
+    pub round: Account<'info, Round>,
+    pub resolver: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Settle<'info> {
+    #[account(mut)]
+    pub pool: Account<'info, Pool>,
+    #[account(mut, has_one = pool)]
+    pub round: Account<'info, Round>,
+}
+
+#[derive(Accounts)]
+pub struct VoidRound<'info> {
+    #[account(mut)]
+    pub pool: Account<'info, Pool>,
+    #[account(mut, has_one = pool)]
+    pub round: Account<'info, Round>,
+    pub authority: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Claim<'info> {
+    pub pool: Account<'info, Pool>,
+    #[account(has_one = pool)]
+    pub round: Account<'info, Round>,
+    #[account(
+        mut,
+        has_one = round,
+        close = rent_payer,
+    )]
+    pub ticket: Account<'info, Ticket>,
+    /// CHECK: receives the ticket's rent; must be whoever paid it.
+    #[account(mut, address = ticket.rent_payer)]
+    pub rent_payer: UncheckedAccount<'info>,
+    #[account(mut, address = pool.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    #[account(address = pool.mint)]
+    pub mint: Account<'info, Mint>,
+    #[account(
+        mut,
+        constraint = owner_token.mint == pool.mint @ PotshotError::WrongMint,
+        constraint = owner_token.owner == ticket.owner @ PotshotError::WrongTokenOwner,
+    )]
+    pub owner_token: Account<'info, TokenAccount>,
+    /// Required only when a tailed ticket wins.
+    #[account(mut)]
+    pub poster_token: Option<Account<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[event]
+pub struct PoolCreated {
+    pub pool: Pubkey,
+    pub creator: Pubkey,
+    pub kind: u8,
+    pub mint: Pubkey,
+    pub stake: u64,
+}
+
+#[event]
+pub struct TicketEntered {
+    pub pool: Pubkey,
+    pub round: Pubkey,
+    pub round_id: u64,
+    pub owner: Pubkey,
+    pub picks: u8,
+    pub poster: Pubkey,
+}
+
+#[event]
+pub struct PriceRecorded {
+    pub round: Pubkey,
+    pub phase: u8,
+    pub feed: u8,
+    pub price: i64,
+    pub expo: i32,
+    pub publish_ts: i64,
+}
+
+#[event]
+pub struct ManualResolved {
+    pub round: Pubkey,
+    pub mask: u8,
+    pub source_hash: [u8; 32],
+}
+
+#[event]
+pub struct RoundSettled {
+    pub pool: Pubkey,
+    pub round: Pubkey,
+    pub round_id: u64,
+    pub result_mask: u8,
+    pub pot: u64,
+    pub paid_score: u8,
+    pub winners: u32,
+    pub share: u64,
+    pub carry: u64,
+}
+
+#[event]
+pub struct RoundVoided {
+    pub pool: Pubkey,
+    pub round: Pubkey,
+    pub round_id: u64,
+}
+
+#[event]
+pub struct Claimed {
+    pub round: Pubkey,
+    pub ticket: Pubkey,
+    pub owner: Pubkey,
+    pub to_owner: u64,
+    pub poster: Pubkey,
+    pub to_poster: u64,
+}

@@ -1,0 +1,69 @@
+# Potshot
+
+A carryover combo pot on Solana. It works like horse racing's Pick 6, but for five quick yes/no calls.
+
+- Every 15 minutes a round asks five questions about SOL and BTC. For example: "Does SOL beat BTC?" or "Does BTC move more than 0.13%?"
+- A ticket is five picks and costs 5 play-USDC.
+- Tickets that get all five right split the pot.
+- If nobody gets all five, the **whole pot rolls into the next round**. There is no house cut on the pot.
+- You can tail someone else's ticket in one tap. If the tail wins, the original poster gets 5% of its share.
+- After 8 rounds in a row with no perfect ticket, a safety valve pays the round's best score.
+
+**Devnet and play money only.** There is no real-money betting.
+
+## How a round settles
+
+1. The crank opens each round shortly before it starts taking tickets. Rounds overlap: one takes tickets while the previous one runs.
+2. At the round's lock time, and again at its end time, anyone can call `record_price`. The first Pyth price published inside the next 60 s window is stored, and later prices are ignored.
+3. `settle` works out which answers came true. This produces a 5-bit result. The pot is split between tickets whose picks match the result. Rounds settle strictly in order, so the carry moves forward exactly once.
+4. `claim` can be called by anyone, so the crank pays winners automatically. It pays the winner (and the poster's cut, if any), then closes the ticket.
+
+If a price never arrives inside its window, anyone can void the round. Every ticket then gets its stake back, and the carry is left untouched.
+
+A second pool kind, **manual**, runs sports slates. A disclosed resolver key posts the result along with a hash of its source. If the resolver never posts, anyone can void the round after 3 days.
+
+## Prices
+
+Prices come from the Pyth sponsored push feeds on devnet. The program reads the `PriceUpdateV2` accounts directly, without the receiver crate, and checks all of the following:
+
+- The account's owner is the receiver program (`rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ`).
+- The account discriminator.
+- Full verification.
+- The feed id.
+- The price is positive.
+- The confidence interval is within the pool's limit (0.5%).
+
+| Feed    | Push account                                   |
+|---------|------------------------------------------------|
+| SOL/USD | `7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE` |
+| BTC/USD | `4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo` |
+
+## Layout
+
+```
+programs/potshot/src/
+  lib.rs      instructions and account checks
+  state.rs    Pool, Round, Ticket, legs, pool settings
+  math.rs     leg results, scoring, splits (host unit tests)
+  oracle.rs   PriceUpdateV2 reader
+  error.rs
+programs/potshot/tests/
+  rounds.rs   LiteSVM end-to-end tests
+```
+
+## Build and test
+
+You need Rust 1.89, Solana CLI 3.1.x and Anchor 1.2.2.
+
+```
+anchor build --ignore-keys
+cargo test
+```
+
+CI runs the same two commands on every push (see `.github/workflows/ci.yml`). It also runs a gitleaks secret scan.
+
+Program id (devnet): `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`
+
+## License
+
+MIT

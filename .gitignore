@@ -1,0 +1,13 @@
+target/
+.anchor/
+node_modules/
+.DS_Store
+**/*.rs.bk
+test-ledger/
+# Keypairs and secrets never go in this repo.
+*.json
+!package.json
+!tsconfig*.json
+!idl/*.json
+.env
+.env.*

@@ -1,0 +1,73 @@
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum PotshotError {
+    #[msg("Pool settings are out of range")]
+    BadPoolConfig,
+    #[msg("A leg is not valid for this pool")]
+    BadLeg,
+    #[msg("Round id is below the pool's next round")]
+    RoundIdTooLow,
+    #[msg("Round can only be opened shortly before it locks")]
+    RoundTooFarAhead,
+    #[msg("Round lock time has already passed")]
+    RoundAlreadyLocked,
+    #[msg("Lock and end times are not valid")]
+    BadTimes,
+    #[msg("Only the pool's resolver can do this")]
+    Unauthorized,
+    #[msg("Round is not open")]
+    RoundNotOpen,
+    #[msg("Round is locked; no more tickets")]
+    RoundLocked,
+    #[msg("Picks must be a 5-bit value")]
+    BadPicks,
+    #[msg("Token account has the wrong mint")]
+    WrongMint,
+    #[msg("Token account belongs to someone else")]
+    WrongTokenOwner,
+    #[msg("This pool is not settled by prices")]
+    NotOraclePool,
+    #[msg("This pool is not resolved by hand")]
+    NotManualPool,
+    #[msg("Phase must be 0 (start) or 1 (end)")]
+    BadPhase,
+    #[msg("Price account does not match the pool")]
+    WrongFeedAccount,
+    #[msg("Second price account is missing")]
+    MissingFeed,
+    #[msg("Price account is not owned by the Pyth receiver")]
+    BadOracleOwner,
+    #[msg("Price account data is not a PriceUpdateV2")]
+    BadOracleData,
+    #[msg("Price update is only partially verified")]
+    OracleNotFullyVerified,
+    #[msg("Price account is for a different feed")]
+    WrongFeedId,
+    #[msg("Price must be positive")]
+    BadPrice,
+    #[msg("Price confidence interval is too wide")]
+    ConfidenceTooWide,
+    #[msg("Exponent is outside the supported range")]
+    BadExponent,
+    #[msg("No price was published inside the round's window yet")]
+    NoValidPrice,
+    #[msg("Round has not ended yet")]
+    RoundNotEnded,
+    #[msg("Prices for this round are not all recorded")]
+    PricesMissing,
+    #[msg("The round has no result yet")]
+    NoResult,
+    #[msg("Result is already set")]
+    ResultAlreadySet,
+    #[msg("The round before this one must be settled or voided first")]
+    PreviousRoundOpen,
+    #[msg("Round cannot be voided yet")]
+    CannotVoidYet,
+    #[msg("Round is not finished")]
+    RoundNotFinished,
+    #[msg("Poster token account is required for a tail's win")]
+    PosterAccountMissing,
+    #[msg("Arithmetic overflow")]
+    MathOverflow,
+}

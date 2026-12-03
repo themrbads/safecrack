@@ -1,0 +1,451 @@
+#![allow(dead_code)]
+
+use {
+    anchor_lang::{
+        prelude::{Clock, Pubkey},
+        solana_program::{instruction::Instruction, system_program},
+        AccountDeserialize, InstructionData, ToAccountMetas,
+    },
+    litesvm::{types::TransactionResult, LiteSVM},
+    potshot::state::*,
+    solana_account::Account,
+    solana_keypair::Keypair,
+    solana_message::{Message, VersionedMessage},
+    solana_signer::Signer,
+    solana_transaction::versioned::VersionedTransaction,
+};
+
+pub const USDC: u64 = 1_000_000;
+pub const STAKE: u64 = 5 * USDC;
+pub const T0: i64 = 1_800_000_000;
+pub const FIRST_LOCK: i64 = T0 + 100;
+pub const ROUND_SECS: u32 = 900;
+pub const WINDOW: u32 = 60;
+pub const SOL_FEED_ID: [u8; 32] = [0xef; 32];
+pub const BTC_FEED_ID: [u8; 32] = [0xe6; 32];
+
+pub fn token_program() -> Pubkey {
+    anchor_spl::token::ID
+}
+
+pub fn label(s: &str) -> [u8; LABEL_LEN] {
+    let mut out = [0u8; LABEL_LEN];
+    out[..s.len()].copy_from_slice(s.as_bytes());
+    out
+}
+
+pub fn leg(kind: u8, a: u8, b: u8, bps: u16, text: &str) -> Leg {
+    Leg { kind, a, b, bps, label: label(text) }
+}
+
+/// The SOL/BTC slate from the design: SOL up, BTC up, SOL beats BTC,
+/// SOL moves > 0.17%, BTC moves > 0.13%.
+pub fn crypto_legs() -> [Leg; LEGS] {
+    [
+        leg(LEG_UP, 0, 0, 0, "SOL up"),
+        leg(LEG_UP, 1, 0, 0, "BTC up"),
+        leg(LEG_BEATS, 0, 1, 0, "SOL beats BTC"),
+        leg(LEG_MOVES, 0, 0, 17, "SOL moves > 0.17%"),
+        leg(LEG_MOVES, 1, 0, 13, "BTC moves > 0.13%"),
+    ]
+}
+
+pub fn pack_mint(decimals: u8) -> Vec<u8> {
+    let mut d = vec![0u8; 82];
+    d[44] = decimals;
+    d[45] = 1; // is_initialized
+    d
+}
+
+pub fn pack_token_account(mint: &Pubkey, owner: &Pubkey, amount: u64) -> Vec<u8> {
+    let mut d = vec![0u8; 165];
+    d[..32].copy_from_slice(mint.as_ref());
+    d[32..64].copy_from_slice(owner.as_ref());
+    d[64..72].copy_from_slice(&amount.to_le_bytes());
+    d[108] = 1; // AccountState::Initialized
+    d
+}
+
+pub struct PythUpdate {
+    pub feed_id: [u8; 32],
+    pub price: i64,
+    pub conf: u64,
+    pub expo: i32,
+    pub publish_ts: i64,
+    pub level: u8,
+}
+
+impl PythUpdate {
+    pub fn new(feed_id: [u8; 32], price: i64, publish_ts: i64) -> Self {
+        Self { feed_id, price, conf: (price / 10_000) as u64, expo: -8, publish_ts, level: 1 }
+    }
+
+    pub fn pack(&self) -> Vec<u8> {
+        let mut d = vec![0u8; 134];
+        d[..8].copy_from_slice(&potshot::oracle::PRICE_UPDATE_V2_DISCRIMINATOR);
+        d[40] = self.level;
+        d[41..73].copy_from_slice(&self.feed_id);
+        d[73..81].copy_from_slice(&self.price.to_le_bytes());
+        d[81..89].copy_from_slice(&self.conf.to_le_bytes());
+        d[89..93].copy_from_slice(&self.expo.to_le_bytes());
+        d[93..101].copy_from_slice(&self.publish_ts.to_le_bytes());
+        d
+    }
+}
+
+/// Price with 8 decimals, e.g. usd(100.5) = 10_050_000_000.
+pub fn usd(v: f64) -> i64 {
+    (v * 1e8).round() as i64
+}
+
+pub struct Env {
+    pub svm: LiteSVM,
+    pub payer: Keypair,
+    pub creator: Keypair,
+    pub resolver: Keypair,
+    pub mint: Pubkey,
+    pub pool: Pubkey,
+    pub vault: Pubkey,
+    pub feeds: [Pubkey; 2],
+    pub pool_id: u16,
+}
+
+pub fn pool_pda(creator: &Pubkey, pool_id: u16) -> Pubkey {
+    Pubkey::find_program_address(
+        &[POOL_SEED, creator.as_ref(), &pool_id.to_le_bytes()],
+        &potshot::id(),
+    )
+    .0
+}
+
+pub fn vault_pda(pool: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[VAULT_SEED, pool.as_ref()], &potshot::id()).0
+}
+
+pub fn round_pda(pool: &Pubkey, id: u64) -> Pubkey {
+    Pubkey::find_program_address(&[ROUND_SEED, pool.as_ref(), &id.to_le_bytes()], &potshot::id()).0
+}
+
+pub fn ticket_pda(round: &Pubkey, owner: &Pubkey, picks: u8) -> Pubkey {
+    Pubkey::find_program_address(
+        &[TICKET_SEED, round.as_ref(), owner.as_ref(), &[picks]],
+        &potshot::id(),
+    )
+    .0
+}
+
+pub fn fail_log(res: &TransactionResult) -> String {
+    match res {
+        Ok(_) => String::new(),
+        Err(e) => e.meta.logs.join("\n"),
+    }
+}
+
+/// Assert the transaction failed and its logs mention `needle`
+/// (an Anchor error name like "RoundLocked").
+pub fn assert_fails(res: TransactionResult, needle: &str) {
+    assert!(res.is_err(), "expected failure with {needle}, but it succeeded");
+    let logs = fail_log(&res);
+    assert!(logs.contains(needle), "expected {needle} in logs:\n{logs}");
+}
+
+pub fn assert_ok(res: TransactionResult) {
+    if res.is_err() {
+        panic!("transaction failed:\n{}", fail_log(&res));
+    }
+}
+
+impl Env {
+    pub fn new() -> Self {
+        let mut svm = LiteSVM::new().with_transaction_history(0);
+        let bytes = include_bytes!(concat!(env!("CARGO_TARGET_TMPDIR"), "/../deploy/potshot.so"));
+        svm.add_program(potshot::id(), bytes).unwrap();
+
+        let payer = Keypair::new();
+        let creator = Keypair::new();
+        let resolver = Keypair::new();
+        svm.airdrop(&payer.pubkey(), 100_000_000_000).unwrap();
+        svm.airdrop(&creator.pubkey(), 10_000_000_000).unwrap();
+        svm.airdrop(&resolver.pubkey(), 1_000_000_000).unwrap();
+
+        let mint = Pubkey::new_unique();
+        let feeds = [Pubkey::new_unique(), Pubkey::new_unique()];
+        let mut env = Env {
+            svm,
+            payer,
+            creator,
+            resolver,
+            mint,
+            pool: Pubkey::default(),
+            vault: Pubkey::default(),
+            feeds,
+            pool_id: 0,
+        };
+        env.put(mint, token_program(), pack_mint(6));
+        env.set_time(T0);
+        env
+    }
+
+    pub fn put(&mut self, address: Pubkey, owner: Pubkey, data: Vec<u8>) {
+        self.svm
+            .set_account(
+                address,
+                Account { lamports: 1_000_000_000, data, owner, executable: false, rent_epoch: 0 },
+            )
+            .unwrap();
+    }
+
+    pub fn set_time(&mut self, ts: i64) {
+        let mut clock: Clock = self.svm.get_sysvar();
+        clock.unix_timestamp = ts;
+        clock.slot += 1;
+        self.svm.set_sysvar(&clock);
+    }
+
+    pub fn now(&self) -> i64 {
+        self.svm.get_sysvar::<Clock>().unix_timestamp
+    }
+
+    pub fn send(&mut self, ixs: &[Instruction], extra: &[&Keypair]) -> TransactionResult {
+        let mut signers: Vec<&Keypair> = vec![&self.payer];
+        signers.extend_from_slice(extra);
+        let blockhash = self.svm.latest_blockhash();
+        let msg = Message::new_with_blockhash(ixs, Some(&self.payer.pubkey()), &blockhash);
+        let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &signers).unwrap();
+        self.svm.send_transaction(tx)
+    }
+
+    pub fn oracle_args(&self, valve_rounds: u8) -> CreatePoolArgs {
+        CreatePoolArgs {
+            pool_id: self.pool_id,
+            kind: POOL_ORACLE,
+            stake: STAKE,
+            poster_cut_bps: 500,
+            round_secs: ROUND_SECS,
+            price_window_secs: WINDOW,
+            max_conf_bps: 50,
+            valve_rounds,
+            n_feeds: 2,
+            feed_ids: [SOL_FEED_ID, BTC_FEED_ID],
+            feed_accounts: self.feeds,
+            legs: crypto_legs(),
+            resolver: Pubkey::default(),
+            first_lock_ts: FIRST_LOCK,
+        }
+    }
+
+    pub fn manual_args(&self) -> CreatePoolArgs {
+        let mut legs = [leg(LEG_MANUAL, 0, 0, 0, "Home team wins"); LEGS];
+        for (i, l) in legs.iter_mut().enumerate() {
+            l.label = label(&format!("Match {} home win", i + 1));
+        }
+        CreatePoolArgs {
+            pool_id: self.pool_id,
+            kind: POOL_MANUAL,
+            stake: STAKE,
+            poster_cut_bps: 500,
+            round_secs: 0,
+            price_window_secs: 0,
+            max_conf_bps: 0,
+            valve_rounds: 0,
+            n_feeds: 0,
+            feed_ids: [[0; 32]; 2],
+            feed_accounts: [Pubkey::default(); 2],
+            legs,
+            resolver: self.resolver.pubkey(),
+            first_lock_ts: 0,
+        }
+    }
+
+    pub fn create_pool_ix(&self, args: CreatePoolArgs, mint: Pubkey) -> Instruction {
+        let pool = pool_pda(&self.creator.pubkey(), args.pool_id);
+        Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::CreatePool { args }.data(),
+            potshot::accounts::CreatePool {
+                creator: self.creator.pubkey(),
+                pool,
+                mint,
+                vault: vault_pda(&pool),
+                token_program: token_program(),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    pub fn create_pool(&mut self, args: CreatePoolArgs) {
+        let ix = self.create_pool_ix(args, self.mint);
+        let creator = self.creator.insecure_clone();
+        assert_ok(self.send(&[ix], &[&creator]));
+        self.pool = pool_pda(&self.creator.pubkey(), self.pool_id);
+        self.vault = vault_pda(&self.pool);
+    }
+
+    pub fn open_round_as(&mut self, id: u64, lock: i64, end: i64, authority: &Keypair) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::OpenRound { round_id: id, lock_ts: lock, end_ts: end }.data(),
+            potshot::accounts::OpenRound {
+                pool: self.pool,
+                round: round_pda(&self.pool, id),
+                payer: self.payer.pubkey(),
+                authority: authority.pubkey(),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[authority])
+    }
+
+    pub fn open_round(&mut self, id: u64) -> TransactionResult {
+        let payer = self.payer.insecure_clone();
+        self.open_round_as(id, 0, 0, &payer)
+    }
+
+    /// A funded wallet with 100 play-USDC.
+    pub fn user(&mut self) -> (Keypair, Pubkey) {
+        let user = Keypair::new();
+        let token = Pubkey::new_unique();
+        let data = pack_token_account(&self.mint, &user.pubkey(), 100 * USDC);
+        self.put(token, token_program(), data);
+        (user, token)
+    }
+
+    pub fn enter(&mut self, round_id: u64, user: &Keypair, token: Pubkey, picks: u8, poster: Pubkey) -> TransactionResult {
+        let round = round_pda(&self.pool, round_id);
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::Enter { picks, poster }.data(),
+            potshot::accounts::Enter {
+                pool: self.pool,
+                round,
+                ticket: ticket_pda(&round, &user.pubkey(), picks),
+                owner: user.pubkey(),
+                payer: self.payer.pubkey(),
+                owner_token: token,
+                vault: self.vault,
+                mint: self.mint,
+                token_program: token_program(),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[user])
+    }
+
+    pub fn set_prices(&mut self, sol: PythUpdate, btc: PythUpdate) {
+        let receiver = potshot::oracle::PYTH_RECEIVER;
+        let feeds = self.feeds;
+        self.put(feeds[0], receiver, sol.pack());
+        self.put(feeds[1], receiver, btc.pack());
+    }
+
+    pub fn record_price_with(&mut self, round_id: u64, phase: u8, feed0: Pubkey, feed1: Option<Pubkey>) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::RecordPrice { phase }.data(),
+            potshot::accounts::RecordPrice {
+                pool: self.pool,
+                round: round_pda(&self.pool, round_id),
+                feed0,
+                feed1,
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[])
+    }
+
+    pub fn record_price(&mut self, round_id: u64, phase: u8) -> TransactionResult {
+        let feeds = self.feeds;
+        self.record_price_with(round_id, phase, feeds[0], Some(feeds[1]))
+    }
+
+    /// Publish SOL/BTC at `ts` and record them as `phase` of `round_id`.
+    pub fn price_at(&mut self, round_id: u64, phase: u8, ts: i64, sol: f64, btc: f64) {
+        self.set_time(ts);
+        self.set_prices(
+            PythUpdate::new(SOL_FEED_ID, usd(sol), ts),
+            PythUpdate::new(BTC_FEED_ID, usd(btc), ts),
+        );
+        assert_ok(self.record_price(round_id, phase));
+    }
+
+    pub fn settle(&mut self, round_id: u64) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::Settle {}.data(),
+            potshot::accounts::Settle { pool: self.pool, round: round_pda(&self.pool, round_id) }
+                .to_account_metas(None),
+        );
+        self.send(&[ix], &[])
+    }
+
+    pub fn void_round(&mut self, round_id: u64, authority: &Keypair) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::VoidRound {}.data(),
+            potshot::accounts::VoidRound {
+                pool: self.pool,
+                round: round_pda(&self.pool, round_id),
+                authority: authority.pubkey(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[authority])
+    }
+
+    pub fn resolve(&mut self, round_id: u64, mask: u8, resolver: &Keypair) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::ResolveManual { mask, source_hash: [7; 32] }.data(),
+            potshot::accounts::ResolveManual {
+                pool: self.pool,
+                round: round_pda(&self.pool, round_id),
+                resolver: resolver.pubkey(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[resolver])
+    }
+
+    pub fn claim(&mut self, round_id: u64, owner: &Pubkey, owner_token: Pubkey, picks: u8, poster_token: Option<Pubkey>) -> TransactionResult {
+        let round = round_pda(&self.pool, round_id);
+        let ix = Instruction::new_with_bytes(
+            potshot::id(),
+            &potshot::instruction::Claim {}.data(),
+            potshot::accounts::Claim {
+                pool: self.pool,
+                round,
+                ticket: ticket_pda(&round, owner, picks),
+                rent_payer: self.payer.pubkey(),
+                vault: self.vault,
+                mint: self.mint,
+                owner_token,
+                poster_token,
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[])
+    }
+
+    pub fn balance(&self, token: &Pubkey) -> u64 {
+        let acc = self.svm.get_account(token).unwrap();
+        u64::from_le_bytes(acc.data[64..72].try_into().unwrap())
+    }
+
+    pub fn pool_state(&self) -> Pool {
+        let acc = self.svm.get_account(&self.pool).unwrap();
+        Pool::try_deserialize(&mut acc.data.as_slice()).unwrap()
+    }
+
+    pub fn round_state(&self, id: u64) -> Round {
+        let acc = self.svm.get_account(&round_pda(&self.pool, id)).unwrap();
+        Round::try_deserialize(&mut acc.data.as_slice()).unwrap()
+    }
+
+    pub fn lock_of(id: u64) -> i64 {
+        FIRST_LOCK + id as i64 * ROUND_SECS as i64
+    }
+}

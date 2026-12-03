@@ -1,0 +1,181 @@
+use anchor_lang::prelude::*;
+
+use crate::error::PotshotError;
+
+pub const POOL_SEED: &[u8] = b"pool";
+pub const VAULT_SEED: &[u8] = b"vault";
+pub const ROUND_SEED: &[u8] = b"round";
+pub const TICKET_SEED: &[u8] = b"ticket";
+
+pub const LEGS: usize = 5;
+pub const MAX_FEEDS: usize = 2;
+pub const LABEL_LEN: usize = 48;
+pub const ALL_LEGS_MASK: u8 = 0b1_1111;
+
+/// Marks "no round" in `Pool::last_opened` / `Pool::last_closed`.
+pub const NONE: u64 = u64::MAX;
+/// Marks "nobody is paid" in `Round::paid_score`.
+pub const NO_SCORE: u8 = u8::MAX;
+
+pub const POOL_ORACLE: u8 = 0;
+pub const POOL_MANUAL: u8 = 1;
+
+pub const ROUND_OPEN: u8 = 0;
+pub const ROUND_SETTLED: u8 = 1;
+pub const ROUND_VOID: u8 = 2;
+
+pub const LEG_UP: u8 = 0;
+pub const LEG_BEATS: u8 = 1;
+pub const LEG_MOVES: u8 = 2;
+pub const LEG_MANUAL: u8 = 3;
+
+/// A manual round nobody resolved can be voided by anyone after this long.
+pub const MANUAL_GRACE_SECS: i64 = 3 * 24 * 60 * 60;
+
+/// One yes/no question. `a`/`b` index into the pool's feeds.
+/// Up: end(a) > start(a). Beats: %change(a) > %change(b).
+/// Moves: |%change(a)| > bps / 10_000. Manual: answered by the resolver.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug)]
+pub struct Leg {
+    pub kind: u8,
+    pub a: u8,
+    pub b: u8,
+    pub bps: u16,
+    pub label: [u8; LABEL_LEN],
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug, Default)]
+pub struct PricePoint {
+    pub price: i64,
+    pub expo: i32,
+    /// 0 means not recorded yet.
+    pub publish_ts: i64,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Pool {
+    pub creator: Pubkey,
+    pub pool_id: u16,
+    pub kind: u8,
+    pub mint: Pubkey,
+    pub vault: Pubkey,
+    pub stake: u64,
+    pub poster_cut_bps: u16,
+    pub round_secs: u32,
+    pub price_window_secs: u32,
+    pub max_conf_bps: u16,
+    pub valve_rounds: u8,
+    pub n_feeds: u8,
+    pub feed_ids: [[u8; 32]; MAX_FEEDS],
+    pub feed_accounts: [Pubkey; MAX_FEEDS],
+    pub legs: [Leg; LEGS],
+    pub resolver: Pubkey,
+    pub first_lock_ts: i64,
+    /// Money no round has won yet; joins the next settled round's pot.
+    pub carry: u64,
+    pub next_round: u64,
+    pub last_opened: u64,
+    pub last_closed: u64,
+    pub rounds_without_win: u8,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Round {
+    pub pool: Pubkey,
+    pub id: u64,
+    /// Id of the round opened before this one (NONE for the first).
+    /// Rounds settle in this order so the carry moves forward exactly once.
+    pub prev: u64,
+    pub lock_ts: i64,
+    pub end_ts: i64,
+    pub state: u8,
+    pub start: [PricePoint; MAX_FEEDS],
+    pub end: [PricePoint; MAX_FEEDS],
+    pub has_result: bool,
+    pub result_mask: u8,
+    /// Tickets per pick combination, so settling never loops over tickets.
+    pub pick_counts: [u32; 32],
+    pub tickets: u32,
+    pub stakes: u64,
+    pub pot: u64,
+    pub paid_score: u8,
+    pub winners: u32,
+    pub share: u64,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Ticket {
+    pub round: Pubkey,
+    pub owner: Pubkey,
+    /// Bit i set = "yes" on leg i.
+    pub picks: u8,
+    pub has_poster: bool,
+    /// Owner of the ticket this one tailed; gets `poster_cut_bps` of a win.
+    pub poster: Pubkey,
+    pub rent_payer: Pubkey,
+    pub bump: u8,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
+pub struct CreatePoolArgs {
+    pub pool_id: u16,
+    pub kind: u8,
+    pub stake: u64,
+    pub poster_cut_bps: u16,
+    pub round_secs: u32,
+    pub price_window_secs: u32,
+    pub max_conf_bps: u16,
+    pub valve_rounds: u8,
+    pub n_feeds: u8,
+    pub feed_ids: [[u8; 32]; MAX_FEEDS],
+    pub feed_accounts: [Pubkey; MAX_FEEDS],
+    pub legs: [Leg; LEGS],
+    pub resolver: Pubkey,
+    pub first_lock_ts: i64,
+}
+
+impl CreatePoolArgs {
+    pub fn validate(&self) -> Result<()> {
+        require!(self.stake > 0, PotshotError::BadPoolConfig);
+        require!(self.poster_cut_bps <= 2_000, PotshotError::BadPoolConfig);
+        require!(self.valve_rounds == 0 || self.valve_rounds >= 2, PotshotError::BadPoolConfig);
+        match self.kind {
+            POOL_ORACLE => {
+                require!(self.round_secs >= 60, PotshotError::BadPoolConfig);
+                require!(
+                    (10..=600).contains(&self.price_window_secs),
+                    PotshotError::BadPoolConfig
+                );
+                require!((1..=1_000).contains(&self.max_conf_bps), PotshotError::BadPoolConfig);
+                require!(
+                    (1..=MAX_FEEDS as u8).contains(&self.n_feeds),
+                    PotshotError::BadPoolConfig
+                );
+                for leg in self.legs.iter() {
+                    let n = self.n_feeds;
+                    let ok = match leg.kind {
+                        LEG_UP => leg.a < n,
+                        LEG_BEATS => leg.a < n && leg.b < n && leg.a != leg.b,
+                        LEG_MOVES => leg.a < n && leg.bps > 0,
+                        _ => false,
+                    };
+                    require!(ok, PotshotError::BadLeg);
+                }
+            }
+            POOL_MANUAL => {
+                require!(self.n_feeds == 0, PotshotError::BadPoolConfig);
+                require!(self.resolver != Pubkey::default(), PotshotError::BadPoolConfig);
+                for leg in self.legs.iter() {
+                    require!(leg.kind == LEG_MANUAL, PotshotError::BadLeg);
+                }
+            }
+            _ => return err!(PotshotError::BadPoolConfig),
+        }
+        Ok(())
+    }
+}
