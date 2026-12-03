@@ -26,6 +26,8 @@ const mint = new PublicKey(d.mint);
 const pools = [
   { name: "crypto", address: new PublicKey(d.cryptoPool.address) },
   { name: "sports", address: new PublicKey(d.sportsPool.address) },
+  // Old pools only finish the rounds they already opened.
+  ...(d.retiredPools ?? []).map((p) => ({ name: `old pool ${p.poolId}`, address: new PublicKey(p.address), retired: true })),
 ];
 
 const hasPrices = (points, n) => points.slice(0, n).every((p) => p.publishTs.toNumber() !== 0);
@@ -115,10 +117,10 @@ async function payTickets(poolKey, pool, roundKey, round) {
   }
 }
 
-async function tickPool({ name, address }) {
+async function tickPool({ name, address, retired }) {
   const pool = await program.account.pool.fetch(address);
   const oracle = pool.kind === 0;
-  if (oracle) await openDueRounds(address, pool);
+  if (oracle && !retired) await openDueRounds(address, pool);
 
   const rounds = await openRounds(address, pool);
   const t = now();

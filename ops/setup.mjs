@@ -87,13 +87,21 @@ const zeroId = new Array(32).fill(0);
 const t = Math.floor(Date.now() / 1000) + 5 * 60;
 const firstLock = Math.ceil(t / ROUND_SECS) * ROUND_SECS;
 
+// Pool 0 used a 60 s price window, but the devnet BTC push feed can go 70 s or
+// more between updates, so a round could miss its start price. Pool 2 replaces it.
+if (d.cryptoPool?.poolId === 0) {
+  d.retiredPools = [...(d.retiredPools ?? []), d.cryptoPool];
+  delete d.cryptoPool;
+  saveDeployment(d);
+}
+
 await createPool("cryptoPool", {
-  poolId: 0,
+  poolId: 2,
   kind: 0,
   stake: new BN(5 * USDC),
   posterCutBps: 500,
   roundSecs: ROUND_SECS,
-  priceWindowSecs: 60,
+  priceWindowSecs: 180,
   maxConfBps: 50,
   valveRounds: 8,
   nFeeds: 2,

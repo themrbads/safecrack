@@ -4,14 +4,21 @@
   "ops": "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti",
   "resolver": "APuDNbqS9oq5WJHkijDXjtSh6zy5GZpVXCHSSj8m8o7m",
   "mint": "4m6RasYPotduEiQqBZAgcrVuSNtCFmPCXfkHSXZv2grg",
-  "cryptoPool": {
-    "address": "5hJ3Z2a5rFB283XWSY1mJrJx7m5m3fRja8ALUk4bxSb9",
-    "vault": "68vME2xQ4RiKNxFv3GVUeJb9gjxMRXRVrYNn4UjagtXD",
-    "poolId": 0
-  },
   "sportsPool": {
     "address": "Dvcz3URijYrv5UH9W6S74jFeqGk2K72ULvQw7Xy6Dc2H",
     "vault": "8qPY4EvakiEEMQhRx2B251BigXdcbg4EFbD8n8vuDejZ",
     "poolId": 1
+  },
+  "retiredPools": [
+    {
+      "address": "5hJ3Z2a5rFB283XWSY1mJrJx7m5m3fRja8ALUk4bxSb9",
+      "vault": "68vME2xQ4RiKNxFv3GVUeJb9gjxMRXRVrYNn4UjagtXD",
+      "poolId": 0
+    }
+  ],
+  "cryptoPool": {
+    "address": "4yF8dthFGGqmy6rQoPkUdL3C71gpgXjNVveW7tS6Ttns",
+    "vault": "2SopYTn3qTv6ErLozifjGWdKVBaDYFEPiqSFaCMtMWh1",
+    "poolId": 2
   }
 }
