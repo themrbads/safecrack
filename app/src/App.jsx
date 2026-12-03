@@ -13,6 +13,48 @@ const FIVE = [0, 1, 2, 3, 4];
 const EMPTY = [null, null, null, null, null];
 const bit = (mask, i) => (mask >> i) & 1;
 const score = (picks, mask) => FIVE.filter((i) => bit(picks, i) === bit(mask, i)).length;
+// A ticket that is confirmed on chain shows at once, even though the round server can lag:
+// its reads aren't one snapshot, so the balance, the ticket list and the round's counts can
+// each catch up at a different moment. `expect` records where each number must have got to;
+// we show whichever is further along, server or expectation, until the server has it all.
+function expectAfterBuy(s, owner, { sig, roundId, picks, poster }) {
+  const r = s.taking.find((x) => x.id === roundId);
+  return {
+    sig,
+    owner,
+    roundId,
+    picks,
+    poster: poster ?? null,
+    at: Date.now(),
+    tickets: (r?.tickets ?? 0) + 1,
+    stakes: (r?.stakes ?? 0) + s.pool.stake,
+    pickCount: (r?.pickCounts[picks] ?? 0) + 1,
+    usdc: s.me ? s.me.usdc - s.pool.stake : null,
+  };
+}
+const caughtUp = (st, e) => {
+  const r = st.taking.find((x) => x.id === e.roundId);
+  return (!r || r.tickets >= e.tickets) && (e.usdc == null || !st.me || st.me.usdc <= e.usdc) && holds(st, e.owner, e.roundId, e.picks);
+};
+function withExpected(st, expected) {
+  return expected.reduce((acc, e) => {
+    const taking = acc.taking.map((r) =>
+      r.id !== e.roundId
+        ? r
+        : {
+            ...r,
+            tickets: Math.max(r.tickets, e.tickets),
+            stakes: Math.max(r.stakes, e.stakes),
+            pickCounts: r.pickCounts.map((c, i) => (i === e.picks ? Math.max(c, e.pickCount) : c)),
+          },
+    );
+    const tickets = holds(acc, e.owner, e.roundId, e.picks)
+      ? acc.tickets
+      : [...acc.tickets, { address: e.sig, roundId: e.roundId, owner: e.owner, picks: e.picks, poster: e.poster }];
+    const me = acc.me && e.usdc != null ? { ...acc.me, usdc: Math.min(acc.me.usdc, e.usdc) } : acc.me;
+    return { ...acc, taking, tickets, me };
+  }, st);
+}
 const holds = (s, owner, roundId, picks) => s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
 const toMask = (picks) => picks.reduce((m, p, i) => (p ? m | (1 << i) : m), 0);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -333,7 +375,8 @@ function Play({ s, me, now, onBuy, step, lastBuy, onShare, onAnother, funding, o
     feel.tick(v);
     setDraft(picks.map((p, j) => (j === i ? v : p)));
   };
-  const funds = funding === "working" || busy;
+  // "done" means the faucet sent it but the balance hasn't shown up yet: don't offer it twice.
+  const funds = funding === "working" || funding === "done" || busy;
   const canBuy = ready && !owned && !buying && !broke;
   keys.current = (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select")) return;
@@ -1000,6 +1043,7 @@ export default function App() {
   const [wallet, setWallet] = useState(loadWallet);
   const owner = wallet.publicKey.toBase58();
   const [s, setS] = useState(null);
+  const pending = useRef([]);
   const [err, setErr] = useState(null);
   const [tab, setTab] = useState(() => (new URLSearchParams(location.search).get("tail") ? "Tail" : "Play"));
   const [toast, setToast] = useState(null);
@@ -1037,7 +1081,9 @@ export default function App() {
     try {
       const st = await getState(owner);
       offset.current = st.now - Date.now() / 1000;
-      setS(st);
+      // Forget an expectation once the server has caught up on it (or after a minute, whatever happened).
+      pending.current = pending.current.filter((e) => e.owner === owner && Date.now() - e.at < 60_000 && !caughtUp(st, e));
+      setS(withExpected(st, pending.current));
       setErr(null);
     } catch (e) {
       setErr(e.message);
@@ -1080,6 +1126,9 @@ export default function App() {
       })
       .catch((e) => setFunding(`failed: ${e.message}`));
   }, [me, owner, funding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (funding === "done" && me?.usdc > 0) setFunding(null);
+  }, [me, funding]);
 
   async function onFaucet() {
     setBusy(true);
@@ -1102,11 +1151,15 @@ export default function App() {
       const next = [...history, entry];
       setHistory(next);
       writeJson(`safecrack.history.${owner}`, next);
+      const e = expectAfterBuy(s, owner, { sig, ...args });
+      pending.current = [...pending.current, e];
+      setS((prev) => (prev ? withExpected(prev, [e]) : prev));
       setLastBuy(entry);
       feel.lockIn();
       if (args.poster) say("Tailed. If you both crack it, they get 5% of your share.");
       setTab("Play");
-      setTimeout(refresh, 1200);
+      setTimeout(refresh, 1500);
+      setTimeout(refresh, 5000);
     } catch (e) {
       say(
         e.message.includes("RoundLocked")

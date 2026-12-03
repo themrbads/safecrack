@@ -69,7 +69,9 @@ function tone(at, freq, len, { type = "sine", gain = 0.12 } = {}) {
   o.stop(t + len + 0.02);
 }
 
+// Vibration follows the same switch as sound, so "off" means no buzz either.
 const buzz = (pattern) => {
+  if (!on) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {

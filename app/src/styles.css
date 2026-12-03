@@ -748,17 +748,18 @@ kbd {
   outline-offset: 1px;
 }
 .crowd-grid i {
-  width: 2.5px;
-  height: 8px;
+  width: clamp(3px, 0.8vw, 4px);
+  height: clamp(9px, 2.4vw, 11px);
   border-radius: 1px;
-  background: var(--ink-3);
-  opacity: 0.6;
+  opacity: 0.85;
 }
 .crowd-grid i.u {
-  translate: 0 -2px;
+  background: var(--yes);
+  translate: 0 -3px;
 }
 .crowd-grid i.d {
-  translate: 0 2px;
+  background: var(--no);
+  translate: 0 3px;
 }
 .crowd-grid b {
   position: absolute;
@@ -1239,12 +1240,13 @@ textarea {
   max-width: 30em;
 }
 
-/* ---------- toast ---------- */
+/* ---------- toast ----------
+   Under the top bar, not at the bottom: down there it covered the Lock it in dock on phones. */
 .toast-slot {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(var(--tabbar) + 20px + env(safe-area-inset-bottom, 0px));
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
   z-index: 50;
   display: grid;
   justify-items: center;
@@ -1262,7 +1264,13 @@ textarea {
   background: var(--surface-3);
   box-shadow: var(--bevel), var(--shadow);
   pointer-events: auto;
-  animation: rise var(--mid) var(--ease-out);
+  animation: toast-in var(--mid) var(--ease-out);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }
 .toast.bad {
   box-shadow: var(--bevel), var(--shadow), inset 3px 0 0 var(--no);
@@ -1366,7 +1374,7 @@ textarea {
     border-radius: var(--r4);
   }
   .toast-slot {
-    bottom: 24px;
+    top: 84px;
   }
 }
 

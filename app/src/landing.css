@@ -495,7 +495,8 @@ h2 {
 .odds b {
   color: var(--ink);
 }
-/* 32 cells, one per combination; each shows its five calls as tiny up/down notches */
+/* 32 cells, one per combination; each shows its five calls as up (yes, teal) and down
+   (no, rose) notches, the same colours as everywhere else, so a cell reads as a combination */
 .odds-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -512,23 +513,25 @@ h2 {
   box-shadow: var(--well);
 }
 .odds-grid span i {
-  width: 3px;
-  height: 9px;
+  width: clamp(3px, 0.9vw, 4px);
+  height: clamp(9px, 2.6vw, 12px);
   border-radius: 1px;
-  background: var(--ink-3);
-  opacity: 0.55;
+  opacity: 0.9;
 }
 .odds-grid span i.u {
-  translate: 0 -2px;
+  background: var(--yes);
+  translate: 0 -3px;
 }
 .odds-grid span i.d {
-  translate: 0 2px;
+  background: var(--no);
+  translate: 0 3px;
 }
 .odds-grid span.win {
   background: var(--brass-metal);
   box-shadow: 0 0 18px -2px var(--brass-glow);
 }
-.odds-grid span.win i {
+.odds-grid span.win i.u,
+.odds-grid span.win i.d {
   background: var(--brass-ink);
   opacity: 0.85;
 }
@@ -989,4 +992,15 @@ h2 {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--s3);
+}
+
+/* Phones: smaller doors. At full size the two door drawings took about a screen and a half
+   between them, and the page ran about eleven screens long. */
+@media (max-width: 639px) {
+  .board-door {
+    width: min(100%, 250px);
+  }
+  .try-door {
+    width: min(56%, 200px);
+  }
 }
