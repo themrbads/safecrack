@@ -208,7 +208,11 @@ impl Env {
 
     pub fn send(&mut self, ixs: &[Instruction], extra: &[&Keypair]) -> TransactionResult {
         let mut signers: Vec<&Keypair> = vec![&self.payer];
-        signers.extend_from_slice(extra);
+        for k in extra {
+            if signers.iter().all(|s| s.pubkey() != k.pubkey()) {
+                signers.push(k);
+            }
+        }
         let blockhash = self.svm.latest_blockhash();
         let msg = Message::new_with_blockhash(ixs, Some(&self.payer.pubkey()), &blockhash);
         let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &signers).unwrap();

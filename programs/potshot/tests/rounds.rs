@@ -272,7 +272,7 @@ fn valve_pays_best_score_after_dry_spell() {
 #[test]
 fn only_classic_spl_mints() {
     let mut env = Env::new();
-    let token_2022: Pubkey = "TokenzQdBNbLqP5VEhdkAS6EFLzLtR6R6HAMYJxPF".parse().unwrap();
+    let token_2022 = anchor_spl::token_2022::ID;
     let odd_mint = Pubkey::new_unique();
     env.put(odd_mint, token_2022, pack_mint(6));
     let ix = env.create_pool_ix(env.oracle_args(8), odd_mint);
