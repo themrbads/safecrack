@@ -134,6 +134,7 @@ export function AppShell() {
   useAppEffects(owner);
   useAutoFund(owner, me);
   const realtime = useFlag("realtime_vaults") && liveOrigin && s;
+  const insights = useFlag("insights");
   const progression = useFlag("progression");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
@@ -154,6 +155,12 @@ export function AppShell() {
                 <span>{t.label}</span>
               </NavLink>
             ))}
+            {insights && (
+              <NavLink to="/insights" className="tab">
+                <Icon name="Insights" />
+                <span>Insights</span>
+              </NavLink>
+            )}
           </nav>
           <div className="top-end">
             {canInstall && (
