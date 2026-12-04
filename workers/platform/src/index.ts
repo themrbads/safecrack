@@ -2,6 +2,7 @@ import "./lib/solana/secure-context";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { handleQueue, scheduled } from "./indexer";
+import { runJobs } from "./jobs";
 import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { requestLog } from "./lib/log";
@@ -45,7 +46,11 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  scheduled,
+  // Indexer step first, then the job registry (src/jobs.ts). Jobs run even without RPC_URL.
+  scheduled: async (controller, env, ctx) => {
+    await scheduled(controller, env, ctx);
+    await runJobs(env, ctx, controller.scheduledTime);
+  },
   // Events queue consumer. Owned by indexer; consumers register in src/indexer/publish.ts.
   queue: (batch, env) => handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
 } satisfies ExportedHandler<Env>;
