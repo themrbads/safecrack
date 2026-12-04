@@ -93,19 +93,96 @@ fn tie_refunds_both() {
     assert_eq!(s.env.balance(&s.bob_t), 95 * USDC);
 }
 
+/// A side that never linked a ticket can't be scored, so nobody wins:
+/// both stakes go back (ADR 0004 B).
 #[test]
-fn unlinked_side_forfeits_and_both_unlinked_refunds() {
-    let mut s = accepted(0b00000, 0b00000);
-    assert_ok(s.env.link_ticket(&s.d, &s.bob, &s.bob.pubkey(), 0b00000));
+fn an_unlinked_side_refunds_both() {
+    let mut s = accepted(MASK, 0b00000);
+    assert_ok(s.env.link_ticket(&s.d, &s.alice, &s.alice.pubkey(), MASK));
     finish(&mut s.env);
-    assert_ok(s.env.settle_duel(&s.d, s.bob_t));
-    assert_eq!(s.env.balance(&s.bob_t), 105 * USDC);
+    let res = s.env.settle_duel(&s.d, s.bob_t);
+    let settled: safecrack::DuelSettled = event(&res).expect("DuelSettled event");
+    assert_ok(res);
+    assert_eq!(settled.winner, Pubkey::default());
+    assert_eq!(
+        (settled.to_challenger, settled.to_opponent),
+        (DUEL_STAKE, DUEL_STAKE)
+    );
+    // 100 - 5 ticket, duel stake back
+    assert_eq!(s.env.balance(&s.alice_t), 95 * USDC);
+    assert_eq!(s.env.balance(&s.bob_t), 95 * USDC);
 
     let mut s = accepted(0b00000, 0b00000);
     finish(&mut s.env);
     assert_ok(s.env.settle_duel(&s.d, s.bob_t));
     assert_eq!(s.env.balance(&s.alice_t), 95 * USDC);
     assert_eq!(s.env.balance(&s.bob_t), 95 * USDC);
+}
+
+/// Once linked, a side can't switch tickets, so the second linker can't keep
+/// copying the first side's latest picks.
+#[test]
+fn each_side_links_once() {
+    let mut s = accepted(MASK, 0b00000);
+    let (alice, bob) = (s.alice.pubkey(), s.bob.pubkey());
+    assert_ok(
+        s.env
+            .enter(0, &s.alice, s.alice_t, 0b00001, Pubkey::default()),
+    );
+    assert_ok(s.env.enter(0, &s.bob, s.bob_t, MASK, Pubkey::default()));
+    assert_ok(s.env.link_ticket(&s.d, &s.alice, &alice, MASK));
+    assert_fails(
+        s.env.link_ticket(&s.d, &s.alice, &alice, 0b00001),
+        "AlreadyLinked",
+    );
+    assert_ok(s.env.link_ticket(&s.d, &s.bob, &bob, 0b00000));
+    assert_fails(s.env.link_ticket(&s.d, &s.bob, &bob, MASK), "AlreadyLinked");
+    let duel = s.env.duel_state(&s.d.duel);
+    assert_eq!((duel.challenger_picks, duel.opponent_picks), (MASK, 0));
+}
+
+#[test]
+fn stake_is_at_least_one_token() {
+    let mut env = Env::new();
+    env.create_pool(env.oracle_args(0));
+    assert_ok(env.open_round(0));
+    let (alice, alice_t) = env.user();
+    let (_, res) = env.create_duel(0, &alice, alice_t, 1, USDC - 1, Pubkey::default());
+    assert_fails(res, "StakeTooSmall");
+    let (_, res) = env.create_duel(0, &alice, alice_t, 1, USDC, Pubkey::default());
+    assert_ok(res);
+}
+
+/// Payouts go only to the players' associated token accounts, not to another
+/// account they own.
+#[test]
+fn payouts_only_to_associated_token_accounts() {
+    let mut s = accepted(MASK, 0b00000);
+    assert_ok(s.env.link_ticket(&s.d, &s.alice, &s.alice.pubkey(), MASK));
+    assert_ok(s.env.link_ticket(&s.d, &s.bob, &s.bob.pubkey(), 0b00000));
+    finish(&mut s.env);
+    let bob = s.bob.pubkey();
+    let bob_stray = s.env.stray_token_for(&bob, 0);
+    assert_fails(
+        s.env.settle_duel(&s.d, bob_stray),
+        "NotAssociatedTokenAccount",
+    );
+    let alice = s.alice.pubkey();
+    let mut d = s.d.clone();
+    d.challenger_token = s.env.stray_token_for(&alice, 0);
+    assert_fails(s.env.settle_duel(&d, s.bob_t), "NotAssociatedTokenAccount");
+    assert_ok(s.env.settle_duel(&s.d, s.bob_t));
+
+    let mut env = Env::new();
+    env.create_pool(env.oracle_args(0));
+    assert_ok(env.open_round(0));
+    let (alice, alice_t) = env.user();
+    let (d, res) = env.create_duel(0, &alice, alice_t, 1, DUEL_STAKE, Pubkey::default());
+    assert_ok(res);
+    let mut stray = d.clone();
+    stray.challenger_token = env.stray_token_for(&alice.pubkey(), 0);
+    assert_fails(env.cancel_duel(&stray, &alice), "NotAssociatedTokenAccount");
+    assert_ok(env.cancel_duel(&d, &alice));
 }
 
 /// The crank closes tickets after paying them; the duel kept the picks.
@@ -240,6 +317,7 @@ fn guards() {
 fn extra_tokens_in_escrow_go_to_the_winner() {
     let mut s = accepted(MASK, 0b00000);
     assert_ok(s.env.link_ticket(&s.d, &s.alice, &s.alice.pubkey(), MASK));
+    assert_ok(s.env.link_ticket(&s.d, &s.bob, &s.bob.pubkey(), 0b00000));
     let escrow = escrow_pda(&s.d.duel);
     let mut acc = s.env.svm.get_account(&escrow).unwrap();
     acc.data[64..72].copy_from_slice(&(2 * DUEL_STAKE + 3).to_le_bytes());
