@@ -228,9 +228,9 @@ function MyRow({
     return null;
   }
   return (
-    <div className="lb-me" aria-label="Your rank">
+    <section className="lb-me" aria-label="Your rank">
       <span className="label">You</span>
       {body}
-    </div>
+    </section>
   );
 }
