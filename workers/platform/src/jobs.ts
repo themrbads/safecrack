@@ -11,6 +11,7 @@ import { leaderboardsJob } from "./leaderboards/job";
 import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
+import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 
 export interface Job {
@@ -26,6 +27,7 @@ export const jobs: Job[] = [
   leaderboardsJob,
   crowdRollupJob,
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
+  retentionJob,
 ];
 
 export async function runJobs(
