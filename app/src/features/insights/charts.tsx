@@ -55,12 +55,13 @@ export function SentimentCurve({ curve, labels }: { curve: CurvePoint[]; labels:
         {labels.map((_, leg) => {
           const pts = curve.filter((p) => p.yesPct[leg] != null);
           if (!pts.length) return null;
-          // A step line: the share holds until the next bucket brings tickets.
+          // A step line: a bucket's share holds from its end until the next bucket's end (or the lock).
           const d = pts
             .map((p, k) => {
-              const v = y(p.yesPct[leg] as number);
-              const nx = x(pts[k + 1]?.minutesBefore ?? 0);
-              return `${k ? "L" : "M"}${x(p.minutesBefore + 2).toFixed(1)},${v.toFixed(1)} L${nx.toFixed(1)},${v.toFixed(1)}`;
+              const v = y(p.yesPct[leg] as number).toFixed(1);
+              const from = x(p.minutesBefore).toFixed(1);
+              const to = x(pts[k + 1]?.minutesBefore ?? 0).toFixed(1);
+              return `${k ? "L" : "M"}${from},${v} L${to},${v}`;
             })
             .join(" ");
           // biome-ignore lint/suspicious/noArrayIndexKey: the five calls are positional

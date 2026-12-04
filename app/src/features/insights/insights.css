@@ -122,9 +122,6 @@
   color: var(--ink-3);
   font-size: var(--fs-meta);
 }
-.ins-soon > li::after {
-  content: " · coming soon";
-}
 
 /* charts */
 .ins-spark {
