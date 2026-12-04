@@ -39,7 +39,7 @@ registerContentAdapter(kind: "post"|"message"|"community"|"profile", {
   remove(env, id, reason): Promise<void>,   // tombstone, idempotent
   restore(env, id): Promise<void>,          // undo remove or hold, idempotent
   hold?(env, id): Promise<void>,            // hide from all but the author (report brigading)
-  prune?(env, before: number, limit: number): Promise<number>,   // retention job
+  prune?(env, cutoffs: { removed, held, deleted }, limit): Promise<number>,   // retention job, unix-second cutoffs
 })
 registerBlockHook((env, blocker, blocked) => Promise<void>)   // runs once per new block: social-graph severs follows, chat closes DM requests
 ```

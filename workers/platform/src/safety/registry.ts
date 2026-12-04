@@ -57,10 +57,18 @@ export interface ContentAdapter {
   /** Hide from everyone except the author until a moderator decides (report brigading). */
   hold?(env: Env, id: string): Promise<void>;
   /**
-   * Retention: drop tombstoned text and held content older than `before` (unix seconds),
-   * at most `limit` rows. Returns how many rows it changed; the job calls again next tick.
+   * Retention (docs/adr/0013, decision 6): drop the text of content removed before
+   * `cutoffs.removed`, held content nobody reviewed since before `cutoffs.held`, and bodies the
+   * author deleted before `cutoffs.deleted` (all unix seconds). Change at most `limit` rows and
+   * return how many changed; the job calls again on a later tick. Must be idempotent.
    */
-  prune?(env: Env, before: number, limit: number): Promise<number>;
+  prune?(env: Env, cutoffs: RetentionCutoffs, limit: number): Promise<number>;
+}
+
+export interface RetentionCutoffs {
+  removed: number;
+  held: number;
+  deleted: number;
 }
 
 /** Scope kinds without a registered policy: anyone reads and posts, only global staff moderate. */
