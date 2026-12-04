@@ -48,6 +48,7 @@ postSystemMessage(env, roomId, text, opts?: { pinned?: boolean }): Promise<void>
 
 ## 5. Community policy (communities owns `src/communities/policy.ts`)
 Registers the `community` scope policy with contract 1 at load, and exports `communityRole(env, communityId, wallet): Promise<"owner"|"admin"|"mod"|"member"|null>` and `memberIds(env, communityId, limit)`.
+Also exported (additive): `communityIdsOf(env, wallets /* ≤100 */): Promise<Map<wallet, communityId[]>>` (public, live communities only, for follow-based feeds) and `communityAccess(env, communityId, wallet | null)` (visibility, archived, membership status and role in one cached read). Community ids match `/^[a-z0-9_-]{1,64}$/`; the scope key is `community:<id>`. Types, roles, limits and the role matrix for running a community (`canDo`, `canSetRole`) are in `packages/shared/src/communities.ts`.
 
 ## Rules that apply to everyone
 - Every write path calls `canPostIn` or `canInteract` first. Every list path that shows other people's content removes `blockedSet` members.
