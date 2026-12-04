@@ -1,0 +1,295 @@
+/**
+ * Communities (roadmap 5.3, 5.6, 5.7, Part 10). Owned by workstream: communities.
+ *
+ * Roles, member states, the fixed tag list, limits, the role matrix for running a community, and
+ * the name and slug rules. Moderation powers (remove, warn, mute, ban) are not here: they come
+ * from `permissionsFor(role)` in `safety.ts` (moderation), fed by `communityRole()` on the Worker.
+ * Change additively only: new optional fields, new list members at the end.
+ */
+import { z } from "zod";
+
+export const COMMUNITY_ROLES = ["owner", "admin", "mod", "member"] as const;
+export type CommunityRole = (typeof COMMUNITY_ROLES)[number];
+
+/** active: in. pending: asked to join. invited: asked by an admin. banned: kept out. left: was in. */
+export const MEMBER_STATUSES = ["active", "pending", "invited", "banned", "left"] as const;
+export type MemberStatus = (typeof MEMBER_STATUSES)[number];
+
+export const VISIBILITIES = ["public", "private"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+
+/** open: anyone joins. request: admins accept. invite: only with an invite. */
+export const JOIN_MODES = ["open", "request", "invite"] as const;
+export type JoinMode = (typeof JOIN_MODES)[number];
+
+/** starter: the ten seeded on day one. creator: run by a creator. player: everything else. */
+export const COMMUNITY_KINDS = ["starter", "player", "creator"] as const;
+export type CommunityKind = (typeof COMMUNITY_KINDS)[number];
+
+export const NOTIFY_PREFS = ["all", "announcements", "none"] as const;
+export type NotifyPref = (typeof NOTIFY_PREFS)[number];
+
+/** The fixed tag list (a community picks up to 5). Label is what the app shows. */
+export const COMMUNITY_TAGS = {
+  sol: "SOL",
+  btc: "BTC",
+  beginners: "Beginners",
+  "technical-analysis": "Technical analysis",
+  competitive: "Competitive",
+  tournaments: "Tournaments",
+  defi: "DeFi",
+  solana: "Solana",
+  nigeria: "Nigeria",
+  creators: "Creators",
+  strategy: "Strategy",
+  news: "News",
+  education: "Learning",
+  local: "Local",
+  fun: "Just for fun",
+} as const;
+export type CommunityTag = keyof typeof COMMUNITY_TAGS;
+export const COMMUNITY_TAG_IDS = Object.keys(COMMUNITY_TAGS) as CommunityTag[];
+
+/** Image presets until uploads exist (discussions' media). Rendered by the app as crest art. */
+export const COMMUNITY_IMAGE_PRESETS = Array.from({ length: 12 }, (_, i) => `crest-${i}`);
+
+/** Free-tier sizing. Written up with the reasons in the communities ADR. */
+export const COMMUNITY_LIMITS = {
+  slugMin: 3,
+  slugMax: 30,
+  nameMax: 40,
+  descriptionMax: 280,
+  tagsMax: 5,
+  rulesMax: 10,
+  ruleMax: 200,
+  /** Active members per community. */
+  membersMax: 5_000,
+  /** Communities one wallet is an active member of. */
+  joinedMax: 20,
+  /** Communities one wallet owns. */
+  ownedMax: 3,
+  /** New communities per wallet per day. */
+  createsPerDay: 1,
+  /** A creator must have been signed in for this long. */
+  creatorMinAgeSecs: 24 * 3600,
+  /** Open join requests per community. */
+  pendingMax: 200,
+  invitesPerAdminPerDay: 20,
+} as const;
+
+/** Things done inside a community that are not content moderation. */
+export const COMMUNITY_ACTIONS = [
+  "edit_settings",
+  "edit_rules",
+  "manage_requests",
+  "invite",
+  "create_event",
+  "announce",
+  "set_mod",
+  "set_admin",
+  "transfer_owner",
+  "archive",
+  "view_mod_log",
+] as const;
+export type CommunityAction = (typeof COMMUNITY_ACTIONS)[number];
+
+const ROLE_ACTIONS: Record<CommunityRole, readonly CommunityAction[]> = {
+  owner: COMMUNITY_ACTIONS,
+  admin: [
+    "edit_settings",
+    "edit_rules",
+    "manage_requests",
+    "invite",
+    "create_event",
+    "announce",
+    "set_mod",
+    "view_mod_log",
+  ],
+  mod: ["manage_requests", "create_event", "view_mod_log"],
+  member: [],
+};
+
+export function canDo(role: CommunityRole | null | undefined, action: CommunityAction): boolean {
+  return role ? ROLE_ACTIONS[role].includes(action) : false;
+}
+
+/**
+ * Can `actor` move `target` from `from` to `to`? The owner role only changes hands through a
+ * transfer the new owner accepts, so neither side of a direct change may be "owner".
+ * Owner: sets admin, mod, member. Admin: sets mod and member, on mods and members only.
+ */
+export function canSetRole(
+  actor: CommunityRole | null | undefined,
+  from: CommunityRole,
+  to: CommunityRole,
+): boolean {
+  if (!actor || from === "owner" || to === "owner" || from === to) return false;
+  if (actor === "owner") return true;
+  if (actor === "admin") return from !== "admin" && to !== "admin";
+  return false;
+}
+
+export const communityScopeKey = (id: string) => `community:${id}`;
+
+// ---------- names and slugs ----------
+
+/** Paths and words a community slug can't take. */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  "new",
+  "create",
+  "discover",
+  "search",
+  "settings",
+  "admin",
+  "api",
+  "app",
+  "play",
+  "help",
+  "about",
+  "rules",
+  "terms",
+  "privacy",
+  "support",
+  "mod",
+  "mods",
+  "moderator",
+  "moderators",
+  "staff",
+  "team",
+  "system",
+  "null",
+  "undefined",
+  "me",
+  "all",
+  "trending",
+  "popular",
+  "recommended",
+  "official",
+  "safecrack",
+  "vault",
+  "vaults",
+]);
+
+/** Words only admins may use in a name or slug (look-alikes included), to stop impersonation. */
+export const PROTECTED_WORDS = [
+  "safecrack",
+  "official",
+  "admin",
+  "moderator",
+  "staff",
+  "support",
+  "team",
+] as const;
+
+const LOOKALIKES: Record<string, string> = {
+  "0": "o",
+  "1": "l",
+  "!": "l",
+  "|": "l",
+  i: "l",
+  "3": "e",
+  "4": "a",
+  "@": "a",
+  "5": "s",
+  $: "s",
+  "7": "t",
+  "8": "b",
+  "9": "g",
+};
+
+/** Folds a string to its look-alike skeleton: lowercase, no accents, no separators, 0 -> o, rn -> m. */
+export function skeleton(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[\s_.\-'"`]/g, "")
+    .replace(/vv/g, "w")
+    .replace(/rn/g, "m")
+    .replace(/./g, (ch) => LOOKALIKES[ch] ?? ch);
+}
+
+const PROTECTED_SKELETONS = PROTECTED_WORDS.map(skeleton);
+
+export const containsProtectedWord = (s: string): boolean => {
+  const sk = skeleton(s);
+  return PROTECTED_SKELETONS.some((w) => sk.includes(w));
+};
+
+export type SlugProblem = "length" | "chars" | "reserved" | "protected";
+export const SLUG_PROBLEMS: Record<SlugProblem, string> = {
+  length: `Use ${COMMUNITY_LIMITS.slugMin} to ${COMMUNITY_LIMITS.slugMax} characters.`,
+  chars: "Use lowercase letters, numbers and single dashes, not at the start or end.",
+  reserved: "That address is reserved.",
+  protected: "That address looks official. Pick another.",
+};
+
+export const normalizeSlug = (raw: string) => raw.trim().toLowerCase();
+
+export function slugProblem(slug: string, opts: { admin?: boolean } = {}): SlugProblem | null {
+  if (slug.length < COMMUNITY_LIMITS.slugMin || slug.length > COMMUNITY_LIMITS.slugMax) {
+    return "length";
+  }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return "chars";
+  if (opts.admin) return null;
+  if (RESERVED_SLUGS.has(slug)) return "reserved";
+  if (containsProtectedWord(slug)) return "protected";
+  return null;
+}
+
+export type NameProblem = "length" | "chars" | "protected";
+export const NAME_PROBLEMS: Record<NameProblem, string> = {
+  length: `Use 3 to ${COMMUNITY_LIMITS.nameMax} characters.`,
+  chars: "Use letters, numbers, spaces and simple punctuation.",
+  protected: "That name looks official. Pick another.",
+};
+
+/** Plain text: letters (any script), numbers, spaces and a little punctuation. */
+const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '&.,!?()-]*$/u;
+
+export function nameProblem(name: string, opts: { admin?: boolean } = {}): NameProblem | null {
+  const n = name.trim();
+  if (n.length < 3 || n.length > COMMUNITY_LIMITS.nameMax) return "length";
+  if (!NAME_RE.test(n)) return "chars";
+  if (!opts.admin && containsProtectedWord(n)) return "protected";
+  return null;
+}
+
+// ---------- request bodies ----------
+
+/** Single-line plain text, no angle brackets or control characters. Rendered escaped anyway. */
+const plain = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control characters is the point
+    .regex(/^[^<>\u0000-\u001f\u007f]*$/, "plain text only");
+
+export const zCommunityTags = z.array(z.enum(COMMUNITY_TAG_IDS)).max(COMMUNITY_LIMITS.tagsMax);
+export const zCommunityRules = z
+  .array(plain(COMMUNITY_LIMITS.ruleMax).pipe(z.string().min(1)))
+  .max(COMMUNITY_LIMITS.rulesMax);
+
+export const zCreateCommunity = z.object({
+  slug: z.string().transform(normalizeSlug),
+  name: z.string().trim(),
+  description: plain(COMMUNITY_LIMITS.descriptionMax).default(""),
+  image: z.enum(COMMUNITY_IMAGE_PRESETS as [string, ...string[]]).optional(),
+  visibility: z.enum(VISIBILITIES).default("public"),
+  joinMode: z.enum(JOIN_MODES).default("open"),
+  tags: zCommunityTags.default([]),
+  rules: zCommunityRules.default([]),
+  turnstileToken: z.string().max(2048).optional(),
+});
+export type CreateCommunity = z.infer<typeof zCreateCommunity>;
+
+export const zUpdateCommunity = z.object({
+  name: z.string().trim().optional(),
+  description: plain(COMMUNITY_LIMITS.descriptionMax).optional(),
+  image: z.enum(COMMUNITY_IMAGE_PRESETS as [string, ...string[]]).optional(),
+  visibility: z.enum(VISIBILITIES).optional(),
+  joinMode: z.enum(JOIN_MODES).optional(),
+  tags: zCommunityTags.optional(),
+});
+export type UpdateCommunity = z.infer<typeof zUpdateCommunity>;
