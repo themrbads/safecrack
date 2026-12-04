@@ -1,11 +1,14 @@
 // Web Push crypto: RFC 8291 Appendix A test vector, a decrypt round trip, VAPID token claims,
 // and the CPU cost of one push (encryption + signature), written into ADR 0014.
 import { env } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   b64urlDecode,
   b64urlEncode,
   clearVapidCache,
+  isAllowedPushEndpoint,
+  opaqueLabel,
+  sendPush,
   encryptPayload,
   VAPID_TTL_SECS,
   vapidToken,
@@ -192,5 +195,61 @@ describe("CPU budget", () => {
     const perPush = (Date.now() - t0) / N;
     console.log(`webpush cpu per push (worst case, cold signer): ${perPush.toFixed(2)} ms`);
     expect(perPush).toBeLessThan(10);
+  });
+});
+
+describe("push endpoint allowlist", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("accepts the big push services and nothing else", () => {
+    for (const ok of [
+      "https://fcm.googleapis.com/fcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://web.push.apple.com/abc",
+      "https://push.apple.com/abc",
+      "https://par02p.notify.windows.com/w/?token=abc",
+    ])
+      expect(isAllowedPushEndpoint(ok), ok).toBe(true);
+    for (const bad of [
+      "http://fcm.googleapis.com/x",
+      "https://fcm.googleapis.com.evil.example/x",
+      "https://evilfcm.googleapis.com/x",
+      "https://notpush.apple.com.evil/x",
+      "https://evilpush.apple.com/x",
+      "https://x@fcm.googleapis.com/x",
+      "https://fcm.googleapis.com:444/x",
+      "https://127.0.0.1/x",
+      "https://localhost/x",
+      "ftp://fcm.googleapis.com/x",
+      "not a url",
+      "",
+    ])
+      expect(isAllowedPushEndpoint(bad), bad).toBe(false);
+  });
+
+  const target = (endpoint: string) => ({ endpoint, p256dh: "", auth: "" });
+  const keys = { publicKey: "k", privateKey: "k", subject: "mailto:a@b.co" };
+
+  it("never fetches an endpoint outside the list; the subscription is reported gone", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const r = await sendPush(keys, target("https://169.254.169.254/latest"), "{}", {
+      ttl: 60,
+      urgency: "normal",
+      now: 1,
+    });
+    expect(r).toEqual({ result: "gone", status: 0 });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("opaque labels", () => {
+  it("are stable per secret and value, short, and don't contain the value", async () => {
+    const w = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+    const a = await opaqueLabel("secret-one", w);
+    expect(a).toBe(await opaqueLabel("secret-one", w));
+    expect(a).not.toBe(await opaqueLabel("secret-two", w));
+    expect(a).not.toBe(await opaqueLabel("secret-one", `${w}x`));
+    expect(a).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(a).not.toContain(w.slice(0, 8));
   });
 });

@@ -37,7 +37,7 @@ async function subscribe(wallet: string) {
     `INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at)
      VALUES (?, ?, 'k', 'a', ?)`,
   )
-    .bind(`https://push.test/${crypto.randomUUID()}`, wallet, NOW)
+    .bind(`https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`, wallet, NOW)
     .run();
 }
 
@@ -298,5 +298,91 @@ describe("push queueing", () => {
       NOW,
     );
     expect(await outbox()).toHaveLength(1);
+  });
+});
+
+describe("caps leave account notices alone", () => {
+  const fillInbox = () =>
+    env.DB.batch(
+      Array.from({ length: DAILY_CAP.inapp }, (_, i) =>
+        env.DB.prepare(
+          `INSERT INTO notifications (wallet, kind, group_key, count, created_at, updated_at)
+           VALUES (?, 'system', ?, 1, ?, ?)`,
+        ).bind(to, `g${i}`, NOW, NOW),
+      ),
+    );
+
+  it("a full inbox still takes a moderation notice, an appeal result and a direct message", async () => {
+    await fillInbox();
+    expect(
+      await deliverNotification(env, { kind: "mention", to, actor, dedupeKey: "spam" }, NOW),
+    ).toBe("capped");
+    for (const kind of ["moderation_notice", "appeal_result"] as const)
+      expect(await deliverNotification(env, { kind, to, dedupeKey: `n:${kind}` }, NOW)).toBe(
+        "stored",
+      );
+    expect(
+      await deliverNotification(
+        env,
+        { kind: "dm", to, actor, ref: { type: "thread", id: "t1" }, dedupeKey: "dm:1" },
+        NOW,
+      ),
+    ).toBe("stored");
+  });
+
+  it("a push-capped player still gets a moderation push", async () => {
+    await subscribe(to);
+    await env.DB.prepare("INSERT INTO notification_counters (wallet, day, pushes) VALUES (?, ?, ?)")
+      .bind(to, Math.floor(NOW / 86400), DAILY_CAP.push)
+      .run();
+    await deliverNotification(pushEnv, { kind: "mention", to, actor, dedupeKey: "m" }, NOW);
+    expect(await outbox()).toHaveLength(0);
+    await deliverNotification(pushEnv, { kind: "moderation_notice", to, dedupeKey: "mod" }, NOW);
+    expect(await outbox()).toHaveLength(1);
+  });
+
+  it("one actor can't fill a recipient's inbox: 10 a day, then capped, but not other actors", async () => {
+    const outcomes: string[] = [];
+    for (let i = 0; i < 12; i++)
+      outcomes.push(
+        await deliverNotification(env, { kind: "mention", to, actor, dedupeKey: `a${i}` }, NOW),
+      );
+    expect(outcomes.filter((o) => o === "capped")).toHaveLength(2);
+    expect(
+      await deliverNotification(
+        env,
+        { kind: "mention", to, actor: randomAddress(), dedupeKey: "other" },
+        NOW,
+      ),
+    ).toBe("stored");
+  });
+});
+
+describe("push labels", () => {
+  it("the tag is a hash of the group key: no wallet, same group same tag", async () => {
+    await subscribe(to);
+    const owner = randomAddress();
+    const bell = (key: string, at: number) =>
+      deliverNotification(
+        pushEnv,
+        {
+          kind: "followed_activity",
+          to,
+          actor: owner,
+          dedupeKey: key,
+          groupKey: `${owner}:1`,
+          data: { text: "Perfect ticket: all five calls right" },
+        },
+        at,
+      );
+    await bell("perfect:1", NOW);
+    const [first] = await outbox();
+    const payload = JSON.parse(first?.payload ?? "{}");
+    expect(payload.tag).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(first?.payload).not.toContain(owner);
+    await env.DB.exec("DELETE FROM notifications");
+    await env.DB.exec("DELETE FROM push_outbox");
+    await bell("perfect:2", NOW + 1);
+    expect(JSON.parse((await outbox())[0]?.payload ?? "{}").tag).toBe(payload.tag);
   });
 });

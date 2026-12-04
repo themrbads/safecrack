@@ -1,7 +1,7 @@
 // Safecrack service worker: makes the site installable and opens fast on repeat visits.
 // Pages are network-first so a new deploy shows up at once; hashed build files are cache-first.
 // Round data comes from the round server on another origin and is never cached here.
-const CACHE = "safecrack-v3";
+const CACHE = "safecrack-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
@@ -49,6 +49,11 @@ self.addEventListener("fetch", (e) => {
 
 // Web Push (notifications workstream). The Worker sends JSON {title, body, url, tag}; `tag` makes
 // a newer alert replace an older one in the same group. Tapping focuses an open tab or opens one.
+// Only paths on this site: not "//host" or "/\host", which browsers read as another origin.
+const appPath = (url) =>
+  typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\")
+    ? url
+    : "/play/";
 self.addEventListener("push", (e) => {
   let n = {};
   try {
@@ -61,13 +66,13 @@ self.addEventListener("push", (e) => {
       body: n.body || "",
       tag: n.tag,
       icon: "icon-192.png",
-      data: { url: typeof n.url === "string" && n.url.startsWith("/") ? n.url : "/play/" },
+      data: { url: appPath(n.url) },
     }),
   );
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = new URL(e.notification.data?.url || "/play/", self.location.origin).href;
+  const url = new URL(appPath(e.notification.data?.url), self.location.origin).href;
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
       const open = all.find((c) => new URL(c.url).origin === self.location.origin);

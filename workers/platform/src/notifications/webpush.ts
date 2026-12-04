@@ -181,6 +181,50 @@ export const clearVapidCache = () => {
   signingKey = null;
 };
 
+/**
+ * The push services we send to. An endpoint is a URL the browser gave us, so without this list
+ * anyone could register an address on our network (or a tarpit that holds the sender) as theirs.
+ * Chrome and Android use FCM, Firefox autopush, Safari and iOS web apps Apple, Edge WNS.
+ */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
+  const h = u.hostname;
+  return (
+    h === "fcm.googleapis.com" ||
+    h === "updates.push.services.mozilla.com" ||
+    h === "push.apple.com" ||
+    h.endsWith(".push.apple.com") ||
+    h.endsWith(".notify.windows.com")
+  );
+}
+
+/** A push service answers in well under a second; a slower one must not hold the sender. */
+export const PUSH_TIMEOUT_MS = 10_000;
+
+/**
+ * A stable, unguessable label for a group of notifications, used as the push `tag` and the
+ * `Topic` header. The raw group key can hold a wallet (a followed player's), and a tag is
+ * readable on the device with `registration.getNotifications()`, so the label is an HMAC of the
+ * key with a server secret: the same group always gets the same label, and nobody can reverse it.
+ */
+export async function opaqueLabel(secret: string, value: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(`safecrack.push.label:${secret}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(value)));
+  return b64urlEncode(mac).slice(0, 24);
+}
+
 export interface PushTarget {
   endpoint: string;
   p256dh: string;
@@ -190,8 +234,9 @@ export interface PushTarget {
 export type SendResult = "sent" | "gone" | "retry" | "drop";
 
 /**
- * Sends one encrypted push. 2xx sent; 404/410 the subscription is gone; 429/5xx/network retry;
- * any other 4xx (bad payload, bad VAPID) is dropped and logged by the caller.
+ * Sends one encrypted push. 2xx sent; 404/410 (or an endpoint outside the allowlist) the
+ * subscription is gone; 429/5xx/network/timeout retry; any other status, redirects included, is
+ * dropped and logged by the caller.
  */
 export async function sendPush(
   keys: VapidKeys,
@@ -199,6 +244,8 @@ export async function sendPush(
   payload: string,
   opts: { ttl: number; urgency: "high" | "normal" | "low"; topic?: string; now: number },
 ): Promise<{ result: SendResult; status: number }> {
+  // Refuse before any work: a registered endpoint that isn't a known push service is bad data.
+  if (!isAllowedPushEndpoint(target.endpoint)) return { result: "gone", status: 0 };
   const url = new URL(target.endpoint);
   const body = await encryptPayload(
     enc.encode(payload),
@@ -217,7 +264,14 @@ export async function sendPush(
   if (opts.topic) headers.topic = opts.topic.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
   let res: Response;
   try {
-    res = await fetch(target.endpoint, { method: "POST", headers, body });
+    // No redirects (a push service never redirects a POST) and a hard timeout.
+    res = await fetch(target.endpoint, {
+      method: "POST",
+      headers,
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
+    });
   } catch {
     return { result: "retry", status: 0 };
   }

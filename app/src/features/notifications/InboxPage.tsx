@@ -8,7 +8,7 @@ import { ago } from "./labels";
 const INBOX_KEY = ["notifications", "inbox"] as const;
 
 /** Only app paths: a notification link never takes the player off the site. */
-export const safePath = (url: string) => (url.startsWith("/") && !url.startsWith("//") ? url : "/");
+export const safePath = (url: string) => (url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\") ? url : "/");
 
 export function InboxPage() {
   const on = useFlag("notifications");

@@ -20,7 +20,7 @@ async function subscriptionKeys() {
 }
 
 async function addSub(failCount = 0) {
-  const endpoint = `https://push.test/${crypto.randomUUID()}`;
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`;
   const k = await subscriptionKeys();
   await env.DB.prepare(
     `INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at, fail_count)
@@ -75,6 +75,58 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("drainOutbox", () => {
+  it("sends without redirects, with a timeout, and the Topic is a hash of the tag", async () => {
+    const ep = await addSub();
+    await queue(ep);
+    const inits: (RequestInit | undefined)[] = [];
+    const seen = pushServer(201);
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      inits.push(init);
+      seen.push({ url: String(input), headers: new Headers(init?.headers) });
+      return new Response(null, { status: 201 });
+    });
+    await drainOutbox(keysEnv, NOW, 5);
+    expect(inits[0]?.redirect).toBe("manual");
+    expect(inits[0]?.signal).toBeInstanceOf(AbortSignal);
+    const topic = seen[0]?.headers.get("topic") ?? "";
+    expect(topic).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(topic).not.toBe("g"); // the payload's tag, hashed
+  });
+
+  it("treats a redirect from a push service as a rejected push, not something to follow", async () => {
+    const ep = await addSub();
+    await queue(ep);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 302, headers: { location: "https://evil.example/" } }),
+    );
+    const r = await drainOutbox(keysEnv, NOW, 5);
+    expect(r.dropped).toBe(1);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes a subscription whose endpoint isn't a known push service without sending", async () => {
+    const ep = await addSub();
+    await env.DB.prepare("UPDATE push_subscriptions SET endpoint = ? WHERE endpoint = ?")
+      .bind("https://internal.example/x", ep)
+      .run();
+    await queue("https://internal.example/x");
+    const seen = pushServer(201);
+    const r = await drainOutbox(keysEnv, NOW, 5);
+    expect(seen).toHaveLength(0);
+    expect(r.gone).toBe(1);
+    expect(await count("push_subscriptions")).toBe(0);
+  });
+
+  it("does not send at all when VAPID_SUBJECT is missing (no made-up identity)", async () => {
+    const ep = await addSub();
+    await queue(ep);
+    const seen = pushServer(201);
+    const r = await drainOutbox({ ...keysEnv, VAPID_SUBJECT: undefined } as typeof env, NOW, 5);
+    expect(seen).toHaveLength(0);
+    expect(r.sent).toBe(0);
+    expect(await count("push_outbox")).toBe(1);
+  });
+
   it("sends with VAPID and aes128gcm headers and clears the row", async () => {
     const ep = await addSub();
     await queue(ep, { urgent: 1 });

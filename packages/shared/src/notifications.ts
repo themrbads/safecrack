@@ -294,6 +294,11 @@ export const KIND_SPECS: Record<NotifyKind, KindSpec> = {
   },
 };
 
+/** An in-app path only: "//host" and "/\\host" are read by browsers as another site. */
+export function safeAppPath(url: string): string {
+  return url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\") ? url : "/";
+}
+
 /** Text for one inbox row or push. Never contains a wallet: `actor` is a resolved display name. */
 export function renderNotification(
   kind: NotifyKind,
@@ -304,7 +309,7 @@ export function renderNotification(
   return {
     title: spec.title(v).slice(0, 120),
     body: spec.body(v).slice(0, 240),
-    url: url.startsWith("/") && !url.startsWith("//") ? url : "/",
+    url: safeAppPath(url),
   };
 }
 
@@ -341,6 +346,15 @@ export type NotifyInput = z.input<typeof notifyInputSchema>;
 
 /** Per-recipient daily caps. Over the cap a notification only bumps a `suppressed` counter. */
 export const DAILY_CAP = { inapp: 100, push: 20 } as const;
+/** Most notifications one actor can cause for one recipient in a day (stops spam by one account). */
+export const ACTOR_DAILY_CAP = 10;
+/**
+ * Kinds the daily caps never hold back: account and moderation notices (a sanction or an appeal
+ * answer must arrive however busy the inbox is) and direct messages, which are urgent. Spam is
+ * limited per actor (`ACTOR_DAILY_CAP`) instead.
+ */
+export const capExempt = (kind: NotifyKind): boolean =>
+  KIND_SPECS[kind].section === "account" || kind === "dm";
 
 /** "New vault" alerts are opt-in: 96 vaults a day is too many pushes. */
 export const NEW_VAULT_MODES = ["off", "first_of_day", "hourly_digest"] as const;

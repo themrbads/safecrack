@@ -2,15 +2,20 @@
 // followers, weekly summary cursor, digest, retention (idempotent), and queue replay.
 import { env } from "cloudflare:test";
 import type { SafecrackEvent } from "@safecrack/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Budget } from "../src/notifications/budget";
 import { notificationsConsumer } from "../src/notifications/events";
 import {
   digestStep,
   fanoutStep,
+  MAX_ATTEMPTS,
+  NOTIFY_CALLS,
+  notificationsJob,
   retentionStep,
   weekStartDay,
   weeklyStep,
 } from "../src/notifications/jobs";
+import * as notify from "../src/notifications/notify";
 import * as sender from "../src/notifications/sender";
 import { randomAddress } from "./helpers";
 
@@ -48,6 +53,8 @@ const settled = (round: string, mask: number): SafecrackEvent => ({
   },
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 beforeEach(async () => {
   vi.spyOn(sender, "kickSender").mockResolvedValue();
   await env.DB.batch(
@@ -61,6 +68,7 @@ beforeEach(async () => {
       "follows",
       "push_outbox",
       "push_subscriptions",
+      "privacy_settings",
     ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
 });
@@ -223,13 +231,14 @@ describe("weekly summary", () => {
         .run();
     expect(await weeklyStep(env, monday + 7 * 3600)).toBe(false); // too early
     expect(await count("notifications")).toBe(0);
-    expect(await weeklyStep(env, monday + 8 * 3600)).toBe(true);
+    const plenty = () => new Budget(1000);
+    expect(await weeklyStep(env, monday + 8 * 3600, plenty())).toBe(true);
     expect(await count("notifications WHERE kind = 'weekly_summary'")).toBe(8);
     const job = await env.DB.prepare(
       "SELECT cursor, status FROM notification_jobs WHERE name = 'weekly_summary'",
     ).first<{ cursor: string; status: string }>();
     expect(job).toEqual({ cursor: wallets[7], status: "running" });
-    await weeklyStep(env, monday + 8 * 3600 + 60);
+    await weeklyStep(env, monday + 8 * 3600 + 60, plenty());
     expect(await count("notifications WHERE kind = 'weekly_summary'")).toBe(12);
     expect(await weeklyStep(env, monday + 9 * 3600)).toBe(false); // done for this week
     const row = await env.DB.prepare("SELECT data FROM notifications LIMIT 1").first<{
@@ -312,5 +321,217 @@ describe("retention", () => {
     expect(await retentionStep(env, NOW + 60)).toBe(true); // second pass confirms nothing is left
     expect((await job())?.status).toBe("done");
     expect(await retentionStep(env, NOW + 180)).toBe(false);
+  });
+});
+
+describe("bell fan-out and privacy", () => {
+  const pushEnv = { ...env, FEATURE_PUSH: "on" };
+  let owner = "";
+  let follower = "";
+
+  async function setup(showActivity: number) {
+    // A fresh owner each time: the privacy lookup is cached per wallet in the isolate.
+    owner = randomAddress();
+    follower = randomAddress();
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`;
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO tickets (address, round, pool, owner, picks) VALUES ('t_hidden', 'roundH', 'p', ?, ?)",
+      ).bind(owner, 0b11111),
+      env.DB.prepare(
+        "INSERT INTO follows (follower, followee, status, notify_bell, created_at) VALUES (?, ?, 'active', 1, ?)",
+      ).bind(follower, owner, NOW),
+      env.DB.prepare(
+        "INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at) VALUES (?, ?, 'k', 'a', ?)",
+      ).bind(endpoint, follower, NOW),
+      env.DB.prepare(
+        `INSERT INTO privacy_settings (wallet, show_activity, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT (wallet) DO UPDATE SET show_activity = excluded.show_activity`,
+      ).bind(owner, showActivity, NOW),
+    ]);
+    await notificationsConsumer([settled("roundH", 0b11111)], pushEnv);
+    let guard = 0;
+    while (await fanoutStep(pushEnv, NOW)) if (++guard > 50) throw new Error("never finished");
+  }
+
+  it("a hidden player's perfect ticket reaches followers without the wallet in the push", async () => {
+    await setup(1);
+    const rows = (
+      await env.DB.prepare("SELECT payload FROM push_outbox").all<{ payload: string }>()
+    ).results;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.payload).not.toContain(owner);
+      const { tag } = JSON.parse(r.payload) as { tag: string };
+      expect(tag).not.toContain(owner);
+      expect(tag).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    }
+  });
+
+  it("show_activity = 0 alerts nobody, and the plan still finishes", async () => {
+    await setup(0);
+    expect(await count("notifications WHERE kind = 'followed_activity'")).toBe(0);
+    expect(
+      await count("notification_jobs WHERE name LIKE 'fanout:bell:%' AND status = 'done'"),
+    ).toBe(1);
+    // The owner's own result row is unaffected.
+    expect(await count("notifications WHERE wallet = ? AND kind = 'result_ready'", owner)).toBe(1);
+  });
+});
+
+describe("fan-out failures", () => {
+  async function plan(n: number) {
+    for (let i = 0; i < n; i++)
+      await env.DB.prepare(
+        "INSERT INTO tickets (address, round, pool, owner, picks) VALUES (?, 'roundE', 'p', ?, 0)",
+      )
+        .bind(`t_e_${i}`, randomAddress())
+        .run();
+    await notificationsConsumer([settled("roundE", 0b11111)], env);
+  }
+  const job = () =>
+    env.DB.prepare(
+      "SELECT cursor, status, attempts FROM notification_jobs WHERE name LIKE 'fanout:%'",
+    ).first<{ cursor: string; status: string; attempts: number }>();
+
+  it("an error outcome keeps the cursor before that ticket, and the retry sends it", async () => {
+    await plan(3);
+    const real = notify.deliverNotification;
+    const spy = vi.spyOn(notify, "deliverNotification");
+    spy.mockImplementation(async (...a) =>
+      a[1].dedupeKey === "ticket:t_e_1" ? "error" : real(...a),
+    );
+    expect(await fanoutStep(env, NOW)).toBe(true);
+    expect(await job()).toEqual({ cursor: "t_e_0", status: "pending", attempts: 1 });
+    expect(await count("notifications WHERE kind = 'result_ready'")).toBe(1);
+    spy.mockImplementation(real);
+    while (await fanoutStep(env, NOW)) {}
+    expect(await count("notifications WHERE kind = 'result_ready'")).toBe(3);
+    expect((await job())?.status).toBe("done");
+  });
+
+  it("a plan stuck on the same ticket is parked after MAX_ATTEMPTS pages", async () => {
+    await plan(2);
+    vi.spyOn(notify, "deliverNotification").mockResolvedValue("error");
+    for (let i = 0; i < MAX_ATTEMPTS; i++) expect(await fanoutStep(env, NOW + i)).toBe(true);
+    expect(await job()).toMatchObject({ status: "failed", attempts: MAX_ATTEMPTS });
+    expect(await fanoutStep(env, NOW + 10)).toBe(false); // nothing pending: not retried again
+  });
+
+  it("a thrown error counts as a failed page too", async () => {
+    await plan(1);
+    vi.spyOn(notify, "deliverNotification").mockRejectedValue(new Error("boom"));
+    await fanoutStep(env, NOW);
+    expect(await job()).toMatchObject({ cursor: "", status: "pending", attempts: 1 });
+  });
+});
+
+describe("retention uses an index", () => {
+  it("the old-row scans search by updated_at instead of reading the whole table", async () => {
+    const plan = async (sql: string, ...binds: number[]) =>
+      (
+        await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
+          .bind(...binds)
+          .all<{ detail: string }>()
+      ).results
+        .map((r) => r.detail)
+        .join(" | ");
+    expect(await plan("SELECT id FROM notifications WHERE updated_at < ? LIMIT ?", 1, 1)).toMatch(
+      /USING (COVERING )?INDEX idx_notifications_updated/,
+    );
+    expect(await plan("DELETE FROM notification_counters WHERE day < ?", 1)).toMatch(
+      /idx_notification_counters_day|PRIMARY KEY/,
+    );
+  });
+});
+
+describe("flag and subrequest budget", () => {
+  const off = { ...env, FEATURE_NOTIFICATIONS: undefined } as unknown as typeof env;
+
+  it("with FEATURE_NOTIFICATIONS missing, the consumer and every step do nothing", async () => {
+    await notificationsConsumer([settled("roundF", 0b11111)], off);
+    expect(await count("notification_jobs")).toBe(0);
+    await notificationsConsumer([settled("roundF", 0b11111)], env);
+    expect(await count("notification_jobs")).toBe(1);
+    expect(await fanoutStep(off, NOW)).toBe(false);
+    expect(await weeklyStep(off, weekStartDay(NOW) * DAY + 9 * 3600)).toBe(false);
+    expect(await digestStep({ ...off, FEATURE_PUSH: "on" } as typeof env, NOW)).toBe(false);
+    expect(await retentionStep(off, NOW)).toBe(false);
+    await notificationsJob.run(off, {} as ExecutionContext, NOW * 1000);
+    expect(await count("notification_jobs WHERE status = 'pending'")).toBe(1);
+  });
+
+  it("a page stops when the budget can't cover the next notification", async () => {
+    for (let i = 0; i < 5; i++)
+      await env.DB.prepare(
+        "INSERT INTO tickets (address, round, pool, owner, picks) VALUES (?, 'roundG', 'p', ?, 0)",
+      )
+        .bind(`t_g_${i}`, randomAddress())
+        .run();
+    await notificationsConsumer([settled("roundG", 0b11111)], env);
+    await fanoutStep(env, NOW, new Budget(8)); // row + page + write = 3, then 5 left: one result (4 + kick)
+    expect(await count("notifications WHERE kind = 'result_ready'")).toBe(1);
+    const j = await env.DB.prepare("SELECT cursor, status FROM notification_jobs").first<{
+      cursor: string;
+      status: string;
+    }>();
+    expect(j).toEqual({ cursor: "t_g_0", status: "pending" });
+  });
+
+  it("a whole cron tick makes at most 15 subrequests, even with every kind of work waiting", async () => {
+    const minute = 60_000 * 5; // a housekeeping tick: every step looks for work
+    const at = Math.floor(NOW / 600) * 600 + 8 * 3600; // not Monday-sensitive: weekly may wait
+    let calls = 0;
+    const counted = new Proxy(env.DB, {
+      get(target, prop) {
+        const v = Reflect.get(target, prop, target);
+        if (prop === "batch")
+          return (...a: unknown[]) => {
+            calls++;
+            return (v as (...x: unknown[]) => unknown).apply(target, a);
+          };
+        if (prop === "prepare")
+          return (sql: string) => {
+            const st = target.prepare(sql);
+            return new Proxy(st, {
+              get(t, p) {
+                const f = Reflect.get(t, p, t);
+                if (typeof f !== "function") return f;
+                return (...a: unknown[]) => {
+                  const r = (f as (...x: unknown[]) => unknown).apply(t, a);
+                  if (p === "run" || p === "all" || p === "first" || p === "raw") calls++;
+                  // bind() returns a new statement: wrap it again so run/all/first are counted.
+                  if (p === "bind") return new Proxy(r as object, this as ProxyHandler<object>);
+                  return r;
+                };
+              },
+            });
+          };
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const probe = { ...env, DB: counted, FEATURE_PUSH: "on" } as typeof env;
+    // 40 tickets waiting, two plans, devices subscribed: the worst fan-out.
+    for (let i = 0; i < 40; i++) {
+      const owner = randomAddress();
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO tickets (address, round, pool, owner, picks) VALUES (?, ?, 'p', ?, 0)",
+        ).bind(`t_b_${String(i).padStart(2, "0")}`, i < 20 ? "roundB1" : "roundB2", owner),
+        env.DB.prepare(
+          "INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at) VALUES (?, ?, 'k', 'a', ?)",
+        ).bind(`https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`, owner, NOW),
+      ]);
+    }
+    await notificationsConsumer([settled("roundB1", 0b11111), settled("roundB2", 0b11111)], env);
+    const kicks = vi.mocked(sender.kickSender);
+    for (const t of [minute, minute + 60_000, minute + 120_000, minute + 300_000]) {
+      calls = 0;
+      kicks.mockClear();
+      await notificationsJob.run(probe, {} as ExecutionContext, at * 1000 + (t % 3_600_000));
+      expect(calls, "the counter sees the job's D1 calls").toBeGreaterThan(0);
+      expect(calls + kicks.mock.calls.length, `tick ${t}`).toBeLessThanOrEqual(NOTIFY_CALLS);
+    }
+    expect(await count("notifications WHERE kind = 'result_ready'")).toBeGreaterThan(0);
   });
 });

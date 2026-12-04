@@ -8,12 +8,13 @@
 //   5. retention daily: delete read rows over 30 days and all rows over 90 days, 500 at a time
 import type { NotificationSettings } from "@safecrack/shared";
 import type { Job } from "../jobs";
+import { Budget, type CallBudget } from "./budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
-import { type FanoutPlan, runFanout } from "./events";
+import { type FanoutPage, type FanoutPlan, runFanout } from "./events";
+import { CRON_BATCH, kickSender, pushOutboxJob } from "./sender";
 import { deliverNotification, settingsFromRow } from "./notify";
 import { enqueuePush, unixDay } from "./push";
-import { pushOutboxJob } from "./sender";
 
 const DAY = 86400;
 export const READ_KEEP_DAYS = 30;
@@ -23,11 +24,14 @@ export const WEEKLY_PAGE = 8;
 export const DIGEST_PAGE = 8;
 /** Local hour (24 h clock) the daily recap goes out. */
 export const DIGEST_HOUR = 9;
+/** What pushOutboxJob needs to run: its check, a read, CRON_BATCH sends, a write, a read, a kick. */
+const CRON_OUTBOX_CALLS = CRON_BATCH + 5;
 
 interface JobRow {
   cursor: string | null;
   period: string | null;
   status: string | null;
+  attempts?: number;
 }
 const getJob = (env: Env, name: string) =>
   env.DB.prepare("SELECT cursor, period, status FROM notification_jobs WHERE name = ?")
@@ -35,25 +39,57 @@ const getJob = (env: Env, name: string) =>
     .first<JobRow>();
 const putJob = (env: Env, name: string, j: JobRow, now: number) =>
   env.DB.prepare(
-    `INSERT INTO notification_jobs (name, cursor, period, status, updated_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO notification_jobs (name, cursor, period, status, attempts, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (name) DO UPDATE SET cursor = excluded.cursor, period = excluded.period,
-       status = excluded.status, updated_at = excluded.updated_at`,
+       status = excluded.status, attempts = excluded.attempts, updated_at = excluded.updated_at`,
   )
-    .bind(name, j.cursor, j.period, j.status, now)
+    .bind(name, j.cursor, j.period, j.status, j.attempts ?? 0, now)
     .run();
 
+/** Subrequests the notifications job may use in one cron tick (the whole Worker has 50). */
+export const NOTIFY_CALLS = 15;
+/** Consecutive failed pages before a fan-out plan is parked as `failed`. */
+export const MAX_ATTEMPTS = 5;
+
 /** Step 1: one page of the oldest pending fan-out. Returns true if it did any work. */
-export async function fanoutStep(env: Env, now: number): Promise<boolean> {
+export async function fanoutStep(
+  env: Env,
+  now: number,
+  budget: CallBudget = new Budget(NOTIFY_CALLS),
+): Promise<boolean> {
+  // Row read, page read, cursor write, and room for at least one notification.
+  if (env.FEATURE_NOTIFICATIONS !== "on" || budget.left < 7) return false;
+  budget.spend();
   const row = await env.DB.prepare(
-    `SELECT name, cursor, period FROM notification_jobs
+    `SELECT name, cursor, period, attempts FROM notification_jobs
      WHERE name LIKE 'fanout:%' AND status = 'pending' ORDER BY updated_at LIMIT 1`,
-  ).first<{ name: string; cursor: string; period: string }>();
+  ).first<{ name: string; cursor: string; period: string; attempts: number }>();
   if (!row) return false;
-  const next = await runFanout(env, JSON.parse(row.period) as FanoutPlan, row.cursor);
+  const from = row.cursor ?? "";
+  let page: FanoutPage;
+  try {
+    page = await runFanout(env, JSON.parse(row.period) as FanoutPlan, from, budget);
+  } catch (err) {
+    log("error", "notifications.fanout_failed", { plan: row.name, err: String(err) });
+    page = { cursor: from, failed: true };
+  }
+  // An error leaves the cursor before the failing notification (dedupe keys make the retry
+  // safe). Progress resets the count; a page stuck on the same spot parks the plan.
+  const stuck = page.failed && page.cursor === from;
+  const attempts = page.failed ? (stuck ? row.attempts + 1 : 1) : 0;
+  const parked = attempts >= MAX_ATTEMPTS;
+  if (parked) log("error", "notifications.fanout_parked", { plan: row.name });
+  budget.spend();
   await putJob(
     env,
     row.name,
-    { cursor: next ?? row.cursor, period: row.period, status: next === null ? "done" : "pending" },
+    {
+      cursor: page.cursor ?? from,
+      period: row.period,
+      status: parked ? "failed" : page.cursor === null && !page.failed ? "done" : "pending",
+      attempts,
+    },
     now,
   );
   return true;
@@ -67,9 +103,17 @@ export function weekStartDay(now: number): number {
 const dayString = (unixDays: number) => new Date(unixDays * DAY * 1000).toISOString().slice(0, 10);
 
 /** Step 4: the weekly summary for the week that ended Sunday night. */
-export async function weeklyStep(env: Env, now: number): Promise<boolean> {
+export async function weeklyStep(
+  env: Env,
+  now: number,
+  budget: CallBudget = new Budget(NOTIFY_CALLS),
+): Promise<boolean> {
+  if (env.FEATURE_NOTIFICATIONS !== "on") return false;
   const start = weekStartDay(now);
   if (now < start * DAY + 8 * 3600) return false; // before Monday 08:00 UTC
+  // Job row, page, streaks, cursor write, a sender kick and room for one notification.
+  if (budget.left < 8) return false;
+  budget.spend();
   const key = dayString(start);
   const job = await getJob(env, "weekly_summary");
   if (job?.period === key && job.status === "done") return false;
@@ -77,6 +121,7 @@ export async function weeklyStep(env: Env, now: number): Promise<boolean> {
   const from = dayString(start - 7);
   const to = dayString(start - 1);
   let rows: { wallet: string; tickets: number; calls: number; correct: number }[];
+  budget.spend();
   try {
     rows = (
       await env.DB.prepare(
@@ -89,11 +134,13 @@ export async function weeklyStep(env: Env, now: number): Promise<boolean> {
     ).results;
   } catch {
     // player_stats_daily isn't deployed yet (profiles-stats): remember, send nothing.
+    budget.spend();
     await putJob(env, "weekly_summary", { cursor: "", period: key, status: "partial" }, now);
     return false;
   }
   let streaks = new Map<string, number>();
   if (rows.length) {
+    budget.spend();
     try {
       const s = await env.DB.prepare(
         `SELECT wallet, best_streak FROM player_stats WHERE wallet IN (${rows.map(() => "?").join(",")})`,
@@ -105,7 +152,10 @@ export async function weeklyStep(env: Env, now: number): Promise<boolean> {
       // streaks are optional in the text
     }
   }
+  const kicks: number[] = [];
+  let sent = 0;
   for (const r of rows) {
+    if (budget.left < 4) break; // read, write, push rows, and the kick below
     const pct = r.calls ? Math.round((r.correct / r.calls) * 100) : 0;
     const best = streaks.get(r.wallet);
     await deliverNotification(
@@ -119,25 +169,38 @@ export async function weeklyStep(env: Env, now: number): Promise<boolean> {
         },
       },
       now,
+      { calls: budget, kicks },
     );
+    sent++;
   }
-  const done = rows.length < WEEKLY_PAGE;
+  if (kicks.length) {
+    budget.spend();
+    await kickSender(env, Math.min(...kicks));
+  }
+  const done = sent === rows.length && rows.length < WEEKLY_PAGE;
+  budget.spend();
   await putJob(
     env,
     "weekly_summary",
     {
-      cursor: rows[rows.length - 1]?.wallet ?? cursor,
+      cursor: rows[sent - 1]?.wallet ?? cursor,
       period: key,
       status: done ? "done" : "running",
     },
     now,
   );
-  return rows.length > 0;
+  return sent > 0;
 }
 
 /** Step 3: players in digest mode get one push at 09:00 local with what they missed. */
-export async function digestStep(env: Env, now: number): Promise<boolean> {
-  if (env.FEATURE_PUSH !== "on") return false;
+export async function digestStep(
+  env: Env,
+  now: number,
+  budget: CallBudget = new Budget(NOTIFY_CALLS),
+): Promise<boolean> {
+  if (env.FEATURE_NOTIFICATIONS !== "on" || env.FEATURE_PUSH !== "on") return false;
+  if (budget.left < 6) return false;
+  budget.spend();
   const { results } = await env.DB.prepare(
     `SELECT * FROM notification_settings
      WHERE digest = 1 AND (last_digest_at IS NULL OR last_digest_at < ?)
@@ -148,7 +211,13 @@ export async function digestStep(env: Env, now: number): Promise<boolean> {
       { wallet: string; last_digest_at: number | null } & Parameters<typeof settingsFromRow>[0] &
         object
     >();
+  const kicks: number[] = [];
+  let handled = 0;
   for (const r of results) {
+    // Per player: inbox count, last_digest_at write, device read, outbox write; then one kick.
+    if (budget.left < 5) break;
+    budget.spend(2);
+    handled++;
     const since = r.last_digest_at ?? now - DAY;
     const n = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM notifications WHERE wallet = ? AND read_at IS NULL AND updated_at > ?",
@@ -173,14 +242,24 @@ export async function digestStep(env: Env, now: number): Promise<boolean> {
         url: "/notifications",
         urgent: false,
       },
-      { settings, channels: new Set(["push"]), pushesToday: 0, now },
+      { settings, channels: new Set(["push"]), pushesToday: 0, now, calls: budget, kicks },
     );
   }
-  return results.length > 0;
+  if (kicks.length) {
+    budget.spend();
+    await kickSender(env, Math.min(...kicks));
+  }
+  return handled > 0;
 }
 
 /** Step 5: runs once a day; deletes 500 rows per statement and carries on next tick until done. */
-export async function retentionStep(env: Env, now: number): Promise<boolean> {
+export async function retentionStep(
+  env: Env,
+  now: number,
+  budget: CallBudget = new Budget(NOTIFY_CALLS),
+): Promise<boolean> {
+  if (env.FEATURE_NOTIFICATIONS !== "on" || budget.left < 3) return false;
+  budget.spend(3); // job row, delete batch, job row write
   const today = String(unixDay(now));
   const job = await getJob(env, "retention");
   if (job?.period === today && job.status === "done") return false;
@@ -225,27 +304,43 @@ export async function retentionStep(env: Env, now: number): Promise<boolean> {
   return true;
 }
 
+/**
+ * Every tick spends at most NOTIFY_CALLS subrequests (ADR 0014). Fan-out gets what's left each
+ * minute; every fifth minute the housekeeping steps go first, rotating who is first, so a long
+ * fan-out never starves the digest, the weekly summary, retention or the outbox fallback.
+ */
 export const notificationsJob: Job = {
   name: "notifications",
   async run(env, _ctx, scheduledTime) {
+    if (env.FEATURE_NOTIFICATIONS !== "on") return;
     const now = Math.floor(scheduledTime / 1000);
-    const steps: [string, () => Promise<boolean>][] = [
-      ["fanout", () => fanoutStep(env, now)],
-      [
-        "outbox",
-        async () => {
-          await pushOutboxJob(env, now);
-          return false;
-        },
-      ],
-      ["digest", () => digestStep(env, now)],
-      ["weekly", () => weeklyStep(env, now)],
-      ["retention", () => retentionStep(env, now)],
+    const minute = Math.floor(scheduledTime / 60_000);
+    const total = new Budget(NOTIFY_CALLS);
+    const outbox = async () => {
+      await pushOutboxJob(env, now, total.share(CRON_OUTBOX_CALLS));
+      return false;
+    };
+    const housekeeping: [string, () => Promise<boolean>][] = [
+      ["outbox", outbox],
+      ["digest", () => digestStep(env, now, total.share(5))],
+      ["weekly", () => weeklyStep(env, now, total.share(8))],
+      ["retention", () => retentionStep(env, now, total.share(3))],
     ];
+    const turn = Math.floor(minute / 5) % housekeeping.length;
+    const steps: [string, () => Promise<boolean>][] =
+      minute % 5 === 0
+        ? [
+            ...housekeeping.slice(turn),
+            ...housekeeping.slice(0, turn),
+            ["fanout", () => fanoutStep(env, now, total)],
+          ]
+        : [
+            ...(minute % 2 === 0 ? [housekeeping[0] as [string, () => Promise<boolean>]] : []),
+            ["fanout", () => fanoutStep(env, now, total)],
+          ];
     for (const [name, step] of steps) {
       try {
-        // Fan-out is the heavy step; when it ran, leave the rest for the next tick.
-        if (await step()) if (name === "fanout") return;
+        await step();
       } catch (err) {
         log("error", "notifications.step_failed", { step: name, err: String(err) });
       }

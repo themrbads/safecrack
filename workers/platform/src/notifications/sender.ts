@@ -6,6 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { nowSecs } from "../lib/db";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import type { CallBudget } from "./budget";
 import type { PushPayload } from "./push";
 import { b64urlEncode, type SendResult, sendPush, type VapidKeys } from "./webpush";
 
@@ -31,12 +32,12 @@ interface OutboxRow {
 }
 
 export function vapidKeys(env: Env): VapidKeys | null {
-  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return null;
-  return {
-    publicKey: env.VAPID_PUBLIC_KEY,
-    privateKey: env.VAPID_PRIVATE_KEY,
-    subject: env.VAPID_SUBJECT || "https://safecrack-staging.playsafecrack.workers.dev",
-  };
+  // No default subject: the push services use it to reach us about abuse, so a missing or
+  // malformed one means push stays off rather than sending under a made-up identity.
+  const subject = env.VAPID_SUBJECT;
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !subject) return null;
+  if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s/]+.*)$/.test(subject)) return null;
+  return { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject };
 }
 
 async function topicFor(tag: string): Promise<string> {
@@ -178,12 +179,16 @@ export async function kickSender(env: Env, at: number): Promise<void> {
 }
 
 /** Cron fallback: if pushes are overdue by 2+ minutes the DO missed them; send a few and wake it. */
-export async function pushOutboxJob(env: Env, now: number): Promise<void> {
+export async function pushOutboxJob(env: Env, now: number, budget?: CallBudget): Promise<void> {
   if (!vapidKeys(env)) return;
+  // 1 check, then at most: 1 read, CRON_BATCH sends, 1 write, 1 next-due read, 1 kick.
+  if (budget && budget.left < CRON_BATCH + 5) return;
+  budget?.spend();
   const overdue = await env.DB.prepare("SELECT id FROM push_outbox WHERE next_at <= ? LIMIT 1")
     .bind(now - 120)
     .first();
   if (!overdue) return;
+  budget?.spend(CRON_BATCH + 4);
   const r = await drainOutbox(env, now, CRON_BATCH);
   if (r.more || r.nextAt !== null) await kickSender(env, r.nextAt ?? now);
 }

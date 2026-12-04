@@ -12,7 +12,7 @@ Many features want to tell a player something (a reply, a result, a follower, an
 
 1. **Validate** with zod (reject unknown kinds).
 2. **Self**: never notify someone about their own action.
-3. **Blocks** (moderation's `blockedSet`, shim until PR #31): drop if either side blocked the other.
+3. **Blocks** (moderation's `blockedSet` from `../safety`): drop if either side blocked the other.
 4. **One D1 read batch**: the dedupe key, the player's settings, preference overrides, mutes, today's counters.
 5. **Duplicate**: the key `(recipient, dedupeKey)` was seen before, so do nothing (queues deliver at least once; every caller is safe to run twice).
 6. **Mute** (a muted player or community), **preference** (kind by channel, with defaults per kind), **cap** (100 in-app and 20 push per day per player; over the cap is counted, not delivered).

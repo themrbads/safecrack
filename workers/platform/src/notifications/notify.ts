@@ -7,6 +7,8 @@
 // Pipeline: validate → drop self → blocks → mutes → preferences → daily cap → dedupe + group
 // (one D1 batch) → channels. It never throws: a failure is logged and the caller carries on.
 import {
+  ACTOR_DAILY_CAP,
+  capExempt,
   DAILY_CAP,
   DEFAULT_SETTINGS,
   groupKeyFor,
@@ -24,9 +26,10 @@ import {
 import { nowSecs } from "../lib/db";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import type { CallBudget } from "./budget";
 import { channels, type Delivery, type DeliveryPrefs } from "./channels";
-import { unixDay } from "./push";
 import { blockedSet } from "../safety";
+import { MAX_DEVICES, unixDay } from "./push";
 import { actorNames } from "./shims";
 
 export type NotifyOutcome =
@@ -70,21 +73,34 @@ export async function notify(env: Env, input: NotifyInput): Promise<void> {
   await deliverNotification(env, input);
 }
 
+/** Fan-out jobs pass these: spend subrequests from a budget, and collect push times so the
+ *  sender is woken once per page instead of once per push. */
+export interface DeliverOpts {
+  calls?: CallBudget;
+  kicks?: number[];
+}
+
 /** Same as notify(), returning what happened (tests and jobs use it). Never throws. */
 export async function deliverNotification(
   env: Env,
   input: NotifyInput,
   now = nowSecs(),
+  opts: DeliverOpts = {},
 ): Promise<NotifyOutcome> {
   try {
-    return await run(env, input, now);
+    return await run(env, input, now, opts);
   } catch (err) {
     log("error", "notify.failed", { kind: (input as { kind?: string })?.kind, err: String(err) });
     return "error";
   }
 }
 
-async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOutcome> {
+async function run(
+  env: Env,
+  input: NotifyInput,
+  now: number,
+  opts: DeliverOpts,
+): Promise<NotifyOutcome> {
   const parsed = notifyInputSchema.safeParse(input);
   if (!parsed.success) {
     log("warn", "notify.invalid", { kind: (input as { kind?: string })?.kind });
@@ -92,41 +108,59 @@ async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOut
   }
   const n = parsed.data;
   if (n.actor && n.actor === n.to) return "self";
-  if (n.actor && (await blockedSet(env, n.to)).has(n.actor)) return "blocked";
+  if (n.actor) {
+    opts.calls?.spend();
+    if ((await blockedSet(env, n.to)).has(n.actor)) return "blocked";
+  }
 
   const community = typeof n.data?.communityId === "string" ? n.data.communityId : null;
   const dayStart = unixDay(now) * 86400;
   const db = env.DB;
-  const [seenRes, settingsRes, prefsRes, muteRes, countRes, counterRes] = await db.batch([
-    // Seen keys first, so a repeat call while capped doesn't count as suppressed.
-    db
-      .prepare("SELECT 1 AS s FROM notification_keys WHERE wallet = ? AND dedupe_key = ?")
-      .bind(n.to, n.dedupeKey),
-    db.prepare("SELECT * FROM notification_settings WHERE wallet = ?").bind(n.to),
-    db
-      .prepare("SELECT channel, enabled FROM notification_prefs WHERE wallet = ? AND kind = ?")
-      .bind(n.to, n.kind),
-    db
-      .prepare(
-        // Player mutes live in social-graph's `mutes` (scope 'all' covers notifications);
-        // community mutes in notification_subjects.
-        `SELECT 1 AS m FROM mutes WHERE muter = ?1 AND muted = ?2 AND scope = 'all'
+  opts.calls?.spend();
+  const [seenRes, settingsRes, prefsRes, muteRes, countRes, counterRes, actorRes, deviceRes] =
+    await db.batch([
+      // Seen keys first, so a repeat call while capped doesn't count as suppressed.
+      db
+        .prepare("SELECT 1 AS s FROM notification_keys WHERE wallet = ? AND dedupe_key = ?")
+        .bind(n.to, n.dedupeKey),
+      db.prepare("SELECT * FROM notification_settings WHERE wallet = ?").bind(n.to),
+      db
+        .prepare("SELECT channel, enabled FROM notification_prefs WHERE wallet = ? AND kind = ?")
+        .bind(n.to, n.kind),
+      db
+        .prepare(
+          // Player mutes live in social-graph's `mutes` (scope 'all' covers notifications);
+          // community mutes in notification_subjects.
+          `SELECT 1 AS m FROM mutes WHERE muter = ?1 AND muted = ?2 AND scope = 'all'
          UNION ALL
          SELECT 1 FROM notification_subjects WHERE wallet = ?1 AND mode = 'mute'
            AND ((subject_type = 'player' AND subject_id = ?2) OR (subject_type = 'community' AND subject_id = ?3))
          LIMIT 1`,
-      )
-      .bind(n.to, n.actor ?? "", community ?? ""),
-    db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM (SELECT 1 FROM notifications
+        )
+        .bind(n.to, n.actor ?? "", community ?? ""),
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM (SELECT 1 FROM notifications
          WHERE wallet = ? AND updated_at >= ? LIMIT ?)`,
-      )
-      .bind(n.to, dayStart, DAILY_CAP.inapp),
-    db
-      .prepare("SELECT pushes FROM notification_counters WHERE wallet = ? AND day = ?")
-      .bind(n.to, unixDay(now)),
-  ]);
+        )
+        .bind(n.to, dayStart, DAILY_CAP.inapp),
+      db
+        .prepare("SELECT pushes FROM notification_counters WHERE wallet = ? AND day = ?")
+        .bind(n.to, unixDay(now)),
+      // What this one actor already sent this recipient today (a spammer can't fill the inbox).
+      db
+        .prepare(
+          `SELECT COALESCE(SUM(count), 0) AS n FROM notifications
+         WHERE wallet = ? AND updated_at >= ? AND actor = ?`,
+        )
+        .bind(n.to, dayStart, n.actor ?? ""),
+      // Read here so a push needs no query of its own.
+      db
+        .prepare(
+          "SELECT endpoint FROM push_subscriptions WHERE wallet = ? ORDER BY created_at DESC LIMIT ?",
+        )
+        .bind(n.to, MAX_DEVICES),
+    ]);
   if (seenRes?.results.length) return "duplicate";
   if (muteRes?.results.length) return "muted";
 
@@ -137,9 +171,18 @@ async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOut
   const allowed = new Set(NOTIFY_CHANNELS.filter((ch) => prefEnabled(overrides, n.kind, ch)));
   if (!allowed.size) return "disabled";
 
+  // Account and safety notices and direct messages are never counted out by the daily caps,
+  // or a flood of low-value alerts could hide a moderation notice (ADR 0014).
+  const exempt = capExempt(n.kind);
   const inapp = allowed.has("inapp");
   const todayRows = (countRes?.results[0] as { n: number } | undefined)?.n ?? 0;
-  if (inapp && todayRows >= DAILY_CAP.inapp) {
+  const fromActor = (actorRes?.results[0] as { n: number } | undefined)?.n ?? 0;
+  if (
+    !exempt &&
+    inapp &&
+    (todayRows >= DAILY_CAP.inapp || (n.actor && fromActor >= ACTOR_DAILY_CAP))
+  ) {
+    opts.calls?.spend();
     await db
       .prepare(
         `INSERT INTO notification_counters (wallet, day, suppressed) VALUES (?, ?, 1)
@@ -183,10 +226,12 @@ async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOut
         ),
     );
   }
+  opts.calls?.spend();
   const [keyRes, rowRes] = await db.batch(stmts);
   if (!keyRes?.meta.changes) return "duplicate";
   const row = (rowRes?.results[0] as { id: number; count: number } | undefined) ?? null;
 
+  if (n.actor) opts.calls?.spend();
   const actor = n.actor
     ? ((await actorNames(env, [n.actor])).get(n.actor) ?? "A player")
     : "Safecrack";
@@ -211,6 +256,9 @@ async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOut
     channels: allowed,
     pushesToday: (counterRes?.results[0] as { pushes: number } | undefined)?.pushes ?? 0,
     now,
+    devices: ((deviceRes?.results ?? []) as { endpoint: string }[]).map((r) => r.endpoint),
+    kicks: opts.kicks,
+    calls: opts.calls,
   };
   for (const ch of channels) {
     if (ch.id === "inapp" || !allowed.has(ch.id)) continue;

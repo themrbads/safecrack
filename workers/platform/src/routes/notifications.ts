@@ -10,7 +10,8 @@
 //   GET    /push/key                        the VAPID public key, and whether push is on
 //   POST   /push/subscription, DELETE       register or remove this device
 // notify() itself is internal: nothing here creates a notification for someone else.
-// FEATURE_NOTIFICATIONS=off turns every route into a 404 (notify() still stores rows).
+// Every route is a 404 unless FEATURE_NOTIFICATIONS is exactly "on" (a missing var counts as off;
+// notify() still stores rows).
 import {
   KIND_SPECS,
   NOTIFY_CHANNELS,
@@ -27,17 +28,18 @@ import { nowSecs } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException, errorResponse } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { localLimit } from "../lib/rate-limit";
+import { localLimit, rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams } from "../lib/validate";
 import { listInbox, markRead, unreadCount } from "../notifications/inbox";
 import { deliverNotification, settingsFromRow } from "../notifications/notify";
-import { b64urlDecode } from "../notifications/webpush";
+import { b64urlDecode, isAllowedPushEndpoint } from "../notifications/webpush";
 
 export const notificationRoutes = new Hono<AppBindings>();
 
-for (const path of ["/notifications", "/notifications/*", "/push/*"]) {
+// "/notifications/*" also matches "/notifications".
+for (const path of ["/notifications/*", "/push/*"]) {
   notificationRoutes.use(path, async (c, next) => {
-    if (c.env.FEATURE_NOTIFICATIONS === "off")
+    if (c.env.FEATURE_NOTIFICATIONS !== "on")
       return errorResponse(c, "not_found", "Route not found");
     await next();
   });
@@ -45,11 +47,21 @@ for (const path of ["/notifications", "/notifications/*", "/push/*"]) {
 }
 
 const wallet = (c: { get(k: "wallet"): string | undefined }) => c.get("wallet") as string;
-/** A speed bump per wallet per isolate; the unread poll is the busiest route. */
 const limit = (w: string, what: string, perMinute: number) =>
   localLimit(`notif:${what}:${w}`, perMinute, 60);
 
+/** Reads: a speed bump per wallet per isolate (the unread poll is the busiest route). Writes use
+ *  `writeLimit`, one Durable Object per wallet, so the cap holds across isolates and locations. */
+const writeLimit = (
+  c: { env: AppBindings["Bindings"] },
+  w: string,
+  what: string,
+  perMinute: number,
+) => rateLimit(c.env, `notif:${what}:${w}`, perMinute, 60);
+
 const MAX_DEVICES = 5;
+/** Most players and communities one wallet can mute. */
+export const MAX_MUTED_SUBJECTS = 200;
 
 // ---- inbox ------------------------------------------------------------------------------------
 
@@ -175,7 +187,7 @@ describeRoute({
 });
 notificationRoutes.put("/notifications/prefs", jsonBody(PrefsBody), async (c) => {
   const w = wallet(c);
-  limit(w, "prefs-write", 30);
+  await writeLimit(c, w, "prefs-write", 30);
   const { settings, prefs } = c.req.valid("json");
   const db = c.env.DB;
   const now = nowSecs();
@@ -240,7 +252,7 @@ describeRoute({
 });
 notificationRoutes.post("/notifications/pause", jsonBody(PauseBody), async (c) => {
   const w = wallet(c);
-  limit(w, "prefs-write", 30);
+  await writeLimit(c, w, "prefs-write", 30);
   const now = nowSecs();
   const until = c.req.valid("json").hours ? now + 24 * 3600 : null;
   await c.env.DB.prepare(
@@ -267,8 +279,19 @@ describeRoute({
 });
 notificationRoutes.put("/notifications/subjects", jsonBody(SubjectBody), async (c) => {
   const w = wallet(c);
-  limit(w, "prefs-write", 30);
+  await writeLimit(c, w, "prefs-write", 30);
   const b = c.req.valid("json");
+  if (b.muted) {
+    const held = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n,
+         SUM(subject_type = ? AND subject_id = ?) AS same
+       FROM notification_subjects WHERE wallet = ? AND mode = 'mute'`,
+    )
+      .bind(b.type, b.id, w)
+      .first<{ n: number; same: number | null }>();
+    if (!held?.same && (held?.n ?? 0) >= MAX_MUTED_SUBJECTS)
+      throw new ApiException("bad_request", "You've muted as many as you can. Unmute some first.");
+  }
   await (b.muted
     ? c.env.DB.prepare(
         `INSERT OR REPLACE INTO notification_subjects (wallet, subject_type, subject_id, mode, created_at)
@@ -289,9 +312,11 @@ describeRoute({
   auth: true,
 });
 notificationRoutes.post("/notifications/test", async (c) => {
-  if (c.env.ENVIRONMENT === "production") return errorResponse(c, "not_found", "Route not found");
+  // Only where the environment is named: a missing or odd ENVIRONMENT must not open it.
+  if (c.env.ENVIRONMENT !== "staging" && c.env.ENVIRONMENT !== "development")
+    return errorResponse(c, "not_found", "Route not found");
   const w = wallet(c);
-  limit(w, "test", 10);
+  await writeLimit(c, w, "test", 10);
   await deliverNotification(c.env, {
     kind: "system",
     to: w,
@@ -316,7 +341,10 @@ notificationRoutes.get("/push/key", (c) => {
 });
 
 const SubscriptionBody = z.object({
-  endpoint: z.url({ protocol: /^https$/ }).max(600),
+  endpoint: z
+    .url({ protocol: /^https$/ })
+    .max(600)
+    .refine(isAllowedPushEndpoint, "That isn't a push service we send to"),
   keys: z.object({ p256dh: z.string().max(100), auth: z.string().max(40) }),
   userAgent: z.string().max(200).optional(),
 });
@@ -330,7 +358,7 @@ describeRoute({
 });
 notificationRoutes.post("/push/subscription", jsonBody(SubscriptionBody), async (c) => {
   const w = wallet(c);
-  limit(w, "push-write", 20);
+  await writeLimit(c, w, "push-write", 20);
   if (c.env.FEATURE_PUSH !== "on") throw new ApiException("not_found", "Push is not on yet");
   const { endpoint, keys, userAgent } = c.req.valid("json");
   try {
@@ -342,6 +370,12 @@ notificationRoutes.post("/push/subscription", jsonBody(SubscriptionBody), async 
   const now = nowSecs();
   // Keep the newest MAX_DEVICES: drop older ones when a new one arrives.
   await c.env.DB.batch([
+    // The device changed hands (signed out, another wallet signed in): the old wallet's queued
+    // pushes for this endpoint must not reach the new owner.
+    c.env.DB.prepare(
+      `DELETE FROM push_outbox WHERE endpoint = ? AND endpoint IN (
+         SELECT endpoint FROM push_subscriptions WHERE endpoint = ? AND wallet != ?)`,
+    ).bind(endpoint, endpoint, w),
     c.env.DB.prepare(
       `INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, user_agent, created_at, fail_count)
        VALUES (?, ?, ?, ?, ?, ?, 0)
@@ -367,7 +401,7 @@ describeRoute({
 });
 notificationRoutes.delete("/push/subscription", jsonBody(UnsubscribeBody), async (c) => {
   const w = wallet(c);
-  limit(w, "push-write", 20);
+  await writeLimit(c, w, "push-write", 20);
   const { endpoint } = c.req.valid("json");
   await c.env.DB.batch([
     c.env.DB.prepare(
