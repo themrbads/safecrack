@@ -6,6 +6,7 @@ import { burnerSignMessage } from "../../lib/wallets/burner";
 import { loadLinks, makeLink, saveLink } from "../../lib/wallets/link";
 import { listWallets, signIn, signMessage, subscribeWallets } from "../../lib/wallets/standard";
 import { useUi } from "../../state/ui";
+import { refreshProfiles } from "../profiles/api";
 import { useOwner, useWalletStore } from "../../state/wallet";
 
 function Address({ address }: { address: string }) {
@@ -139,6 +140,7 @@ function SignIn() {
           }
         : { address: owner, sign: (m: Uint8Array) => burnerSignMessage(burner, m) };
       setAccount(await signInWithServer(signer));
+      void refreshProfiles();
       say("Signed in.");
     } catch (e) {
       say((e as Error).message, "bad");
@@ -154,7 +156,16 @@ function SignIn() {
           {short(account)}
         </span>
         .{" "}
-        <button type="button" className="btn-link" onClick={() => void signOut().then(() => setAccount(null))}>
+        <button
+          type="button"
+          className="btn-link"
+          onClick={() =>
+            void signOut().then(() => {
+              setAccount(null);
+              void refreshProfiles();
+            })
+          }
+        >
           Sign out
         </button>
       </p>
