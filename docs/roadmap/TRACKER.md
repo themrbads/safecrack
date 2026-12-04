@@ -818,13 +818,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | todo |  |  |
 | P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
 | P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | todo |  |  |
-| P05.01 | Price Oracle Infrastructure | Pyth integration | W1 | chain-v2 | todo |  |  |
-| P05.02 | Price Oracle Infrastructure | SOL price feed | W1 | chain-v2 | todo |  |  |
-| P05.03 | Price Oracle Infrastructure | BTC price feed | W1 | chain-v2 | todo |  |  |
-| P05.04 | Price Oracle Infrastructure | Price freshness validation | W1 | chain-v2 | todo |  |  |
-| P05.05 | Price Oracle Infrastructure | Price snapshots | W1 | chain-v2 | todo |  |  |
-| P05.06 | Price Oracle Infrastructure | Settlement calculations | W1 | chain-v2 | todo |  |  |
-| P05.07 | Price Oracle Infrastructure | Oracle failure handling | W1 | chain-v2 | todo |  |  |
+| P05.01 | Price Oracle Infrastructure | Pyth integration | W1 | chain-v2 | review | #9 | Pyth push feeds read in `record_price`; unchanged by chain-v2, rerun on the canary pool (docs/research/chain-v2-canary.md) |
+| P05.02 | Price Oracle Infrastructure | SOL price feed | W1 | chain-v2 | review | #9 | SOL/USD feed account in ops/lib.mjs; beginner canary pool uses it |
+| P05.03 | Price Oracle Infrastructure | BTC price feed | W1 | chain-v2 | review | #9 | BTC/USD feed account in ops/lib.mjs; beginner canary pool uses it |
+| P05.04 | Price Oracle Infrastructure | Price freshness validation | W1 | chain-v2 | review | #9 | publish time must fall inside `price_window_secs` after the boundary, conf ≤ `max_conf_bps`; tests rounds.rs `oracle_checks` |
+| P05.05 | Price Oracle Infrastructure | Price snapshots | W1 | chain-v2 | review | #9 | start/end snapshots stored on Round; `PriceRecorded` event kept by name (ADR 0004 D) |
+| P05.06 | Price Oracle Infrastructure | Settlement calculations | W1 | chain-v2 | review | #9 | result mask in math.rs (now with switched-off legs); fuzz tests vs reference; money conservation test |
+| P05.07 | Price Oracle Infrastructure | Oracle failure handling | W1 | chain-v2 | review | #9 | missing price after the window → anyone can void, tickets refunded, carry kept; void exercised on devnet canary round 2 |
 | P06.01 | Vault Lifecycle Engine | Round creation | W7 | crank-cloudflare | todo |  |  |
 | P06.02 | Vault Lifecycle Engine | Round scheduling | W7 | crank-cloudflare | todo |  |  |
 | P06.03 | Vault Lifecycle Engine | Ticket locking | W7 | crank-cloudflare | todo |  |  |
