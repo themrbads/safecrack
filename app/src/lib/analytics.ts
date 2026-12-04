@@ -21,6 +21,10 @@ export const EVENTS = [
   "share_clicked",
   "install_prompted",
   "installed",
+  "insights_viewed",
+  "insights_searched",
+  "round_viewed",
+  "export_clicked",
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 export type Props = Record<string, string | number | boolean | null | undefined>;

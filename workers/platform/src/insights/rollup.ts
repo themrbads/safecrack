@@ -12,14 +12,14 @@
 // A dirty round is recomputed from its source rows, never incremented, so running the job twice,
 // or redoing a chunk after a crash, gives the same rows. Upserts write only when a value changes.
 // Cursors move after each chunk is written: a run that dies half-way resumes at that chunk.
-import { LEGS, legAsset, marketCondition } from "@safecrack/shared";
+// Vault type comes from vault-modes (`modeForPool`); without its registry every pool is classic.
+import { LEGS, legAsset, marketCondition, modeForPool } from "@safecrack/shared";
 import {
   type BucketRow,
   bucketsOf,
   dayOf,
   feedAsset,
   majorityScore,
-  modeForPool,
   parseLegs,
   signedMoveBps,
   splitOf,

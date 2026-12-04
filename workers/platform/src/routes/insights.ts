@@ -1,7 +1,7 @@
 // Owned by workstream: insights. Crowd record, compare, vault history and dataset exports
 // (roadmap 6.1, 6.3, 6.4). Behind FEATURE_INSIGHTS: every route here answers 404 until it is "on".
 // All reads are of precomputed rows (src/insights/rollup.ts); none scans `tickets` per request.
-import { CALL_ASSETS, MARKET_CONDITIONS } from "@safecrack/shared";
+import { CALL_ASSETS, MARKET_CONDITIONS, MODE_IDS } from "@safecrack/shared";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
@@ -76,7 +76,7 @@ const zTime = z
 
 const CrowdQuery = z.object({
   days: z.coerce.number().int().min(1).max(90).default(30),
-  mode: z.string().max(32).optional(),
+  mode: z.enum(MODE_IDS).optional(),
 });
 describeRoute({
   method: "get",
@@ -173,7 +173,7 @@ const RoundsQuery = z.object({
   from: zTime.optional(),
   to: zTime.optional(),
   asset: z.enum(CALL_ASSETS).optional(),
-  mode: z.string().max(32).optional(),
+  mode: z.enum(MODE_IDS).optional(),
   state: z.enum(STATES).optional(),
   result: z
     .string()

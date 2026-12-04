@@ -24,11 +24,6 @@ export interface LegConfig {
   label: string;
 }
 
-/** Vault type of a pool. Only classic vaults exist until vault-modes ships `modeForPool()`. */
-export function modeForPool(_pool: string): string {
-  return "classic";
-}
-
 /** Asset name of a Pyth feed index (packages/shared stats: feed 0 SOL, feed 1 BTC). */
 export const feedAsset = (i: number): string => FEED_ASSETS[i] ?? `feed${i}`;
 

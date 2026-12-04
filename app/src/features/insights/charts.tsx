@@ -7,7 +7,11 @@ import type { CurvePoint, Majority } from "./api";
 export function SplitBar({ yesPct, majority, label }: { yesPct: number | null; majority?: Majority; label: string }) {
   if (yesPct === null) return <span className="fine">No tickets</span>;
   return (
-    <span className="ins-split" role="img" aria-label={`${label}: yes ${yesPct}%, no ${100 - yesPct}%${majority === "tie" ? ", a tie" : ""}`}>
+    <span
+      className="ins-split"
+      role="img"
+      aria-label={`${label}: yes ${yesPct}%, no ${100 - yesPct}%${majority === "tie" ? ", a tie" : ""}`}
+    >
       <span className="ins-split-bar" style={{ "--yes": `${yesPct}%` } as CSSProperties} aria-hidden="true" />
       <span className="num ins-split-n" aria-hidden="true">
         Y {yesPct}% · N {100 - yesPct}%{majority === "tie" ? " · tie" : ""}

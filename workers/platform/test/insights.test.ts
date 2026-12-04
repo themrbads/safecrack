@@ -423,7 +423,7 @@ describe("exports", () => {
     expect((await get(`/api/v1/exports/rounds.csv?from=2026-11-05&to=2026-11-01`)).status).toBe(
       400,
     );
-    expect((await get("/api/v1/exports/nope.csv?" + range)).status).toBe(404);
+    expect((await get(`/api/v1/exports/nope.csv?${range}`)).status).toBe(404);
   });
 
   it("pages through every row with the cursor, no gaps and no duplicates", async () => {
