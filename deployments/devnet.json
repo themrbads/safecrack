@@ -20,5 +20,28 @@
     "address": "4yF8dthFGGqmy6rQoPkUdL3C71gpgXjNVveW7tS6Ttns",
     "vault": "2SopYTn3qTv6ErLozifjGWdKVBaDYFEPiqSFaCMtMWh1",
     "poolId": 2
+  },
+  "abandonedCanaryPools": [
+    {
+      "address": "4WtzRbD7euUn4Y7cc9riCMWEmc3co5xC5vt3Y3t4V7ob",
+      "vault": "86CFuefASL4rJ1sotb9xtmtetKiSzPUGYkiWKr6CkR8Q",
+      "poolId": 3,
+      "roundSecs": 300,
+      "legsOff": [
+        3,
+        4
+      ],
+      "note": "first canary try; stopped at its first ticket (script bug), rounds 0-1 left open, 10 play-USDC sponsor money in the vault"
+    }
+  ],
+  "canaryPool": {
+    "address": "6RUhY41uwTDhvkEFhfxzgSGNEpK9i3japHnQhkkW6LP7",
+    "vault": "EzdmWXnQbFYUxZEJjVKpdTmaRPW1pTXLHaAEnVYWJvqd",
+    "poolId": 4,
+    "roundSecs": 300,
+    "legsOff": [
+      3,
+      4
+    ]
   }
 }
