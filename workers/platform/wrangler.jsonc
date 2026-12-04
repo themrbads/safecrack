@@ -22,6 +22,24 @@
   "durable_objects": { "bindings": [{ "name": "VAULT_ROOM", "class_name": "VaultRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VaultRoom"] }],
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+  // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
+  "queues": {
+    "producers": [{ "binding": "EVENTS", "queue": "safecrack-events" }],
+    "consumers": [
+      {
+        "queue": "safecrack-events",
+        "max_batch_size": 50,
+        "max_batch_timeout": 5,
+        "max_retries": 3
+      }
+    ]
+  },
+  // Indexer: public devnet is the fallback; set the Helius URL with `wrangler secret put RPC_URL`.
+  // Secrets: RPC_URL, HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET.
+  "vars": {
+    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    "PUBLIC_RPC_URL": "https://api.devnet.solana.com"
+  },
   "triggers": { "crons": ["*/1 * * * *"] },
   "observability": { "enabled": true },
   // R2 may require a card on file, so it stays off until someone adds one.
@@ -47,6 +65,21 @@
       "durable_objects": { "bindings": [{ "name": "VAULT_ROOM", "class_name": "VaultRoom" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VaultRoom"] }],
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+      "queues": {
+        "producers": [{ "binding": "EVENTS", "queue": "safecrack-events-staging" }],
+        "consumers": [
+          {
+            "queue": "safecrack-events-staging",
+            "max_batch_size": 50,
+            "max_batch_timeout": 5,
+            "max_retries": 3
+          }
+        ]
+      },
+      "vars": {
+        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+        "PUBLIC_RPC_URL": "https://api.devnet.solana.com"
+      },
       "triggers": { "crons": ["*/1 * * * *"] },
       "observability": { "enabled": true }
       // "r2_buckets": [{ "binding": "FILES", "bucket_name": "safecrack-files-staging" }]
