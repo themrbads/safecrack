@@ -13,7 +13,7 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
   | Service | Why | Where the key goes | Fallback until done |
   |---|---|---|---|
   | Cloudflare (`npx wrangler login`) | deploy the Worker, D1, Durable Objects | browser login | nothing deploys to workers.dev |
-  | Helius API key (already in Railway's `RPC_URL`) | RPC + webhooks for the indexer | `wrangler secret put RPC_URL` | public devnet RPC (slow, rate-limited). The indexer's cron can't use it (public devnet blocks Workers), so until then the read model is rebuilt from a laptop with `scripts/reindex.mjs` |
+  | **Helius API key — required** (already in Railway's `RPC_URL`) | every Worker needs it to read chain: public devnet RPC answers 403 to requests from Cloudflare Workers (they carry a `CF-Worker` header); also webhooks for the indexer | `wrangler secret put RPC_URL` (staging and prod) | none once deployed (Workers can't read chain without it); locally, `scripts/devnet-rpc-proxy.mjs` |
   | PostHog project API key | analytics, feature flags, error tracking | `VITE_POSTHOG_KEY` in GitHub repo variables | events are not sent |
   | Sentry (Developer plan) | frontend + Worker error tracking | `SENTRY_DSN` secret | PostHog error tracking |
   | Grafana Cloud free | OpenTelemetry traces and dashboards (Wave 7) | `OTLP_*` secrets | Workers logs only |

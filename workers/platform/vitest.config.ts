@@ -17,6 +17,10 @@ export default defineConfig(async () => {
         },
       }),
     ],
-    test: { setupFiles: ["./test/apply-migrations.ts"] },
+    test: {
+      setupFiles: ["./test/apply-migrations.ts"],
+      // The first test in a file pays for the workerd cold start (~4 s on a slow machine).
+      testTimeout: 20_000,
+    },
   };
 });

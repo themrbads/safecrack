@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { RawTx } from "../src/indexer/decode";
-import accounts from "./fixtures/devnet-accounts.json";
-import transactions from "./fixtures/devnet-transactions.json";
+import accounts from "./fixtures/indexer-accounts.json";
+import transactions from "./fixtures/indexer-transactions.json";
 
 /** 35 real devnet transactions (trimmed): 3 pools, a settled round, a void round, a manual round. */
 export const TXS = transactions as unknown as RawTx[];

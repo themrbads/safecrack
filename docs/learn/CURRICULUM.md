@@ -138,7 +138,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.04 | Solana Blockchain Development / Solana Fundamentals | Account ownership |  |
 | L13.4.05 | Solana Blockchain Development / Solana Fundamentals | Programs |  |
 | L13.4.06 | Solana Blockchain Development / Solana Fundamentals | Instructions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts), [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) (instruction data + accounts) |
-| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts) · recorded devnet txs in [fixtures](../../workers/platform/test/fixtures/devnet-transactions.json) |
+| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts) · recorded devnet txs in [fixtures](../../workers/platform/test/fixtures/indexer-transactions.json) |
 | L13.4.08 | Solana Blockchain Development / Solana Fundamentals | Transaction signatures | [note](../research/solana-transactions-and-rpc-history.md) (signatures as tx ids, `getSignaturesForAddress` paging) · [sync.ts](../../workers/platform/src/indexer/sync.ts) |
 | L13.4.09 | Solana Blockchain Development / Solana Fundamentals | Transaction confirmation | [note](../research/solana-transactions-and-rpc-history.md) (commitment levels) · [ADR 0003](../adr/0003-indexing-strategy.md) (why `confirmed`) |
 | L13.4.10 | Solana Blockchain Development / Solana Fundamentals | Transaction finality | [note](../research/solana-transactions-and-rpc-history.md) (`confirmed` vs `finalized`) · [ADR 0003](../adr/0003-indexing-strategy.md) · [reconcile.ts](../../workers/platform/src/indexer/reconcile.ts) as the safety net |
@@ -234,16 +234,16 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.5.28 | Oracles And Market Data / Technologies | Helius |  |
 | L13.5.29 | Oracles And Market Data / Technologies | QuickNode |  |
 | L13.5.30 | Oracles And Market Data / Technologies | CoinGecko API |  |
-| L13.6.01 | Real-Time Systems | WebSockets |  |
-| L13.6.02 | Real-Time Systems | Server-Sent Events |  |
-| L13.6.03 | Real-Time Systems | Persistent connections |  |
-| L13.6.04 | Real-Time Systems | Pub/Sub |  |
-| L13.6.05 | Real-Time Systems | Broadcasting |  |
-| L13.6.06 | Real-Time Systems | Presence systems |  |
-| L13.6.07 | Real-Time Systems | Connection lifecycle |  |
-| L13.6.08 | Real-Time Systems | Heartbeats |  |
-| L13.6.09 | Real-Time Systems | Reconnection |  |
-| L13.6.10 | Real-Time Systems | Message ordering |  |
+| L13.6.01 | Real-Time Systems | WebSockets | [transports](../research/realtime-transports.md) (WebSockets vs SSE vs polling); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.6.02 | Real-Time Systems | Server-Sent Events | [transports](../research/realtime-transports.md) (why not SSE on Workers) |
+| L13.6.03 | Real-Time Systems | Persistent connections | [transports](../research/realtime-transports.md); [DO note](../research/durable-objects-realtime.md) (hibernation keeps sockets open) |
+| L13.6.04 | Real-Time Systems | Pub/Sub | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (one room per vault, events in, messages out); [realtime/index.ts](../../workers/platform/src/realtime/index.ts) |
+| L13.6.05 | Real-Time Systems | Broadcasting | [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) (`emit`/`broadcast`) |
+| L13.6.06 | Real-Time Systems | Presence systems | [ordering note](../research/realtime-ordering.md) (presence throttled, no seq); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.6.07 | Real-Time Systems | Connection lifecycle | [DO note](../research/durable-objects-realtime.md) (lifecycle, hibernation); [realtime-client.ts](../../packages/shared/src/realtime-client.ts) (status machine) |
+| L13.6.08 | Real-Time Systems | Heartbeats | [ordering note](../research/realtime-ordering.md) (auto-response ping/pong, 50 s silence) |
+| L13.6.09 | Real-Time Systems | Reconnection | [ordering note](../research/realtime-ordering.md) (jittered backoff, polling fallback, offline); [realtime-client.ts](../../packages/shared/src/realtime-client.ts) |
+| L13.6.10 | Real-Time Systems | Message ordering | [ordering note](../research/realtime-ordering.md) (seq, ring buffer replay, epoch) |
 | L13.6.11 | Real-Time Systems | Event delivery |  |
 | L13.6.12 | Real-Time Systems | State synchronization |  |
 | L13.6.13 | Real-Time Systems | Connection scaling |  |
@@ -264,30 +264,30 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.02 | Cloudflare Engineering / Cloudflare Fundamentals | Serverless architecture |  |
 | L13.7.03 | Cloudflare Engineering / Cloudflare Fundamentals | CDN |  |
 | L13.7.04 | Cloudflare Engineering / Cloudflare Fundamentals | DNS |  |
-| L13.7.05 | Cloudflare Engineering / Cloudflare Fundamentals | Caching |  |
+| L13.7.05 | Cloudflare Engineering / Cloudflare Fundamentals | Caching | [routes/realtime.ts](../../workers/platform/src/routes/realtime.ts) (snapshot cached 5 s at the edge) |
 | L13.7.06 | Cloudflare Engineering / Cloudflare Fundamentals | Cache invalidation |  |
 | L13.7.07 | Cloudflare Engineering / Cloudflare Fundamentals | TLS |  |
 | L13.7.08 | Cloudflare Engineering / Cloudflare Fundamentals | Reverse proxies |  |
 | L13.7.09 | Cloudflare Engineering / Cloudflare Fundamentals | Global networking |  |
 | L13.7.10 | Cloudflare Engineering / Cloudflare Fundamentals | Edge security |  |
 | L13.7.11 | Cloudflare Engineering / Workers | Worker architecture |  |
-| L13.7.12 | Cloudflare Engineering / Workers | Request handlers |  |
+| L13.7.12 | Cloudflare Engineering / Workers | Request handlers | [routes/realtime.ts](../../workers/platform/src/routes/realtime.ts) |
 | L13.7.13 | Cloudflare Engineering / Workers | Routing |  |
 | L13.7.14 | Cloudflare Engineering / Workers | Middleware |  |
-| L13.7.15 | Cloudflare Engineering / Workers | Environment bindings |  |
+| L13.7.15 | Cloudflare Engineering / Workers | Environment bindings | [realtime/index.ts](../../workers/platform/src/realtime/index.ts) (`VAULT_ROOM` binding, RPC stub) |
 | L13.7.16 | Cloudflare Engineering / Workers | Secrets |  |
 | L13.7.17 | Cloudflare Engineering / Workers | API development |  |
 | L13.7.18 | Cloudflare Engineering / Workers | Scheduled jobs |  |
 | L13.7.19 | Cloudflare Engineering / Workers | Deployment |  |
 | L13.7.20 | Cloudflare Engineering / Workers | Service bindings |  |
-| L13.7.21 | Cloudflare Engineering / Durable Objects | Stateful serverless computing |  |
-| L13.7.22 | Cloudflare Engineering / Durable Objects | Durable state |  |
-| L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency |  |
-| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation |  |
-| L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination |  |
-| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle |  |
-| L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control |  |
-| L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture |  |
+| L13.7.21 | Cloudflare Engineering / Durable Objects | Stateful serverless computing | [DO note](../research/durable-objects-realtime.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.7.22 | Cloudflare Engineering / Durable Objects | Durable state | [DO note](../research/durable-objects-realtime.md) (SQLite storage, output gates); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency | [DO note](../research/durable-objects-realtime.md) (single-threaded object, re-read state after network awaits) |
+| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination | [ADR 0005](../adr/0005-realtime-vault-protocol.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms) |
+| L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control | [DO note](../research/durable-objects-realtime.md) (input/output gates, shared in-flight poll) |
+| L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (room-per-vault template for chat and tournaments) |
 | L13.7.29 | Cloudflare Engineering / Queues | Message producers |  |
 | L13.7.30 | Cloudflare Engineering / Queues | Message consumers |  |
 | L13.7.31 | Cloudflare Engineering / Queues | Message batching |  |
@@ -312,7 +312,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.50 | Cloudflare Engineering / Storage And Ai | Cloudflare Access |  |
 | L13.7.51 | Cloudflare Engineering / Development | Wrangler CLI |  |
 | L13.7.52 | Cloudflare Engineering / Development | Bindings |  |
-| L13.7.53 | Cloudflare Engineering / Development | Local development |  |
+| L13.7.53 | Cloudflare Engineering / Development | Local development | [devnet-rpc-proxy.mjs](../../scripts/devnet-rpc-proxy.mjs) (wrangler dev + devnet); [DO note](../research/durable-objects-realtime.md) (CF-Worker 403 finding) |
 | L13.7.54 | Cloudflare Engineering / Development | Environment configuration |  |
 | L13.7.55 | Cloudflare Engineering / Development | Staging |  |
 | L13.7.56 | Cloudflare Engineering / Development | Production deployments |  |
