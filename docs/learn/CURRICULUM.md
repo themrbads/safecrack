@@ -343,7 +343,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.8.23 | Authentication And Wallet Engineering / Technologies | Solana Wallet Standard | `docs/research/siws-sessions.md` (`solana:signIn`) |
 | L13.8.24 | Authentication And Wallet Engineering / Technologies | Solana Wallet Adapter |  |
 | L13.9.01 | Social And Community Engineering | Social graph architecture |  |
-| L13.9.02 | Social And Community Engineering | User profiles |  |
+| L13.9.02 | Social And Community Engineering | User profiles |[profile-privacy-public-chains](../research/profile-privacy-public-chains.md); [ADR 0010](../adr/0010-avatar-storage-and-handle-rules.md); `packages/shared/src/handles.ts`, `workers/platform/src/profiles/`, `app/src/features/profiles/ProfilePage.tsx` |
 | L13.9.03 | Social And Community Engineering | Follow systems |  |
 | L13.9.04 | Social And Community Engineering | Followers and following |  |
 | L13.9.05 | Social And Community Engineering | Activity feeds |  |
@@ -390,7 +390,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
-| L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
+| L13.10.16 | Gamification And Competitive Systems | Player statistics |[player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
 | L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems |  |
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
@@ -424,15 +424,15 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.26 | Analytics And Data Engineering / Data Engineering | Stream processing |  |
 | L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets |  |
 | L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries |  |
-| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics |  |
-| L13.11.30 | Analytics And Data Engineering / Statistics | Probability |  |
-| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation |  |
-| L13.11.32 | Analytics And Data Engineering / Statistics | Regression |  |
-| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution |  |
-| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value |  |
-| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance |  |
-| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling |  |
-| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis |  |
+| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics |[player-statistics](../research/player-statistics.md) (accuracy, spread); `mean`, `stddev` in `packages/shared/src/stats.ts` |
+| L13.11.30 | Analytics And Data Engineering / Statistics | Probability |[player-statistics](../research/player-statistics.md) (a call is a yes/no trial); `wilsonLowerBound` in `packages/shared/src/stats.ts` |
+| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation |Not built yet. [player-statistics](../research/player-statistics.md) (alternatives) says why the profile stays with plain counts |
+| L13.11.32 | Analytics And Data Engineering / Statistics | Regression |Not built yet. [player-statistics](../research/player-statistics.md) (alternatives: Bayesian average, Elo) |
+| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution |[player-statistics](../research/player-statistics.md); calls by hour, asset, mode and market condition in `workers/platform/src/profiles/summary.ts` |
+| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value |Not built yet (payout totals are counted, not forecast). [player-statistics](../research/player-statistics.md) |
+| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance |[player-statistics](../research/player-statistics.md) (Wilson interval, why small samples are not ranked by percent); `wilsonLowerBound`, `consistency` in `packages/shared/src/stats.ts` |
+| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling |[player-statistics](../research/player-statistics.md) (small samples, minimum calls before a strength or a consistency number shows); `INSIGHT_MIN_CALLS` in `packages/shared/src/stats.ts` |
+| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis |[player-statistics](../research/player-statistics.md); weekly and daily series in `workers/platform/src/profiles/summary.ts`, `app/src/features/profiles/Charts.tsx` |
 | L13.11.38 | Analytics And Data Engineering / Statistics | Model evaluation |  |
 | L13.11.39 | Analytics And Data Engineering / Technologies | PostHog |  |
 | L13.11.40 | Analytics And Data Engineering / Technologies | PostgreSQL |  |
