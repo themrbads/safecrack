@@ -1,6 +1,7 @@
 // URL routes for the app under /play/. Today's tabs, plus placeholders later waves fill in.
 // A shared link (?tail=) opens on Tail; ?api= is read before the router starts (lib/api).
 
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { ChatHomePage, ChatRoomPage } from "../features/chat/ChatPage";
 import { GroupPage } from "../features/chat/Groups";
@@ -8,12 +9,21 @@ import { MessagesPage, RequestsPage } from "../features/chat/MessagesPage";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
+import { ModesPage } from "../features/modes/ModesPage";
+import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
 import { AppShell } from "./AppShell";
+
+// Safety screens load on demand: they pull in the shared zod schemas the vault screen doesn't need.
+const ModPage = lazy(() => import("../features/safety/ModPage").then((m) => ({ default: m.ModPage })));
+const SafetySettings = lazy(() => import("../features/safety/SafetySettings").then((m) => ({ default: m.SafetySettings })));
+const GuidelinesPage = lazy(() => import("../features/safety/GuidelinesPage").then((m) => ({ default: m.GuidelinesPage })));
+const ReportDemo = lazy(() => import("../features/safety/ReportDemo").then((m) => ({ default: m.ReportDemo })));
+const later = (el: React.ReactNode) => <Suspense fallback={null}>{el}</Suspense>;
 
 export const routes: RouteObject[] = [
   {
@@ -32,6 +42,12 @@ export const routes: RouteObject[] = [
       { path: "tail", element: <TailPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
+      // Lazy: the discussions code (and zod, for the shared text rules) loads only on these routes.
+      { path: "discuss", lazy: async () => ({ Component: (await import("../features/discussions/DiscussPage")).DiscussPage }) },
+      { path: "discuss/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).ThreadPage }) },
+      { path: "p/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).PostRedirect }) },
+      { path: "modes", element: <ModesPage /> },
+      { path: "modes/:pool", element: <ModeVaultPage /> },
       { path: "leaderboard", element: <LeaderboardPage /> },
       { path: "insights", element: <InsightsRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
@@ -44,6 +60,10 @@ export const routes: RouteObject[] = [
       { path: "messages", element: <MessagesPage /> },
       { path: "messages/requests", element: <RequestsPage /> },
       { path: "groups/:id", element: <GroupPage /> },
+      { path: "mod", element: later(<ModPage />) },
+      { path: "mod/try", element: later(<ReportDemo />) },
+      { path: "settings/safety", element: later(<SafetySettings />) },
+      { path: "guidelines", element: later(<GuidelinesPage />) },
       { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
       { path: "*", loader: () => redirect("/") },
     ],

@@ -17,6 +17,7 @@ import * as theme from "../lib/theme";
 import { useInstall } from "../lib/useInstall";
 import { claimFaucet, undoBuy } from "../state/actions";
 import { startClock } from "../state/clock";
+import { useVaultPool } from "../features/modes/store";
 import { useGameState, usePlayer } from "../state/game";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
@@ -124,6 +125,9 @@ function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number
 
 export function AppShell() {
   const { s, error, refetch, owner } = useGameState();
+  // A special vault is loading its own state (the main pool's is no longer kept in its place): its
+  // page shows its own skeleton, and must stay mounted or it would deselect itself and reload.
+  const vaultOpen = useVaultPool((v) => v.pool) !== null;
   const me = usePlayer(s, owner);
   const { funding, busy } = useUi();
   const { sound, toggleSound } = useSettings();
@@ -134,6 +138,7 @@ export function AppShell() {
   useAppEffects(owner);
   useAutoFund(owner, me);
   const realtime = useFlag("realtime_vaults") && liveOrigin && s;
+  const discussOn = useFlag("discussions");
   const insights = useFlag("insights");
   const progression = useFlag("progression");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
@@ -155,6 +160,12 @@ export function AppShell() {
                 <span>{t.label}</span>
               </NavLink>
             ))}
+            {discussOn && (
+              <NavLink to="/discuss" className="tab">
+                <Icon name="Discuss" />
+                <span>Discuss</span>
+              </NavLink>
+            )}
             {insights && (
               <NavLink to="/insights" className="tab">
                 <Icon name="Insights" />
@@ -200,13 +211,13 @@ export function AppShell() {
           </button>
         </p>
       )}
-      {!s && !error && (
+      {!s && !error && !vaultOpen && (
         <div className="skeleton" role="status" aria-label="Loading">
           <div className="sk sk-wide" />
           <div className="sk sk-rail" />
         </div>
       )}
-      {error && !s && (
+      {error && !s && !vaultOpen && (
         <div className="offline" role="alert">
           <Vault />
           <p>Can't reach the Safecrack vault server right now.</p>
@@ -216,7 +227,7 @@ export function AppShell() {
         </div>
       )}
 
-      {s && (
+      {(s || vaultOpen) && (
         <main className="main">
           {funding === "working" && <p className="note">Setting up your wallet with 50.00 play-USDC…</p>}
           {funding?.startsWith("failed") && (

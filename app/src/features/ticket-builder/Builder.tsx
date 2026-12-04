@@ -4,13 +4,27 @@ import { Vault } from "../../components/Vault";
 import type { BuyStep } from "../../lib/chain";
 import * as feel from "../../lib/feel";
 import { mmss, money, plural, two } from "../../lib/format";
-import { EMPTY, HANDOFF, LAST_CALL, holds, legHelp, toMask, yesShare, type Target } from "../../lib/game";
+import {
+  EMPTY,
+  HANDOFF,
+  LAST_CALL,
+  applyPick,
+  holds,
+  legHelp,
+  liveCalls,
+  nestedWith,
+  pinOff,
+  toMask,
+  yesShare,
+  type Target,
+} from "../../lib/game";
 import type { BuyArgs, Draft, GameState, Player } from "../../lib/types";
 import type { Funding, LastBuy, Queued } from "../../state/ui";
 import { BuyTrack } from "./BuyTrack";
 import { Pending } from "./Pending";
 import { Receipt } from "./Receipt";
 import { useMilestones } from "./useMilestones";
+import "../modes/modes.css";
 
 export interface BuilderProps {
   s: GameState;
@@ -77,7 +91,10 @@ export function Builder({
 }: BuilderProps) {
   const { round, handoff } = target;
   const [help, setHelp] = useState<number | null>(null);
-  const picks = draft;
+  // Switched-off calls (beginner vaults) are pinned to "no" and skipped everywhere below.
+  const calls = liveCalls(s.pool.legs);
+  const picks = pinOff(draft, calls.off);
+  const n = calls.count;
   const spoken = useMilestones(s.taking[0], now);
   const rolled = useHandoff(round?.id);
   // Keyboard: Y or N sets the next call, Backspace clears the last one, Enter locks the ticket.
@@ -102,21 +119,21 @@ export function Builder({
   if (lastBuy && mineIn)
     return <Receipt s={s} me={me} now={now} lastBuy={lastBuy} round={mineIn} onShare={onShare} onAnother={onAnother} />;
 
-  const picked = picks.filter((p) => p !== null).length;
-  const ready = picked === 5;
+  const picked = calls.live.filter((i) => picks[i] !== null).length;
+  const ready = picked === n;
   const mask = toMask(picks);
   const owned = ready && holds(s, me?.address, round.id, mask);
   const broke = !!me && me.usdc < s.pool.stake;
   const buying = step !== null || !!queued;
   const already = ready ? (round.pickCounts[mask] ?? 0) : 0;
-  const nextUp = picks.indexOf(null);
+  const nextUp = calls.live.find((i) => picks[i] === null) ?? -1;
   const left = round.lock - now;
   const set = (i: number, v: boolean) => {
-    if (picks[i] === v) return; // pressing the chosen key again keeps the pick
+    if (picks[i] === v || calls.isOff(i)) return; // pressing the chosen key again keeps the pick
     feel.tick(v);
-    const next = picks.map((p, j) => (j === i ? v : p));
+    const next = applyPick(picks, s.pool.legs, i, v);
     setDraft(next);
-    if (picked < 5 && next.every((p) => p !== null)) onBuilt?.(toMask(next));
+    if (picked < n && next.every((p) => p !== null)) onBuilt?.(toMask(next));
   };
   // "done" means the faucet sent it but the balance hasn't shown up yet: don't offer it twice.
   const funds = funding === "working" || funding === "done" || busy;
@@ -130,7 +147,7 @@ export function Builder({
       set(nextUp, k === "y");
     } else if (k === "backspace" && picked > 0 && !buying) {
       e.preventDefault();
-      const last = picks.findLastIndex((p) => p !== null);
+      const last = calls.live.findLast((j) => picks[j] !== null) ?? -1;
       setDraft(picks.map((p, j) => (j === last ? null : p)));
     } else if (k === "enter" && canBuy && !t?.closest?.("button, a")) {
       e.preventDefault();
@@ -145,16 +162,17 @@ export function Builder({
           <span key={round.id} className={`label ${rolled ? "handoff-in" : ""}`}>
             Vault #{round.id}
           </span>
-          <h2 id="play-h">Set five calls</h2>
+          <h2 id="play-h">Set {n === 5 ? "five" : n === 3 ? "three" : n} calls</h2>
         </div>
         <div className="progress" aria-live="polite">
           <span className="notches" aria-hidden="true">
-            {picks.map((p, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: five fixed notches
-              <i key={i} className={p === null ? "" : "on"} />
+            {calls.live.map((i) => (
+              <i key={i} className={picks[i] === null ? "" : "on"} />
             ))}
           </span>
-          <span className="num">{picked} of 5 set</span>
+          <span className="num">
+            {picked} of {n} set
+          </span>
         </div>
       </div>
       {handoff ? (
@@ -174,10 +192,29 @@ export function Builder({
           Each call is a yes-or-no on where prices go before this vault settles. Get all five right and you split the pot.
         </p>
       )}
+      {calls.live.some((i) => nestedWith(s.pool.legs, i).smaller.length > 0) && (
+        <p className="help nested-note">
+          The "moves more than" calls are nested: a big move is also a smaller one. Saying yes to one sets the smaller ones to yes, and no
+          sets the bigger ones to no.
+        </p>
+      )}
       <ol className="calls">
         {s.pool.legs.map((leg, i) => {
           const lean = yesShare(round, i);
           const p = picks[i];
+          if (calls.isOff(i))
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the five calls are positional
+              <li key={i} className="call is-off" aria-label={`Call ${i + 1} is off in this vault`}>
+                <span className="call-n num" aria-hidden="true">
+                  {two(i)}
+                </span>
+                <div className="call-q">
+                  <b>Off in this vault</b>
+                  <p className="help">{legHelp(leg, s.assets)}</p>
+                </div>
+              </li>
+            );
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the five calls are positional
             <li key={i} className={`call ${p === null ? "" : "is-set"} ${i === nextUp ? "is-next" : ""}`}>
@@ -207,7 +244,7 @@ export function Builder({
                 </div>
                 {help === i && (
                   <p className="help" id={`help-${i}`}>
-                    {legHelp(leg)}
+                    {legHelp(leg, s.assets)}
                   </p>
                 )}
               </div>
@@ -229,7 +266,7 @@ export function Builder({
           <DraftPins picks={picks} />
           <span className="dock-info">
             {!ready
-              ? `${5 - picked} still to set`
+              ? `${n - picked} still to set`
               : owned
                 ? "You already hold this ticket"
                 : already
@@ -258,7 +295,7 @@ export function Builder({
             onClick={() => onBuy({ roundId: round.id, picks: mask })}
           >
             {!ready
-              ? `Set ${5 - picked} more ${5 - picked === 1 ? "call" : "calls"}`
+              ? `Set ${n - picked} more ${n - picked === 1 ? "call" : "calls"}`
               : owned
                 ? "Already in this vault"
                 : `Lock ticket · ${money(s.pool.stake)}`}
@@ -271,7 +308,8 @@ export function Builder({
         )}
       </div>
       <p className="fine rules">
-        All five right splits the pot. If nobody gets all five, it carries over to the next vault. Network fees are on us.
+        {n === 5 ? "All five" : `All ${n} live calls`} right splits the pot. If nobody gets them all, it carries over to the next vault.
+        Network fees are on us.
       </p>
       <span className="visually-hidden" role="status">
         {spoken}

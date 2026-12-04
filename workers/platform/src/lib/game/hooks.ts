@@ -5,7 +5,7 @@ import type { Address } from "@solana/kit";
 import { publishVaultEvent } from "../../realtime";
 import type { Env } from "../env";
 import { log } from "../log";
-import { cryptoRoundAddress, type GameReads, getGameReads } from "./reads";
+import { type GameReads, getGameReads, roundAddress } from "./reads";
 
 export interface RelayedTicket {
   signature: string;
@@ -20,10 +20,10 @@ export interface RelayedTicket {
  * The round's id, found among the rounds taking tickets (the enter data doesn't carry it).
  * Uses the per-isolate /state cache and memoized PDAs, so it's normally no RPC at all.
  */
-async function roundIdOf(reads: GameReads, round: Address): Promise<number | null> {
-  const state = await reads.state();
+async function roundIdOf(reads: GameReads, pool: Address, round: Address): Promise<number | null> {
+  const state = await reads.state(undefined, pool);
   for (const r of state.taking) {
-    if ((await cryptoRoundAddress(r.id)) === round) return r.id;
+    if ((await roundAddress(pool, r.id)) === round) return r.id;
   }
   return null;
 }
@@ -43,7 +43,7 @@ export async function afterTicketRelayed(
   deps: HookDeps = liveDeps,
 ): Promise<void> {
   try {
-    const roundId = await roundIdOf(deps.reads(env), t.round);
+    const roundId = await roundIdOf(deps.reads(env), t.pool, t.round);
     if (roundId === null) {
       log("warn", "relayed ticket in a round not taking tickets", { signature: t.signature });
       return;
