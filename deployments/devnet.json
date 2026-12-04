@@ -42,6 +42,13 @@
     "legsOff": [
       3,
       4
-    ]
+    ],
+    "results": "deployments/canary-devnet.json"
+  },
+  "canaryTournament": {
+    "address": "5jQBKVYUEEzNJi68yPDrNGxmJ8MyguWRmCimYerP8sBR",
+    "vault": "ENqM95kbY2yMQCCHDWupbewcFdezdHEXHfF9cFTaykku",
+    "tournamentId": 1796386453,
+    "reclaimed": true
   }
 }
