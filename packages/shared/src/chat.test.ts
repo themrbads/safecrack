@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dmMembers, parseRoomId, roomIdFor } from "./chat";
+import { CHAT_LIMITS, parseRoomId, roomIdFor } from "./chat";
 
 const A = "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T";
 const B = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
@@ -12,8 +12,7 @@ describe("roomIdFor", () => {
     ["tournament", "t-42", "tournament:t-42"],
     ["community", "sol", "community:sol"],
     ["group", "g_1", "group:g_1"],
-    ["dm", `${B}:${A}`, `dm:${A}:${B}`],
-    ["dm", `${A}:${B}`, `dm:${A}:${B}`],
+    ["dm", "0123456789abcdef01234567", "dm:0123456789abcdef01234567"],
   ] as const)("%s %s → %s", (kind, ref, id) => {
     expect(roomIdFor(kind, ref)).toBe(id);
     expect(parseRoomId(id)?.kind).toBe(kind);
@@ -26,18 +25,24 @@ describe("roomIdFor", () => {
     ["group", "a:b"],
     ["group", "x".repeat(65)],
     ["dm", A],
-    ["dm", `${A}:${A}`],
-    ["dm", `${A}:${B}:${A}`],
+    ["dm", `${A}:${B}`], // a pair of wallets is not a room ref any more
+    ["dm", "0123456789ABCDEF01234567"],
+    ["dm", "0123456789abcdef0123456"],
   ] as const)("refuses %s %s", (kind, ref) => {
     expect(() => roomIdFor(kind, ref)).toThrow();
   });
 
   it("parses only ids it would make", () => {
-    expect(parseRoomId(`dm:${B}:${A}`)).toBeNull(); // unsorted
+    expect(parseRoomId(`dm:${A}:${B}`)).toBeNull(); // the old, wallet-bearing id
     expect(parseRoomId("asset:sol")).toBeNull(); // lower case
     expect(parseRoomId("lobby:1")).toBeNull();
     expect(parseRoomId("global:x")).toBeNull();
-    expect(dmMembers(`dm:${A}:${B}`)).toEqual([A, B]);
-    expect(dmMembers("global")).toBeNull();
+  });
+
+  it("names no wallet in a DM id, and the limits hold the budget numbers", () => {
+    expect(roomIdFor("dm", "0123456789abcdef01234567")).not.toContain(A);
+    expect(CHAT_LIMITS.dmKeep).toBe(2000);
+    expect(CHAT_LIMITS.groupKeep).toBe(3000);
+    expect(CHAT_LIMITS.maxFrameBytes).toBe(4096);
   });
 });

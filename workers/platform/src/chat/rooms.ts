@@ -3,7 +3,6 @@
 // tournaments and teams) call these; the signatures only change additively.
 import { parseRoomId, type RoomKind, roomIdFor, SYSTEM_SENDER } from "@safecrack/shared/chat";
 import type { Env } from "../lib/env";
-import { log } from "../lib/log";
 
 export { roomIdFor, parseRoomId, SYSTEM_SENDER };
 export type { RoomKind };
@@ -48,23 +47,26 @@ export async function ensureRoom(env: Pick<Env, "DB">, input: EnsureRoomInput): 
 }
 
 /**
- * Posts an announcement into a room as the "system" sender. `pinned` keeps it at the top of the
- * room (F5.2.04, F5.2.16, F5.2.27) and on the room list.
- *
- * TODO(chat-socket): stub for the contract PR; it writes only to D1 (the pin and the room's
- * last activity). The ChatRoom PR sends it through the room so live sockets see it too.
+ * Posts an announcement into a room as the "system" sender, through the room's live object so
+ * open sockets see it at once. `pinned` keeps it at the top of the room (F5.2.04, F5.2.16,
+ * F5.2.27) and on the room list (D1 `pinned_text`). A `quiet` line (join, leave) isn't unread.
+ * Creates the room's metadata if needed.
  */
 export async function postSystemMessage(
-  env: Pick<Env, "DB">,
+  env: Pick<Env, "DB" | "CHAT_ROOM" | "FEATURE_CHAT">,
   roomId: string,
   text: string,
-  opts: { pinned?: boolean } = {},
+  opts: { pinned?: boolean; quiet?: boolean } = {},
 ): Promise<void> {
+  if (env.FEATURE_CHAT !== "on") return; // chat is off: nothing wakes a room
   const parsed = parseRoomId(roomId);
   if (!parsed) throw new Error(`unknown chat room id: ${roomId}`);
   const body = text.trim().slice(0, SYSTEM_TEXT_MAX);
   if (!body) return;
   await ensureRoom(env, { kind: parsed.kind, ref: parsed.ref });
+  const room = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(roomId));
+  const msg = await room.system(body, opts);
+  if (!opts.pinned && msg) return; // head_seq and last_message_at come with the room's flush
   const now = nowSecs();
   await env.DB.prepare(
     `UPDATE chat_rooms SET
@@ -75,5 +77,4 @@ export async function postSystemMessage(
   )
     .bind(roomId, opts.pinned ? 1 : 0, body, now)
     .run();
-  if (!opts.pinned) log("info", "chat.system_message_stub", { roomId });
 }

@@ -1,5 +1,6 @@
 // The minute cron runs the indexer first. Jobs share its external request budget and
-// stagger heavier database/CPU work across the hour. Each job resumes from its own cursor.
+// stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
+import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
@@ -16,9 +17,9 @@ import { progressionTick } from "./progression/evaluate";
 export interface Job {
   /** Short stable name, used in logs. */
   name: string;
-  /** `scheduledTime` is the cron's ms timestamp (use it, not Date.now(), for "which tick is this"). */
   /** UTC minute within the hour. Omit for a job that runs on every tick. */
   due?(minute: number): boolean;
+  /** Use the trigger timestamp for the scheduled tick. */
   run(env: Env, ctx: ExecutionContext, scheduledTime: number, budget?: CronBudget): Promise<void>;
 }
 
@@ -37,9 +38,8 @@ export const jobs: Job[] = [
   { ...crowdRollupJob, due: (minute) => minute % 5 === 2 },
   { ...leaderboardsJob, due: (minute) => minute === 0 || minute % 5 === 3 },
   notificationsJob,
+  vaultRoomsJob,
   retentionJob,
-  // Last: its notifications are the one part of a tick whose size varies, so they only use what
-  // the others left of the 50 subrequests.
   communitiesJob,
 ];
 
