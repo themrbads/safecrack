@@ -30,6 +30,7 @@ import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
 import { localLimit } from "../lib/rate-limit";
 import { zAddress } from "../lib/validate";
+import { canView, targetByWallet, walletHidden } from "../profiles/store";
 import { emptyPeriod, emptyState, type FoldState, type PeriodAgg } from "../progression/fold";
 import { evaluateRounds, findDirtyRounds, loadSeasons, parsePeriod } from "../progression/evaluate";
 import { ingestExternalEvent } from "../progression/external";
@@ -156,8 +157,30 @@ async function progressView(db: D1Database, wallet: string, now: number, mine: b
   };
 }
 
+/**
+ * Reading someone else's progress by address must respect their privacy settings, or it would
+ * undo hiding a wallet: a hidden wallet or a private profile is the same 404 the profiles routes
+ * give, for everyone but the owner. If the lookup fails we can't tell, so it is a 404 too.
+ */
+async function assertVisible(c: Context<AppBindings>, wallet: string, viewer: string | null) {
+  if (wallet === viewer) return;
+  localLimit(`progress-read:${c.req.header("cf-connecting-ip") ?? "local"}`, 120, 60);
+  try {
+    const t = await targetByWallet(c.env.DB, wallet);
+    // No profile row means nothing is hidden.
+    if (!t || (!walletHidden(t) && canView(t, viewer ?? undefined))) return;
+  } catch {
+    /* fail closed */
+  }
+  throw new ApiException("not_found", "Profile not found");
+}
+
 // Public progress is the same for everyone for 30 s (it only changes when a round settles).
 const publicCache = new Map<string, { at: number; body: unknown }>();
+function remember(key: string, at: number, body: unknown) {
+  if (publicCache.size > 500) publicCache.clear();
+  publicCache.set(key, { at, body });
+}
 
 describeRoute({
   method: "get",
@@ -181,11 +204,11 @@ progressionRoutes.get("/progress/:wallet", async (c) => {
   const wallet = zAddress.safeParse(c.req.param("wallet"));
   if (!wallet.success) throw new ApiException("bad_request", "Not a Solana address");
   const now = nowSecs();
+  await assertVisible(c, wallet.data, await optionalWallet(c));
   const hit = publicCache.get(wallet.data);
   if (hit && hit.at > now - 30) return c.json(hit.body);
   const body = await progressView(c.env.DB, wallet.data, now, false);
-  if (publicCache.size > 500) publicCache.clear();
-  publicCache.set(wallet.data, { at: now, body });
+  remember(wallet.data, now, body);
   return c.json(body);
 });
 
@@ -240,8 +263,8 @@ function questView(
   const done = !!agg?.done[q.id];
   let state: QuestState = "active";
   if (claimed.has(`${periodKey}.${q.id}`)) state = "claimed";
-  else if (done) state = "done";
   else if (bounds.end <= now) state = "expired";
+  else if (done) state = "done";
   else if (st.locked) state = "locked";
   return {
     id: questInstanceId(wallet, periodKey, q.id),
@@ -302,7 +325,12 @@ progressionRoutes.get("/quests", async (c) => {
     throw new ApiException("bad_request", "Not a Solana address");
   }
   const wallet = asked ?? session;
+  if (wallet && wallet !== session) await assertVisible(c, wallet, session);
   const canClaim = !!session && session === wallet;
+  // Signed-out reads of an address are the same for everyone for 30 s.
+  const cacheKey = wallet && !session ? `q:${wallet}` : null;
+  const cached = cacheKey ? publicCache.get(cacheKey) : undefined;
+  if (cached && cached.at > now - 30) return c.json(cached.body);
   const dk = dailyKey(now);
   const wk = weeklyKey(now);
   const comingSoon = comingSoonQuests().map((q) => ({
@@ -363,7 +391,7 @@ progressionRoutes.get("/quests", async (c) => {
         ),
       };
     });
-  return c.json({
+  const body = {
     signedIn: !!session,
     wallet,
     canClaim,
@@ -379,7 +407,9 @@ progressionRoutes.get("/quests", async (c) => {
     },
     comingSoon,
     history,
-  });
+  };
+  if (cacheKey) remember(cacheKey, now, body);
+  return c.json(body);
 });
 
 describeRoute({
@@ -412,6 +442,14 @@ progressionRoutes.post("/quests/:id/claim", requireSession, async (c) => {
   const doneIn = agg?.done[q.id];
   if (!doneIn) throw new ApiException("conflict", "This challenge isn't finished yet");
   const sourceId = `${parsed.periodKey}.${q.id}`;
+  // A claim must come while its period is open. A repeat of one already made is still a no-op.
+  if (bounds.end <= now) {
+    const had = await db
+      .prepare("SELECT 1 AS x FROM xp_ledger WHERE id = ?")
+      .bind(`${wallet}:quest:${sourceId}`)
+      .first();
+    if (!had) throw new ApiException("conflict", "This challenge has ended");
+  }
   const quests =
     "(SELECT COALESCE(SUM(amount), 0) FROM xp_ledger WHERE wallet = ? AND source = 'quest')";
   const [ins] = await db.batch([
@@ -448,6 +486,8 @@ progressionRoutes.post("/quests/:id/claim", requireSession, async (c) => {
     .bind(level.level, wallet, level.level)
     .run();
   publicCache.delete(wallet);
+  publicCache.delete(`q:${wallet}`);
+  publicCache.delete(`a:${wallet}`);
   return c.json({ claimed: true, alreadyClaimed: !first, xp: q.xp, level });
 });
 
@@ -468,6 +508,9 @@ progressionRoutes.get("/achievements", async (c) => {
     if (!r.success) throw new ApiException("bad_request", "Not a Solana address");
     wallet = r.data;
   } else wallet = await optionalWallet(c);
+  if (wallet && q) await assertVisible(c, wallet, await optionalWallet(c));
+  const hit = wallet && q ? publicCache.get(`a:${wallet}`) : undefined;
+  if (hit && hit.at > now - 60) return c.json(hit.body);
   const seasons = await loadSeasons(db, now);
   const catalog = ACHIEVEMENTS.flatMap((a) =>
     a.seasonal
@@ -478,7 +521,9 @@ progressionRoutes.get("/achievements", async (c) => {
         }))
       : [a],
   );
-  return c.json({ catalog, earned: wallet ? await earnedOf(db, wallet) : [], wallet });
+  const body = { catalog, earned: wallet ? await earnedOf(db, wallet) : [], wallet };
+  if (wallet && q) remember(`a:${wallet}`, now, body);
+  return c.json(body);
 });
 
 // ---------- feed
@@ -493,9 +538,12 @@ progressionRoutes.get("/feed/me", requireSession, async (c) => {
   const wallet = c.get("wallet") as string;
   const rows = await c.env.DB.prepare(
     `SELECT * FROM (
-       SELECT 'achievement' AS kind, achievement_id AS ref, earned_at AS at, evidence AS data FROM achievements_earned WHERE wallet = ?1
-       UNION ALL SELECT 'quest', source_id, created_at, reason FROM xp_ledger WHERE wallet = ?1 AND source = 'quest'
-       UNION ALL SELECT type, id, occurred_at, data FROM progression_events WHERE wallet = ?1
+       SELECT * FROM (SELECT 'achievement' AS kind, achievement_id AS ref, earned_at AS at, evidence AS data
+         FROM achievements_earned WHERE wallet = ?1 ORDER BY earned_at DESC LIMIT 30)
+       UNION ALL SELECT * FROM (SELECT 'quest', source_id, created_at, reason
+         FROM xp_ledger WHERE wallet = ?1 AND source = 'quest' ORDER BY created_at DESC LIMIT 30)
+       UNION ALL SELECT * FROM (SELECT type, id, occurred_at, data
+         FROM progression_events WHERE wallet = ?1 ORDER BY occurred_at DESC LIMIT 30)
      ) ORDER BY at DESC, ref LIMIT 30`,
   )
     .bind(wallet)
@@ -543,7 +591,7 @@ progressionRoutes.post("/internal/progression/rebuild", async (c) => {
     c.env.DB.prepare("UPDATE player_progress SET rules_version = 0"),
     c.env.DB.prepare("DELETE FROM progression_cursor WHERE name = 'crawl'"),
   ]);
-  const res = await evaluateRounds(c.env.DB, await findDirtyRounds(c.env.DB, now), now);
+  const res = await evaluateRounds(c.env.DB, (await findDirtyRounds(c.env.DB, now)).rounds, now);
   return c.json({ ok: true, firstTick: { rounds: res.rounds, wallets: res.wallets } });
 });
 

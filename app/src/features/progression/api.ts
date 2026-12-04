@@ -80,9 +80,21 @@ async function call<T>(path: string, init?: RequestInit): Promise<T | null> {
   return j as T;
 }
 
-export const getProgress = (wallet: string) => call<Progress>(`/progress/${wallet}`);
-export const getQuests = (wallet: string) => call<Quests>(`/quests?wallet=${wallet}`);
-export const getAchievements = (wallet: string) => call<Achievements>(`/achievements?wallet=${wallet}`);
+/**
+ * A wallet that hid itself or went private is a 404 by address, even to its own owner when this
+ * browser isn't signed in. Ask as "me" instead (the session cookie) and accept it only if the
+ * session is for this wallet. Anyone else's hidden wallet stays null.
+ */
+async function byAddressOrMine<T extends { wallet: string | null }>(byAddress: string, mine: string, wallet: string): Promise<T | null> {
+  const r = await call<T>(byAddress);
+  if (r) return r;
+  const own = await call<T>(mine).catch(() => null);
+  return own && own.wallet === wallet ? own : null;
+}
+
+export const getProgress = (wallet: string) => byAddressOrMine<Progress>(`/progress/${wallet}`, "/progress/me", wallet);
+export const getQuests = (wallet: string) => byAddressOrMine<Quests>(`/quests?wallet=${wallet}`, "/quests", wallet);
+export const getAchievements = (wallet: string) => byAddressOrMine<Achievements>(`/achievements?wallet=${wallet}`, "/achievements", wallet);
 
 /** Claim once; a repeat answers `alreadyClaimed` instead of failing. Throws 401 when signed out. */
 export async function claimQuest(id: string): Promise<ClaimResult> {

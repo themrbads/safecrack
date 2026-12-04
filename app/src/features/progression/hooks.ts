@@ -1,5 +1,5 @@
 // TanStack Query hooks for progression. Progress changes only when a vault settles (every
-// 15 minutes), so it's fetched every 2 minutes and on focus, not polled hard.
+// 15 minutes), so it's fetched every 5 minutes and on focus, and not at all while the tab is hidden.
 
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "../../state/game";
@@ -13,7 +13,8 @@ export function useProgress(wallet: string, enabled = true) {
     queryFn: () => getProgress(wallet),
     enabled: enabled && !!progressionBase(),
     staleTime: 30_000,
-    refetchInterval: 2 * MINUTE,
+    refetchInterval: 5 * MINUTE,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -23,7 +24,8 @@ export function useQuests(wallet: string, enabled = true) {
     queryFn: () => getQuests(wallet),
     enabled: enabled && !!progressionBase(),
     staleTime: 30_000,
-    refetchInterval: 2 * MINUTE,
+    refetchInterval: 5 * MINUTE,
+    refetchIntervalInBackground: false,
   });
 }
 

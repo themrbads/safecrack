@@ -1,10 +1,19 @@
 // Test helpers for progression: seed the indexer's read model directly and run the evaluator.
 import { env } from "cloudflare:workers";
 import { hashToken } from "../src/auth/session";
-import { evaluateRounds, findDirtyRounds, resetCaches } from "../src/progression/evaluate";
+import {
+  evaluateRounds,
+  findDirtyRounds,
+  nextCursor,
+  resetCaches,
+} from "../src/progression/evaluate";
+import { deployment } from "../src/lib/game/deployment";
 import { randomAddress, randomSignature } from "./helpers";
 
-export const POOL = randomAddress();
+/** A deployed pool: only those count for progression. */
+export const POOL = deployment.cryptoPool.address;
+/** The other player every round needs (a round counts with at least 2 wallets). */
+export const FILLER = randomAddress();
 /** SOL up, BTC up, SOL beats BTC, SOL moves, BTC moves: 2 SOL calls and 2 BTC calls a ticket. */
 export const LEGS = [
   { kind: 0, a: 0, b: 0, bps: 0, label: "SOL ends higher" },
@@ -71,8 +80,19 @@ export interface SeedTicket {
 export async function seedRound(
   time: number,
   tickets: SeedTicket[],
-  opts: { state?: number; mask?: number; address?: string } = {},
+  opts: {
+    state?: number;
+    mask?: number;
+    address?: string;
+    pool?: string;
+    solo?: boolean;
+    nullMask?: boolean;
+  } = {},
 ): Promise<string> {
+  // A round counts with at least two wallets, so add one more player unless the test is about that.
+  const owners = new Set(tickets.map((t) => t.owner).filter(Boolean));
+  if (!opts.solo && owners.size < 2) tickets = [...tickets, { owner: FILLER, score: 2 }];
+  const pool = opts.pool ?? POOL;
   const address = opts.address ?? randomAddress();
   const state = opts.state ?? 1;
   const mask = opts.mask ?? 0b10110;
@@ -84,13 +104,13 @@ export async function seedRound(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       address,
-      POOL,
+      pool,
       id,
       time - 900,
       time - 10,
       state,
       state === 1 ? 1 : 0,
-      state === 1 ? mask : null,
+      state === 1 && !opts.nullMask ? mask : null,
       tickets.length,
       randomSignature(),
       slotSeq++,
@@ -103,7 +123,7 @@ export async function seedRound(
       ).bind(
         randomAddress(),
         address,
-        POOL,
+        pool,
         t.owner,
         t.picks !== undefined ? t.picks : picksFor(mask, t.score ?? 3),
         t.poster ?? null,
@@ -117,14 +137,68 @@ export async function seedRound(
   return address;
 }
 
+/** One cron tick without the flag check: find, evaluate, move the cursor. */
+export async function tick(now: number, db: D1Database = env.DB) {
+  const dirty = await findDirtyRounds(db, now);
+  const res = await evaluateRounds(db, dirty.rounds, now);
+  const next = nextCursor(dirty, res.done, now);
+  await db
+    .prepare(
+      `INSERT INTO progression_cursor (name, value, updated_at) VALUES ('crawl', ?, ?)
+     ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    )
+    .bind(next ? JSON.stringify(next) : null, now)
+    .run();
+  return res;
+}
+
+/**
+ * A D1 handle that counts the calls that reach the database (each query, and a batch as one),
+ * which is what the Workers free plan limits to 50 subrequests per invocation.
+ */
+export function countingDb(): { db: D1Database; calls: () => number } {
+  let n = 0;
+  const wrapStmt = (st: D1PreparedStatement): D1PreparedStatement =>
+    new Proxy(st, {
+      get(target, prop) {
+        if (prop === "bind") return (...args: unknown[]) => wrapStmt(target.bind(...args));
+        if (prop === "all" || prop === "first" || prop === "run" || prop === "raw")
+          return (...args: unknown[]) => {
+            n++;
+            const fn = (target as unknown as Record<string, (...a: unknown[]) => unknown>)[
+              prop as string
+            ] as (...a: unknown[]) => unknown;
+            return fn.apply(target, args);
+          };
+        if (prop === "__real") return target;
+        return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+      },
+    });
+  const real = (st: D1PreparedStatement) =>
+    (st as unknown as { __real?: D1PreparedStatement }).__real ?? st;
+  const db = new Proxy(env.DB, {
+    get(target, prop) {
+      if (prop === "prepare") return (sql: string) => wrapStmt(target.prepare(sql));
+      if (prop === "batch")
+        return (stmts: D1PreparedStatement[]) => {
+          n++;
+          return target.batch(stmts.map(real));
+        };
+      const v = Reflect.get(target, prop);
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+  return { db, calls: () => n };
+}
+
 /** Run evaluator ticks at `now` until nothing is left (like the cron, minute after minute). */
 export async function runUntilIdle(now: number, maxTicks = 200): Promise<number> {
   let ticks = 0;
   for (; ticks < maxTicks; ticks++) {
-    const res = await evaluateRounds(env.DB, await findDirtyRounds(env.DB, now), now);
+    const res = await tick(now);
     if (!res.rounds) {
       // The crawl may be mid-cycle: one more full pass must find nothing.
-      const again = await evaluateRounds(env.DB, await findDirtyRounds(env.DB, now), now);
+      const again = await tick(now);
       if (!again.rounds) break;
     }
   }

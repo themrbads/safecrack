@@ -42,8 +42,6 @@ CREATE TABLE player_progress (
   credential_ref TEXT,              -- soulbound credential, filled by solana-extras later
   updated_at INTEGER NOT NULL
 );
-CREATE INDEX player_progress_by_xp ON player_progress (xp_total DESC);
-
 CREATE TABLE achievements_earned (
   wallet TEXT NOT NULL,
   achievement_id TEXT NOT NULL,     -- `id` or `id@season` for seasonal ones
@@ -85,6 +83,8 @@ CREATE TABLE progression_rounds (
   tickets_seen INTEGER NOT NULL,
   pending INTEGER NOT NULL,         -- tickets whose entry isn't indexed yet
   rules_version INTEGER NOT NULL,
+  fingerprint TEXT,                 -- state:result_mask:closed_at:tickets when folded; NULL while part done
+  wip TEXT,                         -- JSON {fp, after}: a round split over ticks, wallets <= after are done
   evaluated_at INTEGER NOT NULL
 );
 

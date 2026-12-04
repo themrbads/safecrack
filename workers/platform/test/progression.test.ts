@@ -154,9 +154,9 @@ describe("evaluator", () => {
       }
       return realBatch(stmts);
     });
-    await expect(evaluateRounds(env.DB, await findDirtyRounds(env.DB, NOW), NOW)).rejects.toThrow(
-      "worker killed",
-    );
+    await expect(
+      evaluateRounds(env.DB, (await findDirtyRounds(env.DB, NOW)).rounds, NOW),
+    ).rejects.toThrow("worker killed");
     expect(crashed).toBe(true);
     await runUntilIdle(NOW);
     expect(await progressionSnapshot()).toEqual(clean);
@@ -206,7 +206,7 @@ describe("evaluator", () => {
     });
     const res = await evaluateRounds(
       env.DB,
-      await findDirtyRounds(env.DB, at("2026-12-07T10:20:00Z")),
+      (await findDirtyRounds(env.DB, at("2026-12-07T10:20:00Z"))).rounds,
       at("2026-12-07T10:20:00Z"),
     );
     expect(res).toMatchObject({ rounds: 1, wallets: 30, full: 0 });
@@ -346,6 +346,81 @@ describe("API", () => {
         })
       ).status,
     ).toBe(404);
+  });
+
+  it("a hidden wallet or private profile is a 404 by address, except to its owner", async () => {
+    const insert = (wallet: string, wv: string, pv: string) =>
+      env.DB.prepare(
+        `INSERT INTO profiles (wallet, wallet_visibility, profile_visibility, created_at, updated_at)
+         VALUES (?, ?, ?, 1, 1)`,
+      )
+        .bind(wallet, wv, pv)
+        .run();
+    const hidden = randomAddress();
+    const priv = randomAddress();
+    const open = randomAddress();
+    await insert(hidden, "hidden", "public");
+    await insert(priv, "public", "private");
+    await insert(open, "public", "public");
+    for (const w of [hidden, priv, open])
+      await seedRound(at("2026-12-07T10:00:00Z"), [{ owner: w, score: 4 }]);
+    await runUntilIdle(NOW);
+    for (const w of [hidden, priv]) {
+      for (const path of [
+        `/api/v1/progress/${w}`,
+        `/api/v1/quests?wallet=${w}`,
+        `/api/v1/achievements?wallet=${w}`,
+      ]) {
+        const res = await api(path);
+        expect(res.status, path).toBe(404);
+        expect(await res.text(), path).not.toContain(w);
+      }
+      // The owner still sees it, by address or as /me.
+      const cookie = await sessionFor(w);
+      expect((await api(`/api/v1/progress/${w}`, { cookie })).status).toBe(200);
+      expect((await api(`/api/v1/progress/me`, { cookie })).status).toBe(200);
+      expect((await api(`/api/v1/quests?wallet=${w}`, { cookie })).status).toBe(200);
+    }
+    // Someone else's session doesn't help.
+    const stranger = await sessionFor(randomAddress());
+    expect((await api(`/api/v1/progress/${hidden}`, { cookie: stranger })).status).toBe(404);
+    expect((await api(`/api/v1/progress/${open}`)).status).toBe(200);
+    expect((await api(`/api/v1/progress/${randomAddress()}`)).status).toBe(200); // no profile: public
+  });
+
+  it("a claim after the period ended is refused; repeating an earlier claim is still fine", async () => {
+    const wallet = randomAddress();
+    const yesterday = Math.floor(today() / 86_400) * 86_400 - 86_400;
+    for (let i = 0; i < 6; i++)
+      await seedRound(yesterday + 3600 + i * 60, [{ owner: wallet, score: 5 }]);
+    await runUntilIdle(today());
+    const key = dailyKey(yesterday);
+    const row = await env.DB.prepare(
+      "SELECT data FROM progression_periods WHERE wallet = ? AND period_key = ?",
+    )
+      .bind(wallet, key)
+      .first<{ data: string }>();
+    const doneIds = Object.keys((JSON.parse(row?.data ?? "{}") as { done: object }).done);
+    expect(doneIds.length).toBeGreaterThan(0);
+    const cookie = await sessionFor(wallet);
+    const id = questInstanceId(wallet, key, doneIds[0] as string);
+    const late = await api(`/api/v1/quests/${id}/claim`, { cookie, method: "POST" });
+    expect(late.status).toBe(409);
+    expect((await errorOf(late)).message).toMatch(/ended/);
+    // Had it been claimed in time, a repeat after the period still answers alreadyClaimed.
+    await env.DB.prepare(
+      `INSERT INTO xp_ledger (id, wallet, source, source_id, amount, reason, rules_version, created_at)
+       VALUES (?, ?, 'quest', ?, 50, 'challenge', 1, ?)`,
+    )
+      .bind(
+        `${wallet}:quest:${key}.${doneIds[0]}`,
+        wallet,
+        `${key}.${doneIds[0]}`,
+        yesterday + 7200,
+      )
+      .run();
+    const again = await api(`/api/v1/quests/${id}/claim`, { cookie, method: "POST" });
+    expect(await again.json()).toMatchObject({ claimed: true, alreadyClaimed: true });
   });
 
   it("/quests works signed out, with no progress and no ids", async () => {

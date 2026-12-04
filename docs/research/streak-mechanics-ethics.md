@@ -32,7 +32,7 @@ The UK Gambling Commission's online games design rules (2023) target features th
 - **Calm display**: the app shows the current number, the best and "1 rest day saved". No countdowns, no red, no notifications about streaks ending, no prompt to buy more after a miss. Unit tests check the streak text never contains words like "lose" or "hurry".
 - **Responsible play line** on the challenges page: XP and badges have no cash value and never change a payout; take a break whenever you like.
 - **Ticket XP is capped per day** (20 tickets), so grinding more tickets doesn't keep paying in XP.
-- **Done challenges stay claimable** after their period ends, so there's no fear of missing out on a claim.
+- **Claims close with the period** (a claim after it ends is refused, a repeat of an earlier one is still a no-op), so a claim can't be farmed late. To keep this from feeling like pressure, the page shows only "New set in 4 h" and the challenge's own progress, nothing about what could be missed.
 
 ## Limits
 

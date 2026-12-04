@@ -3,14 +3,22 @@
 //
 // Each tick (one minute, sharing 10 ms CPU and 50 subrequests with the indexer and other jobs):
 //   1. find settled or voided rounds that progression hasn't folded, or that changed since
-//      (more tickets arrived, a ticket's entry was missing, or the rules changed): the last
-//      6 hours from the rounds index, plus one page of a crawl over all rounds (backfill);
+//      (state, result, close time or ticket count differ from the fingerprint it folded, a
+//      ticket's entry was missing, or the rules changed): the last 6 hours first, then one page
+//      of a crawl over all rounds, oldest to newest (backfill);
 //   2. read those rounds' tickets (one query) and the players' saved state (one query);
-//   3. per wallet, fold the new rounds onto the saved state when they come after its
+//   3. take (round, wallet) pairs in order, wallets sorted within a round, until the budget is
+//      used: MAX_WALLETS wallets and MAX_FULL full refolds, strictly (no exceptions). A round
+//      cut short records how far it got (`wip`) and is finished by later ticks;
+//   4. per wallet, fold the new rounds onto the saved state when they come after its
 //      watermark; otherwise refold the wallet's whole history and write only the differences;
-//   4. write everything in one db.batch, then mark the rounds done.
+//   5. write everything in one db.batch with the round marks, then move the crawl cursor past
+//      the rounds that are done.
 // A crash anywhere leaves the rounds unmarked, so the next tick redoes them; the writes are
 // keyed and deterministic, so redoing them changes nothing.
+//
+// Only rounds of the deployed pools count, with a real stake and at least two players: anyone
+// can create a pool (and a manual-resolver pool can post any result), so others would be free XP.
 import {
   type CallAsset,
   DEFAULT_MODE,
@@ -21,6 +29,7 @@ import {
   type SafecrackEvent,
 } from "@safecrack/shared";
 import type { Env } from "../lib/env";
+import { deployment, RELAY_POOLS, USDC } from "../lib/game/deployment";
 import { log } from "../lib/log";
 import {
   carryKeys,
@@ -41,10 +50,19 @@ import { linkedTails } from "./linked";
 export const RECENT_SECS = 6 * 3600;
 const CRAWL_PAGE = 25;
 const MAX_ROUNDS = 4;
-const MAX_WALLETS = 40;
-/** Full refolds are heavier (whole history, 5 D1 calls each); at most 2 per tick, so a tick stays
- * around 20 D1 calls next to the indexer's ~13 (50 subrequests per invocation). */
-const MAX_FULL = 2;
+export const MAX_WALLETS = 40;
+/** Full refolds are heavier (whole history: 2 to 3 D1 calls each); at most 2 per tick, so a tick
+ * stays under 30 D1 calls next to the indexer's ~13 (50 subrequests per invocation). */
+export const MAX_FULL = 2;
+/** Pools whose rounds count: the live crypto and sports pools and the retired ones ops ran. */
+export const PROGRESSION_POOLS: ReadonlySet<string> = new Set([
+  ...RELAY_POOLS,
+  ...deployment.retiredPools.map((p) => p.address),
+]);
+/** A round counts only with a ticket price of at least 1 play-USDC... */
+export const MIN_STAKE = USDC;
+/** ...and tickets from at least two different wallets. */
+export const MIN_OWNERS = 2;
 /** A round with tickets whose entry isn't indexed yet is retried at most this often. */
 const PENDING_RETRY_SECS = 600;
 /** D1 allows 100 bound parameters per statement. */
@@ -64,6 +82,8 @@ export interface RoundRow {
   tickets_seen: number | null;
   pending: number | null;
   rules_version: number | null;
+  fingerprint: string | null;
+  wip: string | null;
   evaluated_at: number | null;
 }
 
@@ -89,14 +109,29 @@ export const roundTime = (r: Pick<RoundRow, "closed_at" | "end_ts" | "lock_ts" |
   r.closed_at || r.end_ts || r.lock_ts || r.opened_at || 0;
 
 const ROUND_COLS = `r.address, r.pool, r.state, r.result_mask, r.closed_sig, r.tickets, r.lock_ts,
-  r.end_ts, r.opened_at, r.closed_at, p.tickets_seen, p.pending, p.rules_version, p.evaluated_at`;
+  r.end_ts, r.opened_at, r.closed_at, p.tickets_seen, p.pending, p.rules_version, p.fingerprint,
+  p.wip, p.evaluated_at`;
+
+/** What a fold of this round depends on; any change means fold it again. */
+export const fingerprint = (r: Pick<RoundRow, "state" | "result_mask" | "closed_at" | "tickets">) =>
+  `${r.state}:${r.result_mask ?? ""}:${r.closed_at ?? ""}:${r.tickets}`;
+
+/** Settled but the result isn't indexed yet (a settle without event logs): wait for it. */
+const notReady = (r: Pick<RoundRow, "state" | "result_mask">) =>
+  r.state === 1 && r.result_mask === null;
 
 export function needsEval(r: RoundRow, now: number): boolean {
   if (r.state !== 1 && r.state !== 2) return false;
-  if (r.tickets_seen === null) return true;
-  if (r.tickets_seen !== r.tickets || r.rules_version !== RULES_VERSION) return true;
+  if (notReady(r)) return false;
+  if (r.fingerprint !== fingerprint(r) || r.rules_version !== RULES_VERSION) return true;
   return (r.pending ?? 0) > 0 && (r.evaluated_at ?? 0) < now - PENDING_RETRY_SECS;
 }
+
+/** Does this round count for progression at all? */
+const eligible = (pool: string, owners: number) =>
+  PROGRESSION_POOLS.has(pool) &&
+  (poolCache.get(pool)?.stake ?? 0) >= MIN_STAKE &&
+  owners >= MIN_OWNERS;
 
 const chunk = <T>(xs: readonly T[], n: number): T[][] => {
   const out: T[][] = [];
@@ -106,7 +141,7 @@ const chunk = <T>(xs: readonly T[], n: number): T[][] => {
 const marks = (n: number) => Array.from({ length: n }, () => "?").join(",");
 
 // ---------- small isolate caches (pools never change their legs; seasons rarely change)
-let poolCache = new Map<string, { kind: number; assets: CallAsset[] }>();
+let poolCache = new Map<string, { kind: number; stake: number; assets: CallAsset[] }>();
 let seasonCache: { at: number; seasons: Season[] } | null = null;
 
 export function resetCaches() {
@@ -128,12 +163,18 @@ async function loadPools(db: D1Database, pools: string[]) {
   const missing = [...new Set(pools)].filter((p) => !poolCache.has(p));
   for (const part of chunk(missing, PARAMS)) {
     const rows = await db
-      .prepare(`SELECT address, kind, legs FROM pools WHERE address IN (${marks(part.length)})`)
+      .prepare(
+        `SELECT address, kind, stake, legs FROM pools WHERE address IN (${marks(part.length)})`,
+      )
       .bind(...part)
-      .all<{ address: string; kind: number; legs: string }>();
+      .all<{ address: string; kind: number; stake: number; legs: string }>();
     for (const p of rows.results) {
       const legs = JSON.parse(p.legs) as { kind: number; a: number; b: number }[];
-      poolCache.set(p.address, { kind: p.kind, assets: legs.map((l) => legAsset(l, p.kind)) });
+      poolCache.set(p.address, {
+        kind: p.kind,
+        stake: p.stake,
+        assets: legs.map((l) => legAsset(l, p.kind)),
+      });
     }
   }
   return poolCache;
@@ -145,8 +186,16 @@ async function loadPools(db: D1Database, pools: string[]) {
  */
 export const isSpecialPool = (pool: string): boolean => modeForPool(pool) !== DEFAULT_MODE;
 
+export interface Dirty {
+  /** Rounds to evaluate, in order: the last 6 hours first, then the crawl page oldest first. */
+  rounds: RoundRow[];
+  /** The crawl page as read (oldest first) and the cursor it started from. */
+  page: RoundRow[];
+  cursor: [number, string] | null;
+}
+
 /** Rounds that need folding: recent ones every tick, plus one crawl page over all rounds. */
-export async function findDirtyRounds(db: D1Database, now: number): Promise<RoundRow[]> {
+export async function findDirtyRounds(db: D1Database, now: number): Promise<Dirty> {
   const recent = await db
     .prepare(
       `SELECT ${ROUND_COLS} FROM rounds r LEFT JOIN progression_rounds p ON p.round = r.address
@@ -158,29 +207,37 @@ export async function findDirtyRounds(db: D1Database, now: number): Promise<Roun
     .prepare("SELECT value FROM progression_cursor WHERE name = 'crawl'")
     .first<{ value: string | null }>();
   const cursor = cursorRow?.value ? (JSON.parse(cursorRow.value) as [number, string]) : null;
-  const crawl = await db
+  const page = await db
     .prepare(
       `SELECT ${ROUND_COLS} FROM rounds r LEFT JOIN progression_rounds p ON p.round = r.address
-       ${cursor ? "WHERE (r.lock_ts, r.address) < (?, ?)" : "WHERE r.lock_ts IS NOT NULL"}
-       ORDER BY r.lock_ts DESC, r.address DESC LIMIT ${CRAWL_PAGE}`,
+       ${cursor ? "WHERE (r.lock_ts, r.address) > (?, ?)" : "WHERE r.lock_ts IS NOT NULL"}
+       ORDER BY r.lock_ts, r.address LIMIT ${CRAWL_PAGE}`,
     )
     .bind(...(cursor ?? []))
     .all<RoundRow>();
-  const last = crawl.results.at(-1);
-  const next = crawl.results.length < CRAWL_PAGE || !last ? null : [last.lock_ts, last.address];
-  await db
-    .prepare(
-      `INSERT INTO progression_cursor (name, value, updated_at) VALUES ('crawl', ?, ?)
-       ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    )
-    .bind(next ? JSON.stringify(next) : null, now)
-    .run();
-  const byAddr = new Map<string, RoundRow>();
-  for (const r of [...recent.results, ...crawl.results])
-    if (needsEval(r, now)) byAddr.set(r.address, r);
-  return [...byAddr.values()].sort((a, b) =>
-    compareKey([roundTime(a), a.address], [roundTime(b), b.address]),
-  );
+  const byTime = (a: RoundRow, b: RoundRow) =>
+    compareKey([roundTime(a), a.address], [roundTime(b), b.address]);
+  const live = recent.results.filter((r) => needsEval(r, now)).sort(byTime);
+  const liveSet = new Set(live.map((r) => r.address));
+  const old = page.results.filter((r) => !liveSet.has(r.address) && needsEval(r, now));
+  return { rounds: [...live, ...old], page: page.results, cursor };
+}
+
+/**
+ * Where the crawl continues: past every round of the page that is clean or was finished this
+ * tick, stopping at the first one still to do. A short page that is all done wraps to the start.
+ */
+export function nextCursor(
+  d: Dirty,
+  done: ReadonlySet<string>,
+  now: number,
+): [number, string] | null {
+  let cursor = d.cursor;
+  for (const r of d.page) {
+    if (needsEval(r, now) && !done.has(r.address)) return cursor;
+    cursor = [r.lock_ts as number, r.address];
+  }
+  return d.page.length < CRAWL_PAGE ? null : cursor;
 }
 
 const toFoldRound = (
@@ -367,25 +424,34 @@ async function loadPeriods(
   db: D1Database,
   wanted: [string, string][],
 ): Promise<Map<string, PeriodAgg>> {
+  // The same few period keys (today, this week, the season) repeat across wallets, so ask for
+  // wallets x keys in one query and keep the pairs that were wanted.
+  const want = new Set(wanted.map(([w, k]) => `${w}|${k}`));
+  const wallets = [...new Set(wanted.map(([w]) => w))];
+  const keys = [...new Set(wanted.map(([, k]) => k))];
   const out = new Map<string, PeriodAgg>();
-  for (const part of chunk(wanted, PARAMS / 2)) {
-    const rows = await db
-      .prepare(
-        `SELECT wallet, period_key, rounds, tickets, calls, correct, data FROM progression_periods
-         WHERE (wallet, period_key) IN (VALUES ${part.map(() => "(?, ?)").join(",")})`,
-      )
-      .bind(...part.flat())
-      .all<{
-        wallet: string;
-        period_key: string;
-        rounds: number;
-        tickets: number;
-        calls: number;
-        correct: number;
-        data: string;
-      }>();
-    for (const r of rows.results) out.set(`${r.wallet}|${r.period_key}`, parsePeriod(r));
-  }
+  for (const ks of chunk(keys, PARAMS / 2))
+    for (const ws of chunk(wallets, PARAMS - ks.length)) {
+      const rows = await db
+        .prepare(
+          `SELECT wallet, period_key, rounds, tickets, calls, correct, data FROM progression_periods
+           WHERE wallet IN (${marks(ws.length)}) AND period_key IN (${marks(ks.length)})`,
+        )
+        .bind(...ws, ...ks)
+        .all<{
+          wallet: string;
+          period_key: string;
+          rounds: number;
+          tickets: number;
+          calls: number;
+          correct: number;
+          data: string;
+        }>();
+      for (const r of rows.results) {
+        const id = `${r.wallet}|${r.period_key}`;
+        if (want.has(id)) out.set(id, parsePeriod(r));
+      }
+    }
   return out;
 }
 
@@ -437,24 +503,28 @@ type HistoryRow = TicketRow &
     | "end_ts"
     | "lock_ts"
     | "opened_at"
-  >;
+  > & { owners: number };
 
-/** Every settled or voided round a wallet has a complete ticket in. */
+/** Every counting settled or voided round a wallet has a complete ticket in. */
 export async function walletHistory(db: D1Database, wallet: string): Promise<FoldRound[]> {
   const rows = await db
     .prepare(
       `SELECT t.address, t.round, t.owner, t.picks, t.poster, t.entry_slot, t.entry_sig,
-              r.pool, r.state, r.result_mask, r.closed_sig, r.closed_at, r.end_ts, r.lock_ts, r.opened_at
+              r.pool, r.state, r.result_mask, r.closed_sig, r.closed_at, r.end_ts, r.lock_ts, r.opened_at,
+              (SELECT COUNT(DISTINCT o.owner) FROM tickets o
+                WHERE o.round = t.round AND o.owner IS NOT NULL AND o.picks IS NOT NULL) AS owners
        FROM tickets t JOIN rounds r ON r.address = t.round
-       WHERE t.owner = ? AND t.picks IS NOT NULL AND r.state IN (1, 2)`,
+       WHERE t.owner = ? AND t.picks IS NOT NULL AND r.state IN (1, 2)
+         AND NOT (r.state = 1 AND r.result_mask IS NULL)`,
     )
     .bind(wallet)
     .all<HistoryRow>();
-  const tickets = (await dropLinkedTails(db, rows.results)) as HistoryRow[];
   await loadPools(
     db,
-    tickets.map((t) => t.pool),
+    rows.results.map((t) => t.pool).filter((p) => PROGRESSION_POOLS.has(p)),
   );
+  const counting = rows.results.filter((t) => eligible(t.pool, t.owners));
+  const tickets = (await dropLinkedTails(db, counting)) as HistoryRow[];
   const byRound = new Map<string, HistoryRow[]>();
   for (const t of tickets) byRound.set(t.round, [...(byRound.get(t.round) ?? []), t]);
   return [...byRound].map(([round, ts]) =>
@@ -470,80 +540,97 @@ export async function planFull(
   now: number,
   plan: Plan,
 ): Promise<void> {
-  const [history, ledger, achieved, periods, quests] = await Promise.all([
+  // What's stored now, in one query: derived ledger ids, badges, periods and the quest XP total.
+  const [history, stored] = await Promise.all([
     walletHistory(db, wallet),
     db
-      .prepare("SELECT id FROM xp_ledger WHERE wallet = ? AND source != 'quest'")
-      .bind(wallet)
-      .all<{ id: string }>(),
-    db
-      .prepare("SELECT achievement_id FROM achievements_earned WHERE wallet = ?")
-      .bind(wallet)
-      .all<{ achievement_id: string }>(),
-    db
-      .prepare("SELECT period_key FROM progression_periods WHERE wallet = ?")
-      .bind(wallet)
-      .all<{ period_key: string }>(),
-    db
       .prepare(
-        "SELECT COALESCE(SUM(amount), 0) AS xp FROM xp_ledger WHERE wallet = ? AND source = 'quest'",
+        `SELECT 'l' AS k, id AS v FROM xp_ledger WHERE wallet = ?1 AND source != 'quest'
+         UNION ALL SELECT 'a', achievement_id FROM achievements_earned WHERE wallet = ?1
+         UNION ALL SELECT 'p', period_key FROM progression_periods WHERE wallet = ?1
+         UNION ALL SELECT 'q', CAST(COALESCE(SUM(amount), 0) AS TEXT) FROM xp_ledger
+           WHERE wallet = ?1 AND source = 'quest'`,
       )
       .bind(wallet)
-      .first<{ xp: number }>(),
+      .all<{ k: "l" | "a" | "p" | "q"; v: string }>(),
   ]);
+  const of = (k: string) => stored.results.filter((r) => r.k === k).map((r) => r.v);
   const res = fold(wallet, emptyState(), history, seasons);
   const keepLedger = new Set(res.ledger.map((e) => e.id));
   const keepAch = new Set(res.achievements.map((a) => a.id));
-  for (const { id } of ledger.results) {
+  for (const id of of("l")) {
     if (!keepLedger.has(id))
       plan.stmts.push(db.prepare("DELETE FROM xp_ledger WHERE id = ?").bind(id));
   }
-  for (const { achievement_id } of achieved.results) {
-    if (!keepAch.has(achievement_id))
+  for (const id of of("a")) {
+    if (!keepAch.has(id))
       plan.stmts.push(
         db
           .prepare("DELETE FROM achievements_earned WHERE wallet = ? AND achievement_id = ?")
-          .bind(wallet, achievement_id),
+          .bind(wallet, id),
       );
   }
-  for (const { period_key } of periods.results) {
-    if (!res.periods.has(period_key))
+  for (const key of of("p")) {
+    if (!res.periods.has(key))
       plan.stmts.push(
         db
           .prepare("DELETE FROM progression_periods WHERE wallet = ? AND period_key = ?")
-          .bind(wallet, period_key),
+          .bind(wallet, key),
       );
   }
   for (const e of res.ledger) plan.stmts.push(insertLedger(db, wallet, e, true));
   for (const a of res.achievements) plan.stmts.push(insertAchievement(db, wallet, a, true));
   for (const [k, p] of res.periods) plan.stmts.push(upsertPeriod(db, wallet, k, p));
-  plan.stmts.push(upsertProgress(db, wallet, res.state, quests?.xp ?? 0, now));
+  plan.stmts.push(upsertProgress(db, wallet, res.state, Number(of("q")[0] ?? 0), now));
 }
 
-const markRound = (db: D1Database, r: RoundRow, seen: number, pending: number, now: number) =>
+const markRound = (
+  db: D1Database,
+  r: RoundRow,
+  pending: number,
+  wip: { fp: string; after: string } | null,
+  now: number,
+) =>
   db
     .prepare(
-      `INSERT INTO progression_rounds (round, tickets_seen, pending, rules_version, evaluated_at)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO progression_rounds (round, tickets_seen, pending, rules_version, fingerprint, wip, evaluated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(round) DO UPDATE SET tickets_seen = excluded.tickets_seen, pending = excluded.pending,
-         rules_version = excluded.rules_version, evaluated_at = excluded.evaluated_at`,
+         rules_version = excluded.rules_version, fingerprint = excluded.fingerprint, wip = excluded.wip,
+         evaluated_at = excluded.evaluated_at`,
     )
-    .bind(r.address, seen, pending, RULES_VERSION, now);
+    .bind(
+      r.address,
+      r.tickets,
+      pending,
+      RULES_VERSION,
+      wip ? null : fingerprint(r),
+      wip ? JSON.stringify(wip) : null,
+      now,
+    );
 
 export interface TickResult {
   rounds: number;
   wallets: number;
   full: number;
+  /** Rounds finished this tick (every wallet in them folded). */
+  done: Set<string>;
   unlocked: SafecrackEvent[];
 }
 
-/** Evaluate the given dirty rounds (oldest first). Exported for tests and the admin rebuild. */
+const parseWip = (r: RoundRow): { fp: string; after: string } | null => {
+  if (!r.wip) return null;
+  const w = JSON.parse(r.wip) as { fp: string; after: string };
+  return w.fp === fingerprint(r) && r.rules_version === RULES_VERSION ? w : null;
+};
+
+/** Evaluate the given dirty rounds in order. Exported for tests and the admin rebuild. */
 export async function evaluateRounds(
   db: D1Database,
   dirty: RoundRow[],
   now: number,
 ): Promise<TickResult> {
-  const result: TickResult = { rounds: 0, wallets: 0, full: 0, unlocked: [] };
+  const result: TickResult = { rounds: 0, wallets: 0, full: 0, done: new Set(), unlocked: [] };
   if (!dirty.length) return result;
   const chosen = dirty.slice(0, MAX_ROUNDS);
   const ticketRows = (
@@ -557,82 +644,118 @@ export async function evaluateRounds(
   ).results;
   await loadPools(
     db,
-    chosen.map((r) => r.pool),
+    chosen.map((r) => r.pool).filter((p) => PROGRESSION_POOLS.has(p)),
   );
-  const usable = await dropLinkedTails(db, ticketRows.filter(complete));
 
-  // Wallets per round; stop adding rounds once the wallet budget is used (at least one round).
-  const rounds: { row: RoundRow; byWallet: Map<string, TicketRow[]> }[] = [];
-  const wallets = new Set<string>();
+  // The wallets each round would fold, in order: none for a round that doesn't count, and only
+  // those after `wip.after` for a round a previous tick cut short.
+  const rounds: { row: RoundRow; wallets: string[]; byWallet: Map<string, TicketRow[]> }[] = [];
   for (const row of chosen) {
+    const mine = ticketRows.filter((t) => t.round === row.address && complete(t));
+    const owners = new Set(mine.map((t) => t.owner as string));
+    const usable = eligible(row.pool, owners.size) ? await dropLinkedTails(db, mine) : [];
     const byWallet = new Map<string, TicketRow[]>();
     for (const t of usable)
-      if (t.round === row.address)
-        byWallet.set(t.owner as string, [...(byWallet.get(t.owner as string) ?? []), t]);
-    const added = [...byWallet.keys()].filter((w) => !wallets.has(w));
-    if (rounds.length && wallets.size + added.length > MAX_WALLETS) break;
-    for (const w of added) wallets.add(w);
-    rounds.push({ row, byWallet });
+      byWallet.set(t.owner as string, [...(byWallet.get(t.owner as string) ?? []), t]);
+    const after = parseWip(row)?.after;
+    const wallets = [...byWallet.keys()].sort().filter((w) => after === undefined || w > after);
+    rounds.push({ row, wallets, byWallet });
   }
 
-  const walletList = [...wallets];
+  // Saved state for the first MAX_WALLETS wallets in pair order (no tick can use more).
+  const candidates: string[] = [];
+  for (const r of rounds)
+    for (const w of r.wallets)
+      if (!candidates.includes(w) && candidates.length < MAX_WALLETS) candidates.push(w);
   const saved = new Map<string, ProgressRow>();
-  for (const part of chunk(walletList, PARAMS)) {
+  if (candidates.length) {
     const rows = await db
       .prepare(
-        `SELECT wallet, xp_quests, rules_version, state FROM player_progress WHERE wallet IN (${marks(part.length)})`,
+        `SELECT wallet, xp_quests, rules_version, state FROM player_progress WHERE wallet IN (${marks(candidates.length)})`,
       )
-      .bind(...part)
+      .bind(...candidates)
       .all<ProgressRow>();
     for (const r of rows.results) saved.set(r.wallet, r);
   }
-
-  const seasons = await loadSeasons(db, now);
-  const isFull = (w: string) => {
-    const row = saved.get(w);
-    if (!row) return false;
-    const state = JSON.parse(row.state) as FoldState;
-    if (row.rules_version !== RULES_VERSION || state.v !== RULES_VERSION) return true;
-    return rounds.some(
-      (r) =>
-        r.byWallet.has(w) &&
-        state.last !== null &&
-        compareKey([roundTime(r.row), r.row.address], state.last) <= 0,
-    );
+  const states = new Map<string, FoldState>();
+  const stateOf = (w: string) => {
+    let st = states.get(w);
+    if (!st) {
+      const row = saved.get(w);
+      st = row ? (JSON.parse(row.state) as FoldState) : emptyState();
+      states.set(w, st);
+    }
+    return st;
   };
-  // Keep a prefix of the rounds so at most MAX_FULL wallets need a full refold (always one round).
-  const fullSet = new Set<string>();
-  const kept: typeof rounds = [];
+
+  // Take pairs strictly in order until a budget would be passed. A wallet refolds in full when
+  // its rules are old or a round comes at or before what it has already folded.
+  const mode = new Map<string, "inc" | "full">();
+  const lastKey = new Map<string, [number, string] | null>();
+  const taken: { row: RoundRow; wallets: string[] }[] = [];
+  let full = 0;
+  let stop = false;
   for (const r of rounds) {
-    const newFull = [...r.byWallet.keys()].filter((w) => !fullSet.has(w) && isFull(w));
-    if (kept.length && fullSet.size + newFull.length > MAX_FULL) break;
-    for (const w of newFull) fullSet.add(w);
-    kept.push(r);
+    const got: string[] = [];
+    const key: [number, string] = [roundTime(r.row), r.row.address];
+    for (const w of r.wallets) {
+      const cur = mode.get(w);
+      if (cur === "full") {
+        got.push(w);
+        continue;
+      }
+      const row = saved.get(w);
+      const st = stateOf(w);
+      const last = lastKey.has(w) ? (lastKey.get(w) ?? null) : st.last;
+      const needsFull =
+        (row !== undefined && (row.rules_version !== RULES_VERSION || st.v !== RULES_VERSION)) ||
+        (last !== null && compareKey(key, last) <= 0);
+      if (cur === undefined && mode.size >= MAX_WALLETS) stop = true;
+      else if (needsFull && full >= MAX_FULL) stop = true;
+      if (stop) break;
+      if (needsFull) {
+        mode.set(w, "full");
+        full++;
+      } else {
+        mode.set(w, "inc");
+        lastKey.set(w, key);
+      }
+      got.push(w);
+    }
+    taken.push({ row: r.row, wallets: got });
+    if (stop) break;
   }
 
   const plan: Plan = { stmts: [], achievementStmts: [] };
+  const seasons = mode.size ? await loadSeasons(db, now) : [];
   const incremental: { wallet: string; state: FoldState; xpQuests: number; rounds: FoldRound[] }[] =
     [];
-  const touched = new Set(kept.flatMap((r) => [...r.byWallet.keys()]));
-  for (const w of touched) {
-    if (fullSet.has(w)) continue;
-    const row = saved.get(w);
+  for (const [w, m] of mode) {
+    if (m !== "inc") continue;
     incremental.push({
       wallet: w,
-      state: row ? (JSON.parse(row.state) as FoldState) : emptyState(),
-      xpQuests: row?.xp_quests ?? 0,
-      rounds: kept
-        .filter((r) => r.byWallet.has(w))
-        .map((r) => toFoldRound(r.row, r.byWallet.get(w) as TicketRow[])),
+      state: stateOf(w),
+      xpQuests: saved.get(w)?.xp_quests ?? 0,
+      rounds: taken
+        .filter((t) => t.wallets.includes(w))
+        .map((t) => {
+          const r = rounds.find((x) => x.row.address === t.row.address);
+          return toFoldRound(t.row, r?.byWallet.get(w) ?? []);
+        }),
     });
   }
-  await planIncremental(db, incremental, seasons, now, plan);
-  for (const w of fullSet) await planFull(db, w, seasons, now, plan);
-  for (const r of kept) {
-    const all = ticketRows.filter((t) => t.round === r.row.address);
-    plan.stmts.push(
-      markRound(db, r.row, r.row.tickets, all.filter((t) => !complete(t)).length, now),
-    );
+  if (incremental.length) await planIncremental(db, incremental, seasons, now, plan);
+  for (const [w, m] of mode) if (m === "full") await planFull(db, w, seasons, now, plan);
+
+  for (const t of taken) {
+    const r = rounds.find((x) => x.row.address === t.row.address) as (typeof rounds)[number];
+    const finished = t.wallets.length === r.wallets.length;
+    // Cut short with nothing done this tick: leave the round as it is.
+    if (!finished && !t.wallets.length) continue;
+    const pending = ticketRows.filter((x) => x.round === t.row.address && !complete(x)).length;
+    const wip = finished ? null : { fp: fingerprint(t.row), after: t.wallets.at(-1) as string };
+    plan.stmts.push(markRound(db, t.row, pending, wip, now));
+    if (finished) result.done.add(t.row.address);
   }
 
   const results = plan.stmts.length ? await db.batch(plan.stmts) : [];
@@ -653,25 +776,42 @@ export async function evaluateRounds(
       });
     }
   }
-  result.rounds = kept.length;
-  result.wallets = touched.size;
-  result.full = fullSet.size;
+  result.rounds = taken.filter((t) => t.wallets.length || result.done.has(t.row.address)).length;
+  result.wallets = mode.size;
+  result.full = full;
   return result;
+}
+
+/** Send unlock events, retrying once; a lost one only costs a notification, never XP. */
+async function sendUnlocked(env: Env, events: SafecrackEvent[]) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await env.EVENTS.send({ events });
+      return;
+    } catch (err) {
+      log("warn", "progression.unlock_send_failed", { attempt, err: String(err) });
+    }
+  }
 }
 
 /** One cron tick. */
 export async function progressionTick(env: Env, scheduledTime: number): Promise<TickResult | null> {
   if (env.FEATURE_PROGRESSION !== "on") return null;
   const now = Math.floor(scheduledTime / 1000);
-  const dirty = await findDirtyRounds(env.DB, now);
-  const res = await evaluateRounds(env.DB, dirty, now);
-  if (res.unlocked.length) {
-    try {
-      await env.EVENTS.send({ events: res.unlocked });
-    } catch (err) {
-      log("warn", "progression.unlock_send_failed", { err: String(err) });
-    }
+  const db = env.DB;
+  const dirty = await findDirtyRounds(db, now);
+  const res = await evaluateRounds(db, dirty.rounds, now);
+  const next = nextCursor(dirty, res.done, now);
+  if (JSON.stringify(next) !== JSON.stringify(dirty.cursor)) {
+    await db
+      .prepare(
+        `INSERT INTO progression_cursor (name, value, updated_at) VALUES ('crawl', ?, ?)
+         ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .bind(next ? JSON.stringify(next) : null, now)
+      .run();
   }
+  if (res.unlocked.length) await sendUnlocked(env, res.unlocked);
   if (res.rounds)
     log("info", "progression.tick", { rounds: res.rounds, wallets: res.wallets, full: res.full });
   return res;

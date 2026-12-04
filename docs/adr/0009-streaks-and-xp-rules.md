@@ -42,16 +42,31 @@ Ticket XP counts only the first 20 tickets per UTC day, so XP rewards playing re
 
 ### 4. Challenges
 
-Each UTC day and each Monday-start week gets 3 challenges picked by a seeded shuffle of the period key (`questSet`), so every server and the app agree without storing a schedule. Nothing runs at midnight: state is computed at read time (locked, active, done, claimed, expired). Completion is recorded in the round that finished it and is sticky. Claiming writes a ledger row `wallet:quest:<period>.<quest>`; a second claim finds it and answers `alreadyClaimed`. A done challenge stays claimable after its period ends.
+Each UTC day and each Monday-start week gets 3 challenges picked by a seeded shuffle of the period key (`questSet`), so every server and the app agree without storing a schedule. Nothing runs at midnight: state is computed at read time (locked, active, done, claimed, expired). Completion is recorded in the round that finished it and is sticky. Claiming writes a ledger row `wallet:quest:<period>.<quest>`; a second claim finds it and answers `alreadyClaimed`. A claim must come before its period ends (a later one is refused with 409; repeating an earlier claim is still a no-op).
 
 ### 5. Versioning
 
 Every derived row stores `rules_version`. Changing any rule above means: bump `RULES_VERSION`, add the new rule set as a new branch (old one kept for reference), and let the evaluator's crawl refold every wallet (`progression_rounds.rules_version` < current marks rounds dirty). Quest claims are never recomputed: they were the player's action. A rules change that would lower someone's level needs its own ADR.
 
+### 6. Which rounds count (anti-farming)
+
+`create_pool` is permissionless and a manual-resolver pool can post any result, so XP would be free there. A round counts only if all of these hold:
+
+- its pool is one of the deployed pools (`RELAY_POOLS` plus the retired ones in `deployments/devnet.json`);
+- the pool's ticket price is at least 1 play-USDC (`MIN_STAKE`);
+- tickets from at least 2 different wallets are in it (`MIN_OWNERS`);
+- it is settled with its result indexed (state 1 with a NULL `result_mask` waits) or voided.
+
+Covered: pools anyone creates, one wallet playing a round alone, dust stakes, and tails of a linked wallet (`linked.ts`, still a stub). Not covered: one person using two unlinked wallets in the same round, which no on-chain rule can see. Play-USDC has no cash value, so the cost of that is only a slightly higher level. When leaderboards' `isLinkedTail` lands, `linked.ts` calls it.
+
+### 7. Reading by address respects privacy
+
+`GET /progress/:wallet`, `/quests?wallet=` and `/achievements?wallet=` return the same 404 as the profiles routes when that wallet's profile is hidden or private, unless the caller is that wallet. A failed lookup is also a 404. Owners use `/progress/me`.
+
 ## Consequences
 
 - Anyone can recompute a player's XP from the chain and this document. Badges carry the entry and settle signatures as evidence.
-- Costs: about 300 D1 rows written for a 30-player round (measured in `progression.test.ts`), so well under 100k/day at today's volumes; at most 2 full refolds and 40 wallets per tick.
+- Costs: about 300 D1 rows written for a 30-player round (measured in `progression.test.ts`), so well under 100k/day at today's volumes; each tick takes (round, wallet) pairs strictly in order until it has used 40 wallets or 2 full refolds, with no exception for the first round, and stays under 30 D1 calls. A round cut short records how far it got (`progression_rounds.wip`) and later ticks finish it; the crawl cursor moves only past rounds that are done, live rounds go first and the backfill runs oldest to newest. A round is re-evaluated whenever its state, result, close time or ticket count changes (`fingerprint`).
 - Linked wallets (one person, two wallets) are not merged yet; `linked.ts` is a stub until leaderboards defines links.
 - Special-vault, community and tournament challenges exist in the catalog as "coming soon" until those features send events (`ingestExternalEvent`).
 
