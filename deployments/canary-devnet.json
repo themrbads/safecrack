@@ -1,0 +1,986 @@
+{
+  "steps": [
+    {
+      "name": "setup: three players and the sponsor get 200 play-USDC",
+      "sig": "4nFceie6exadM1cdat57HJyZaeNyKMhanpFV7drGDfXuqgMSePTdKSxkFdu27ccy4s4VuAxxAyTyJXxhLqUBqa52",
+      "events": [],
+      "at": "2026-12-04T12:13:35.508Z"
+    },
+    {
+      "name": "create beginner canary pool (3 live calls, 2 off, 5-minute rounds)",
+      "sig": "2HEgLJ5iSr5zVaYkNeuVENUJjoDxxe2vChHAbfZKk92gjquTrCCxYSJCLbdg8oh6aVsboN8uCTPDRi9HqY5gJeRF",
+      "events": [
+        "poolCreated"
+      ],
+      "at": "2026-12-04T12:13:37.095Z"
+    },
+    {
+      "name": "beginner pool: a yes pick on a switched-off call",
+      "rejected": "BadPicks",
+      "expected": "BadPicks"
+    },
+    {
+      "name": "fund_pot of zero",
+      "rejected": "ZeroAmount",
+      "expected": "ZeroAmount"
+    },
+    {
+      "name": "sponsor: fund_pot 10 play-USDC",
+      "sig": "2k441qT5ionn4krYa9EQX1P4DXGjaztUXaBKxUSM9HHTS8DWVjYSNnJX8u7VAgL7NbmfxnQdE2GBBZBvgfwXGJHH",
+      "events": [
+        "potFunded"
+      ],
+      "at": "2026-12-04T12:13:39.662Z"
+    },
+    {
+      "name": "round 1: open",
+      "sig": "4iBA17KjLVVxJRCFPsxpoYSNEov6hr8EbDmtShtikL5BAGfJxwiAyg97rnUyXuKYKC8i2VDQgfo6HsEeFZ5MUsEF",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T12:13:41.621Z"
+    },
+    {
+      "name": "round 0: open",
+      "sig": "2SdgZKs6vaUVKLsxiSAZ9efEAB9sV5VULWRdXpzYYdjcVxq3wx1JqqWWXMmNtumJZtVbVBF6iEHm4cECpsZeEKvZ",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T12:13:41.630Z"
+    },
+    {
+      "name": "round 0: ticket 00011",
+      "sig": "UEMzLyQHeEAotmbdUx87CQ9ZWFcz8Tvb26akZPetfcwSrWr19FGJoEdi9aQ2T3aqhffmRChkKp463s37H1p1Ere",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:43.247Z"
+    },
+    {
+      "name": "round 1: ticket 00000",
+      "sig": "5MtdHE7hSTDmNnhGBSpwJUhB6aEiYJUKkKAozdH7g8RzcovxcZNwivLsqEad3i3R5YrB8vsjgy4iPp15LMoSkx8g",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:43.642Z"
+    },
+    {
+      "name": "round 0: ticket 00100",
+      "sig": "3UYv2eXYyX5XKY64xLWhgajEKSx3aZsAhMFxqLd6egncd3o857Jyvzn2Py5W4Z2WChCyciuJWLHTXfVcBzE2ajRW",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:45.086Z"
+    },
+    {
+      "name": "round 1: ticket 00001",
+      "sig": "dJp6benatTYctLrcvSqu5DcQnmacUyVUYgedYN7zKTa2CRtBbVmL8o7AYVoeoPW6ZWh1ZocBHkDpH1SnJZduuxi",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:45.100Z"
+    },
+    {
+      "name": "round 1: ticket 00010",
+      "sig": "7E24RqSPwoUzbNYaB2BjvDMhnv5Lj7sLAxvAZvFo8sS4avoh34WaWtgxrHrthqFpxEEVokF7Et6kqVu9i8Zui3A",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:46.612Z"
+    },
+    {
+      "name": "round 1: ticket 00011",
+      "sig": "4Eao6ncDMdGcs264xafRMqZjhxx8cvmLoUWrhPBbixZqE96uvZwNRiGnAsrDQw99iXgfsAzLti152SmK1qjAE3XY",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:48.309Z"
+    },
+    {
+      "name": "round 1: ticket 00100",
+      "sig": "5Z6ZB3RQunzFfBtS1s132HDJ22cZbA1TFbW4s4FCvGZFatQN4fuJDbFUwX5hhrN5jzcpDYC1WVXGM8tv5FGMwyaT",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:50.172Z"
+    },
+    {
+      "name": "round 1: ticket 00101",
+      "sig": "4FjAFUHrWVcByd86rWVBgx8TCGV3sPSnyp1riU5EDf2oNjjouCkL6j54rz1ymTTniRd63vRroESeZqTKs7TCRf3H",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:51.947Z"
+    },
+    {
+      "name": "round 1: ticket 00110",
+      "sig": "JirVAQJ3EnPyXneP4Qux1muQB1xsSAw4Uq2QyrrdKhJJxkfB77Y4MZ1NaqtxW9ZcoVdfo8AzLcJu5KdsRUoeeUo",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:54.735Z"
+    },
+    {
+      "name": "round 1: ticket 00111",
+      "sig": "4DcjF2D9A5SdtTutKtfyZUmZyQRhk1GjV4hxdDYRYQFBju97CjLYvyyFwUnmp2zYH3MR19BZ7rryEfRgbTM5NJW",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:57.339Z"
+    },
+    {
+      "name": "round 1: ticket 00101",
+      "sig": "vjEc3i68GivSzjf594tqRRqZn6zzZiEFUw2hLHFXD3bHhhjRaWbgcrB2oWz3esGzMdoCfDbTL3vfU9qemeR6z5z",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:13:58.988Z"
+    },
+    {
+      "name": "round 1: ticket 00010",
+      "sig": "4t2kp1g7yhJfou7fMNPxu9TKPX1sHZr1Zp1PHPmsq3ccW58ippberrZwKtk1CzaDHKrZXUDMUXmE65UbaqqBRdTz",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:14:00.950Z"
+    },
+    {
+      "name": "duel A: alice challenges bob for 10 on round 1",
+      "sig": "46x8JD1odwVBM8uNHowraHp5yDCHw8gnqbYccNSfpMWC7K8DRpmBEgAFPrDftcvMDSf3HcsUGpBQzaWzKLFA9Th8",
+      "events": [
+        "duelCreated"
+      ],
+      "at": "2026-12-04T12:14:03.884Z"
+    },
+    {
+      "name": "duel A: carol tries to accept a duel offered to bob",
+      "rejected": "NotInvited",
+      "expected": "NotInvited"
+    },
+    {
+      "name": "duel A: bob accepts",
+      "sig": "5sJ4NeZ2spZZ5N75qT2xEFEhtHiEqEf2ShqjvhCtGCsbssvH3zxeMBDEfwvDk9yw5EFyycnt9VgfJi5rcCwiS2ns",
+      "events": [
+        "duelAccepted"
+      ],
+      "at": "2026-12-04T12:14:05.791Z"
+    },
+    {
+      "name": "duel A: both link their round 1 tickets",
+      "sig": "gacS3YnYeTaonUuGfsLWZcYJBHoCxDBkQNEAHvLyPSQZ3iFzUmVRnennHTwr8S6fxGbX4Tx2VuHDtt35Y6zpzn5",
+      "events": [
+        "duelTicketLinked",
+        "duelTicketLinked"
+      ],
+      "at": "2026-12-04T12:14:08.350Z"
+    },
+    {
+      "name": "duel B: alice opens a duel to anyone",
+      "sig": "2Y758826H59x6UBGVx1pmoN2nJ5WHBtYewbhSjaNpeaJVXoSwHFR3jM85ktTA2DYRBR5FSca2PUtGgEcMR7Vs9Vz",
+      "events": [
+        "duelCreated"
+      ],
+      "at": "2026-12-04T12:14:10.844Z"
+    },
+    {
+      "name": "duel B: alice cancels it before the lock",
+      "sig": "5Bdfu3W2stSkqfG6EttQmzForwb97weQZmoztqBc8ynriJQWiKRFSF9UtERg7keSaJzBdAREDRwj1QDfnN3bHmhj",
+      "events": [
+        "duelCancelled"
+      ],
+      "at": "2026-12-04T12:14:13.382Z"
+    },
+    {
+      "name": "tournament: create (2-minute window, claims open 1 hour)",
+      "sig": "3Wr2TXuBWmktg7PepSuKTtUp2RuaafhkoKeFqAZLW4Sbj3GK3bd1mZdtiakiS4q2X7pGRGeh6fHP8divuPeuqjk1",
+      "events": [
+        "tournamentCreated"
+      ],
+      "at": "2026-12-04T12:14:15.877Z"
+    },
+    {
+      "name": "tournament: sponsor funds 30",
+      "sig": "466aHLwKH4qXheNZZMGT8bSMB5tKW9kmiGBdAw1y32cuTvUuMZ19Xqg4FcmRYBRdZvJczbtNwVV8qkAPpdL8FYWK",
+      "events": [
+        "tournamentFunded"
+      ],
+      "at": "2026-12-04T12:14:18.373Z"
+    },
+    {
+      "name": "tournament: post prizes before the window ends",
+      "rejected": "TournamentNotEnded",
+      "expected": "TournamentNotEnded"
+    },
+    {
+      "name": "tournament: organizer posts the merkle root",
+      "sig": "3T89LwyaW15hefp292hoM63sXxdxKqJpMv6s5EghBMWRRGnz6f6Lf8BQbp4tJrpdncv2NXaD9YkNSfjfp23VwMJi",
+      "events": [
+        "tournamentRootPosted"
+      ],
+      "at": "2026-12-04T12:16:18.152Z"
+    },
+    {
+      "name": "tournament: alice claims 20 with her proof",
+      "sig": "2z5rMMbAUENUFRdBTZL189fR26tE95Vcy8tz4z5jhXYv7aPYdQ5oPE4BheA3hqPz9gE1jASfqvuQLDr9XSPJwoqm",
+      "events": [
+        "tournamentPrizeClaimed"
+      ],
+      "at": "2026-12-04T12:16:20.744Z"
+    },
+    {
+      "name": "tournament: alice claims again",
+      "rejected": "AlreadyInUse",
+      "expected": "AlreadyInUse"
+    },
+    {
+      "name": "tournament: carol claims with bob's proof",
+      "rejected": "BadProof",
+      "expected": "BadProof"
+    },
+    {
+      "name": "tournament: bob claims 10",
+      "sig": "39o8ys4qftnnjYFy6wkNbUWT5mMR11y4ow2iYZiC7mmVGTd8teZnikgjYZjeG7iyAZsLMS2cM5ZeoDEb9VhCpTwQ",
+      "events": [
+        "tournamentPrizeClaimed"
+      ],
+      "at": "2026-12-04T12:16:25.409Z"
+    },
+    {
+      "name": "round 2: open",
+      "sig": "3RHTn6CzJHtrHSykhQMDtUWBrV2ZqpBfDhhF3zSHMy1vCWJmc1YLoYyCs2d7Qe3ezWx8qp7gEC43g9Qf9LFSYbi9",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T12:17:07.359Z"
+    },
+    {
+      "name": "round 2: ticket 00111",
+      "sig": "2XqLechhmiwtynz8hQhgGNzQebDgm56f8vdBYZ54KWbMXftLhcyaPh9gdJs8VuAG3DHZX3Ww3Nd7BBBBDTmHzJjy",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:17:09.912Z"
+    },
+    {
+      "name": "round 0: start price",
+      "sig": "2CZ4G4KhaoVNyor5kiXwburPWtk4v4moMx2jbXr5W5aD77xQ5e9PCmP14kvRN5Qj3V2oxjY2fWvZPmWWpZeqWeHH",
+      "events": [
+        "priceRecorded",
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T12:17:33.127Z"
+    },
+    {
+      "name": "round 3: open",
+      "sig": "5D8wtDH1BRSVYWPnfUHuAA831SYEjJid6bDfD995VHeYmEyM1qqo7vX6w9dJtGdLCPWkzoDDdkSpvE9pXtuqjBpg",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T12:22:07.719Z"
+    },
+    {
+      "name": "round 3: ticket 00001",
+      "sig": "38VPw5UbdDF93isj7HUpKAac9tRMP4cEn4hbvWK9fGyBLjzTo3eYGQWLJwVP4J4ornLeq61Yoryd2zjQh5xHgtnm",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:22:10.211Z"
+    },
+    {
+      "name": "round 0: end price",
+      "sig": "5DMWgSqqh3G81srXY78PUtvxypHxDhmRCj9WKMPjqQPy4191UUFvgxqnq6eATebzzkzoe9JtGd2RH3f9XPZq73Fi",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T12:22:21.002Z"
+    },
+    {
+      "name": "round 1: start price",
+      "sig": "2WYguLk5jvEWkMjVRcQGQbVBHJEdHAF9vKfEFpC2tnXJcVuruJStVkRhZ2pz39san1SaTU3d5Zz2hC4odgdq6tX6",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T12:22:21.399Z"
+    },
+    {
+      "name": "resume: two new players get 100 play-USDC",
+      "sig": "2i6NE1ePSkj1Kf9kx8zEN6G5AJdXt162uWBi3nfmGKLv51tUYAnadgMWJnSwHwJfhAsEUA8NPxNSejdVaUJgiD3j",
+      "events": [],
+      "at": "2026-12-04T12:30:18.848Z"
+    },
+    {
+      "name": "round 4: open",
+      "sig": "5pbmtaKJZwAtxghARDXxxQ2NKGGiP1AVwW7BgfMq5aiEuHc6B4ucmXEu48JHT7EoR8W1MkD76GBppYdSHPjhRC7V",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T12:30:21.574Z"
+    },
+    {
+      "name": "round 4: ticket 00000",
+      "sig": "NiJPpk8NjchXTbwNwneRcBccMYvtXEnyAeAdofHc2snpFUWPTKBePgHHxyuovKRm78ko46ZpQGPjA558A22BH8t",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:24.643Z"
+    },
+    {
+      "name": "round 4: ticket 00001",
+      "sig": "5wT8nNZ3g9gkB8Cb3Q9kHT5r3hAZVfmYaZmUax7G6fcwqy8AweD6R3pzusMGTyBwYacUqcMAianp6DZJMHMwUPDW",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:26.681Z"
+    },
+    {
+      "name": "round 4: ticket 00010",
+      "sig": "612Y1WBR3Z3GKPvyzh2uMK8ARg8MmCezsDqYLSvC5UpHUyXWBt1p1wbCTzcRdrAoBcWUxcvZHpTyGwgqAeU5BqkW",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:29.297Z"
+    },
+    {
+      "name": "round 4: ticket 00011",
+      "sig": "tFVQha8BAyaSQRpBEmGEMU6Ys9HJD1woxadmFceuj3PDzJ5JtDn9rzc9skWYndVLYv1VZW8KGEn4thSPF7vhhRf",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:32.031Z"
+    },
+    {
+      "name": "round 4: ticket 00100",
+      "sig": "wxVMBiNoyxrgh3YnNy1MjDQfkDuz2t84SGdbytMyAyFnRhjQ6JtivzvX3YXpnQfxbg8kQxVfcLYypDLVRn4JWED",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:34.065Z"
+    },
+    {
+      "name": "round 4: ticket 00101",
+      "sig": "2K6Tg21i2EyYTNhoE4nWU6h4kaeNY4fBv4zKr8rQP94ZwJKNBkNktZ137KeLoKKzxQv6bJJTsEwszkyvLALGEZDt",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:36.213Z"
+    },
+    {
+      "name": "round 4: ticket 00110",
+      "sig": "3mRV3FfBaDewq9puCgBWmjz6tmdy298S6oQVzR4QnLJ4GqcGntSP9axYHi8sLvZBrBxA9DyBGGLFFmquta6KVhmH",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:38.261Z"
+    },
+    {
+      "name": "round 4: ticket 00111",
+      "sig": "3CGZEW83Vp1YkHqmdKZhsJtnBY7oNp9fYHap6ikNqyQ7HUmHLSBqhazGw14QMDXwiVWe86Vukgtvmn9xEHQTFCWy",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:39.999Z"
+    },
+    {
+      "name": "round 4: ticket 00110",
+      "sig": "21U3NEC4qDCaAKrFj9xfTM5MmuQmHSAaiHe42pApqaCuNnUCAimfHmCFh6CWcRiqRLRmU6XGhG3j7pcZfB1tVL2E",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T12:30:42.547Z"
+    },
+    {
+      "name": "duel C: dave challenges erin for 10 on round 4",
+      "sig": "2EKdZQSDiuRy6DYvruYVS3pVhh5H8TXPUsoCsEQaeufJYWhZQbhk51xnWnQ7eUzgHdqhoEC9YjSaW7wgmsU2fvvm",
+      "events": [
+        "duelCreated",
+        "duelAccepted",
+        "duelTicketLinked",
+        "duelTicketLinked"
+      ],
+      "at": "2026-12-04T12:30:45.422Z"
+    },
+    {
+      "name": "round 0: void (end price missed its window)",
+      "sig": "28sGgySBK2Q6RSYu5D7bBT6Nfn6NiiBxP1gyw7F1zMuvwj1efCh7uqn5qPiWEatGcVqeWPi7obPLzqPgRcrR7rQV",
+      "events": [
+        "roundVoided"
+      ],
+      "at": "2026-12-04T12:30:47.910Z"
+    },
+    {
+      "name": "round 0: claim ticket 00011",
+      "sig": "MxNUkDgqofDJ47QuYKc6fjW3VR1XwJcweV6uo92KAYkLTZKsW7z5CmvetbDUGTck1267pjCCZHHrwmxhfe4Q18J",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:30:50.432Z"
+    },
+    {
+      "name": "round 0: claim ticket 00100",
+      "sig": "5yw7rx61cZtAqnDYxcjUnyVpYSkcC4ZdPd4xsH7tJTRfJ54Z5Gzuk9ftiyxrgtEHisYhji3L4iKyWP2msQK88twX",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:30:52.073Z"
+    },
+    {
+      "name": "round 1: void (start price missed its window)",
+      "sig": "4wozyEtPgVgiTnt4Z34LjB4tKLKSrX3swjK9ce1QPRC7qeJLvf9P9fuofCKbcrwvWweNGqp4iKovLTznYC2U2EeN",
+      "events": [
+        "roundVoided"
+      ],
+      "at": "2026-12-04T12:30:54.122Z"
+    },
+    {
+      "name": "round 1: claim ticket 00000",
+      "sig": "3pyC4shEC4bFCtVeBLwdqr6hc7exfEo83LdUSYRgZPjqpjyYTTxpw6ab62NCfmKVDhukcMBLuffeLY8Nwkw311BY",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:30:56.166Z"
+    },
+    {
+      "name": "round 1: claim ticket 00010",
+      "sig": "3v2Jt1Km2gxCteUMYn7mGZ5eF1eWp5XpgrQrhTYeezCCnh2SMYg5JSBJehWWNDaPoqgMGZ8QTVqVzEfjv9AiaNhd",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:00.162Z"
+    },
+    {
+      "name": "round 1: claim ticket 00110",
+      "sig": "2DMEB8sPEkrB3MjAx6CYqQhBTxDH2doGdUMnVXATXHoWLnHa3yAG696ACeyR4JxXs1wDfwuysPs4XGRSBwJjxdCW",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:02.821Z"
+    },
+    {
+      "name": "round 1: claim ticket 00101",
+      "sig": "4LB8pn434iu3NL61JUknmoPZ5TJmYXeyhgLqaqNUhqHjL4j7JCRYetYy4UwKiS6kaogiXFC3AiNE7915SshtdBfp",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:05.291Z"
+    },
+    {
+      "name": "round 1: claim ticket 00011",
+      "sig": "5C95p8nvoGzVrPRdgZdaCuxUWi1tLkxePMxVCy1EReuLBJbxSXtZKwaM61jkUDYBU115sZcJFWF6yENY4HD8HnMw",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:07.022Z"
+    },
+    {
+      "name": "round 1: claim ticket 00001",
+      "sig": "3VgwBPwD9KUAtqBXGm2cdAztZmts9JjP56qdYYXDx9N1qmXTRCohT7MKxgzxweG41gCRrKxugC9rrr4kH6M7kSp4",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:08.664Z"
+    },
+    {
+      "name": "round 1: claim ticket 00100",
+      "sig": "5MDdyLS2gvP5xE4zCF585qnfBC1Bu4uX8EuuJmc7NqxXYijA3TkGUdV1kTHmmqMs1qrjYvbHcLY9W6gMvejhZ1Vp",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:10.249Z"
+    },
+    {
+      "name": "round 1: claim ticket 00010",
+      "sig": "4sSFmcRhf4k7zqngF3cTAA85dH6kA2hJboMiS6VQMKSwmoch2ay8HSQTtxRS7NNxiraSPBaGWQSK8xcxto5xrvqU",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:12.965Z"
+    },
+    {
+      "name": "round 1: claim ticket 00101",
+      "sig": "qrzTu3nqnpBvJsdmMTt8MRUqXkHr2H4muT16N5xziZuMugyyzxxC62AigioJtDLjsD3Mh7Fg5LPUGtc2r3zqw2f",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:14.602Z"
+    },
+    {
+      "name": "round 1: claim ticket 00111",
+      "sig": "3Y2zob24dBCoNgwhDWNLJgHHXHFvLMsmah4vBHPJkTU19kjoRJspH3jLBAcgbcZi8Jv8ebs45qyuSzhJwNYThCqW",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T12:31:16.242Z"
+    },
+    {
+      "name": "round 3: start price",
+      "sig": "5817AYr69sAbYb2hj2sjVtF9nuxGL8jwMj1XRu4xHyUMFmQDHq6q4zLhWUsjSJXBuHu2KqqMR7t3uPbW5o2wwoH7",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T12:32:32.600Z"
+    },
+    {
+      "name": "tournament: reclaim after the deadline",
+      "sig": "65hRS3TySFZ8117s4qRqkNtt5dLQ4szvYUaCchv2gxr31q8PGRkAKzn683Jn7pUEB1TvUAHVFBQYRFVY3zHiFDwN",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-04T13:18:30.085Z"
+    },
+    {
+      "name": "resume: two new players get 100 play-USDC",
+      "sig": "5LuJnkVdt8z8HSBcbggr1ymAWgKjV4CaTw6uDVbhnmHUHKVuip1Q3kCQssALK8jNu5AR7s5QQSkvhUCwk2D9EDCL",
+      "events": [],
+      "at": "2026-12-04T13:19:30.062Z"
+    },
+    {
+      "name": "round 13: open",
+      "sig": "5PD7voTkfDcda5FG1i2CVSu4UAbQGqaC3u4BNWtkwdozYySH5bH8PMaFf4prbWtrYdyzrEocHNcYeiXbxhGubHBM",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T13:19:32.764Z"
+    },
+    {
+      "name": "round 13: ticket 00101",
+      "sig": "2g2Z28aktqFsQm65EJNZ3a9LoTUukAZejCb7JU92xmpJWGc5TviPqURasJaageF8uu9LRA7rhnmij79Jf6uKjQQn",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:19:35.105Z"
+    },
+    {
+      "name": "round 14: open",
+      "sig": "3Tg1o7es6YFSmGXTPhzqHKu4ezhUpYN6CuUDq9H4uVRrcBG9oZeU1tjtURAq8S9Ktt1EbxFY5oCreafkzGWLgGrn",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T13:19:38.362Z"
+    },
+    {
+      "name": "round 14: ticket 00000",
+      "sig": "5SNZ8BM49ukRdeiMajbC3zpmRYSD7u472bQSAKXAqFQM4x36UACwFFHVVF57sDpRbgrnzcERc3tMu2J4X5eT8y6o",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:19:43.968Z"
+    },
+    {
+      "name": "round 14: ticket 00001",
+      "sig": "2FtzzTr6LvKsZroF8izEihxiUcBbBhDEGUngESg52KW1phmtzyGZ3yJsJQa4mLf7UfozGeVHJryjcL86c1ogaGzi",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:19:49.399Z"
+    },
+    {
+      "name": "round 14: ticket 00010",
+      "sig": "5NxgvZsXkhAj8XLsnre1Q7vCyWPbK23G6P9oSMwHYhuJ6WiuTk3ZjPcMgoHmYqd1Vg2BZBwfUGUX2cjfzjmbZPwN",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:00.175Z"
+    },
+    {
+      "name": "round 14: ticket 00011",
+      "sig": "yBS9VGHm6qTRNJGFttJVm2wD8DNdxAZ5xbqxgfowPM7UTqEkWHhSzoG4rkasYW47EmxZ4MANk46Q2xFYFX84wWz",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:08.655Z"
+    },
+    {
+      "name": "round 14: ticket 00100",
+      "sig": "3bvgNEJ52zgCCsvT7jAbspgswaASrk5oNnhvJGB2s3eyKfMgRu8W1LbAe5qyVvDqgkkvujSmyq1CCeoPCyb6NHeL",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:10.706Z"
+    },
+    {
+      "name": "round 14: ticket 00101",
+      "sig": "42HwrH6akcvHJXd9FtSPHAVFLZJpoSDwjpCymFGLx7La5hDcD2fs2xvCt4syPRWDr1dmEjnvrttGbqxV9B1smMpS",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:12.945Z"
+    },
+    {
+      "name": "round 14: ticket 00110",
+      "sig": "4HMCrWRtzTVZ9123CcLAftvN87uUZydvgLFqH8dmA5eo6CfBHtpkLKYvC4heLwD7FkrvZBZKfQM2GV2jwzdNw7y3",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:16.998Z"
+    },
+    {
+      "name": "round 14: ticket 00111",
+      "sig": "4NbBUGy6UC3phWJbzb6jqAUC1RSYG6EAHSkCrYeKHkQv2fxm4iNxpXmjinZyTRTYdpBNyTbXyFu6k1yEzdMzQn3M",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:19.343Z"
+    },
+    {
+      "name": "round 14: ticket 00110",
+      "sig": "2XHA2jcMjEtrZoLdZNaR3QidqCnbVd9ksrFZVLcNgFpHQNRhV2vnFBJRQ32wP4bmpTc1o5tnmtKXaaF9XDdhjxb6",
+      "events": [
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T13:20:21.904Z"
+    },
+    {
+      "name": "duel 5: dave challenges erin for 10 on round 14, both link",
+      "sig": "3ECzTGeL2a4DjMc6T9EdHiiGNRG14szqUVck4WDwd384MRnFTgVUPeCfnME1F82mKn8QzUgUVUNqm83aeG6Wz8Nr",
+      "events": [
+        "duelCreated",
+        "duelAccepted",
+        "duelTicketLinked",
+        "duelTicketLinked"
+      ],
+      "at": "2026-12-04T13:20:23.952Z"
+    },
+    {
+      "name": "round 2: void (end price missed its window)",
+      "sig": "4aMiDpCDHV7tkrRz4YKe3R44DSBZ21XWu9tvFMagdZdFVoSF45RtrmxdoiBGS8MwP1uHCKMKLbHscJnm2FvphMt",
+      "events": [
+        "roundVoided"
+      ],
+      "at": "2026-12-04T13:20:33.788Z"
+    },
+    {
+      "name": "round 2: claim ticket 00111",
+      "sig": "37jYeCWHW1iixHDjVXbV5yxmg38o8rBHSNEqWfo9QT1EkJJCmsZnzKAXYvhhpCZxxHZUae6GoZzVLCxugoEP3RHr",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:20:39.736Z"
+    },
+    {
+      "name": "round 3: void (start price missed its window)",
+      "sig": "jsWmD8wv9qNvDZWmzaDJH14khhgEwRJDxGVbGHTBeP1wxsKjwi3Jc7NTJEVe1EZBPUiBQ26FNdd4w4cZ3eAPJPC",
+      "events": [
+        "roundVoided"
+      ],
+      "at": "2026-12-04T13:20:44.831Z"
+    },
+    {
+      "name": "round 3: claim ticket 00001",
+      "sig": "4o6oPtPg1mPWuamgeUpicpLBXZHfjnC2NmTL2xGoor3sTSK6dprgHAeNjhC2j1vbdNqL7MRkuiRSry8Z4wrqFvWx",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:20:47.133Z"
+    },
+    {
+      "name": "round 4: void (start price missed its window)",
+      "sig": "Xp5XL8BwNZ5U9hNQqbQGfuta7ne9BWYKhtKPrQxTEpQNCKA7xUedEB8umze8GofTCovkrLRAALYWepobAr9WfSa",
+      "events": [
+        "roundVoided"
+      ],
+      "at": "2026-12-04T13:20:50.636Z"
+    },
+    {
+      "name": "round 4: claim ticket 00101",
+      "sig": "5sZiepQkCu9ymfc7es3gswduXifieVFqc9jLH2ri1QGda24VXoAPSSYebwsei75UdDcXwM5pAL4rKeDr1UdVm6io",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:20:53.828Z"
+    },
+    {
+      "name": "round 4: claim ticket 00110",
+      "sig": "2qBSZV9oVdjeWnPDpU23FAQpevnBwsAKXt6cy3cpn2uo6FfXfEfUFbJwdSgBGA9PbnEmibNQGqJsrkgG3ihapZbg",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:00.825Z"
+    },
+    {
+      "name": "round 4: claim ticket 00111",
+      "sig": "3JKZu8reBaAh5zZ9CFT2wv6LqLVkUZm5Kw56UZH45GsycfPdr3jV75XMAQ2PgDmKCw47P2iNPbkAcJdUsb1QWBKJ",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:02.939Z"
+    },
+    {
+      "name": "round 4: claim ticket 00011",
+      "sig": "42NGuBNRTfi58i11sDucE9Pnw7G36UBTYMttNPRMcme3Cix6QBGDb8PciPnA1LSR1uTRv1raFxSS45UjoaffhpWy",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:06.083Z"
+    },
+    {
+      "name": "round 4: claim ticket 00110",
+      "sig": "5VJZjSaMb2Z4n2NngLRuiC19TMbsTWQEKxXWL5f2sjMUJicwB7BD49kjmynnhSGZ3tfmKb12tEPK3vkQanxEaLnP",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:08.976Z"
+    },
+    {
+      "name": "round 4: claim ticket 00000",
+      "sig": "e3sKQVNf1b6ayE4U6XDLWBjeJWgpbUiTGFAB8XCijaDcaUgmBG33escxHTLt7Lj8ixie947PwkjEo73aMo3aH6P",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:12.098Z"
+    },
+    {
+      "name": "round 4: claim ticket 00010",
+      "sig": "5hrTFYXhk8G2Z1NvSPMhQEjmJ1zjVjYb7ZnNRd81RCkZr6umNAgJNrqzEWuuGnvS8Mwv6ac49catFXakDZDBxr79",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:14.156Z"
+    },
+    {
+      "name": "round 4: claim ticket 00100",
+      "sig": "4Lzj72TWPZ9bo87Fk8rGoDmjeszqgSMfQAxZMCXSaj3hqkeNXKQxHos4cpcBeaGAYDZ5rsXNDgbkGG8RPEYF7Sck",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:16.246Z"
+    },
+    {
+      "name": "round 4: claim ticket 00001",
+      "sig": "3qWPhvA7sfTAHRs6hmjkfnjBgBuP5ixPxPnHV9z5JJdrgJMzZPK7WyqNmuvrL9t4BZUWL6iMsEVJLAe2PtMsmRLR",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:21:22.076Z"
+    },
+    {
+      "name": "round 13: start price",
+      "sig": "2J3883epZFT2toGgy4Q5Pk8a8sGGHE8odDPGRX7uMV3uZ5YYexcs1fReU5XTb1VsXti1Hd7vPU1hoPoWuB1yS2cH",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:22:26.217Z"
+    },
+    {
+      "name": "round 13: start price",
+      "sig": "6bRkYPfs4MsFgQJfWyY67SDYjajqJcAjiwmipCGpobSmTELTPsRDRKQjsoAes8Z13UpnmuUfh6ZoSEHhAn7YYPX",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:23:35.009Z"
+    },
+    {
+      "name": "round 13: end price",
+      "sig": "58UUNyL4veWmRkm7yBDSVargBaQS1YssdgKEoEZGcr1vLt5FE6AQBeGpQVseiqrWyc5NXyBBB8TVpiE3HYjY4JZ4",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:27:14.364Z"
+    },
+    {
+      "name": "round 14: start price",
+      "sig": "5nQjXHkMG6hFn6nL2J8YKBvRZWAjv9ZkC2iVkQLUuvWVk7X1Dh1YsLk6HfeDTYGPRtYMY6ETYyUCGgZqY21uXMxK",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:27:15.008Z"
+    },
+    {
+      "name": "round 14: start price",
+      "sig": "4rje8Yx3QxDHFrdC1RrcxgFs9UaH6D4kEh82MPG65u6EwPhvjbnWHJJoPWgLKoQRLsP7vfri9dz3tMtdhbwbsYVd",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:28:34.666Z"
+    },
+    {
+      "name": "round 13: end price",
+      "sig": "26RBUbTLDjGXxKhTQvm3XUF7QZJFUEKwrf3GbBZK8GNdNVKxCNuQPzMQM58cMT6DeegxMoNpCna5PKx86fEWf1UH",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:28:35.217Z"
+    },
+    {
+      "name": "round 13: settle",
+      "sig": "QLfQ9QM2MzRduMBsjDXDNyPorHJMGYjUsWprb7TQkwm6wytA1A7SBrtnW9M7E2LiozVUpK3ifYxo8ES6XxfUM2E",
+      "events": [
+        "roundSettled"
+      ],
+      "at": "2026-12-04T13:28:37.167Z"
+    },
+    {
+      "name": "round 13: claim ticket 00101",
+      "sig": "23gqZFMifse19ESYetZXtZJDdbGcZx3uS3iZh8mwKKJGHDv3KVfx4rmBYcea8dEcDw8LEfDuiHrWStGy3D5NFBRo",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-04T13:28:39.919Z"
+    },
+    {
+      "name": "round 14: end price",
+      "sig": "3GyHxhT7ND8EosB3BTZdtCfYuu5F6CJC8UF3fXiuw34y1w5q1tvhDTCBoM78c8zzfeAMA3LmsLJbixLMByDiHRcj",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:32:38.509Z"
+    },
+    {
+      "name": "round 14: end price",
+      "sig": "4rkdDSoJVigaNi8V93tCH6JaHJdudFi2jvxChrhQ7GDimMb5PaR4DD2tV2BbNuUCQHATUjbYaFdLJfUoc6GjJig9",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-04T13:33:36.527Z"
+    },
+    {
+      "name": "round 14: settle",
+      "sig": "MfScwPn31f6LnpGpRvWyRzusMyVEBN9FKhB1m5WS2zywfSzWeB3x3aMMxWjvLvd4vrxQR69fb1C7NSufrHsc3Dn",
+      "events": [
+        "roundSettled"
+      ],
+      "at": "2026-12-04T13:33:46.476Z"
+    },
+    {
+      "name": "duel A: settle (round 1 voided)",
+      "sig": "AsV8XyWr4zCPmEC5NERMjb7YyXapc3LV5DACseXLwRM1wr9t9QSZS3PdiF2uhyU2pB7C3aDivgasBEnFZdZaGZ8",
+      "events": [
+        "duelSettled"
+      ],
+      "at": "2026-12-04T13:36:25.195Z"
+    },
+    {
+      "name": "duel C: settle (round 4 voided)",
+      "sig": "gPvebKySwCDDDpENUeQDviazf3ccJ53AtRd3gBdw2ha4QFAeBNfkgspgyqX6XboNxuvHdajT25yg6Y2rMCPAeRy",
+      "events": [
+        "duelSettled"
+      ],
+      "at": "2026-12-04T13:36:27.756Z"
+    },
+    {
+      "name": "duel D5: settle (round 14 settled)",
+      "sig": "3dA9fNXNmN8akUXWPQ5bvixRei1aXvKAUDc42jY1hqCzD9c4N51A6vuFAg21E1ZE7yQHjqSUm2237HBaXQssfdkq",
+      "events": [
+        "duelSettled"
+      ],
+      "at": "2026-12-04T13:36:30.728Z"
+    }
+  ],
+  "players": {
+    "alice": "DNEEtdEghk9kwmCdwmstaoGcyEmmfgpUR2mMgRiiYJbE",
+    "bob": "996TMLELpsrYvmk7cBT8fCtVvBLYLaFHDhak87xVp1iq",
+    "carol": "JBGwrL6VVmSGyfYZMRC6saWksnygHNKAaCX8VMQYjfGC",
+    "dave": "AuA4jWtAtkSbY2WVd64ZpmLsbMg8591dBvQBKiWbRFP4",
+    "erin": "H6Ywu1x7Knxb7hao4wjUuYnt2XGako491gFien6Dki3j",
+    "dave5": "8Pjc31w8jvZS57vbnzbhwK5SECCWxRGmKKTdNqFbApd1",
+    "erin5": "ATb2YvLtJroBa2pyJLwSshN8ckzcBuAynCWSmHBajNUE"
+  },
+  "pool": {
+    "address": "6RUhY41uwTDhvkEFhfxzgSGNEpK9i3japHnQhkkW6LP7",
+    "vault": "EzdmWXnQbFYUxZEJjVKpdTmaRPW1pTXLHaAEnVYWJvqd",
+    "poolId": 4,
+    "roundSecs": 300,
+    "legsOff": [
+      3,
+      4
+    ]
+  },
+  "rounds": {
+    "0": {
+      "address": "97DuBq8RUj8JQPgf95obS6a3xtfrdT1VFJJn6wDrc7XY",
+      "state": "void",
+      "resultMask": "00000",
+      "tickets": 2,
+      "pot": 0,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 10
+    },
+    "1": {
+      "address": "BM1TxiMi7KYdK4BzeANzDuKZM52umFn1PGh7boFuonG9",
+      "state": "void",
+      "resultMask": "00000",
+      "tickets": 10,
+      "pot": 0,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 10
+    },
+    "2": {
+      "address": "49KYREnYrHpBNWwFjguewBfLfaGT2jS3K9cqGLfgQ7Pf",
+      "state": "void",
+      "resultMask": "00000",
+      "tickets": 1,
+      "pot": 0,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 10
+    },
+    "3": {
+      "address": "B2yoYUkSGXLwCapwcL2Y7a9GsKbzGgxm3TKs9KUJ5Xic",
+      "state": "void",
+      "resultMask": "00000",
+      "tickets": 1,
+      "pot": 0,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 10
+    },
+    "4": {
+      "address": "CEeDfgGxu744xp7LrgqDSGYVozeHT4UsE6sd7yrQViGe",
+      "state": "void",
+      "resultMask": "00000",
+      "tickets": 9,
+      "pot": 0,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 10
+    },
+    "13": {
+      "address": "85vZEijLibjybMG1NWVBre3UjUSBRvYw4CsuJkvyNLHc",
+      "state": "settled",
+      "resultMask": "00010",
+      "tickets": 1,
+      "pot": 15,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 15
+    },
+    "14": {
+      "address": "6Vb3Fr5vMXG3UyioyPT3WdssUbNvVKLFWiVzR1yfa9xu",
+      "state": "settled",
+      "resultMask": "00111",
+      "tickets": 9,
+      "pot": 60,
+      "winners": 1,
+      "share": 60,
+      "carryAfter": 0
+    }
+  },
+  "duels": {
+    "A": "GTkJGfwpUsL36HZiH6EuWysxRSrnKtPvp5FYYH3ZSZTa",
+    "B": "BALD5D4AH3jJVmUE5SRptSKqVmTy32t9k2PtNhL6jZoV",
+    "C": "6SZhukTTDGxYkJq5UHXNm6HNszPmLixfNp6C47UM6dnx",
+    "D5": "BToZNj2pkSQ8PwLM16mR3ZqLCoyod8xxUvSGuMZ4uyn1"
+  },
+  "tournament": {
+    "address": "5jQBKVYUEEzNJi68yPDrNGxmJ8MyguWRmCimYerP8sBR",
+    "vault": "ENqM95kbY2yMQCCHDWupbewcFdezdHEXHfF9cFTaykku",
+    "id": 1796386453,
+    "claimDeadline": 1796390173,
+    "reclaimed": true
+  },
+  "final": {
+    "balances": {
+      "alice": 220,
+      "bob": 210,
+      "carol": 200,
+      "dave": 100,
+      "erin": 100,
+      "dave5": 130,
+      "erin5": 80
+    },
+    "vault": 0,
+    "carry": 0,
+    "vaultEqualsCarry": true
+  }
+}

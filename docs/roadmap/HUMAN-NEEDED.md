@@ -22,6 +22,8 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
   Fallback until then: the Worker's cron polls the chain every minute (needs `RPC_URL` from H1).
 - [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
 
+- [ ] **H-W3. Wave 3 setup (about 10 min, orchestrator or Heris).** (1) R2 bucket `safecrack-files` for discussion images (10 GB free, but R2 may ask for a payment method on file: only do it if Heris agrees; see the R2 note below). Fallback: `discussions_images` stays off and posts are text and links only. (2) Web Push keys: run `node scripts/gen-vapid.mjs` (written by the `notifications` session) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` as Worker secrets for staging and production. Fallback: in-app inbox only, no push.
+
 ## Not possible at $0 (decided, fallbacks in place)
 
 - **Email to players** (welcome, weekly summaries): Resend and similar need a verified domain we own, and `workers.dev` can't be verified. Fallback: in-app + Web Push. Unblocks the moment a domain exists (about $10 a year).
