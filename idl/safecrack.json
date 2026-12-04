@@ -527,7 +527,10 @@
       "name": "create_tournament",
       "docs": [
         "Open a prize escrow for a tournament scored off-chain from on-chain",
-        "tickets. `rules_hash` commits to the published scoring script."
+        "tickets. `rules_hash` commits to the published scoring script. The",
+        "deadline leaves `POST_GRACE_SECS` to post prizes after the end, then",
+        "`MIN_CLAIM_WINDOW_SECS` to claim them. `start_ts` is informational:",
+        "the scorer uses it to pick rounds, the program only checks the order."
       ],
       "discriminator": [
         158,
