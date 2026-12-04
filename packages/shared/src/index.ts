@@ -6,3 +6,4 @@ export * from "./legs";
 export * from "./pdas";
 export * from "./stats";
 export * from "./modes";
+export * from "./discussions";

@@ -22,8 +22,12 @@ const smallBodies = bodyLimit({
 });
 // /api/v1/internal/* (Helius webhook, indexer admin) carry whole transactions; those routes
 // authenticate first and enforce their own byte caps (src/routes/chain.ts).
+// POST /api/v1/media (discussion images) caps its own body at 600 KB (src/discussions/media.ts).
 app.use("/api/*", (c, next) =>
-  c.req.path.startsWith("/api/v1/internal/") ? next() : smallBodies(c, next),
+  c.req.path.startsWith("/api/v1/internal/") ||
+  (c.req.method === "POST" && c.req.path === "/api/v1/media")
+    ? next()
+    : smallBodies(c, next),
 );
 app.route("/api/v1", routes);
 
