@@ -1,12 +1,12 @@
 // Owned by workstream: discussions. Post rows, who may see them, and rows -> API views.
 import {
-  type AuthorCard,
   DISCUSSION_LIMITS,
   type PostView,
   type ReactionKind,
   scopeString,
 } from "@safecrack/shared/discussions";
 import type { Env } from "../lib/env";
+import { cardFor } from "../profiles/cards";
 import { ApiException } from "../lib/errors";
 import { deps } from "./deps";
 
@@ -161,13 +161,6 @@ function stateOf(r: PostRow): PostView["state"] {
   return r.held ? "held" : "ok";
 }
 
-const unknownCard = (wallet: string): AuthorCard => ({
-  wallet,
-  handle: null,
-  displayName: null,
-  avatar: "ring-0",
-});
-
 /**
  * Rows -> views in three reads at most: profile cards (one IN query), quoted posts, and the
  * viewer's own reaction, bookmark and repost (one batch). `children` attaches thread previews.
@@ -200,7 +193,7 @@ export async function toViews(
   const everyone = [...all, ...quotes];
   const wallets = everyone.flatMap((r) => (r.reply_to ? [r.author, r.reply_to] : [r.author]));
   const [cards, my] = await Promise.all([
-    deps.getProfileCards(env, wallets),
+    deps.getProfileCards(env, wallets, viewer),
     viewer
       ? myState(
           env,
@@ -209,7 +202,7 @@ export async function toViews(
         )
       : Promise.resolve(null),
   ]);
-  const card = (w: string) => cards.get(w) ?? unknownCard(w);
+  const card = (w: string) => cards.get(w) ?? cardFor(w, null, viewer);
   const quoteById = new Map(quotes.map((q) => [q.id, q]));
 
   const one = (r: PostRow, withQuote: boolean): PostView => {

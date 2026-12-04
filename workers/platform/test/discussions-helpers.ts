@@ -112,7 +112,14 @@ export async function community(
       `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at, notify_pref)
        VALUES (?, ?, ?, 'active', ?, ?, ?)`,
     )
-      .bind(id, m.wallet, "role" in m ? m.role : "member", now, now, ("notify" in m && m.notify) || "announcements")
+      .bind(
+        id,
+        m.wallet,
+        "role" in m ? m.role : "member",
+        now,
+        now,
+        ("notify" in m && m.notify) || "announcements",
+      )
       .run();
   }
   return `community:${id}`;

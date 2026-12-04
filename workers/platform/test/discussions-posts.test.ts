@@ -7,7 +7,12 @@ import { postAdapter } from "../src/discussions/posts";
 import { api } from "./helpers";
 import { call, cid, community, get, player, post, recount } from "./discussions-helpers";
 
-type Thread = { post: PostView; ancestors: PostView[]; items: PostView[]; nextCursor: string | null };
+type Thread = {
+  post: PostView;
+  ancestors: PostView[];
+  items: PostView[];
+  nextCursor: string | null;
+};
 
 afterEach(() => {
   resetDeps();
@@ -270,14 +275,16 @@ describe("notifications", () => {
     const c = await player();
     const d = await player();
     const e = await player();
-    await env.DB.exec(
-      "CREATE TABLE IF NOT EXISTS profiles (wallet TEXT PRIMARY KEY, handle TEXT UNIQUE, display_name TEXT, avatar TEXT NOT NULL DEFAULT 'ring-0', wallet_visibility TEXT NOT NULL DEFAULT 'public')",
-    );
+    const tag = crypto.randomUUID().replace(/-/g, "").slice(0, 6);
+    const [dh, eh] = [`dee_${tag}`, `eee_${tag}`];
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO profiles (wallet, handle) VALUES (?, 'dee_one')").bind(d.wallet),
       env.DB.prepare(
-        "INSERT INTO profiles (wallet, handle, wallet_visibility) VALUES (?, 'eee_two', 'hidden')",
-      ).bind(e.wallet),
+        "INSERT INTO profiles (wallet, handle, created_at, updated_at) VALUES (?, ?, 0, 0)",
+      ).bind(d.wallet, dh),
+      env.DB.prepare(
+        `INSERT INTO profiles (wallet, handle, wallet_visibility, created_at, updated_at)
+         VALUES (?, ?, 'hidden', 0, 0)`,
+      ).bind(e.wallet, eh),
     ]);
     setDeps({
       notify: async (_e, n) => void sent.push(n),
@@ -285,7 +292,7 @@ describe("notifications", () => {
     });
     const root = (await post(a)).post;
     const r1 = (await post(b, { parentId: root.id })).post;
-    const r2 = (await post(c, { parentId: r1.id, body: "hey @dee_one and @eee_two" })).post;
+    const r2 = (await post(c, { parentId: r1.id, body: `hey @${dh} and @${eh}` })).post;
     await vi.waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(4));
     const kinds = sent.map((s) => `${s.kind}:${s.to}`);
     expect(kinds).toContain(`reply:${a.wallet}`);
@@ -293,9 +300,13 @@ describe("notifications", () => {
     expect(kinds).toContain(`comment:${a.wallet}`);
     expect(kinds).toContain(`mention:${d.wallet}`);
     expect(kinds).not.toContain(`mention:${e.wallet}`);
-    // Hidden wallets stay hidden on the card.
     const t = await get<Thread>(`/api/v1/posts/${r2.id}/thread`);
-    expect(t.body.post.body).toContain("@dee_one");
-    await env.DB.exec("DROP TABLE profiles");
+    expect(t.body.post.body).toContain(`@${dh}`);
+    // A hidden wallet never reaches the card.
+    const byE = (await post(e)).post;
+    expect(byE.author.wallet).toBe(e.wallet); // the owner sees their own
+    const seen = (await get<{ post: PostView }>(`/api/v1/posts/${byE.id}`)).body.post;
+    expect(seen.author.wallet).toBeNull();
+    expect(seen.author.handle).toBe(eh);
   });
 });

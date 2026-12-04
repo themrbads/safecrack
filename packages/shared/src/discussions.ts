@@ -6,6 +6,7 @@
  * the link rules and the trending formula, so the Worker and the app agree on every rule.
  */
 import { z } from "zod";
+import type { ProfileCard } from "./handles";
 
 export const DISCUSSION_LIMITS = {
   postChars: 1500,
@@ -331,13 +332,8 @@ export const searchQuerySchema = z.object({
 // ---------------------------------------------------------------------------------------------
 // Responses
 
-export interface AuthorCard {
-  /** null when the owner hid their wallet. */
-  wallet: string | null;
-  handle: string | null;
-  displayName: string | null;
-  avatar: string;
-}
+/** How a post shows its author: the profile card, with the owner's privacy already applied. */
+export type AuthorCard = ProfileCard;
 
 export interface PostView {
   id: string;

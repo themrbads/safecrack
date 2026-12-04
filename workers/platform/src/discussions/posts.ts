@@ -36,7 +36,6 @@ import {
   type PostRow,
   page,
   placeholders,
-  scopeOf,
   scopeRef,
   toViews,
   visibleRow,
