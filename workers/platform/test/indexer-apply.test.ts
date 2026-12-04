@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { applyTransactions } from "../src/indexer/apply";
 import { decodeTransaction, type RawTx } from "../src/indexer/decode";
 import { decodeAccount } from "../src/indexer/idl-coder";
-import { ACCOUNTS, resetDb, snapshot, TXS } from "./helpers";
+import { ACCOUNTS, resetDb, snapshot, TXS } from "./indexer-helpers";
 
 const SETTLED = "21CiKurG";
 const VOID = "J2RMSXU7";

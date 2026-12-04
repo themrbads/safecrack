@@ -9,7 +9,7 @@ import { applyTransactions, chunks } from "../indexer/apply";
 import { decodeTransaction, isRawTx, type RawTx, touchesProgram } from "../indexer/decode";
 import { publish } from "../indexer/publish";
 import { reconcile } from "../indexer/reconcile";
-import { accountsRpc, httpRpc } from "../indexer/rpc";
+import { accountsRpc, httpRpc, RpcError } from "../indexer/rpc";
 import { readCursor, resetReadModel, syncStep } from "../indexer/sync";
 import type { AppBindings } from "../lib/env";
 import { errorResponse } from "../lib/errors";
@@ -527,17 +527,28 @@ admin.post("/step", async (c) => {
   if (!c.env.RPC_URL) return errorResponse(c, "upstream_unavailable", "RPC_URL is not set");
   const body = (await c.req.json().catch(() => ({}))) as { maxTx?: number; backfill?: boolean };
   const maxTx = Math.min(Math.max(Number(body.maxTx) || 20, 1), 40);
-  const step = await syncStep(
-    { db: c.env.DB, rpc: httpRpc(c.env.RPC_URL), programId: c.env.PROGRAM_ID },
-    { maxTx, backfill: body.backfill !== false },
-  );
+  let step: Awaited<ReturnType<typeof syncStep>>;
+  try {
+    step = await syncStep(
+      { db: c.env.DB, rpc: httpRpc(c.env.RPC_URL), programId: c.env.PROGRAM_ID },
+      { maxTx, backfill: body.backfill !== false },
+    );
+  } catch (err) {
+    if (err instanceof RpcError) return errorResponse(c, "upstream_unavailable", err.message);
+    throw err;
+  }
   c.executionCtx.waitUntil(publish(c.env, step.newEvents));
   return c.json({ ...step, newEvents: step.newEvents.length });
 });
 
 admin.post("/reconcile", async (c) => {
   if (!c.env.RPC_URL) return errorResponse(c, "upstream_unavailable", "RPC_URL is not set");
-  return c.json(await reconcile(c.env.DB, httpRpc(c.env.RPC_URL)));
+  try {
+    return c.json(await reconcile(c.env.DB, httpRpc(c.env.RPC_URL)));
+  } catch (err) {
+    if (err instanceof RpcError) return errorResponse(c, "upstream_unavailable", err.message);
+    throw err;
+  }
 });
 
 chainRoutes.route("/internal/indexer", admin);

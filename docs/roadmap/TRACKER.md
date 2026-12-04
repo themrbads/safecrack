@@ -456,19 +456,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.1.09 | Wallet Integrations | Wallet transaction history | W1 | app-foundation | todo |  |  |
 | F8.1.10 | Wallet Integrations | Optional embedded wallets | W1 | app-foundation | todo |  |  |
 | F8.1.11 | Wallet Integrations | Wallet session management | W1 | app-foundation | todo |  |  |
-| F8.2.01 | Solana Payment Infrastructure | SOL transaction handling | W1 | platform-core | todo |  |  |
-| F8.2.02 | Solana Payment Infrastructure | SPL token support | W1 | platform-core | todo |  |  |
-| F8.2.03 | Solana Payment Infrastructure | USDC integration | W1 | platform-core | todo |  |  |
-| F8.2.04 | Solana Payment Infrastructure | Associated token accounts | W1 | platform-core | todo |  |  |
-| F8.2.05 | Solana Payment Infrastructure | Token account validation | W1 | platform-core | todo |  |  |
-| F8.2.06 | Solana Payment Infrastructure | Transaction simulation | W1 | platform-core | todo |  |  |
-| F8.2.07 | Solana Payment Infrastructure | Transaction signing | W1 | platform-core | todo |  |  |
-| F8.2.08 | Solana Payment Infrastructure | Transaction confirmation | W1 | platform-core | todo |  |  |
-| F8.2.09 | Solana Payment Infrastructure | Transaction status monitoring | W1 | platform-core | todo |  |  |
-| F8.2.10 | Solana Payment Infrastructure | Failed transaction handling | W1 | platform-core | todo |  |  |
-| F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | todo |  |  |
-| F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | todo |  |  |
-| F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  |  |
+| F8.2.01 | Solana Payment Infrastructure | SOL transaction handling | W1 | platform-core | review | #11 | relayer (platform hot key) pays fees and ticket rent; ADR 0002 |
+| F8.2.02 | Solana Payment Infrastructure | SPL token support | W1 | platform-core | review | #11 | faucet sends play-USDC with transferChecked, never mints |
+| F8.2.03 | Solana Payment Infrastructure | USDC integration | W1 | platform-core | review | #11 | play-USDC faucet and balance in /state `me.usdc` |
+| F8.2.04 | Solana Payment Infrastructure | Associated token accounts | W1 | platform-core | review | #11 | faucet creates the player's ATA idempotently; /state derives it from mint+owner |
+| F8.2.05 | Solana Payment Infrastructure | Token account validation | W1 | platform-core | review | #11 | ATAs derived server-side, not taken from the client; balance check before faucet |
+| F8.2.06 | Solana Payment Infrastructure | Transaction simulation | W1 | platform-core | review | #11 | preflight simulation on send; program errors passed through as readable messages |
+| F8.2.07 | Solana Payment Infrastructure | Transaction signing | W1 | platform-core | review | #11 | server co-signs only after checkRelayTx and verifying every signature |
+| F8.2.08 | Solana Payment Infrastructure | Transaction confirmation | W1 | platform-core | review | #11 | confirmSignature polls to confirmed (20 s) |
+| F8.2.09 | Solana Payment Infrastructure | Transaction status monitoring | W1 | platform-core | partial | #11 | confirmation polling only; history and status views come from the indexer |
+| F8.2.10 | Solana Payment Infrastructure | Failed transaction handling | W1 | platform-core | review | #11 | simulation and program errors returned in the shared error shape; tests cover RPC down |
+| F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | review | #11 | 20k µlamports on our txs; relayed priority fee capped at 200k |
+| F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | review | #11 | SetComputeUnitLimit ≤ 400k enforced by the relayer |
+| F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  | indexer workstream's ticket history API |
 | F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | todo |  |  |
 | F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | todo |  |  |
 | F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | todo |  |  |
@@ -479,7 +479,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
 | F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
 | F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
-| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H4). ADR 0003 |
+| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H5). ADR 0003 |
 | F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | partial | #13 | Not used: ADR 0001 picked Helius free; the Rpc interface takes any URL |
 | F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | review | #13 | rpc.ts: getSignaturesForAddress, getTransaction, getMultipleAccounts, 429 backoff |
 | F8.4.04 | Blockchain Infrastructure | WebSocket subscriptions | W1 | indexer | review | #13 | Webhook + 1-min poll instead of logsSubscribe (Workers can't hold sockets); see research note |
@@ -629,15 +629,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  |  |
 | F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  |  |
 | F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | todo |  |  |
-| F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | todo |  |  |
-| F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | todo |  |  |
-| F11.1.03 | Cloudflare Workers | Authentication checks | W1 | platform-core | todo |  |  |
-| F11.1.04 | Cloudflare Workers | API middleware | W1 | platform-core | todo |  |  |
-| F11.1.05 | Cloudflare Workers | Business logic | W1 | platform-core | todo |  |  |
-| F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | todo |  |  |
-| F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | todo |  |  |
-| F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  |  |
-| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | todo |  |  |
+| F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | review | #11 | Hono /api/v1 |
+| F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | review | #11 | request ids, body limit, JSON logs |
+| F11.1.03 | Cloudflare Workers | Authentication checks | W1 | platform-core | review | #11 | SIWS + requireSession |
+| F11.1.04 | Cloudflare Workers | API middleware | W1 | platform-core | review | #11 | log, CORS on /game only, validation, errors |
+| F11.1.05 | Cloudflare Workers | Business logic | W1 | platform-core | review | #11 | src/lib/game (reads, tickets, faucet) |
+| F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | review | #11 | chain account decoders in packages/shared |
+| F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | review | #11 | Solana RPC (RPC_URL required), Turnstile siteverify |
+| F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  | Wave 6 developer platform |
+| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | partial | #11 | used nonces and expired sessions pruned during sign-ins; cron belongs to the indexer |
 | F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | VaultRoom DO, one per pool (ADR 0005) |
 | F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot, rounds, tickets, crowd kept in DO SQLite; replay ring of 256 |
 | F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | hibernating WebSockets at /api/v1/vaults/:pool/live |
@@ -647,28 +647,28 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.2.07 | Cloudflare Durable Objects | Chat rooms | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); ChatRoom is Wave 3 chat |
 | F11.2.08 | Cloudflare Durable Objects | Multiplayer state | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); multiplayer state comes with Wave 4 rooms |
 | F11.2.09 | Cloudflare Durable Objects | Tournament coordination | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); TournamentRoom is Wave 4 tournaments |
-| F11.3.01 | Cloudflare D1 | Player records | W1 | platform-core | todo |  |  |
-| F11.3.02 | Cloudflare D1 | Application metadata | W1 | platform-core | todo |  |  |
-| F11.3.03 | Cloudflare D1 | Tournament information | W1 | platform-core | todo |  |  |
-| F11.3.04 | Cloudflare D1 | Achievement records | W1 | platform-core | todo |  |  |
-| F11.3.05 | Cloudflare D1 | Community information | W1 | platform-core | todo |  |  |
-| F11.3.06 | Cloudflare D1 | Partner information | W1 | platform-core | todo |  |  |
-| F11.4.01 | Cloudflare Kv | Cached application information | W1 | platform-core | todo |  |  |
-| F11.4.02 | Cloudflare Kv | Frequently accessed configuration | W1 | platform-core | todo |  |  |
-| F11.4.03 | Cloudflare Kv | Lightweight key-value storage | W1 | platform-core | todo |  |  |
-| F11.4.04 | Cloudflare Kv | Temporary lookup information | W1 | platform-core | todo |  |  |
-| F11.5.01 | Cloudflare R2 | Profile images | W1 | platform-core | todo |  |  |
-| F11.5.02 | Cloudflare R2 | Achievement graphics | W1 | platform-core | todo |  |  |
-| F11.5.03 | Cloudflare R2 | Social sharing cards | W1 | platform-core | todo |  |  |
-| F11.5.04 | Cloudflare R2 | Community images | W1 | platform-core | todo |  |  |
-| F11.5.05 | Cloudflare R2 | Tournament artwork | W1 | platform-core | todo |  |  |
-| F11.5.06 | Cloudflare R2 | Data exports | W1 | platform-core | todo |  |  |
-| F11.6.01 | Cloudflare Queues | Ticket processing events | W1 | platform-core | todo |  |  |
-| F11.6.02 | Cloudflare Queues | Statistics updates | W1 | platform-core | todo |  |  |
-| F11.6.03 | Cloudflare Queues | Notification jobs | W1 | platform-core | todo |  |  |
-| F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  |  |
-| F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  |  |
-| F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  |  |
+| F11.3.01 | Cloudflare D1 | Player records | W1 | platform-core | review | #11 | players table |
+| F11.3.02 | Cloudflare D1 | Application metadata | W1 | platform-core | review | #11 | sessions, auth_nonces, feedback |
+| F11.3.03 | Cloudflare D1 | Tournament information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.3.04 | Cloudflare D1 | Achievement records | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.3.05 | Cloudflare D1 | Community information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.3.06 | Cloudflare D1 | Partner information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.4.01 | Cloudflare Kv | Cached application information | W1 | platform-core | todo |  | CACHE binding declared, unused: 1k writes/day can't hold a 3 s /state refresh (ADR 0002 §6) |
+| F11.4.02 | Cloudflare Kv | Frequently accessed configuration | W1 | platform-core | todo |  | CACHE binding declared; first user is likely flags/config |
+| F11.4.03 | Cloudflare Kv | Lightweight key-value storage | W1 | platform-core | todo |  | CACHE binding declared, unused so far |
+| F11.4.04 | Cloudflare Kv | Temporary lookup information | W1 | platform-core | todo |  | CACHE binding declared, unused so far |
+| F11.5.01 | Cloudflare R2 | Profile images | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.02 | Cloudflare R2 | Achievement graphics | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.03 | Cloudflare R2 | Social sharing cards | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.04 | Cloudflare R2 | Community images | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.05 | Cloudflare R2 | Tournament artwork | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.06 | Cloudflare R2 | Data exports | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.6.01 | Cloudflare Queues | Ticket processing events | W1 | platform-core | todo |  | afterTicketRelayed hook is the seam; Queues not needed in W1 |
+| F11.6.02 | Cloudflare Queues | Statistics updates | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.03 | Cloudflare Queues | Notification jobs | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
 | F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | todo |  |  |
 | F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | todo |  |  |
 | F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | todo |  |  |
@@ -789,14 +789,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.10.05 | Important Platform Selection Decisions | Durable Objects versus Supabase Realtime or Redis | W0 | adr | evaluate |  |  |
 | F12.10.06 | Important Platform Selection Decisions | Cloudflare Pages versus Vercel | W0 | adr | evaluate |  |  |
 | F12.10.07 | Important Platform Selection Decisions | Privy versus Dynamic | W0 | adr | evaluate |  |  |
-| P01.01 | Safecrack Backend Foundation | Backend application | W1 | platform-core | todo |  |  |
-| P01.02 | Safecrack Backend Foundation | REST APIs | W1 | platform-core | todo |  |  |
-| P01.03 | Safecrack Backend Foundation | Authentication | W1 | platform-core | todo |  |  |
-| P01.04 | Safecrack Backend Foundation | Database connection | W1 | platform-core | todo |  |  |
-| P01.05 | Safecrack Backend Foundation | Request validation | W1 | platform-core | todo |  |  |
-| P01.06 | Safecrack Backend Foundation | Error handling | W1 | platform-core | todo |  |  |
-| P01.07 | Safecrack Backend Foundation | Logging | W1 | platform-core | todo |  |  |
-| P01.08 | Safecrack Backend Foundation | API documentation | W1 | platform-core | todo |  |  |
+| P01.01 | Safecrack Backend Foundation | Backend application | W1 | platform-core | review | #11 | Hono Worker |
+| P01.02 | Safecrack Backend Foundation | REST APIs | W1 | platform-core | review | #11 | /api/v1 + OpenAPI |
+| P01.03 | Safecrack Backend Foundation | Authentication | W1 | platform-core | review | #11 | SIWS cookie sessions |
+| P01.04 | Safecrack Backend Foundation | Database connection | W1 | platform-core | review | #11 | D1 + Drizzle |
+| P01.05 | Safecrack Backend Foundation | Request validation | W1 | platform-core | review | #11 | zod validators |
+| P01.06 | Safecrack Backend Foundation | Error handling | W1 | platform-core | review | #11 | shared error shape with request ids |
+| P01.07 | Safecrack Backend Foundation | Logging | W1 | platform-core | review | #11 | one JSON line per request |
+| P01.08 | Safecrack Backend Foundation | API documentation | W1 | platform-core | review | #11 | /api/v1/openapi.json |
 | P02.01 | Player Identity System | Wallet authentication | W2 | profiles-stats | todo |  |  |
 | P02.02 | Player Identity System | Player profiles | W2 | profiles-stats | todo |  |  |
 | P02.03 | Player Identity System | Profile customization | W2 | profiles-stats | todo |  |  |
@@ -926,11 +926,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | todo |  |  |
 | P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | todo |  |  |
 | P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | todo |  |  |
-| F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | todo |  |  |
-| F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | todo |  |  |
-| F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | todo |  |  |
-| F17.1.04 | Source Of Truth | Analytics data | W1 | platform-core | todo |  |  |
-| F17.1.05 | Source Of Truth | Temporary real-time state | W1 | platform-core | todo |  |  |
+| F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | review | #11 | chain decides tickets and money; API only reads and relays |
+| F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | review | #11 | D1 holds players, sessions, feedback only |
+| F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | review | #11 | /state 3 s per-isolate cache behind the GameReads seam |
+| F17.1.04 | Source Of Truth | Analytics data | W1 | platform-core | todo |  | app-foundation's PostHog work |
+| F17.1.05 | Source Of Truth | Temporary real-time state | W1 | platform-core | todo |  | realtime's VaultRoom |
 | F17.2.01 | Event-Driven Architecture | TicketSubmitted | W1 | indexer | partial | #13 | Not chain-derived: a submit is a client/relay event. Envelope ready in shared |
 | F17.2.02 | Event-Driven Architecture | TicketConfirmed | W1 | indexer | review | #13 | Emitted on enter, with picks and poster (optional fields added to shared) |
 | F17.2.03 | Event-Driven Architecture | VaultOpened | W1 | indexer | review | #13 | Emitted on open_round |

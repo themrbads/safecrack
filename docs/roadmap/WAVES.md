@@ -19,6 +19,21 @@ Solana devnet: Safecrack program (rules, money, settlement) ← Pyth push feeds 
 Helius free RPC (+ webhooks) → indexer → D1
 ```
 
+## Environments
+
+| | Local | Staging | Production |
+|---|---|---|---|
+| Worker | `wt run npx wrangler dev` in `workers/platform` (port from `wt`) | `safecrack-staging` on workers.dev | `safecrack` on workers.dev |
+| D1 | local SQLite (`npm run db:migrate:local -w @safecrack/platform`) | `safecrack-staging` | `safecrack` |
+| Chain | devnet | devnet | devnet (mainnet is not planned) |
+| RPC | `node scripts/devnet-rpc-proxy.mjs` → `RPC_URL=http://127.0.0.1:<port>` in `.dev.vars` (public devnet blocks Workers) | Helius `RPC_URL` secret | Helius `RPC_URL` secret |
+| Hot key | throwaway unfunded key in `.dev.vars` (prepare and reads work; faucet and relay fail at simulation) | `HOT_KEY` secret, funded by `scripts/platform-hot-key.mjs` | separate `HOT_KEY` |
+| Turnstile | off (no secret) | test or real `TURNSTILE_SECRET` once the app renders the widget | real secret, **required** (the faucet is closed without it) |
+| Sign-in | `NONCE_SECRET` in `.dev.vars` | `NONCE_SECRET` secret (any random 32 bytes) | separate `NONCE_SECRET` |
+| Deploy | none | `npm run db:migrate:staging` then `npm run deploy:staging` (in `workers/platform`), then `node scripts/smoke.mjs <url>` | same with `:production`, after staging passes |
+
+Status 2026-12-04: nothing is deployed yet. `account_id` is set in `wrangler.jsonc`. D1/KV ids, secrets and the first deploy wait on HUMAN-NEEDED H0/H4.
+
 ## Wave 0: memory and scaffolding (orchestrator)
 Roadmap saved verbatim, tracker, curriculum map, agent rules, briefs, ADR 0001 (free platform choices), npm workspaces (`workers/*`, `packages/*`), `packages/shared`, `workers/platform` skeleton, JS CI.
 
@@ -35,6 +50,8 @@ Roadmap saved verbatim, tracker, curriculum map, agent rules, briefs, ADR 0001 (
 
 ## Wave 2: player and game layer (6)
 `profiles-stats` · `progression` · `leaderboards` · `vault-modes` · `insights` · `sharing-growth`
+
+**Start condition:** launch once `platform-core` and `indexer` have merged (profiles, leaderboards, progression and insights read the indexer's tables). `vault-modes` also needs `chain-v2`; `sharing-growth` needs only `platform-core` but fills its cards from the indexer. Land `packages/shared/src/stats.ts` (profiles-stats), `modes.ts` (vault-modes) and the `jobs.ts` cron registry first, in small PRs. Briefs: `briefs/<workstream>.md`.
 
 ## Wave 3: social and community (6)
 `social-graph` · `discussions` · `chat` · `communities` · `moderation` · `notifications` (can start right after `platform-core` merges)

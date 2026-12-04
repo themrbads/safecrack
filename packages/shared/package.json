@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@solana/kit": "8.6.0",
     "zod": "4.6.7"
   }
 }

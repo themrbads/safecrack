@@ -10,7 +10,7 @@ import { reconcile } from "../src/indexer/reconcile";
 import { accountsRpc, type Rpc, RpcError, type SignatureInfo } from "../src/indexer/rpc";
 import { readCursor, syncStep } from "../src/indexer/sync";
 import type { VaultRoom } from "../src/realtime/vault-room";
-import { ACCOUNTS, resetDb, snapshot, TXS } from "./helpers";
+import { ACCOUNTS, resetDb, snapshot, TXS } from "./indexer-helpers";
 import deployment from "../../../deployments/devnet.json";
 
 const rooms = env.VAULT_ROOM as unknown as DurableObjectNamespace<VaultRoom>;

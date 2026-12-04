@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyTransactions } from "../src/indexer/apply";
 import { decodeTransaction } from "../src/indexer/decode";
-import { ACCOUNTS, resetDb, TXS } from "./helpers";
+import { ACCOUNTS, resetDb, TXS } from "./indexer-helpers";
 
 const BASE = "http://example.com/api/v1";
 const get = (path: string) => exports.default.fetch(`${BASE}${path}`);
@@ -98,9 +98,11 @@ describe("admin endpoints (scripts/reindex.mjs)", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) n FROM rounds").first("n")).toBe(0);
   });
 
-  it("step needs the RPC_URL secret", async () => {
+  it("step answers 503 when the RPC can't be reached, and leaves the cursor alone", async () => {
+    // Tests run with RPC_URL = http://rpc.test, which doesn't resolve.
     const res = await post("/internal/indexer/step", {}, ADMIN);
     expect(res.status).toBe(503);
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM indexer_cursor").first("n")).toBe(0);
   });
 });
 

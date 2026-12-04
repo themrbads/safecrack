@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "safecrack",
+  "account_id": "a833b375e06c4f7b994928f8a9752935",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -8,7 +9,7 @@
     "directory": "../../app/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/play/*"]
   },
   "d1_databases": [
     {
@@ -19,8 +20,24 @@
     }
   ],
   "kv_namespaces": [{ "binding": "CACHE", "id": "TBD-create-with-wrangler" }],
-  "durable_objects": { "bindings": [{ "name": "VAULT_ROOM", "class_name": "VaultRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VaultRoom"] }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
+  ],
+  // Secrets (wrangler secret put): HOT_KEY, RPC_URL, NONCE_SECRET, and TURNSTILE_SECRET (the
+  // production faucet refuses requests without it). Locally: .dev.vars.
+  // Indexer secrets: RPC_URL (Helius devnet; public devnet answers 403 to Workers),
+  // HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+  },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
   "queues": {
@@ -34,11 +51,6 @@
       }
     ]
   },
-  // Indexer secrets: RPC_URL (Helius devnet; public devnet answers 403 to Workers),
-  // HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET. Set them with `wrangler secret put`.
-  "vars": {
-    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
-  },
   "triggers": { "crons": ["*/1 * * * *"] },
   "observability": { "enabled": true },
   // R2 may require a card on file, so it stays off until someone adds one.
@@ -50,7 +62,7 @@
         "directory": "../../app/dist",
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": ["/api/*", "/play/*"]
       },
       "d1_databases": [
         {
@@ -61,8 +73,20 @@
         }
       ],
       "kv_namespaces": [{ "binding": "CACHE", "id": "TBD-create-with-wrangler" }],
-      "durable_objects": { "bindings": [{ "name": "VAULT_ROOM", "class_name": "VaultRoom" }] },
-      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VaultRoom"] }],
+      "durable_objects": {
+        "bindings": [
+          { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
+          { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+        ]
+      },
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
+        { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
+      ],
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+      },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "safecrack-events-staging" }],
@@ -74,9 +98,6 @@
             "max_retries": 3
           }
         ]
-      },
-      "vars": {
-        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
       },
       "triggers": { "crons": ["*/1 * * * *"] },
       "observability": { "enabled": true }
