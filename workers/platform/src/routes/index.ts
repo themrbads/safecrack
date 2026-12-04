@@ -11,6 +11,7 @@ import { chainRoutes } from "./chain";
 import { notificationRoutes } from "./notifications";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { safety } from "./safety";
 
 export const VERSION = "0.1.0";
 
@@ -28,6 +29,7 @@ routes.route("/", profileRoutes);
 routes.route("/", notificationRoutes);
 routes.route("/", insights);
 routes.route("/", realtimeRoutes);
+routes.route("/", safety);
 // XP, levels, streaks, quests, achievements (workstream: progression).
 routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
