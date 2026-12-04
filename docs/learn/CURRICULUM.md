@@ -355,7 +355,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.11 | Social And Community Engineering | Bookmarks |  |
 | L13.9.12 | Social And Community Engineering | Direct messaging |  |
 | L13.9.13 | Social And Community Engineering | Group messaging |  |
-| L13.9.14 | Social And Community Engineering | Community chat |  |
+| L13.9.14 | Social And Community Engineering | Community chat | [community-systems-design](../research/community-systems-design.md); [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `workers/platform/src/communities/index.ts` (chat room per community via `ensureRoom`), `routes/communities.ts` (`chatRoomId`) |
 | L13.9.15 | Social And Community Engineering | Chat rooms |  |
 | L13.9.16 | Social And Community Engineering | Presence systems |  |
 | L13.9.17 | Social And Community Engineering | Message delivery |  |
@@ -364,11 +364,11 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.20 | Social And Community Engineering | Unread counts |  |
 | L13.9.21 | Social And Community Engineering | Typing indicators |  |
 | L13.9.22 | Social And Community Engineering | Read receipts |  |
-| L13.9.23 | Social And Community Engineering | Community memberships |  |
-| L13.9.24 | Social And Community Engineering | Community roles |  |
-| L13.9.25 | Social And Community Engineering | Permissions |  |
-| L13.9.26 | Social And Community Engineering | Group administration |  |
-| L13.9.27 | Social And Community Engineering | Community moderation |  |
+| L13.9.23 | Social And Community Engineering | Community memberships | [community-systems-design](../research/community-systems-design.md); [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `workers/platform/src/communities/membership.ts` (join, leave, requests, invites, exact counters with `changes()`) |
+| L13.9.24 | Social And Community Engineering | Community roles | [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `packages/shared/src/communities.ts` (`canDo`, `canSetRole`), `workers/platform/src/communities/policy.ts` (`communityRole`) |
+| L13.9.25 | Social And Community Engineering | Permissions | [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `packages/shared/src/communities.ts` (role matrix), `workers/platform/src/communities/policy.ts` (scope policy), `test/communities-policy.test.ts` |
+| L13.9.26 | Social And Community Engineering | Group administration | [community-systems-design](../research/community-systems-design.md); `workers/platform/src/communities/membership.ts` (bans, transfers, invites), `routes/communities.ts` |
+| L13.9.27 | Social And Community Engineering | Community moderation | [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `workers/platform/src/communities/policy.ts`, `communities/index.ts` (content adapter), `GET /communities/:slug/modlog` |
 | L13.9.28 | Social And Community Engineering | Reporting systems |  |
 | L13.9.29 | Social And Community Engineering | Content moderation |  |
 | L13.9.30 | Social And Community Engineering | Spam detection |  |

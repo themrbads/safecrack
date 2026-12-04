@@ -2,12 +2,21 @@
 // A shared link (?tail=) opens on Tail; ?api= is read before the router starts (lib/api).
 
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { CommunitiesPage } from "../features/communities/CommunitiesPage";
+import { CommunityPage } from "../features/communities/CommunityPage";
+import { CreateCommunity } from "../features/communities/CreateCommunity";
+import { useFlag } from "../lib/flags";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
 import { AppShell } from "./AppShell";
+
+/** Communities screens show only with the `communities` flag on; otherwise the old placeholder. */
+function Flagged({ title, children }: { title: string; children: React.ReactNode }) {
+  return useFlag("communities") ? children : <Placeholder title={title} what="Communities" />;
+}
 
 export const routes: RouteObject[] = [
   {
@@ -28,7 +37,30 @@ export const routes: RouteObject[] = [
       { path: "you", element: <YouPage /> },
       { path: "vault/:roundId", element: <VaultRound /> },
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
-      { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
+      {
+        path: "communities",
+        element: (
+          <Flagged title="Communities">
+            <CommunitiesPage />
+          </Flagged>
+        ),
+      },
+      {
+        path: "communities/new",
+        element: (
+          <Flagged title="Communities">
+            <CreateCommunity />
+          </Flagged>
+        ),
+      },
+      {
+        path: "c/:community",
+        element: (
+          <Flagged title="Community">
+            <CommunityPage />
+          </Flagged>
+        ),
+      },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
       { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
       { path: "*", loader: () => redirect("/") },
