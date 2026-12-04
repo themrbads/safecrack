@@ -1,8 +1,14 @@
 {
   "name": "safecrack",
   "private": true,
-  "workspaces": ["workers/*", "packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "app",
+    "workers/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
