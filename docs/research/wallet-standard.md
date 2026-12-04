@@ -33,7 +33,13 @@ There's no per-wallet adapter code. A wallet is usable if it has `standard:conne
 The burner and the real wallet share one buy flow (`lib/chain.ts`, `buyTicket`):
 
 1. **prepare.** The server builds the ticket transaction with the *relayer* as fee payer and the player as a signer, then returns it unsigned.
-2. **check.** The app refuses it unless every instruction is the Safecrack program or the Compute Budget program.
+2. **check** (`preparedProblem`). The app refuses it unless:
+   - the fee payer is set and is not the player;
+   - every instruction is the Safecrack program or the Compute Budget program, and there is exactly one Safecrack instruction;
+   - that instruction is `enter` (its 8-byte discriminator, 41 bytes of data) with the picks and poster the player chose;
+   - the player sits in `enter`'s owner slot and the fee payer in its payer slot, and the player's account is writable nowhere.
+
+   The Safecrack program id is pinned at build time from `deployments/devnet.json` (`lib/program.ts`). The `programId` the server reports is only compared with it: a server that names another program can't sell tickets.
 3. **sign.** The burner signs with `partialSign`. A real wallet gets the serialized transaction through `solana:signTransaction` (with `requireAllSignatures: false`, because the relayer slot is still empty) and hands back the signed bytes.
 4. **check again** (`signedProblem`). Same fee payer, every instruction we asked for still there, nothing added except Lighthouse checks (below), and the owner's signature present.
 5. **relay.** The server adds the relayer's signature and sends it.
@@ -48,6 +54,18 @@ Two things to know, from Phantom's docs and an open x402 issue:
 - Phantom's docs say a transaction that already carries another signature may be shown with a warning, or refused, because changing the message would break that signature. We avoid this by sending the transaction to the wallet *with no signatures yet*. The relayer signs last.
 
 So the app accepts extra instructions only from Lighthouse. Platform-core's `/relay` accepts up to 4 Lighthouse instructions, and only if they don't touch the relayer's accounts. Anything else gets "Your wallet changed the ticket, so it was not sent". The tests are in `app/src/lib/chain.test.ts`.
+
+## Test servers (`?api=`)
+
+`?api=https://…` points the app at another round server, which is handy for testing. A hostile server could try to slip a different transaction past the player, so:
+
+- the override lasts for this tab's session only (`sessionStorage`), and older builds' permanent overrides are deleted;
+- while one is in use, a banner names the server and offers "Use the real server";
+- the checks above don't trust anything the server says, so a hostile server can only fail to sell a ticket.
+
+## Account switches and disconnects
+
+Wallets announce changes through `standard:events` (`on("change", …)`). When the player switches account in Phantom, the app switches to that address (new signer, new `/state`). When the wallet drops the site (no accounts), the app goes back to the burner. Changes from a wallet that is no longer the one in use are ignored. `wallet_connected` is tracked once per real connect, not on silent reconnects.
 
 ## Linking the burner (behind a flag)
 

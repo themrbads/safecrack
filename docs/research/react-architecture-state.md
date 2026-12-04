@@ -37,7 +37,7 @@ The app now builds in `strict` mode with `noUncheckedIndexedAccess` (from `tscon
 
 Old shared links still work. `/play/?tail=<owner>-<picks>` is redirected by the index route's loader to `/play/tail?tail=…`, and `?api=` is read before the router starts (`lib/api.ts`).
 
-The server must answer every extensionless `/play/*` path with `play/index.html`. On the Worker, platform-core added `/play/*` to `run_worker_first`. In `vite dev` and `vite preview`, a small plugin in `vite.config.ts` does the same. GitHub Pages has no rewrites, so the Pages build copies the app to `404.html`. Pages serves that file for unknown paths, with a 404 status that browsers ignore.
+The server must answer every extensionless `/play/*` path with `play/index.html`. On the Worker, platform-core added `/play/*` to `run_worker_first`. In `vite dev` and `vite preview`, a small plugin in `vite.config.ts` does the same. GitHub Pages has no rewrites, so `app/scripts/pages-dist.mjs` copies the app to `play/tail.html`, `play/you.html` and `play/live.html` (Pages serves `/play/you` from `you.html`, so tab links answer 200) and to `404.html` for every other path (a 404 status that browsers ignore). CI checks this build with `PAGES=1` (`e2e/pages.spec.ts`), served without rewrites by `e2e/pages-server.mjs`: deep links, the router basename, and that API calls go to `VITE_API_URL`.
 
 Why React Router rather than TanStack Router: React Router is what the team and most tutorials know. Its data mode (loaders and redirects) covers what we need. It adds about 20 kB gzipped. TanStack Router has better type-safe params, but it would be one more new thing to learn, and our params are few.
 
@@ -49,7 +49,9 @@ Why React Router rather than TanStack Router: React Router is what the team and 
 | Shared UI state | the five calls being set, the ticket in its undo window, toasts, the connected wallet | Zustand stores (`state/*.ts`) | any screen and any plain function (`actions.ts`) can read and change it without prop drilling or a Provider |
 | Local UI state | an open help panel | `useState` in the component | nobody else needs it |
 
-**TanStack Query.** `useGameState()` keeps the `/state` answer under the key `["state", owner]`. It polls every 4 s (`refetchInterval`), which is the fallback until realtime's `useVaultRoom` socket lands. Then the socket calls `queryClient.setQueryData(stateKey(owner), next)` and polling can stop. `placeholderData: keepPreviousData` keeps the old screen while a new owner's state loads. `retry: false` makes a down server show the offline screen at once rather than after three silent retries.
+**TanStack Query.** `useGameState()` keeps the `/state` answer under the key `["state", owner]`. It polls every 4 s (`refetchInterval`).
+
+**Realtime (flag `realtime_vaults`, off by default).** `app/LiveLink.tsx` is loaded lazily and only with the flag on. It opens realtime's `useVaultRoom` socket on the Worker's origin and copies the room into a small store (`state/live.ts`). The socket's snapshot has counts but no legs, prices or balance, so `/state` stays the base. `lib/live.ts` overlays the socket's ticket, stake and pick counts on each vault, taking whichever is further along. While the socket is live, `/state` polls every 30 s instead of 4 s. A `round` event (a vault locked, settled or opened) and any "stale" signal fetch `/state` at once. If the socket is down, polling carries on as before (e2e: "realtime_vaults on with no VaultRoom socket"). `placeholderData: keepPreviousData` keeps the old screen while a new owner's state loads. `retry: false` makes a down server show the offline screen at once rather than after three silent retries.
 
 **Expectations (optimistic UI).** After a buy, the round server can lag: balance, ticket list and counts each catch up at a different moment. `expectAfterBuy` records where each number must get to. `withExpected` shows whichever is further along, server or expectation, so numbers never go backwards. `reconcile` drops an expectation once the server has the ticket (`ticket_confirmed`), or after a minute without it (the receipt says "Not seen yet").
 
@@ -72,7 +74,7 @@ Why React Router rather than TanStack Router: React Router is what the team and 
 ## Limits and what's next
 
 - The `/play/` bundle is about 197 kB gzipped, mostly `@solana/web3.js`. Lazy-loading the tabs and moving to `@solana/kit` would shrink it. That's for a later pass.
-- Polling costs one Worker request per player every 4 s. The realtime socket replaces it.
+- Polling costs one Worker request per player every 4 s, or every 30 s with the realtime socket live. Once `realtime_vaults` is on for everyone, the remaining poll could move to the socket too.
 
 ## Sources (read 2026-12-04)
 

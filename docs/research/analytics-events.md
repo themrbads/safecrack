@@ -14,7 +14,7 @@ Researched 2026-12-04 for the app-foundation workstream. The code is in `app/src
 - **No key, no PostHog.** Without `VITE_POSTHOG_KEY` at build time, `posthog-js` is never loaded, and every `track` call is a no-op. Forks and local builds send nothing.
 - **Do Not Track and Global Privacy Control are respected.** If `navigator.doNotTrack === "1"` or `navigator.globalPrivacyControl === true`, nothing loads (`doNotTrack()`), and PostHog's own `respect_dnt` is also on.
 - **Loaded on demand.** `posthog-js` is a dynamic `import()`, so it's a separate file that downloads after the page is up. Calls made before it arrives are queued (at most 100) and sent once it loads.
-- **Session replay masks inputs** (`maskAllInputs: true`). Text with the `.mono` class, which is where addresses and signatures are shown, is masked too.
+- **Session replay masks inputs** (`maskAllInputs: true`). Every element that shows a wallet address carries `data-addr` (and most also `.mono`), and `maskTextSelector: ".mono, [data-addr]"` masks their text. The explorer link, whose URL holds the address, carries `data-addr-link` and is blocked from replay (`blockSelector`). Labels for screen readers name "the player you tail" rather than the address. New screens that show an address should add `data-addr`.
 - **Person profiles only for identified players** (`person_profiles: "identified_only"`). Anonymous landing visits don't create people.
 - `autocapture` is off. Only the events below are sent, plus page views on route changes (`capture_pageview: "history_change"`).
 
@@ -63,6 +63,7 @@ The list lives in `EVENTS` in `analytics.ts`. `track()` only accepts those names
 | `wallet-link` | linking the burner to a connected wallet |
 | `sign-in` | Sign In With Solana with the wallet in use (works where the Worker serves the app) |
 | `turnstile` | reserved for Turnstile on the faucet (platform-core accepts `turnstileToken`) |
+| `realtime_vaults` | live vault counts over the VaultRoom socket (`useVaultRoom`); `/state` keeps polling as the fallback |
 
 Unfinished work ships behind a flag that is off, so `main` is always demoable.
 

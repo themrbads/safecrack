@@ -37,5 +37,6 @@ The app was one `App.jsx` with all state in `useState`, its own `package-lock.js
 ## Consequences
 
 - New screens are a folder in `app/src/features/` plus a route. Shared logic goes in `lib/` with tests.
-- Realtime only has to call `queryClient.setQueryData(stateKey(owner), state)`. Nothing else in the app changes.
+- Realtime counts are overlaid on `/state` (behind `realtime_vaults`) rather than replacing it, because the socket's snapshot has no legs, prices or balance. Polling slows to 30 s while the socket is live.
+- The Safecrack program id is a build-time constant (`deployments/devnet.json`). The app checks the server's prepared transaction against it and never trusts a server-reported program id.
 - The app is strict TypeScript and is linted by Biome with the repo config. A small override for `app/**` allows a 140-character line width and the patterns the existing code relies on.
