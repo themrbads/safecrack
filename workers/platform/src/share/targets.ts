@@ -8,7 +8,7 @@ import { CRYPTO_POOL } from "../lib/game/deployment";
 import type { Call, CardModel } from "./cards";
 
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const SLUG = /^[a-zA-Z0-9_.-]{1,40}$/;
+const SLUG = /^[a-zA-Z0-9_.-]{1,64}$/;
 
 export const shortWallet = (w: string) => `${w.slice(0, 4)}...${w.slice(-4)}`;
 
