@@ -1,15 +1,12 @@
 // Owned by workstream: insights. Pure crowd math, shared by the rollup job and the routes.
 // Statistics background: docs/research/crowd-wisdom-statistics.md.
-import { LEG_BEATS, LEGS } from "@safecrack/shared";
+import { dayKey, FEED_ASSETS, LEGS } from "@safecrack/shared";
 
 /** At least this share of tickets on one side makes a leg a "consensus" call (roadmap 6.1). */
 export const CONSENSUS = 0.7;
 /** Bucket width and how far back the sentiment curve goes, in minutes before lock. */
 export const BUCKET_MINUTES = 2;
 export const MAX_BUCKET = 30;
-/** Pyth feed index -> asset. The classic pool's feeds (ops/server.mjs: feeds 0 SOL, 1 BTC). */
-export const FEED_ASSETS = ["SOL", "BTC"] as const;
-export type Asset = "SOL" | "BTC" | "SOL/BTC";
 
 /** The classic pool's legs, used when the indexer hasn't stored the pool row yet. */
 export const CLASSIC_LEGS = [
@@ -32,12 +29,8 @@ export function modeForPool(_pool: string): string {
   return "classic";
 }
 
-const feedAsset = (i: number) => FEED_ASSETS[i] ?? `feed${i}`;
-
-/** Which asset a call is about: its first feed, or both for a "beats" call. */
-export function legAsset(leg: Pick<LegConfig, "kind" | "a" | "b">): string {
-  return leg.kind === LEG_BEATS ? `${feedAsset(leg.a)}/${feedAsset(leg.b)}` : feedAsset(leg.a);
-}
+/** Asset name of a Pyth feed index (packages/shared stats: feed 0 SOL, feed 1 BTC). */
+export const feedAsset = (i: number): string => FEED_ASSETS[i] ?? `feed${i}`;
 
 /** Pool legs from the indexer's JSON column; labels may be byte arrays or strings. */
 export function parseLegs(json: string | null | undefined): LegConfig[] {
@@ -212,7 +205,7 @@ export function shiftOf(buckets: readonly BucketRow[]): {
 }
 
 /** Signed move start -> end in basis points from Pyth (price, expo) pairs kept as text. */
-export function moveBps(
+export function signedMoveBps(
   start: { price: string; expo: number } | undefined,
   end: { price: string; expo: number } | undefined,
 ): number | null {
@@ -225,7 +218,7 @@ export function moveBps(
 
 /** UTC day (YYYY-MM-DD) of a unix time, or null while it is unknown. */
 export function dayOf(ts: number | null): string | null {
-  return ts ? new Date(ts * 1000).toISOString().slice(0, 10) : null;
+  return ts ? dayKey(ts) : null;
 }
 
 /** "YNYNN": leg 1 first. */

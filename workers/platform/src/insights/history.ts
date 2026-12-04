@@ -1,12 +1,11 @@
 // Owned by workstream: insights. Historical vault search and the round detail page (roadmap 6.4).
 // Every list reads round_crowd by its (lock_ts, round) index; nothing here scans tickets.
-import { LEGS } from "@safecrack/shared";
+import { type CallAsset, LEGS, legAsset, type MarketCondition } from "@safecrack/shared";
 import {
   CLASSIC_LEGS,
   curveOf,
-  FEED_ASSETS,
+  feedAsset,
   type LegConfig,
-  legAsset,
   majorityScore,
   parseLegs,
   pattern,
@@ -16,19 +15,16 @@ import {
 } from "./crowd";
 
 export const STATES = ["open", "settled", "void"] as const;
-/** Largest absolute price move of the round, in basis points: calm < 10 <= normal < 50 <= wild. */
-export const MOVE_BUCKETS = { calm: [0, 10], normal: [10, 50], wild: [50, 1_000_000] } as const;
-export type MoveBucket = keyof typeof MOVE_BUCKETS;
 
 export interface RoundFilters {
   from?: number;
   to?: number;
-  asset?: string;
+  asset?: CallAsset;
   mode?: string;
   state?: number;
   result?: { care: number; value: number };
   crowd?: "wrong" | "right";
-  move?: MoveBucket;
+  market?: MarketCondition;
   q?: string;
 }
 
@@ -49,7 +45,7 @@ export interface CrowdListRow {
   majority_right: number | null;
   crowd_wrong: number | null;
   move_bps: string | null;
-  max_move_bps: number | null;
+  market: string | null;
   closed_at: number | null;
   pot: number | null;
   winners: number | null;
@@ -58,7 +54,7 @@ export interface CrowdListRow {
 
 export const LIST_SELECT = `SELECT c.round, c.pool, c.round_id, c.mode, c.state, c.lock_ts, c.day,
   c.tickets, c.yes, c.majority_mask, c.decided_mask, c.consensus_mask, c.result_mask,
-  c.majority_right, c.crowd_wrong, c.move_bps, c.max_move_bps, c.closed_at,
+  c.majority_right, c.crowd_wrong, c.move_bps, c.market, c.closed_at,
   r.pot, r.winners, r.paid_score
   FROM round_crowd c LEFT JOIN rounds r ON r.address = c.round`;
 
@@ -103,10 +99,16 @@ export function roundItem(r: CrowdListRow) {
     consensus: Array.from({ length: LEGS }, (_, i) => bit(r.consensus_mask, i)),
     result: r.result_mask === null ? null : pattern(r.result_mask),
     majorityRight: r.majority_right,
-    calls: r.result_mask === null ? null : majorityScore(r, r.result_mask).calls,
+    calls:
+      r.result_mask === null
+        ? null
+        : majorityScore(
+            { majorityMask: r.majority_mask, decidedMask: r.decided_mask },
+            r.result_mask,
+          ).calls,
     crowdWrong: r.crowd_wrong === null ? null : r.crowd_wrong === 1,
     moveBps: parse<(number | null)[]>(r.move_bps, []),
-    maxMoveBps: r.max_move_bps,
+    market: r.market,
     pot: r.pot === null ? null : String(r.pot),
     winners: r.winners,
     paidScore: r.paid_score,
@@ -121,15 +123,17 @@ async function poolFilter(
 ): Promise<{ sql: string; params: string[] } | null> {
   if (!f.asset && !f.q) return null;
   const pools = (
-    await db.prepare("SELECT address, legs FROM pools").all<{ address: string; legs: string }>()
+    await db
+      .prepare("SELECT address, kind, legs FROM pools")
+      .all<{ address: string; kind: number; legs: string }>()
   ).results;
-  const matches = (legs: LegConfig[]) =>
+  const matches = (legs: LegConfig[], kind = 0) =>
     legs.some(
       (l) =>
-        (!f.asset || legAsset(l).split("/").includes(f.asset)) &&
+        (!f.asset || legAsset(l, kind) === f.asset) &&
         (!f.q || l.label.toLowerCase().includes((f.q as string).toLowerCase())),
     );
-  const hit = pools.filter((p) => matches(parseLegs(p.legs))).map((p) => p.address);
+  const hit = pools.filter((p) => matches(parseLegs(p.legs), p.kind)).map((p) => p.address);
   const all = pools.map((p) => p.address);
   // Rounds of pools the indexer hasn't stored yet are classic vaults.
   const classic = matches(CLASSIC_LEGS);
@@ -173,10 +177,9 @@ export async function whereOf(
     where.push("c.crowd_wrong = ?");
     params.push(f.crowd === "wrong" ? 1 : 0);
   }
-  if (f.move) {
-    const [lo, hi] = MOVE_BUCKETS[f.move];
-    where.push("c.max_move_bps >= ? AND c.max_move_bps < ?");
-    params.push(lo, hi);
+  if (f.market) {
+    where.push("c.market = ?");
+    params.push(f.market);
   }
   const pools = await poolFilter(db, f);
   if (pools) {
@@ -224,8 +227,7 @@ export async function searchRounds(
   const last = page[page.length - 1];
   return {
     items: page.map(roundItem),
-    nextCursor:
-      rows.results.length > limit && last ? encodeKey([last.lock_ts, last.round]) : null,
+    nextCursor: rows.results.length > limit && last ? encodeKey([last.lock_ts, last.round]) : null,
   };
 }
 
@@ -258,12 +260,15 @@ export async function findRound(
   let rows: RoundRow[];
   if (/^\d{1,19}$/.test(id)) {
     const q = pool
-      ? db.prepare(`SELECT ${cols} FROM rounds WHERE round_id = ? AND pool = ?`).bind(Number(id), pool)
+      ? db
+          .prepare(`SELECT ${cols} FROM rounds WHERE round_id = ? AND pool = ?`)
+          .bind(Number(id), pool)
       : db.prepare(`SELECT ${cols} FROM rounds WHERE round_id = ? LIMIT 5`).bind(Number(id));
     rows = (await q.all<RoundRow>()).results;
   } else {
-    rows = (await db.prepare(`SELECT ${cols} FROM rounds WHERE address = ?`).bind(id).all<RoundRow>())
-      .results;
+    rows = (
+      await db.prepare(`SELECT ${cols} FROM rounds WHERE address = ?`).bind(id).all<RoundRow>()
+    ).results;
   }
   if (rows.length > 1) return "conflict";
   return rows[0] ?? null;
@@ -274,7 +279,7 @@ const priceValue = (p: { price: string; expo: number }) => Number(p.price) * 10 
 /** Everything the round page shows. `wallet` adds that wallet's tickets in this round. */
 export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) {
   const [poolRes, priceRes, bucketRes, mineRes] = await db.batch([
-    db.prepare("SELECT legs FROM pools WHERE address = ?").bind(r.pool),
+    db.prepare("SELECT kind, legs FROM pools WHERE address = ?").bind(r.pool),
     db
       .prepare(
         "SELECT phase, feed, price, expo, publish_ts FROM price_snapshots WHERE round = ? ORDER BY phase, feed",
@@ -290,9 +295,8 @@ export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) 
           .bind(r.address, wallet)
       : db.prepare("SELECT 1 WHERE 0"),
   ]);
-  const legs = parseLegs(
-    ((poolRes?.results ?? []) as { legs: string }[])[0]?.legs ?? null,
-  );
+  const pool = ((poolRes?.results ?? []) as { kind: number; legs: string }[])[0];
+  const legs = parseLegs(pool?.legs ?? null);
   const prices = (priceRes?.results ?? []) as {
     phase: number;
     feed: number;
@@ -300,9 +304,9 @@ export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) 
     expo: number;
     publish_ts: number;
   }[];
-  const buckets = ((bucketRes?.results ?? []) as { bucket: number; tickets: number; yes: string }[]).map(
-    (b) => ({ bucket: b.bucket, tickets: b.tickets, yes: parse<number[]>(b.yes, []) }),
-  );
+  const buckets = (
+    (bucketRes?.results ?? []) as { bucket: number; tickets: number; yes: string }[]
+  ).map((b) => ({ bucket: b.bucket, tickets: b.tickets, yes: parse<number[]>(b.yes, []) }));
   const counts = parse<number[]>(r.pick_counts, []);
   const split = splitOf(counts);
   const result = r.has_result && r.result_mask !== null ? r.result_mask : null;
@@ -314,7 +318,9 @@ export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) 
   });
   const point = (phase: number, feed: number) => {
     const p = prices.find((x) => x.phase === phase && x.feed === feed);
-    return p ? { price: p.price, expo: p.expo, value: priceValue(p), publishTs: p.publish_ts } : null;
+    return p
+      ? { price: p.price, expo: p.expo, value: priceValue(p), publishTs: p.publish_ts }
+      : null;
   };
   const feeds = [...new Set(prices.map((p) => p.feed))].sort();
   return {
@@ -328,7 +334,7 @@ export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) 
     questions: legs.map((l, i) => ({
       n: i + 1,
       label: l.label,
-      asset: legAsset(l),
+      asset: legAsset(l, pool?.kind ?? 0),
       kind: l.kind,
       bps: l.bps,
       result: result === null ? null : bit(result, i) ? "yes" : "no",
@@ -338,7 +344,7 @@ export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) 
       const end = point(1, feed);
       return {
         feed,
-        asset: FEED_ASSETS[feed] ?? `feed${feed}`,
+        asset: feedAsset(feed),
         start,
         end,
         moveBps:
@@ -374,15 +380,17 @@ export async function roundDetail(db: D1Database, r: RoundRow, wallet?: string) 
       share: r.share === null ? null : String(r.share),
       paidScore: r.paid_score,
     },
-    mine: ((mineRes?.results ?? []) as {
-      address: string;
-      picks: number;
-      poster: string | null;
-      entry_sig: string;
-      entry_at: number | null;
-      outcome: string | null;
-      payout_owner: number | null;
-    }[]).map((t) => ({
+    mine: (
+      (mineRes?.results ?? []) as {
+        address: string;
+        picks: number;
+        poster: string | null;
+        entry_sig: string;
+        entry_at: number | null;
+        outcome: string | null;
+        payout_owner: number | null;
+      }[]
+    ).map((t) => ({
       address: t.address,
       picks: t.picks,
       pattern: pattern(t.picks),

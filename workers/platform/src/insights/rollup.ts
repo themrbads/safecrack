@@ -12,22 +12,22 @@
 // A dirty round is recomputed from its source rows, never incremented, so running the job twice,
 // or redoing a chunk after a crash, gives the same rows. Upserts write only when a value changes.
 // Cursors move after each chunk is written: a run that dies half-way resumes at that chunk.
-import { LEGS } from "@safecrack/shared";
+import { LEGS, legAsset, marketCondition } from "@safecrack/shared";
 import {
   type BucketRow,
   bucketsOf,
   dayOf,
-  legAsset,
+  feedAsset,
   majorityScore,
   modeForPool,
-  moveBps,
   parseLegs,
+  signedMoveBps,
   splitOf,
 } from "./crowd";
 
 /** Rounds recomputed per chunk, and per run (keeps one cron tick far under 10 ms CPU). */
 export const CHUNK_ROUNDS = 10;
-export const RUN_ROUNDS = 30;
+export const RUN_ROUNDS = 20;
 const EVENT_PAGE = 200;
 /** The sweep looks at rounds that locked in the last 6 hours, plus open ones. */
 const SWEEP_RECENT_SECS = 6 * 3600;
@@ -87,9 +87,7 @@ export async function runCrowdRollup(
   let eventsAt = Number(cur.events);
   while (done < max) {
     const evs = await db
-      .prepare(
-        "SELECT rowid AS id, round FROM chain_events WHERE rowid > ? ORDER BY rowid LIMIT ?",
-      )
+      .prepare("SELECT rowid AS id, round FROM chain_events WHERE rowid > ? ORDER BY rowid LIMIT ?")
       .bind(eventsAt, EVENT_PAGE)
       .all<{ id: number; round: string | null }>();
     if (evs.results.length === 0) break;
@@ -158,6 +156,7 @@ interface CrowdRow {
 
 /** Rounds whose rollup no longer matches `rounds` (or still lacks a lock time or prices). */
 async function sweep(db: D1Database, now: number, limit: number): Promise<string[]> {
+  // Both reads use an index: rounds by (state, lock) and (lock), round_crowd by lock (NULLs).
   const [src, gaps] = await db.batch<SourceRound | CrowdRow>([
     db
       .prepare(
@@ -165,38 +164,51 @@ async function sweep(db: D1Database, now: number, limit: number): Promise<string
          WHERE state = 0 OR lock_ts >= ? OR lock_ts IS NULL OR lock_ts = 0 LIMIT 500`,
       )
       .bind(now - SWEEP_RECENT_SECS),
+    // Rows rolled up before the indexer knew the lock time, which it knows now.
     db.prepare(
-      `SELECT round FROM round_crowd
-       WHERE lock_ts IS NULL OR lock_ts = 0 OR (state = 1 AND move_bps IS NULL) LIMIT 500`,
+      `SELECT c.round FROM round_crowd c JOIN rounds r ON r.address = c.round
+       WHERE c.lock_ts IS NULL AND r.lock_ts > 0 LIMIT 100`,
     ),
   ]);
   const sources = (src?.results ?? []) as SourceRound[];
   const out = new Set(((gaps?.results ?? []) as CrowdRow[]).map((g) => g.round));
-  if (sources.length) {
-    const have = new Map<string, CrowdRow>();
-    for (let i = 0; i < sources.length; i += 90) {
-      const part = sources.slice(i, i + 90).map((s) => s.address);
-      const rows = await db
-        .prepare(
-          `SELECT round, state, lock_ts, tickets, result_mask FROM round_crowd WHERE round IN (${marks(part.length)})`,
-        )
-        .bind(...part)
-        .all<CrowdRow>();
-      for (const r of rows.results) have.set(r.round, r);
-    }
-    for (const s of sources) {
+  const noPrices: string[] = [];
+  for (let i = 0; i < sources.length; i += 90) {
+    const part = sources.slice(i, i + 90);
+    const rows = await db
+      .prepare(
+        `SELECT round, state, lock_ts, tickets, result_mask, move_bps FROM round_crowd
+         WHERE round IN (${marks(part.length)})`,
+      )
+      .bind(...part.map((s) => s.address))
+      .all<CrowdRow>();
+    const have = new Map(rows.results.map((r) => [r.round, r]));
+    for (const s of part) {
       const c = have.get(s.address);
       const result = s.has_result ? s.result_mask : null;
       if (
         !c ||
         c.state !== s.state ||
         c.tickets !== s.tickets ||
-        c.lock_ts !== s.lock_ts ||
+        (c.lock_ts ?? 0) !== (s.lock_ts ?? 0) ||
         c.result_mask !== result
       ) {
         out.add(s.address);
+      } else if (c.state === 1 && c.move_bps === null) {
+        noPrices.push(s.address);
       }
     }
+  }
+  // Settled without prices in the rollup: recompute only once the end prices are there.
+  for (let i = 0; i < noPrices.length; i += 90) {
+    const part = noPrices.slice(i, i + 90);
+    const rows = await db
+      .prepare(
+        `SELECT DISTINCT round FROM price_snapshots WHERE phase = 1 AND round IN (${marks(part.length)})`,
+      )
+      .bind(...part)
+      .all<{ round: string }>();
+    for (const r of rows.results) out.add(r.round);
   }
   return [...out].slice(0, limit);
 }
@@ -276,21 +288,25 @@ async function recompute(
     const moves: (number | null)[] = [];
     for (const p of mine) {
       if (p.phase !== 0) continue;
-      moves[p.feed] = moveBps(
+      moves[p.feed] = signedMoveBps(
         p,
         mine.find((q) => q.phase === 1 && q.feed === p.feed),
       );
     }
     const known = moves.filter((v): v is number => typeof v === "number");
     const moveJson = known.length ? JSON.stringify([...moves].map((v) => v ?? null)) : null;
-    const maxMove = known.length ? Math.max(...known.map(Math.abs)) : null;
+    const market = marketCondition(
+      Object.fromEntries(
+        Array.from(moves, (v, feed) => [feedAsset(feed), v == null ? null : Math.abs(v)]),
+      ),
+    );
     const yes = JSON.stringify(split.yes);
     stmts.push(
       db
         .prepare(
           `INSERT INTO round_crowd (round, pool, round_id, mode, state, lock_ts, day, tickets, yes,
              majority_mask, decided_mask, consensus_mask, result_mask, majority_right, crowd_wrong,
-             move_bps, max_move_bps, closed_at, updated_at)
+             move_bps, market, closed_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(round) DO UPDATE SET
              pool = excluded.pool, round_id = excluded.round_id, mode = excluded.mode,
@@ -299,7 +315,7 @@ async function recompute(
              majority_mask = excluded.majority_mask, decided_mask = excluded.decided_mask,
              consensus_mask = excluded.consensus_mask, result_mask = excluded.result_mask,
              majority_right = excluded.majority_right, crowd_wrong = excluded.crowd_wrong,
-             move_bps = excluded.move_bps, max_move_bps = excluded.max_move_bps,
+             move_bps = excluded.move_bps, market = excluded.market,
              closed_at = excluded.closed_at, updated_at = excluded.updated_at
            WHERE round_crowd.state IS NOT excluded.state
               OR round_crowd.lock_ts IS NOT excluded.lock_ts
@@ -307,6 +323,7 @@ async function recompute(
               OR round_crowd.yes IS NOT excluded.yes
               OR round_crowd.result_mask IS NOT excluded.result_mask
               OR round_crowd.move_bps IS NOT excluded.move_bps
+              OR round_crowd.market IS NOT excluded.market
               OR round_crowd.closed_at IS NOT excluded.closed_at
               OR round_crowd.round_id IS NOT excluded.round_id
               OR round_crowd.pool IS NOT excluded.pool
@@ -329,13 +346,15 @@ async function recompute(
           score?.right ?? null,
           score === null ? null : score.wrong ? 1 : 0,
           moveJson,
-          maxMove,
+          market,
           s.closed_at,
           now,
         ),
     );
     if (lockTs && locked.includes(s)) {
-      stmts.push(...bucketStatements(db, s.address, bucketsOf(lockTs, ticketsBy.get(s.address) ?? [])));
+      stmts.push(
+        ...bucketStatements(db, s.address, bucketsOf(lockTs, ticketsBy.get(s.address) ?? [])),
+      );
     }
   }
   // Chunks of 50 like the indexer; the cursor rides in the last batch, after every row it covers.
@@ -348,7 +367,9 @@ function bucketStatements(db: D1Database, round: string, rows: BucketRow[]): D1P
   const out = [
     keep.length
       ? db
-          .prepare(`DELETE FROM crowd_buckets WHERE round = ? AND bucket NOT IN (${marks(keep.length)})`)
+          .prepare(
+            `DELETE FROM crowd_buckets WHERE round = ? AND bucket NOT IN (${marks(keep.length)})`,
+          )
           .bind(round, ...keep)
       : db.prepare("DELETE FROM crowd_buckets WHERE round = ?").bind(round),
   ];
@@ -377,6 +398,7 @@ interface DayRound {
   result_mask: number;
   crowd_wrong: number;
   legs: string | null;
+  kind: number | null;
 }
 
 interface DailyAgg {
@@ -397,7 +419,7 @@ export async function rollDays(db: D1Database, days: string[], now: number): Pro
     const rows = await db
       .prepare(
         `SELECT c.pool, c.mode, c.tickets, c.majority_mask, c.decided_mask, c.consensus_mask,
-                c.result_mask, c.crowd_wrong, p.legs
+                c.result_mask, c.crowd_wrong, p.legs, p.kind
          FROM round_crowd c LEFT JOIN pools p ON p.address = c.pool
          WHERE c.day = ? AND c.state = 1 AND c.result_mask IS NOT NULL AND c.tickets > 0`,
       )
@@ -428,7 +450,7 @@ export async function rollDays(db: D1Database, days: string[], now: number): Pro
       for (let i = 0; i < LEGS; i++) {
         const leg = legs[i];
         if (!leg) continue;
-        for (const a of [get(legAsset(leg), r.mode), get("ALL", r.mode)]) {
+        for (const a of [get(legAsset(leg, r.kind ?? 0), r.mode), get("ALL", r.mode)]) {
           touched.add(a);
           if (!bit(r.decided_mask, i)) {
             a.ties++; // round has tickets, so an undecided leg is a 50/50 tie
@@ -507,6 +529,8 @@ export async function resetCrowdRollup(db: D1Database): Promise<void> {
     db.prepare("DELETE FROM crowd_buckets"),
     db.prepare("DELETE FROM crowd_daily"),
     db.prepare("DELETE FROM export_cache"),
-    db.prepare("DELETE FROM indexer_cursor WHERE name IN (?, ?)").bind(CURSOR_EVENTS, CURSOR_BACKFILL),
+    db
+      .prepare("DELETE FROM indexer_cursor WHERE name IN (?, ?)")
+      .bind(CURSOR_EVENTS, CURSOR_BACKFILL),
   ]);
 }

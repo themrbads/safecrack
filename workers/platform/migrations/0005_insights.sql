@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS round_crowd (
   majority_right INTEGER,            -- decided legs the majority got right (NULL until settled)
   crowd_wrong INTEGER,               -- 1 when the majority missed at least one decided leg
   move_bps TEXT,                     -- JSON [feed]: signed price move start -> end in bps
-  max_move_bps INTEGER,              -- largest absolute move of any feed, for the move filter
+  market TEXT,                       -- calm / normal / wild (packages/shared stats marketCondition)
   closed_at INTEGER,
   updated_at INTEGER NOT NULL
 );
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS crowd_buckets (
   PRIMARY KEY (round, bucket)
 );
 
--- Daily crowd record per asset and vault mode. asset: SOL, BTC, SOL/BTC (a "beats" call) or ALL.
+-- Daily crowd record per asset and vault mode. asset: SOL, BTC, pair (SOL against BTC), other or ALL.
 CREATE TABLE IF NOT EXISTS crowd_daily (
   day TEXT NOT NULL,
   asset TEXT NOT NULL,
