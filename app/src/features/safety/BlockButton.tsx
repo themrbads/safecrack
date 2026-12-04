@@ -36,7 +36,7 @@ export function BlockButton({
 
   if (asking) {
     return (
-      <span className="inline-ask" role="group" aria-label="Confirm block">
+      <span className="inline-ask">
         <span className="fine">They won't see that you blocked them.</span>
         <button type="button" className={className} disabled={busy} onClick={() => go(true)}>
           Block
