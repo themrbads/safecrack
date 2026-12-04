@@ -3,3 +3,4 @@ export * from "./chat";
 export * from "./communities";
 export * from "./core";
 export * from "./safety";
+export * from "./profiles";
