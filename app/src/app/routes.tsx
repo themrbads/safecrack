@@ -5,6 +5,8 @@ import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
+import { ModesPage } from "../features/modes/ModesPage";
+import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
@@ -33,6 +35,8 @@ export const routes: RouteObject[] = [
       { path: "discuss", lazy: async () => ({ Component: (await import("../features/discussions/DiscussPage")).DiscussPage }) },
       { path: "discuss/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).ThreadPage }) },
       { path: "p/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).PostRedirect }) },
+      { path: "modes", element: <ModesPage /> },
+      { path: "modes/:pool", element: <ModeVaultPage /> },
       { path: "leaderboard", element: <LeaderboardPage /> },
       { path: "insights", element: <InsightsRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
