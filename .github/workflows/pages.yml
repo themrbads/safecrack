@@ -6,7 +6,7 @@ name: app
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/pages.yml"]
+    paths: ["app/**", "packages/shared/**", "package-lock.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -21,21 +21,22 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: app/package-lock.json
+      # The app is an npm workspace: one install at the root.
       - run: npm ci
-      - run: npm run build
+      - run: npm run build -w app
         env:
           BASE: /safecrack/
           VITE_API_URL: ${{ vars.API_URL }}
+          VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
+      # Pages has no rewrites: copy the app to play/{tail,you,live}.html (deep links answer 200)
+      # and 404.html (every other path). Its asset URLs are absolute, so it loads from any path.
+      - run: node app/scripts/pages-dist.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist

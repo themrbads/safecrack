@@ -15,3 +15,37 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w app
+      # Playwright uses the runner's preinstalled Google Chrome (channel "chrome"): no browser download.
+      - run: npx playwright test
+        working-directory: app
+        env:
+          CI: "1"
+      # The GitHub Pages build: /safecrack/ base, VITE_API_URL baked in, Pages file layout,
+      # served without rewrites. Checks deep links, the router basename and the API default.
+      - run: npm run build -w app && node app/scripts/pages-dist.mjs
+        env:
+          BASE: /safecrack/
+          VITE_API_URL: https://api.example.test/api/v1/game
+      - run: npx playwright test
+        working-directory: app
+        env:
+          CI: "1"
+          PAGES: "1"
+          VITE_API_URL: https://api.example.test/api/v1/game
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: app/test-results
+          retention-days: 7

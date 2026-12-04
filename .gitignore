@@ -30,3 +30,7 @@ dist/
 workers/**/node_modules
 # Recorded public devnet data for tests (no keys).
 !workers/platform/test/fixtures/*.json
+
+# app tests
+app/test-results/
+app/playwright-report/
