@@ -158,6 +158,13 @@ function Composer({
       {error && (
         <p className="chat-error" role="alert">
           {error}
+          {room.lastError?.code === "guidelines" && (
+            <>
+              {" "}
+              {/* TODO(chat-shim): useGuidelinesGate() from features/safety once the screen lands. */}
+              <Link to="/guidelines">Read them</Link>
+            </>
+          )}
         </p>
       )}
       <div className="chat-row">

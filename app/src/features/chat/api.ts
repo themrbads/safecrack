@@ -126,13 +126,13 @@ export const SEND_ERRORS: Record<string, string> = {
 };
 
 /** Report a message to moderation. TODO(chat-shim): the body follows moderation's reports route
- *  (PR #31); swap this and ReportMessage for `ReportButton` from features/safety once it lands. */
+ *  (shared `zReportBody`); swap this and ReportMessage for `ReportButton` from features/safety once it lands. */
 export async function reportMessage(id: string): Promise<void> {
   const r = await fetch(`${base}/reports`, {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ target: { type: "message", id }, reason: "other" }),
+    body: JSON.stringify({ targetKind: "message", targetId: id, reason: "other" }),
   });
   if (!r.ok) throw new ChatError("Couldn't send the report", r.status);
 }

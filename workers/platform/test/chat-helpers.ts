@@ -1,4 +1,5 @@
 // Test helpers for chat: users with sessions, sockets on a room object or through the Worker.
+import { acceptGuidelines } from "../src/safety";
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { hashToken, SESSION_COOKIE } from "../src/auth/session";
@@ -25,6 +26,7 @@ export async function user(wallet = randomAddress()): Promise<User> {
       "INSERT INTO sessions (id, wallet, created_at, expires_at, last_seen) VALUES (?, ?, ?, ?, ?)",
     ).bind(await hashToken(token), wallet, now, now + 3600, now),
   ]);
+  await acceptGuidelines(env, wallet);
   return { wallet, cookie: `${SESSION_COOKIE}=${token}` };
 }
 
@@ -78,6 +80,7 @@ export async function connectRoom(
   who: string | null,
   headers: Record<string, string> = {},
 ): Promise<Client> {
+  if (who) await acceptGuidelines(env, who); // moderation's guidelines gate
   const res = await chatRoom(env, roomId).fetch("https://chat-room/ws", {
     headers: {
       Upgrade: "websocket",

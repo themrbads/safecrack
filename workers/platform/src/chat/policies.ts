@@ -3,8 +3,7 @@
 // adapter (reports, holds, removals reach a message through its room object), and the block
 // hook (a block removes the DM for both sides and silently declines a pending request).
 import { dmMembers, dmRef, parseMessageId, parseRoomId, roomIdFor } from "@safecrack/shared/chat";
-// TODO(chat-shim): permissionsFor comes from @safecrack/shared/safety once moderation merges.
-import { type Permission, permissionsFor } from "../communities/safety-shim";
+import { type Permission, permissionsFor } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 import { chatRoom, memberOf } from "./access";
 import { safety, type Verdict } from "./deps";
