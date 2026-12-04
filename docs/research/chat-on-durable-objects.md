@@ -1,6 +1,6 @@
 # Chat on Durable Objects: room patterns, where messages live, and what it costs
 
-Workstream `chat`, 2026-12-04. Code: [`workers/platform/src/realtime/chat-room.ts`](../../workers/platform/src/realtime/chat-room.ts), [`workers/platform/src/chat/`](../../workers/platform/src/chat/). Decision: [ADR 0015](../adr/0015-chat-rooms.md). Builds on [durable-objects-realtime.md](durable-objects-realtime.md) (read that first: hibernation, alarms and output gates are explained there).
+Workstream `chat`, 2026-12-04. Code: [`workers/platform/src/realtime/chat-room.ts`](../../workers/platform/src/realtime/chat-room.ts), [`workers/platform/src/chat/`](../../workers/platform/src/chat/). Decision: [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md). Builds on [durable-objects-realtime.md](durable-objects-realtime.md) (read that first: hibernation, alarms and output gates are explained there).
 
 ## The problem
 

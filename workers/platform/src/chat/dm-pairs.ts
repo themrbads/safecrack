@@ -25,11 +25,29 @@ export async function findDmRoom(
   return row?.room_id ?? null;
 }
 
-/** The DM room of two wallets; made on first use (two parallel callers get the same one). */
+/**
+ * The DM room of two wallets; made on first use (two parallel callers get the same one). A room a
+ * block closed (its members are 'removed') is never reopened: its messages stay for 7 days for
+ * reports, so the pair gets a fresh room and starts with no history.
+ */
 export async function dmRoomFor(env: Pick<Env, "DB">, x: string, y: string): Promise<string> {
   const found = await findDmRoom(env, x, y);
-  if (found) return found;
   const [a, b] = sorted(x, y);
+  if (found) {
+    const closed = await env.DB.prepare(
+      "SELECT 1 AS n FROM chat_members WHERE room_id = ? AND status = 'removed' LIMIT 1",
+    )
+      .bind(found)
+      .first();
+    if (!closed) return found;
+    // Only the first of two parallel callers swaps the id; the other reads the new one.
+    await env.DB.prepare(
+      "UPDATE chat_dm_pairs SET room_id = ?1 WHERE a = ?2 AND b = ?3 AND room_id = ?4",
+    )
+      .bind(roomIdFor("dm", newRef()), a, b, found)
+      .run();
+    return (await findDmRoom(env, x, y)) as string;
+  }
   await env.DB.prepare(
     "INSERT INTO chat_dm_pairs (a, b, room_id, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (a, b) DO NOTHING",
   )

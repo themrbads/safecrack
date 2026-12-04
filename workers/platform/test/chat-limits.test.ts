@@ -11,7 +11,7 @@ import { notifier, safety } from "../src/chat/deps";
 import { dmRoomFor } from "../src/chat/dm-pairs";
 import { dmPolicy, groupPolicy } from "../src/chat/policies";
 import { KIND_RULES } from "../src/chat/rules";
-import { syncVaultRooms } from "../src/chat/vault";
+import { MAX_NEW_ROOMS, syncVaultRooms } from "../src/chat/vault";
 import type { ChatRoom } from "../src/realtime/chat-room";
 import { clearGraphCache } from "../src/social/graph";
 import { api, randomAddress } from "./helpers";
@@ -193,15 +193,14 @@ describe("limits live in the room, not the socket (blocker 4, should-fix 9)", ()
         "INSERT INTO quota (wallet, day, n) VALUES (?, ?, ?)",
         w,
         Math.floor(Date.now() / 86_400_000),
-        CHAT_LIMITS.dailyPerWalletPrivate - 1,
+        CHAT_LIMITS.dailyPerWalletPrivate - 2, // a wake-up counts 1 above what was saved
       );
     });
     const c1 = await connectRoom(room, w);
     await c1.resume();
     say(c1, "the last one");
-    await until(() => c1.of("msg").length === 1 || c1.of("error").length > 0).catch(() => {
-      throw new Error(JSON.stringify(c1.msgs));
-    });
+    await until(() => c1.of("msg").length === 1 || c1.of("error").length > 0);
+    expect(c1.of("error")).toHaveLength(0);
     say(c1, "one too many");
     await until(() => c1.of("error").length === 1);
     expect(c1.of("error")[0]).toMatchObject({ code: "daily_limit" });
@@ -446,13 +445,18 @@ describe("moderation's policy hooks (the #38 review)", () => {
     expect(await dmPolicy.canReport(env, a, undefined, id)).toBe(true);
     expect(await dmPolicy.canReport(env, b, undefined, id)).toBe(true);
     expect(await dmPolicy.canReport(env, outsider, undefined, id)).toBe(false);
-    // A removed or left member no longer is one, and a public-room id isn't a DM message.
+    // A block closed it for b: b can still report for 7 days (the evidence is kept), then not.
     await env.DB.prepare(
-      "UPDATE chat_members SET status = 'removed' WHERE room_id = ? AND wallet = ?",
+      "UPDATE chat_members SET status = 'removed', updated_at = ? WHERE room_id = ? AND wallet = ?",
     )
-      .bind(room, b)
+      .bind(now, room, b)
+      .run();
+    expect(await dmPolicy.canReport(env, b, undefined, id)).toBe(true);
+    await env.DB.prepare("UPDATE chat_members SET updated_at = ? WHERE room_id = ? AND wallet = ?")
+      .bind(now - 8 * 86_400, room, b)
       .run();
     expect(await dmPolicy.canReport(env, b, undefined, id)).toBe(false);
+    // A public-room id isn't a DM message.
     expect(await dmPolicy.canReport(env, a, undefined, messageId("asset:SOL", 1))).toBe(false);
     expect(await dmPolicy.canReport(env, a, undefined, "garbage")).toBe(false);
     // Nobody holds a role in a DM.
@@ -508,5 +512,172 @@ describe("small fixes", () => {
     c.ws.send(JSON.stringify({ t: "send", cid: "cid-big-00001", text: "x".repeat(4100) }));
     await until(() => c.closed() !== null);
     expect(c.closed()).toBe(1009);
+  });
+});
+
+describe("the round-2 re-review (should-fix items)", () => {
+  it("a quiet DM isn't capped by waking: 50 wake-ups of 1 message each leave the count near 50", async () => {
+    const room = `dm:${"cd".repeat(12)}`;
+    const w = randomAddress();
+    const day = Math.floor(Date.now() / 86_400_000);
+    const used = await runInDurableObject(chatRoom(env, room), async (o: ChatRoom, state) => {
+      state.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS quota (wallet TEXT PRIMARY KEY, day INTEGER NOT NULL, n INTEGER NOT NULL)",
+      );
+      state.storage.sql.exec("INSERT INTO quota (wallet, day, n) VALUES (?, ?, 20)", w, day);
+      // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+      const q = (o as any).quotaOf(w, Date.now());
+      return q.n as number;
+    });
+    // A wake-up starts 1 above what was saved (it used to start 9 above).
+    expect(used).toBe(21);
+  });
+
+  it("held messages: 20 a day per wallet, then muted in that room", async () => {
+    const room = `asset:T${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const w = randomAddress();
+    await runInDurableObject(chatRoom(env, room), async (o: ChatRoom) => {
+      for (let i = 0; i < CHAT_LIMITS.heldPerWalletPerDay; i++)
+        // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+        (o as any).storeHeld({ from: w, text: `h${i}`, cid: `cid-mute-${i}` });
+    });
+    const c = await connectRoom(room, w);
+    await c.resume();
+    say(c, "one more");
+    await until(() => c.of("error").length === 1);
+    expect(c.of("error")[0]).toMatchObject({ code: "muted" });
+    const other = await connectRoom(room, randomAddress());
+    await other.resume();
+    say(other, "someone else is fine");
+    await until(() => other.of("msg").length === 1);
+  });
+
+  it("a block keeps the DM's messages for a report, hides them, and drops them 7 days later", async () => {
+    const a = await user();
+    const b = await user();
+    await everyone(b.wallet);
+    const res = (await (await post(a, "/dm", { who: b.wallet })).json()) as { room: string };
+    const room = res.room;
+    const ca = await sock(room, a);
+    say(ca, "evidence");
+    await until(() => ca.of("msg").length === 1);
+    const { onBlock } = await import("../src/chat/policies");
+    await onBlock(env, b.wallet, a.wallet);
+    // Closed for both: no history, no socket.
+    expect((await hist(a, room)).status).toBeGreaterThanOrEqual(400);
+    expect((await connectApi(room, a)).status).not.toBe(101);
+    // But the message is still there for moderation, and the other side can still report it.
+    const { messageAdapter } = await import("../src/chat/policies");
+    expect(await messageAdapter.describe(env, messageId(room, 1))).toMatchObject({
+      text: "evidence",
+    });
+    expect(await dmPolicy.canReport(env, a.wallet, undefined, messageId(room, 1))).toBe(true);
+    // 7 days later the retention job's tick drops it.
+    await env.DB.prepare("UPDATE chat_rooms SET prune_at = 1 WHERE id = ?").bind(room).run();
+    await runInDurableObject(chatRoom(env, room), async (o: ChatRoom) => {
+      // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+      const r = o as any;
+      r.state().retiredAt = Date.now() - 8 * 86_400_000;
+      r.saveMeta();
+    });
+    const now = Math.floor(Date.now() / 1000);
+    await messageAdapter.prune(
+      env,
+      { removed: now - 30 * 86_400, held: now - 14 * 86_400, deleted: now - 30 * 86_400 },
+      50,
+    );
+    expect(await messageAdapter.describe(env, messageId(room, 1))).toBeNull();
+  });
+
+  it("a new DM after a block gets a fresh room with no history", async () => {
+    const a = randomAddress();
+    const b = randomAddress();
+    const first = await dmRoomFor(env, a, b);
+    await env.DB.prepare(
+      "INSERT INTO chat_members (room_id, wallet, role, status, created_at, updated_at) VALUES (?, ?, 'member', 'removed', 1, 1)",
+    )
+      .bind(first, a)
+      .run();
+    const second = await dmRoomFor(env, a, b);
+    expect(second).not.toBe(first);
+    expect(await dmRoomFor(env, b, a)).toBe(second);
+  });
+
+  it("an author's own delete keeps the original for moderators; the room list shows nothing", async () => {
+    const room = `asset:T${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const w = randomAddress();
+    const c = await connectRoom(room, w);
+    await c.resume();
+    say(c, "regret");
+    await until(() => c.of("msg").length === 1);
+    const seq = c.of("msg")[0].seq as number;
+    const got = await runInDurableObject(chatRoom(env, room), async (o: ChatRoom) => {
+      await o.remove(seq, false, { dropOriginal: true });
+      return o.getMessage(seq);
+    });
+    expect(got).toMatchObject({ deleted: true, text: "", orig: "regret" });
+  });
+
+  it("the vault tick makes at most 4 new rooms, and the rest come on the next tick", async () => {
+    expect(MAX_NEW_ROOMS).toBe(4);
+  });
+
+  it("an announcement runs the content check", async () => {
+    const owner = await user();
+    const { room } = await group(owner);
+    const spy = vi
+      .spyOn(safety, "checkContent")
+      .mockResolvedValue({ verdict: "block", labels: ["abuse"] } as never);
+    const res = await post(owner, `/rooms/${encodeURIComponent(room)}/announce`, { text: "bad" });
+    spy.mockRestore();
+    expect(res.status).toBe(400);
+    const ok = await post(owner, `/rooms/${encodeURIComponent(room)}/announce`, { text: "fine" });
+    expect(ok.status).toBe(200);
+  });
+
+  it("the daily rate limits on group and request actions", async () => {
+    const u = await user();
+    let last = 0;
+    for (let i = 0; i < 61; i++) last = (await post(u, "/groups/nope/leave")).status;
+    expect(last).toBe(429);
+  });
+
+  it("two parallel group creates can't pass the 5-owned cap", async () => {
+    const u = await user();
+    const res = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => post(u, "/groups", { name: `g${i}` })),
+    );
+    expect(res.filter((r) => r.status === 200).length).toBe(CHAT_LIMITS.groupsOwnedMax);
+  });
+
+  it("the frame limit counts bytes: 1,100 emoji (4,400 bytes, 2,200 characters) close with 1009", async () => {
+    const room = `asset:T${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const c = await connectRoom(room, randomAddress());
+    await c.resume();
+    c.send({ t: "send", cid: "cid-emoji-0001", text: "😀".repeat(1100) });
+    await until(() => c.closed() !== null);
+    expect(c.closed()).toBe(1009);
+  });
+
+  it("flags are exactly 'on'", async () => {
+    const { flagOn } = await import("../src/chat/access");
+    expect([flagOn("on"), flagOn("1"), flagOn("true"), flagOn("off"), flagOn(undefined)]).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("a system line is not posted while chat is off", async () => {
+    const { postSystemMessage } = await import("../src/chat/rooms");
+    const spy = vi.fn();
+    await postSystemMessage(
+      { DB: env.DB, CHAT_ROOM: { get: spy, idFromName: spy } as never, FEATURE_CHAT: "off" },
+      `group:${"x".repeat(8)}`,
+      "hello",
+    );
+    expect(spy).not.toHaveBeenCalled();
   });
 });

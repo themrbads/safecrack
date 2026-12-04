@@ -1,6 +1,6 @@
 # Message delivery, ordering and unread counts
 
-Workstream `chat`, 2026-12-04. Code: [`packages/shared/src/chat.ts`](../../packages/shared/src/chat.ts), [`packages/shared/src/chat-client.ts`](../../packages/shared/src/chat-client.ts), [`workers/platform/src/realtime/chat-room.ts`](../../workers/platform/src/realtime/chat-room.ts). Decision: [ADR 0015](../adr/0015-chat-rooms.md). Related: [realtime-ordering.md](realtime-ordering.md).
+Workstream `chat`, 2026-12-04. Code: [`packages/shared/src/chat.ts`](../../packages/shared/src/chat.ts), [`packages/shared/src/chat-client.ts`](../../packages/shared/src/chat-client.ts), [`workers/platform/src/realtime/chat-room.ts`](../../workers/platform/src/realtime/chat-room.ts). Decision: [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md). Related: [realtime-ordering.md](realtime-ordering.md).
 
 ## The problem
 

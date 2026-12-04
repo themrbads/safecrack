@@ -66,6 +66,8 @@ interface RoomRow {
 
 /** Room objects woken per tick at most (the rest wait for the next tick, in a rotating order). */
 export const MAX_ROOM_CALLS = 8;
+/** New room rows per tick (one batched write); the rest are made on the next tick. */
+export const MAX_NEW_ROOMS = 4;
 
 /** The same list starting somewhere else each minute, so no room waits behind the same ones. */
 const rotate = <T>(list: T[], nowSecs: number): T[] => {
@@ -96,6 +98,7 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
   let changed = 0;
   let calls = 0;
   const seen = new Set<string>();
+  const fresh: D1PreparedStatement[] = [];
   const live = ((rounds?.results ?? []) as RoundRow[]).filter((r) => isLivePool(env, r.pool));
   for (const round of rotate(live, now)) {
     const id = roomIdFor("vault", round.address);
@@ -104,12 +107,13 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
     const have = existing.get(id);
     if (!have) {
       if (want.status === "closed") continue; // nobody ever needed this room
-      await env.DB.prepare(
-        `INSERT INTO chat_rooms (id, kind, ref, title, read_only, status, closes_at, meta, created_at, updated_at)
-         VALUES (?1, 'vault', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
-         ON CONFLICT (id) DO NOTHING`,
-      )
-        .bind(
+      if (fresh.length >= MAX_NEW_ROOMS) continue;
+      fresh.push(
+        env.DB.prepare(
+          `INSERT INTO chat_rooms (id, kind, ref, title, read_only, status, closes_at, meta, created_at, updated_at)
+           VALUES (?1, 'vault', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+           ON CONFLICT (id) DO NOTHING`,
+        ).bind(
           id,
           round.address,
           round.round_id === null ? "Vault" : `Vault #${round.round_id}`,
@@ -118,9 +122,8 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
           want.closesAt,
           JSON.stringify({ pool: round.pool, round: round.round_id }),
           now,
-        )
-        .run();
-      changed++;
+        ),
+      );
       continue;
     }
     if (have.status === want.status && !!have.read_only === want.readOnly) continue;
@@ -164,6 +167,11 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
       .run();
     changed++;
   }
+  if (fresh.length) {
+    await env.DB.batch(fresh);
+    changed += fresh.length;
+  }
+  // Worst case a tick: 2 D1 batches, then 8 room calls with a D1 update each = 18 subrequests.
   return changed;
 }
 

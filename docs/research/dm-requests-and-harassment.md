@@ -1,6 +1,6 @@
 # Direct messages, message requests and harassment
 
-Workstream `chat`, 2026-12-04. Code: [`workers/platform/src/chat/dm.ts`](../../workers/platform/src/chat/dm.ts). Decision: [ADR 0015](../adr/0015-chat-rooms.md) (section "DM rules"). Related: moderation's block and sanction ADR (contract 1 in `docs/roadmap/briefs/wave3-contracts.md`).
+Workstream `chat`, 2026-12-04. Code: [`workers/platform/src/chat/dm.ts`](../../workers/platform/src/chat/dm.ts). Decision: [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (section "DM rules"). Related: moderation's block and sanction ADR (contract 1 in `docs/roadmap/briefs/wave3-contracts.md`).
 
 ## The problem
 

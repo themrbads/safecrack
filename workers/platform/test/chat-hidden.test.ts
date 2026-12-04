@@ -196,3 +196,84 @@ describe("hidden wallets stay hidden", () => {
     expect(hist.messages.some((m) => m.text === "second")).toBe(false);
   });
 });
+
+describe("no wallet-to-handle lookup (round-2 blocker)", () => {
+  async function privateProfile(wallet: string) {
+    const h = `priv_${Math.random().toString(36).slice(2, 8)}`;
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO profiles (wallet, handle, handle_key, display_name, wallet_visibility,
+         profile_visibility, created_at, updated_at) VALUES (?1, ?2, ?2, 'P', 'public', 'private', ?3, ?3)`,
+    )
+      .bind(wallet, h, now)
+      .run();
+    return h;
+  }
+
+  it("DM by a hidden wallet is refused like an unknown handle, and makes no room", async () => {
+    const ghost = await user();
+    const handle = await hideWallet(ghost.wallet);
+    await everyone(ghost.wallet);
+    const scanner = await user();
+    // By handle it works; by the wallet it is the same answer as an unknown handle.
+    const byHandle = await post(scanner, "/dm", { who: handle });
+    expect(byHandle.status).toBe(200);
+    const unknown = await post(scanner, "/dm", { who: "no_such_handle_zz" });
+    const byWallet = await post(scanner, "/dm", { who: ghost.wallet });
+    expect(byWallet.status).toBe(unknown.status);
+    const same = async (r: Response) => (await text(r)).replace(/"requestId":"[^"]*"/, "");
+    expect(await same(byWallet)).toBe(await same(unknown));
+    // The request path too, and nothing was written for it.
+    const req = await post(scanner, "/dm/request", { who: ghost.wallet, text: "who are you" });
+    expect(req.status).toBe(404);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_requests WHERE sender = ?")
+      .bind(scanner.wallet)
+      .first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it("the same-room-id oracle is gone: the wallet never returns the room the handle does", async () => {
+    const ghost = await user();
+    const handle = await hideWallet(ghost.wallet);
+    await everyone(ghost.wallet);
+    const scanner = await user();
+    const a = (await (await post(scanner, "/dm", { who: handle })).json()) as { room: string };
+    expect(a.room).toMatch(/^dm:/);
+    const b = await post(scanner, "/dm", { who: ghost.wallet });
+    expect(b.status).toBe(404);
+    expect(await text(b)).not.toContain(a.room);
+  });
+
+  it("a scanner can't invite a hidden or private wallet to learn the handle", async () => {
+    const ghost = await user();
+    const handle = await hideWallet(ghost.wallet);
+    const priv = await user();
+    const privHandle = await privateProfile(priv.wallet);
+    const admin = await user();
+    const { group } = (await (await post(admin, "/groups", { name: "scan" })).json()) as {
+      group: { id: string };
+    };
+    for (const w of [ghost.wallet, priv.wallet]) {
+      const res = await post(admin, `/groups/${group.id}/invite`, { who: w });
+      expect(res.status).toBe(404);
+    }
+    // Nothing is invited, so no row can carry a handle.
+    const card = await text(await api(`/api/v1/chat/groups/${group.id}`, { cookie: admin.cookie }));
+    expect(card).not.toContain(handle);
+    expect(card).not.toContain(privHandle);
+    // By handle the hidden-wallet player can be invited, and the rows then show no wallet.
+    expect((await post(admin, `/groups/${group.id}/invite`, { who: handle })).status).toBe(200);
+    const after = await text(
+      await api(`/api/v1/chat/groups/${group.id}`, { cookie: admin.cookie }),
+    );
+    expect(after).not.toContain(ghost.wallet);
+  });
+
+  it("a private profile's wallet is refused for a DM the same way", async () => {
+    const priv = await user();
+    await privateProfile(priv.wallet);
+    await everyone(priv.wallet);
+    const scanner = await user();
+    expect((await post(scanner, "/dm", { who: priv.wallet })).status).toBe(404);
+  });
+});

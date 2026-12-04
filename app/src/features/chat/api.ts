@@ -165,6 +165,7 @@ export const SEND_ERRORS: Record<string, string> = {
   cooldown: "You sent too fast. Try again in a minute.",
   busy: "Your last message is still sending.",
   bad_frame: "That didn't send.",
+  muted: "You can't post in this room until tomorrow.",
   daily_limit: "You've hit today's limit for this room. Try again tomorrow.",
 };
 

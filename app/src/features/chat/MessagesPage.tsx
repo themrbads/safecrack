@@ -130,13 +130,7 @@ function Home({ me }: { me: string }) {
           setParams({ to: who });
         }}
       >
-        <input
-          aria-label="Who to message"
-          placeholder="@handle or wallet address"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-          spellCheck={false}
-        />
+        <input aria-label="Who to message" placeholder="@handle" value={to} onChange={(e) => setTo(e.target.value)} spellCheck={false} />
         <button type="submit" className="btn btn-ghost btn-small" disabled={!valid}>
           New message
         </button>

@@ -12,6 +12,7 @@ import { scopeFor } from "./rules";
 
 const OK: Verdict = { ok: true };
 const nowSecs = () => Math.floor(Date.now() / 1000);
+const PRUNE_ROOMS_PER_TICK = 3;
 
 async function groupMember(env: Env, wallet: string | null, groupId: string | undefined) {
   if (!wallet || !groupId) return null;
@@ -31,7 +32,15 @@ async function participantOf(env: Env, reporter: string, targetId: string): Prom
   if (kind !== "dm" && kind !== "group") return false;
   const m = await memberOf(env, p.roomId, reporter);
   // A DM recipient deciding on a request may report it before accepting.
-  return m?.status === "active" || (kind === "dm" && m?.status === "request");
+  if (m?.status === "active" || (kind === "dm" && m?.status === "request")) return true;
+  // A block closed the DM, but its messages stay for 7 days so the blocked-by side can still report.
+  if (kind !== "dm" || m?.status !== "removed") return false;
+  const row = await env.DB.prepare(
+    "SELECT updated_at FROM chat_members WHERE room_id = ? AND wallet = ?",
+  )
+    .bind(p.roomId, reporter)
+    .first<{ updated_at: number }>();
+  return !!row && row.updated_at > nowSecs() - 7 * 86_400;
 }
 
 export const groupPolicy = {
@@ -110,14 +119,15 @@ export const messageAdapter = {
     cutoffs: { removed: number; held: number; deleted: number },
     limit: number,
   ) {
+    // prune_at is "wake me at": the room works out when its next item expires. Each room woken is
+    // a Durable Object request, so a tick wakes at most 3 (the rest wait for the next one).
     const { results } = await env.DB.prepare(
       "SELECT id FROM chat_rooms WHERE prune_at IS NOT NULL AND prune_at < ? ORDER BY prune_at LIMIT ?",
     )
-      .bind(Math.max(cutoffs.removed, cutoffs.held), Math.min(limit, 20))
+      .bind(nowSecs(), Math.min(limit, PRUNE_ROOMS_PER_TICK))
       .all<{ id: string }>();
     let changed = 0;
     for (const r of results) {
-      if (changed >= limit) break;
       changed += await chatRoom(env, r.id).prune(cutoffs, limit - changed);
     }
     return changed;
@@ -125,8 +135,8 @@ export const messageAdapter = {
 };
 
 /**
- * A block between two wallets: their DM is removed for both (its stored messages go with it) and
- * any request is declined. In a group both belong to, each stops receiving the other's messages
+ * A block between two wallets: their DM is closed for both (its messages are kept out of sight
+ * for 7 days for reports, then dropped) and any request is declined. In a group both belong to, each stops receiving the other's messages
  * at once (the room filters per reader; neither is removed, the owner decides that).
  */
 export async function onBlock(env: Env, blocker: string, blocked: string): Promise<void> {
@@ -147,7 +157,9 @@ export async function onBlock(env: Env, blocker: string, blocked: string): Promi
     if (res[0]?.meta.changes) {
       const stub = chatRoom(env, room);
       for (const w of [blocker, blocked]) await stub.memberChanged(w, { gone: true });
-      await stub.clear();
+      // Not clear(): a harasser could erase the evidence before the other side reports. The
+      // room closes now and drops its messages 7 days later (ChatRoom.prune).
+      await stub.retire();
     }
   }
   const { results } = await env.DB.prepare(

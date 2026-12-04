@@ -1,5 +1,5 @@
 // Owned by workstream: chat. /api/v1/chat/*: rooms, history, the live socket, DMs and requests,
-// groups, read markers, unread counts and settings (docs/adr/0015-chat.md). With FEATURE_CHAT off
+// groups, read markers, unread counts and settings (docs/adr/0015-chat-room-protocol-persistence-dm-rules.md). With FEATURE_CHAT off
 // every route answers 404 and no room object is woken; DMs and groups have their own flags.
 //
 // Nobody is named by wallet in a response: people are cards (profiles-stats' getProfileCards,
@@ -51,7 +51,7 @@ import { peopleFor } from "../chat/people";
 import "../chat/policies";
 import { peerOf } from "../chat/dm-pairs";
 import { postSystemMessage } from "../chat/rooms";
-import { KIND_RULES, receiptsOn } from "../chat/rules";
+import { KIND_RULES, receiptsOn, scopeFor } from "../chat/rules";
 import type { AppBindings, Env } from "../lib/env";
 import { ApiException, errorResponse } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
@@ -387,6 +387,19 @@ chatRoutes.post(
     if (a instanceof Response) return a;
     if (!a.staff) return errorResponse(c, "forbidden", "Only the room's admins can announce");
     const { text, pinned } = c.req.valid("json");
+    // An announcement is text everybody in the room reads: it passes the same checks a message does
+    // (the staff member's own sanctions, and the content check on the text).
+    const scope = scopeFor(a.room.kind, a.room.ref);
+    const may = await safety.canPostIn(c.env, a.wallet as string, scope, "message");
+    if (!may.ok) return errorResponse(c, "forbidden", "You can't post right now");
+    const check = await safety.checkContent(c.env, {
+      wallet: a.wallet as string,
+      scope,
+      kind: "message",
+      text,
+    });
+    if (check.verdict !== "allow")
+      return errorResponse(c, "bad_request", "That text can't be posted here");
     await postSystemMessage(c.env, a.room.id, text, { pinned });
     return c.json({ ok: true });
   },
@@ -406,6 +419,7 @@ chatRoutes.delete("/chat/rooms/:roomId/messages/:seq", requireSession, async (c)
   const room = chatRoom(c.env, a.room.id);
   const msg = await room.getMessage(seq);
   if (!msg) return notAvailable(c);
+  await rateLimit(c.env, `chat:msg-delete:${a.wallet}`, 120, 3600);
   const own = msg.from === a.wallet;
   if (!own && !a.staff)
     return errorResponse(c, "forbidden", "You can only delete your own messages");
@@ -561,6 +575,7 @@ for (const [path, accept] of [
 ] as const) {
   chatRoutes.post(`/chat/requests/:roomId/${path}`, dmGuard, requireSession, async (c) => {
     try {
+      await rateLimit(c.env, `chat:request-answer:${c.var.wallet}`, 60, 3600);
       await answerRequest(c.env, c.var.wallet as string, c.req.param("roomId"), accept);
       return c.json({ ok: true });
     } catch (err) {
@@ -679,23 +694,33 @@ chatRoutes.post("/chat/groups/:id/invite", groupGuard, requireSession, jsonBody(
   }),
 );
 chatRoutes.post("/chat/groups/:id/accept", groupGuard, requireSession, (c) =>
-  groupCall(c, () => respond(c.env, c.var.wallet as string, c.req.param("id"), true)),
+  groupCall(c, async () => {
+    await rateLimit(c.env, `chat:group-act:${c.var.wallet}`, 60, 3600);
+    return respond(c.env, c.var.wallet as string, c.req.param("id"), true);
+  }),
 );
 chatRoutes.post("/chat/groups/:id/decline", groupGuard, requireSession, (c) =>
-  groupCall(c, () => respond(c.env, c.var.wallet as string, c.req.param("id"), false)),
+  groupCall(c, async () => {
+    await rateLimit(c.env, `chat:group-act:${c.var.wallet}`, 60, 3600);
+    return respond(c.env, c.var.wallet as string, c.req.param("id"), false);
+  }),
 );
 chatRoutes.post("/chat/groups/:id/leave", groupGuard, requireSession, (c) =>
-  groupCall(c, () => leave(c.env, c.var.wallet as string, c.req.param("id"))),
+  groupCall(c, async () => {
+    await rateLimit(c.env, `chat:group-act:${c.var.wallet}`, 60, 3600);
+    return leave(c.env, c.var.wallet as string, c.req.param("id"));
+  }),
 );
 chatRoutes.post("/chat/groups/:id/members/:member/remove", groupGuard, requireSession, (c) =>
-  groupCall(c, async () =>
-    kick(
+  groupCall(c, async () => {
+    await rateLimit(c.env, `chat:group-admin:${c.var.wallet}`, 120, 3600);
+    return kick(
       c.env,
       c.var.wallet as string,
       c.req.param("id"),
       await memberFromKey(c, c.req.param("id"), c.req.param("member")),
-    ),
-  ),
+    );
+  }),
 );
 chatRoutes.post(
   "/chat/groups/:id/members/:member/role",
@@ -703,23 +728,25 @@ chatRoutes.post(
   requireSession,
   jsonBody(memberRoleBody),
   (c) =>
-    groupCall(c, async () =>
-      setRole(
+    groupCall(c, async () => {
+      await rateLimit(c.env, `chat:group-admin:${c.var.wallet}`, 120, 3600);
+      return setRole(
         c.env,
         c.var.wallet as string,
         c.req.param("id"),
         await memberFromKey(c, c.req.param("id"), c.req.param("member")),
         c.req.valid("json").role,
-      ),
-    ),
+      );
+    }),
 );
 chatRoutes.post("/chat/groups/:id/transfer/:member", groupGuard, requireSession, (c) =>
-  groupCall(c, async () =>
-    transfer(
+  groupCall(c, async () => {
+    await rateLimit(c.env, `chat:group-admin:${c.var.wallet}`, 120, 3600);
+    return transfer(
       c.env,
       c.var.wallet as string,
       c.req.param("id"),
       await memberFromKey(c, c.req.param("id"), c.req.param("member")),
-    ),
-  ),
+    );
+  }),
 );

@@ -108,16 +108,23 @@ export async function createGroup(
   const id = newGroupId();
   const room = await ensureRoom(env, { kind: "group", ref: id, title: name });
   const now = nowSecs();
-  await env.DB.batch([
+  // The cap and the write are one statement, so two parallel creates can't both pass the count;
+  // the owner's member row only goes in if the group did.
+  const [made] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO chat_groups (id, owner, name, about, member_count, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, 1, ?5, ?5)`,
-    ).bind(id, owner, name, about, now),
+       SELECT ?1, ?2, ?3, ?4, 1, ?5, ?5
+        WHERE (SELECT COUNT(*) FROM chat_groups WHERE owner = ?2) < ?6`,
+    ).bind(id, owner, name, about, now, CHAT_LIMITS.groupsOwnedMax),
     env.DB.prepare(
       `INSERT INTO chat_members (room_id, wallet, role, status, created_at, updated_at)
-       VALUES (?1, ?2, 'owner', 'active', ?3, ?3)`,
-    ).bind(room, owner, now),
+       SELECT ?1, ?2, 'owner', 'active', ?3, ?3 WHERE EXISTS (SELECT 1 FROM chat_groups WHERE id = ?4)`,
+    ).bind(room, owner, now, id),
   ]);
+  if (!made?.meta.changes) {
+    await env.DB.prepare("DELETE FROM chat_rooms WHERE id = ?").bind(room).run();
+    throw new GroupRefused("limit", `You can own up to ${CHAT_LIMITS.groupsOwnedMax} groups`);
+  }
   return { id, owner, name, about, member_count: 1, scope_kind: null, scope_ref: null };
 }
 

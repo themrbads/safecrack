@@ -109,6 +109,8 @@ export const CHAT_LIMITS = {
   dailyPerWalletPublic: 600,
   /** Held messages kept per room (the oldest go first). */
   heldMax: 200,
+  /** Held messages per wallet and room per day; past it the wallet is muted there until tomorrow. */
+  heldPerWalletPerDay: 20,
   /** Recent removals a reconnecting client is told about (it may have missed the `del`). */
   removalLog: 50,
   /** Sends per socket and wallet: 5 per 10 s. Global also has a 3 s slow mode. */
@@ -131,6 +133,8 @@ export const CHAT_LIMITS = {
   socketIdleMs: 90_000,
   /** The room's alarm: zombie reaping, typing expiry, D1 flushes. Only while sockets exist. */
   alarmMs: 30_000,
+  /** The same alarm when nothing waits for it (no head to flush, nobody typing, no receipt). */
+  alarmIdleMs: 120_000,
   /** D1 writes per room (head): at most one per this. */
   flushMs: 30_000,
   /** Public rooms have no unread, so D1 hears about their head at most this often (and when they empty). */
@@ -286,6 +290,7 @@ export const CHAT_ERROR_CODES = [
   "daily_limit", // posted the most this room allows a wallet in one day
   "storage", // the room couldn't store the message; resend later
   "cooldown", // disconnected for repeated limit hits
+  "muted", // too many held messages today in this room: no more posts until tomorrow
 ] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
 

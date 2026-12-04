@@ -168,17 +168,28 @@ export async function sendRequest(
   if ((today?.n ?? 0) >= CHAT_LIMITS.requestsPerDay) throw new DmRefused("request_limit");
 
   const room = await dmRoomFor(env, me, other);
-  // The limits and the write are one statement: two parallel requests can't both pass the count.
-  const claimed = await env.DB.prepare(
-    `INSERT INTO chat_requests (sender, recipient, room_id, status, attempts, created_at, updated_at)
-     SELECT ?1, ?2, ?3, 'pending', 1, ?4, ?4
-      WHERE (SELECT COUNT(*) FROM chat_requests WHERE sender = ?1 AND updated_at > ?5) < ?6
-        AND COALESCE((SELECT attempts FROM chat_requests WHERE sender = ?1 AND recipient = ?2), 0) < ?7
-     ON CONFLICT (sender, recipient) DO UPDATE SET
-       status = 'pending', attempts = attempts + 1, updated_at = ?4
-       WHERE chat_requests.status != 'pending'`,
-  )
-    .bind(
+  await ensureRoom(env, { kind: "dm", ref: room.slice(3) });
+  // The limits, the request and both member rows are one batch (one transaction): either the
+  // request exists with its two rows, or nothing was written. The count and the write are one
+  // statement, so two parallel requests can't both pass the limits.
+  const member = env.DB.prepare(
+    `INSERT INTO chat_members (room_id, wallet, role, status, invited_by, created_at, updated_at)
+     SELECT ?1, ?2, 'member', ?3, ?4, ?5, ?5
+      WHERE EXISTS (SELECT 1 FROM chat_requests
+                     WHERE sender = ?6 AND recipient = ?7 AND room_id = ?1
+                       AND status = 'pending' AND updated_at = ?5)
+     ON CONFLICT (room_id, wallet) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`,
+  );
+  const [claimed] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO chat_requests (sender, recipient, room_id, status, attempts, created_at, updated_at)
+       SELECT ?1, ?2, ?3, 'pending', 1, ?4, ?4
+        WHERE (SELECT COUNT(*) FROM chat_requests WHERE sender = ?1 AND updated_at > ?5) < ?6
+          AND COALESCE((SELECT attempts FROM chat_requests WHERE sender = ?1 AND recipient = ?2), 0) < ?7
+       ON CONFLICT (sender, recipient) DO UPDATE SET
+         status = 'pending', room_id = excluded.room_id, attempts = attempts + 1, updated_at = ?4
+         WHERE chat_requests.status != 'pending'`,
+    ).bind(
       me,
       other,
       room,
@@ -186,9 +197,11 @@ export async function sendRequest(
       now - 86_400,
       CHAT_LIMITS.requestsPerDay,
       CHAT_LIMITS.requestsPerPairEver,
-    )
-    .run();
-  if (!claimed.meta.changes) {
+    ),
+    member.bind(room, me, "active", null, now, me, other),
+    member.bind(room, other, "request", me, now, me, other),
+  ]);
+  if (!claimed?.meta.changes) {
     const row = await env.DB.prepare(
       "SELECT status FROM chat_requests WHERE sender = ? AND recipient = ?",
     )
@@ -203,16 +216,6 @@ export async function sendRequest(
         .first<{ attempts: number }>()
     )?.attempts ?? 1;
 
-  await ensureRoom(env, { kind: "dm", ref: room.slice(3) });
-  const member = env.DB.prepare(
-    `INSERT INTO chat_members (room_id, wallet, role, status, invited_by, created_at, updated_at)
-     VALUES (?1, ?2, 'member', ?3, ?4, ?5, ?5)
-     ON CONFLICT (room_id, wallet) DO UPDATE SET status = ?3, updated_at = ?5`,
-  );
-  await env.DB.batch([
-    member.bind(room, me, "active", null, now),
-    member.bind(room, other, "request", me, now),
-  ]);
   const stub = chatRoom(env, room);
   await stub.requestMessage(me, clean.text, attempt);
   await stub.memberChanged(other, { cw: "read_only" });

@@ -53,11 +53,12 @@ export async function ensureRoom(env: Pick<Env, "DB">, input: EnsureRoomInput): 
  * Creates the room's metadata if needed.
  */
 export async function postSystemMessage(
-  env: Pick<Env, "DB" | "CHAT_ROOM">,
+  env: Pick<Env, "DB" | "CHAT_ROOM" | "FEATURE_CHAT">,
   roomId: string,
   text: string,
   opts: { pinned?: boolean; quiet?: boolean } = {},
 ): Promise<void> {
+  if (env.FEATURE_CHAT !== "on") return; // chat is off: nothing wakes a room
   const parsed = parseRoomId(roomId);
   if (!parsed) throw new Error(`unknown chat room id: ${roomId}`);
   const body = text.trim().slice(0, SYSTEM_TEXT_MAX);

@@ -39,7 +39,7 @@ import { notifier, safety } from "../chat/deps";
 import { KIND_RULES, scopeFor } from "../chat/rules";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
-import { getProfileCards } from "../profiles/cards";
+import { getProfileCards, PRIVACY_LAG_MS } from "../profiles/cards";
 
 /** Head is saved to meta at least every this many messages; wake-up scans at most this many. */
 const HEAD_CHECKPOINT = 32;
@@ -48,14 +48,23 @@ const FRAMES_PER_MINUTE = 120;
 /** The daily post count is saved every this many posts (and padded by this much after a wake-up). */
 const QUOTA_SAVE_EVERY = 10;
 /** A profile card (and so a hidden-wallet alias) is looked up again after this long. */
-const AUTHOR_TTL_MS = 60_000;
+const AUTHOR_TTL_MS = PRIVACY_LAG_MS;
 const DAY_MS = 86_400_000;
 
 interface Removal {
   seq: number;
   id: string;
   at: number;
+  /** The author deleted it themselves: the original is kept for moderators for 7 days only. */
+  ad?: 1;
 }
+
+/**
+ * What a moderator can still see after a block erased a DM, or an author deleted a message:
+ * a harasser must not be able to destroy the evidence before the other side reports. The
+ * victim of a blocked DM can report for the same time (`participantOf`).
+ */
+const EVIDENCE_KEEP_MS = 7 * 86_400_000;
 
 interface Meta {
   status: RoomStatus;
@@ -80,6 +89,8 @@ interface Meta {
   salt?: string;
   /** The latest removals, so a client that reconnects learns about the ones it missed. */
   removed?: Removal[];
+  /** A block closed this DM: nobody can open it, and the messages are dropped 7 days later. */
+  retiredAt?: number;
 }
 
 /** Per socket, kept through hibernation (serializeAttachment, max 16 KB). */
@@ -173,6 +184,7 @@ export class ChatRoom extends DurableObject<Env> {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS held (n INTEGER PRIMARY KEY, wallet TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL)",
     );
+    sql.exec("CREATE INDEX IF NOT EXISTS held_wallet ON held (wallet, at)");
     sql.exec(
       "CREATE TABLE IF NOT EXISTS cooldown (wallet TEXT PRIMARY KEY, until INTEGER NOT NULL)",
     );
@@ -234,7 +246,7 @@ export class ChatRoom extends DurableObject<Env> {
       const known = this.authors.get(w);
       const id = c ? (c.wallet ? w : await this.alias(w)) : (known?.id ?? (await this.alias(w)));
       this.authors.set(w, {
-        at: c ? now : now - AUTHOR_TTL_MS + 5_000,
+        at: now,
         id,
         card: c
           ? { handle: c.handle, name: c.displayName, avatar: c.avatar, href: c.href }
@@ -304,7 +316,13 @@ export class ChatRoom extends DurableObject<Env> {
       this.close(ws, 1008, "too many frames");
       return;
     }
-    const size = typeof raw === "string" ? raw.length : raw.byteLength;
+    // Bytes, not characters: a string of 4,000 emoji is 16,000 bytes on the wire.
+    const size =
+      typeof raw !== "string"
+        ? raw.byteLength
+        : raw.length * 3 <= CHAT_LIMITS.maxFrameBytes
+          ? raw.length
+          : new TextEncoder().encode(raw).byteLength;
     if (size > CHAT_LIMITS.maxFrameBytes) {
       this.close(ws, 1009, "frame too big");
       return;
@@ -370,7 +388,7 @@ export class ChatRoom extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM cooldown WHERE until < ?", now);
       this.ctx.storage.sql.exec("DELETE FROM quota WHERE day < ?", Math.floor(now / DAY_MS));
     }
-    if (live.length) await this.schedule(now + CHAT_LIMITS.alarmMs);
+    if (live.length) await this.schedule(now + this.alarmDelay());
     // No sockets: nothing is rescheduled; the room sleeps until someone connects.
   }
 
@@ -423,7 +441,20 @@ export class ChatRoom extends DurableObject<Env> {
    * closed, a DM that was removed. D1's head and read markers go back to zero with it.
    */
   async clear(): Promise<void> {
-    for (const ws of this.sockets()) this.close(ws, 1000, "room closed");
+    for (const ws of this.sockets()) {
+      // Their close handlers must not write an old read marker back over the zero below.
+      try {
+        const a = this.att(ws);
+        if (a) {
+          a.ru = 0;
+          a.rf = 0;
+          ws.serializeAttachment(a);
+        }
+      } catch {
+        /* closing already */
+      }
+      this.close(ws, 1000, "room closed");
+    }
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.initSchema(); // closing sockets still run their close handlers
@@ -528,30 +559,21 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const m = this.rawRange(seq, seq)[0];
     if (!m) return false;
-    if (m.deleted) {
-      if (opts.dropOriginal && m.orig !== undefined) {
-        const { orig: _o, ...rest } = m;
-        this.writeMessage(rest);
-      }
-      return true;
-    }
+    if (m.deleted) return true;
+    // Everybody but moderators stops seeing the text at once. The original stays (7 days for the
+    // author's own delete, moderation's retention for a removal) so a report still has evidence.
     const { orig: _o, ...rest } = m;
-    this.writeMessage({
-      ...rest,
-      deleted: true,
-      text: "",
-      ...(opts.dropOriginal ? {} : { orig: m.text }),
-    });
+    this.writeMessage({ ...rest, deleted: true, text: "", orig: m.text });
     const meta = this.state();
     meta.removed = [
       ...(meta.removed ?? []).filter((r) => r.seq !== seq),
-      { seq, id: m.id, at: Date.now() },
+      { seq, id: m.id, at: Date.now(), ...(opts.dropOriginal ? { ad: 1 as const } : {}) },
     ].slice(-CHAT_LIMITS.removalLog);
     const wasPinned = meta.pinned?.seq === seq;
     if (wasPinned) meta.pinned = null;
     this.saveMeta();
     this.broadcast({ t: "del", seq, id: m.id });
-    this.ctx.waitUntil(this.markD1(wasPinned, !opts.dropOriginal));
+    this.ctx.waitUntil(this.markD1(wasPinned, true));
     return true;
   }
 
@@ -560,10 +582,15 @@ export class ChatRoom extends DurableObject<Env> {
     try {
       await this.env.DB.prepare(
         `UPDATE chat_rooms SET pinned_text = CASE WHEN ?2 THEN NULL ELSE pinned_text END,
-                               prune_at = CASE WHEN ?3 THEN COALESCE(prune_at, ?4) ELSE prune_at END
+                               prune_at = CASE WHEN ?3 THEN MIN(COALESCE(prune_at, ?4), ?4) ELSE prune_at END
           WHERE id = ?1`,
       )
-        .bind(this.roomId, clearPinned ? 1 : 0, prune ? 1 : 0, Math.floor(Date.now() / 1000))
+        .bind(
+          this.roomId,
+          clearPinned ? 1 : 0,
+          prune ? 1 : 0,
+          Math.floor((Date.now() + EVIDENCE_KEEP_MS) / 1000), // wake-up time: the shortest retention
+        )
         .run();
     } catch (e) {
       log("warn", "chat.mark_failed", { err: String(e) });
@@ -594,39 +621,85 @@ export class ChatRoom extends DurableObject<Env> {
 
   /**
    * Retention: held messages older than `cutoffs.held` go, and so does the original text of
-   * messages removed before `cutoffs.removed` (unix seconds). Returns how many changed.
+   * messages removed before `cutoffs.removed` (unix seconds; an author's own delete after 7 days
+   * if that is sooner). A DM a block closed is dropped 7 days after. Returns how many changed,
+   * and tells D1 when to wake this room next (`chat_rooms.prune_at`, unix seconds, or none).
    */
   async prune(cutoffs: { removed: number; held: number }, limit: number): Promise<number> {
     let changed = 0;
+    const now = Date.now();
     const sql = this.ctx.storage.sql;
+    const meta = this.state();
+    if (meta.retiredAt && meta.retiredAt <= now - EVIDENCE_KEEP_MS) {
+      await this.clear();
+      return 1;
+    }
+    const removedLen = now - cutoffs.removed * 1000;
+    const heldLen = now - cutoffs.held * 1000;
+    const cutFor = (r: Removal) =>
+      now - (r.ad ? Math.min(removedLen, EVIDENCE_KEEP_MS) : removedLen);
     const cut = sql.exec("DELETE FROM held WHERE at < ?", cutoffs.held * 1000);
     changed += cut.rowsWritten;
-    const meta = this.state();
+    let next = Infinity;
     for (const r of meta.removed ?? []) {
-      if (changed >= limit) break;
-      if (r.at >= cutoffs.removed * 1000) continue;
       const m = this.rawRange(r.seq, r.seq)[0];
-      if (m?.deleted && m.orig !== undefined) {
+      if (!m?.deleted || m.orig === undefined) continue;
+      if (changed < limit && r.at < cutFor(r)) {
         const { orig: _o, ...rest } = m;
         this.writeMessage(rest);
         changed++;
+        continue;
       }
+      next = Math.min(next, r.at + (r.ad ? Math.min(removedLen, EVIDENCE_KEEP_MS) : removedLen));
     }
-    const left =
-      (meta.removed ?? []).some((r) => {
-        const m = this.rawRange(r.seq, r.seq)[0];
-        return !!m?.deleted && m.orig !== undefined;
-      }) || sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM held").one().n > 0;
-    if (!left) {
-      try {
-        await this.env.DB.prepare("UPDATE chat_rooms SET prune_at = NULL WHERE id = ?")
-          .bind(this.roomId)
-          .run();
-      } catch {
-        /* the next run tries again */
-      }
+    const oldestHeld = sql.exec<{ at: number | null }>("SELECT MIN(at) AS at FROM held").one().at;
+    if (oldestHeld !== null) next = Math.min(next, oldestHeld + heldLen);
+    if (meta.retiredAt) next = Math.min(next, meta.retiredAt + EVIDENCE_KEEP_MS);
+    try {
+      await this.env.DB.prepare("UPDATE chat_rooms SET prune_at = ?1 WHERE id = ?2")
+        .bind(Number.isFinite(next) ? Math.ceil(next / 1000) : null, this.roomId)
+        .run();
+    } catch {
+      /* the next run tries again */
     }
     return changed;
+  }
+
+  /**
+   * A block closed this DM: sockets close and nobody opens it again, but the messages stay for 7
+   * days so a report made after the block still has its evidence (see `prune`). Idempotent.
+   */
+  async retire(): Promise<void> {
+    const meta = this.state();
+    for (const ws of this.sockets()) {
+      try {
+        const a = this.att(ws);
+        if (a) {
+          a.ru = 0;
+          a.rf = 0;
+          ws.serializeAttachment(a);
+        }
+      } catch {
+        /* closing already */
+      }
+      this.close(ws, 1000, "room closed");
+    }
+    await this.ctx.storage.deleteAlarm();
+    this.alarmAt = null;
+    this.typingUntil.clear();
+    if (!meta.retiredAt) {
+      meta.retiredAt = Date.now();
+      this.saveMeta();
+    }
+    try {
+      await this.env.DB.prepare(
+        "UPDATE chat_rooms SET prune_at = MIN(COALESCE(prune_at, ?1), ?1) WHERE id = ?2",
+      )
+        .bind(Math.floor((meta.retiredAt + EVIDENCE_KEEP_MS) / 1000), this.roomId)
+        .run();
+    } catch (e) {
+      log("warn", "chat.retire_d1_failed", { err: String(e) });
+    }
   }
 
   // ------------------------------------------------------------------ sockets
@@ -634,6 +707,7 @@ export class ChatRoom extends DurableObject<Env> {
   private async upgrade(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("expected websocket", { status: 426 });
+    if (this.state().retiredAt) return new Response("not available", { status: 404 });
     const wallet = request.headers.get("x-chat-wallet") || null;
     const now = Date.now();
     if (wallet) {
@@ -677,7 +751,7 @@ export class ChatRoom extends DurableObject<Env> {
     }
     att.ru = att.rf;
     server.serializeAttachment(att);
-    await this.schedule(now + CHAT_LIMITS.alarmMs);
+    await this.schedule(now + this.alarmDelay());
     if (this.sockets().length <= 50) this.presence(server);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -946,11 +1020,17 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   private broadcastTyping(now: number, except?: WebSocket): void {
-    const who = [...this.typingUntil.entries()]
-      .filter(([, t]) => t > now)
-      .map(([w]) => this.idOf(w))
-      .filter((id): id is string => !!id);
-    this.broadcast({ t: "typing", who: who.slice(0, 10) }, except);
+    const typers = [...this.typingUntil.entries()].filter(([, t]) => t > now);
+    // Per reader: someone they blocked (or who blocked them) never shows as typing.
+    for (const ws of this.listeners()) {
+      if (ws === except) continue;
+      const bl = this.membersOnly ? this.att(ws)?.bl : undefined;
+      const who = typers
+        .filter(([w]) => !bl?.includes(w))
+        .map(([w]) => this.idOf(w))
+        .filter((id): id is string => !!id);
+      this.send(ws, { t: "typing", who: who.slice(0, 10) });
+    }
   }
 
   private expireTyping(now: number): void {
@@ -1004,8 +1084,10 @@ export class ChatRoom extends DurableObject<Env> {
 
   /**
    * Posts by this wallet today. Kept here (not on the socket, which a reconnect replaces) and
-   * saved every 10th post, so it costs a tenth of a row write; after a wake-up it starts 9
-   * above the saved count, so waking the room never gives anyone free posts.
+   * saved every 10th post, so it costs a tenth of a row write. After a wake-up the unsaved
+   * count (0 to 9) is lost, so it starts 1 above the saved one: a wallet could gain a few free
+   * posts per wake-up (each needs the room to sleep, and the 5 per 10 s rate still applies), but
+   * a quiet DM no longer loses 9 of its 300 every time it wakes.
    */
   private quotaOf(wallet: string, now: number) {
     const day = Math.floor(now / DAY_MS);
@@ -1017,7 +1099,7 @@ export class ChatRoom extends DurableObject<Env> {
             .exec<{ day: number; n: number }>("SELECT day, n FROM quota WHERE wallet = ?", wallet)
             .toArray()[0];
       const saved = row?.day === day ? row.n : 0;
-      q = { day, n: saved ? saved + QUOTA_SAVE_EVERY - 1 : 0, saved };
+      q = { day, n: saved ? saved + 1 : 0, saved };
       this.quota.set(wallet, q);
     }
     return q;
@@ -1099,6 +1181,17 @@ export class ChatRoom extends DurableObject<Env> {
     // Posts per wallet per day in this room (a reconnect doesn't reset it).
     if (this.quotaOf(wallet, now).n >= this.dailyCap)
       return err("daily_limit", (Math.floor(now / DAY_MS) + 1) * DAY_MS - now);
+
+    // A wallet whose messages keep being held can't fill the review queue: muted here for the day.
+    const dayStart = Math.floor(now / DAY_MS) * DAY_MS;
+    const heldToday = this.ctx.storage.sql
+      .exec<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM held WHERE wallet = ? AND at >= ?",
+        wallet,
+        dayStart,
+      )
+      .one().n;
+    if (heldToday >= CHAT_LIMITS.heldPerWalletPerDay) return err("muted", dayStart + DAY_MS - now);
 
     // Rate: 5 per 10 s across this wallet's sockets; slow mode by kind.
     const mine = this.ctx.getWebSockets(wallet).map((s) => (s === ws ? att : this.att(s)));
@@ -1524,6 +1617,21 @@ export class ChatRoom extends DurableObject<Env> {
     } catch (e) {
       log("warn", "chat.read_flush_failed", { err: String(e) });
     }
+  }
+
+  /**
+   * 30 s while something waits for the alarm (a head to flush to D1, a typing indicator to
+   * expire, a read receipt), 2 minutes when nothing does: a room with open sockets and no
+   * traffic costs 720 alarms a day, not 2,880, so about 135 always-open rooms fit in the free
+   * 100,000 requests a day instead of 35. Zombie sockets are reaped up to 2 minutes later.
+   */
+  private alarmDelay(): number {
+    const m = this.state();
+    const pending =
+      this.typingUntil.size > 0 ||
+      (this.membersOnly && Math.max(this.loudSeq, m.loud ?? 0) > m.flushedHead) ||
+      this.sockets().some((s) => !!this.att(s)?.rp);
+    return pending ? CHAT_LIMITS.alarmMs : CHAT_LIMITS.alarmIdleMs;
   }
 
   /** Moves the alarm only when it must come sooner (no storage write under an existing alarm). */

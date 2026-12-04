@@ -20,8 +20,8 @@ import {
   writeRefusal,
 } from "./rules";
 
-/** Worker flags are "on" (or "1"); anything else is off. */
-export const flagOn = (v: string | undefined): boolean => v === "on" || v === "1" || v === "true";
+/** Worker flags are exactly "on"; anything else (a typo, "off", "1") is off. */
+export const flagOn = (v: string | undefined): boolean => v === "on";
 
 /** Which flag gates a room kind: DMs and groups have their own on top of `chat`. */
 export function kindEnabled(env: Env, kind: RoomKind): boolean {

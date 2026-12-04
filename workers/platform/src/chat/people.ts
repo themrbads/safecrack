@@ -43,15 +43,28 @@ export async function labelFor(env: Pick<Env, "DB">, wallet: string): Promise<st
 }
 
 /**
- * The wallet a "who" names: a wallet as given, or a handle (not a private profile's: its owner
- * chose not to be found). Never says which of "no such handle" and "private" it was.
+ * The wallet a "who" names: a handle (not a private profile's: its owner chose not to be found),
+ * or a raw wallet whose owner shows it. A wallet whose profile is hidden or private is refused
+ * exactly like an unknown handle: wallets are public on chain, so accepting one would let anybody
+ * scan them for the handle behind a hidden wallet (by the card, or by getting the same room id
+ * back for the handle and for the wallet). Never says which of the reasons it was.
  */
 export async function walletForWho(
   env: Pick<Env, "DB">,
   who: string,
   viewer: string,
 ): Promise<string | null> {
-  if (isWallet(who)) return who;
+  if (isWallet(who)) {
+    if (who === viewer) return who;
+    const row = await env.DB.prepare(
+      "SELECT wallet_visibility, profile_visibility FROM profiles WHERE wallet = ?",
+    )
+      .bind(who)
+      .first<{ wallet_visibility: string; profile_visibility: string }>();
+    if (row && (row.wallet_visibility === "hidden" || row.profile_visibility === "private"))
+      return null;
+    return who;
+  }
   const t = await targetByHandle(env.DB, who);
   return t && canView(t, viewer) ? t.wallet : null;
 }

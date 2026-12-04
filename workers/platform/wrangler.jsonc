@@ -52,7 +52,11 @@
     "FEATURE_PUSH": "off",
     // Communities: the routes and the cron job. Anything but "on" fails closed.
     "FEATURE_COMMUNITIES": "off",
-    "FEATURE_MODES": "off"
+    "FEATURE_MODES": "off",
+    // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
+    "FEATURE_CHAT": "off",
+    "FEATURE_CHAT_DMS": "off",
+    "FEATURE_CHAT_GROUPS": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -116,7 +120,10 @@
         "FEATURE_NOTIFICATIONS": "off",
         "FEATURE_PUSH": "off",
         "FEATURE_COMMUNITIES": "on",
-        "FEATURE_MODES": "off"
+        "FEATURE_MODES": "off",
+        "FEATURE_CHAT": "off",
+        "FEATURE_CHAT_DMS": "off",
+        "FEATURE_CHAT_GROUPS": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
