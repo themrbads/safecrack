@@ -44,3 +44,32 @@ self.addEventListener("fetch", (e) => {
     ),
   );
 });
+
+// Web Push (notifications workstream). The Worker sends JSON {title, body, url, tag}; `tag` makes
+// a newer alert replace an older one in the same group. Tapping focuses an open tab or opens one.
+self.addEventListener("push", (e) => {
+  let n = {};
+  try {
+    n = e.data ? e.data.json() : {};
+  } catch {
+    n = { body: e.data ? e.data.text() : "" };
+  }
+  e.waitUntil(
+    self.registration.showNotification(n.title || "Safecrack", {
+      body: n.body || "",
+      tag: n.tag,
+      icon: "icon-192.png",
+      data: { url: typeof n.url === "string" && n.url.startsWith("/") ? n.url : "/play/" },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/play/", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
+      const open = all.find((c) => new URL(c.url).origin === self.location.origin);
+      return open ? open.focus().then((c) => c.navigate(url)) : self.clients.openWindow(url);
+    }),
+  );
+});
