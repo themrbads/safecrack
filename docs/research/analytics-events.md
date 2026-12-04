@@ -46,6 +46,7 @@ All names are `object_verb` in snake case, matching the roadmap. Properties are 
 | `insights_searched` | a vault history search is submitted | `has_dates`, `has_result`, `crowd`, `market`, `has_keyword` (no search text, so nothing personal is sent) |
 | `round_viewed` | a `/vault/:roundId` page opens with insights on | `round_id` |
 | `export_clicked` | an export button on `/insights` | `dataset` (`rounds`/`crowd`/`prices`), `format` (`csv`/`json`) |
+| `quest_claimed` | a player claims a finished challenge's XP on /quests (progression flag) | `quest` (challenge id), `xp`, `again` (a repeat claim) |
 
 The list lives in `EVENTS` in `analytics.ts`. `track()` only accepts those names, so a typo fails the typecheck. When the server-side event envelope (`packages/shared/src/events.ts`) grows client events, these names should be reused there.
 

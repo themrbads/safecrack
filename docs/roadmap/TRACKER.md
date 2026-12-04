@@ -112,33 +112,33 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | todo |  |  |
 | F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | todo |  |  |
 | F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | todo |  |  |
-| F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | todo |  |  |
-| F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | todo |  |  |
-| F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | todo |  |  |
-| F3.3.04 | Daily And Weekly Challenges | Complete a certain number of rounds | W2 | progression | todo |  |  |
-| F3.3.05 | Daily And Weekly Challenges | Participate in a special vault | W2 | progression | todo |  |  |
-| F3.3.06 | Daily And Weekly Challenges | Beat your previous performance | W2 | progression | todo |  |  |
-| F3.3.07 | Daily And Weekly Challenges | Participate in a community challenge | W2 | progression | todo |  |  |
-| F3.3.08 | Daily And Weekly Challenges | Complete a tournament | W2 | progression | todo |  |  |
-| F3.3.09 | Daily And Weekly Challenges | Challenge tracking | W2 | progression | todo |  |  |
-| F3.3.10 | Daily And Weekly Challenges | Challenge progress | W2 | progression | todo |  |  |
-| F3.3.11 | Daily And Weekly Challenges | Challenge completion states | W2 | progression | todo |  |  |
-| F3.3.12 | Daily And Weekly Challenges | Achievement rewards | W2 | progression | todo |  |  |
-| F3.3.13 | Daily And Weekly Challenges | Challenge history | W2 | progression | todo |  |  |
-| F3.3.14 | Daily And Weekly Challenges | Daily resets | W2 | progression | todo |  |  |
-| F3.3.15 | Daily And Weekly Challenges | Weekly resets | W2 | progression | todo |  |  |
-| F3.4.01 | Streak And Mastery System | Consecutive winning streaks | W2 | progression | todo |  |  |
-| F3.4.02 | Streak And Mastery System | Participation streaks | W2 | progression | todo |  |  |
-| F3.4.03 | Streak And Mastery System | Prediction accuracy milestones | W2 | progression | todo |  |  |
-| F3.4.04 | Streak And Mastery System | SOL prediction mastery | W2 | progression | todo |  |  |
-| F3.4.05 | Streak And Mastery System | BTC prediction mastery | W2 | progression | todo |  |  |
-| F3.4.06 | Streak And Mastery System | Total vault milestones | W2 | progression | todo |  |  |
-| F3.4.07 | Streak And Mastery System | Experience points | W2 | progression | todo |  |  |
-| F3.4.08 | Streak And Mastery System | Player levels | W2 | progression | todo |  |  |
-| F3.4.09 | Streak And Mastery System | Achievement badges | W2 | progression | todo |  |  |
-| F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | todo |  |  |
-| F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | todo |  |  |
-| F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | todo |  |  |
+| F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | review | #19 |  |
+| F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | review | #19 |  |
+| F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | review | #19 |  |
+| F3.3.04 | Daily And Weekly Challenges | Complete a certain number of rounds | W2 | progression | review | #19 |  |
+| F3.3.05 | Daily And Weekly Challenges | Participate in a special vault | W2 | progression | review | #19 | counts any non-classic vault via modeForPool; live once vault modes register pools |
+| F3.3.06 | Daily And Weekly Challenges | Beat your previous performance | W2 | progression | review | #19 |  |
+| F3.3.07 | Daily And Weekly Challenges | Participate in a community challenge | W2 | progression | review | #19 | engine done, events from W3/W4 (communities) |
+| F3.3.08 | Daily And Weekly Challenges | Complete a tournament | W2 | progression | review | #19 | engine done, events from W3/W4 (tournaments) |
+| F3.3.09 | Daily And Weekly Challenges | Challenge tracking | W2 | progression | review | #19 |  |
+| F3.3.10 | Daily And Weekly Challenges | Challenge progress | W2 | progression | review | #19 |  |
+| F3.3.11 | Daily And Weekly Challenges | Challenge completion states | W2 | progression | review | #19 |  |
+| F3.3.12 | Daily And Weekly Challenges | Achievement rewards | W2 | progression | review | #19 |  |
+| F3.3.13 | Daily And Weekly Challenges | Challenge history | W2 | progression | review | #19 |  |
+| F3.3.14 | Daily And Weekly Challenges | Daily resets | W2 | progression | review | #19 |  |
+| F3.3.15 | Daily And Weekly Challenges | Weekly resets | W2 | progression | review | #19 |  |
+| F3.4.01 | Streak And Mastery System | Consecutive winning streaks | W2 | progression | review | #19 |  |
+| F3.4.02 | Streak And Mastery System | Participation streaks | W2 | progression | review | #19 |  |
+| F3.4.03 | Streak And Mastery System | Prediction accuracy milestones | W2 | progression | review | #19 |  |
+| F3.4.04 | Streak And Mastery System | SOL prediction mastery | W2 | progression | review | #19 |  |
+| F3.4.05 | Streak And Mastery System | BTC prediction mastery | W2 | progression | review | #19 |  |
+| F3.4.06 | Streak And Mastery System | Total vault milestones | W2 | progression | review | #19 |  |
+| F3.4.07 | Streak And Mastery System | Experience points | W2 | progression | review | #19 |  |
+| F3.4.08 | Streak And Mastery System | Player levels | W2 | progression | review | #19 |  |
+| F3.4.09 | Streak And Mastery System | Achievement badges | W2 | progression | review | #19 |  |
+| F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | review | #19 |  |
+| F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | review | #19 |  |
+| F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | review | #19 |  |
 | F3.5.01 | Team Vaults | Create a team | W4 | teams | todo |  |  |
 | F3.5.02 | Team Vaults | Team name and branding | W4 | teams | todo |  |  |
 | F3.5.03 | Team Vaults | Team profile | W4 | teams | todo |  |  |
@@ -573,18 +573,18 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | todo |  |  |
 | F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | todo |  |  |
 | F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | todo |  |  |
-| F10.1.01 | Retention Features | Daily challenges | W2 | progression | todo |  |  |
-| F10.1.02 | Retention Features | Weekly challenges | W2 | progression | todo |  |  |
-| F10.1.03 | Retention Features | Streaks | W2 | progression | todo |  |  |
-| F10.1.04 | Retention Features | Player progression | W2 | progression | todo |  |  |
-| F10.1.05 | Retention Features | Achievements | W2 | progression | todo |  |  |
-| F10.1.06 | Retention Features | Personal statistics | W2 | progression | todo |  |  |
-| F10.1.07 | Retention Features | Community participation | W2 | progression | todo |  |  |
-| F10.1.08 | Retention Features | Tournament participation | W2 | progression | todo |  |  |
-| F10.1.09 | Retention Features | Friend activity | W2 | progression | todo |  |  |
-| F10.1.10 | Retention Features | Followed-player activity | W2 | progression | todo |  |  |
-| F10.1.11 | Retention Features | Relevant notifications | W2 | progression | todo |  |  |
-| F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | todo |  |  |
+| F10.1.01 | Retention Features | Daily challenges | W2 | progression | review | #19 |  |
+| F10.1.02 | Retention Features | Weekly challenges | W2 | progression | review | #19 |  |
+| F10.1.03 | Retention Features | Streaks | W2 | progression | review | #19 |  |
+| F10.1.04 | Retention Features | Player progression | W2 | progression | review | #19 |  |
+| F10.1.05 | Retention Features | Achievements | W2 | progression | review | #19 |  |
+| F10.1.06 | Retention Features | Personal statistics | W2 | progression | review | #19 | totals and records in /progress; full stats in profiles |
+| F10.1.07 | Retention Features | Community participation | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.08 | Retention Features | Tournament participation | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.09 | Retention Features | Friend activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.10 | Retention Features | Followed-player activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.11 | Retention Features | Relevant notifications | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | review | #19 |  |
 | F10.2.01 | Referral System | Referral links | W2 | sharing-growth | todo |  |  |
 | F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | todo |  |  |
 | F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | todo |  |  |

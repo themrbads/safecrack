@@ -8,6 +8,7 @@ import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
+import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
 
 export const VERSION = "0.1.0";
@@ -24,5 +25,7 @@ routes.route("/", game);
 routes.route("/", profileRoutes);
 routes.route("/", insights);
 routes.route("/", realtimeRoutes);
+// XP, levels, streaks, quests, achievements (workstream: progression).
+routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
