@@ -7,18 +7,74 @@ import type { CardFont } from "./card-font";
 
 export type Rgb = readonly [number, number, number] | readonly number[];
 
-/** An RGB image, 3 bytes per pixel, rows top to bottom. */
+/**
+ * A palette image (PNG colour type 3): one byte per pixel indexing up to 256 colours. Cards use
+ * a handful of brand colours, and anti-aliased edges become blends that are added to the
+ * palette as they appear (16 coverage levels, near-duplicates merged). A third of the bytes of
+ * RGB, which is most of what keeps a card under the CPU budget.
+ */
 export class Canvas {
   readonly px: Uint8Array;
+  readonly palette: number[] = [];
+  /** Rows something was drawn on; the PNG encoder skips the rest (they equal the background). */
+  readonly dirty: Uint8Array;
+  private readonly exact = new Map<number, number>();
+  private readonly blends = new Map<number, number>();
   constructor(
     readonly w: number,
     readonly h: number,
     bg: Rgb,
   ) {
-    this.px = new Uint8Array(w * h * 3);
-    const row = new Uint8Array(w * 3);
-    for (let x = 0; x < w; x++) row.set(bg as number[], x * 3);
-    for (let y = 0; y < h; y++) this.px.set(row, y * w * 3);
+    this.px = new Uint8Array(w * h).fill(this.color(bg));
+    this.dirty = new Uint8Array(h);
+  }
+
+  /** Palette index of an exact colour, added if new. */
+  color(rgb: Rgb): number {
+    const key = ((rgb[0] as number) << 16) | ((rgb[1] as number) << 8) | (rgb[2] as number);
+    let i = this.exact.get(key);
+    if (i === undefined) {
+      i = this.nearest(key, true);
+      this.exact.set(key, i);
+    }
+    return i;
+  }
+
+  /** Index of `top` drawn over index `under` at coverage level/16. */
+  blend(under: number, top: number, level: number): number {
+    const k = (under << 13) | (top << 5) | level;
+    let i = this.blends.get(k);
+    if (i === undefined) {
+      const p = this.palette;
+      const mix = (o: number) => {
+        const a = p[under * 3 + o] as number;
+        return Math.round(a + (((p[top * 3 + o] as number) - a) * level) / 16);
+      };
+      i = this.nearest((mix(0) << 16) | (mix(1) << 8) | mix(2), false);
+      this.blends.set(k, i);
+    }
+    return i;
+  }
+
+  private nearest(key: number, exact: boolean): number {
+    const r = key >> 16;
+    const g = (key >> 8) & 255;
+    const b = key & 255;
+    const p = this.palette;
+    let best = 0;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < p.length; i += 3) {
+      const d = ((p[i] as number) - r) ** 2 + ((p[i + 1] as number) - g) ** 2 + ((p[i + 2] as number) - b) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = i / 3;
+      }
+    }
+    // Brand colours are always exact; blends reuse anything within a couple of steps.
+    if ((bestD === 0 || (!exact && bestD <= 12)) && p.length) return best;
+    if (p.length >= 256 * 3) return best;
+    p.push(r, g, b);
+    return p.length / 3 - 1;
   }
 }
 
@@ -185,21 +241,21 @@ export function fill(c: Canvas, lines: Lines, color: Rgb, alpha = 1): void {
       (lines[i + 3] as number) - by,
     );
   }
-  const [r, g, b] = color as [number, number, number];
+  const top = c.color(color);
   const px = c.px;
+  c.dirty.fill(1, by, by + bh);
   for (let y = 0; y < bh; y++) {
     let sum = 0;
     const row = y * stride;
-    let o = ((by + y) * c.w + bx) * 3;
-    for (let x = 0; x < bw; x++, o += 3) {
+    let o = (by + y) * c.w + bx;
+    for (let x = 0; x < bw; x++, o++) {
       sum += acc[row + x] as number;
-      let cov = sum < 0 ? -sum : sum;
-      if (cov < 0.004) continue;
-      if (cov > 1) cov = 1;
-      cov *= alpha;
-      px[o] = (px[o] as number) + (r - (px[o] as number)) * cov;
-      px[o + 1] = (px[o + 1] as number) + (g - (px[o + 1] as number)) * cov;
-      px[o + 2] = (px[o + 2] as number) + (b - (px[o + 2] as number)) * cov;
+      // Below half a coverage step nothing is drawn: skip the common empty pixel fast.
+      if (sum < 0.03 && sum > -0.03) continue;
+      const cov = (sum < 0 ? -sum : sum) * alpha;
+      const level = cov >= 1 ? 16 : (cov * 16 + 0.5) | 0;
+      if (level === 0) continue;
+      px[o] = level === 16 ? top : c.blend(px[o] as number, top, level);
     }
   }
 }
