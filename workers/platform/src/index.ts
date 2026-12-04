@@ -11,6 +11,7 @@ import { requestLog } from "./lib/log";
 import { routes } from "./routes";
 
 export { RateLimiter } from "./lib/rate-limit";
+export { PushSender } from "./notifications/sender";
 export { ChatRoom, VaultRoom } from "./realtime";
 
 const app = new Hono<AppBindings>();

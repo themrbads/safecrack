@@ -11,6 +11,7 @@ import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
+import { notificationRoutes } from "./notifications";
 import { discussions } from "./discussions";
 import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
@@ -31,6 +32,8 @@ routes.route("/", communities);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
+// Inbox, preferences and Web Push (workstream: notifications).
+routes.route("/", notificationRoutes);
 // Special vaults (workstream: vault-modes).
 routes.route("/", modes);
 routes.route("/", leaderboards);

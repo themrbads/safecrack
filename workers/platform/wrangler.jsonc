@@ -24,12 +24,14 @@
     "bindings": [
       { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      { "name": "PUSH_SENDER", "class_name": "PushSender" },
       { "name": "CHAT_ROOM", "class_name": "ChatRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v3", "new_sqlite_classes": ["PushSender"] },
     { "tag": "v4", "new_sqlite_classes": ["ChatRoom"] }
   ],
   // Secrets (wrangler secret put): HOT_KEY, RPC_URL, NONCE_SECRET, and TURNSTILE_SECRET (the
@@ -45,6 +47,9 @@
     "FEATURE_DISCUSSION_IMAGES": "off",
     "FEATURE_INSIGHTS": "off",
     "FEATURE_PROGRESSION": "off",
+    // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
+    "FEATURE_NOTIFICATIONS": "off",
+    "FEATURE_PUSH": "off",
     // Communities: the routes and the cron job. Anything but "on" fails closed.
     "FEATURE_COMMUNITIES": "off",
     "FEATURE_MODES": "off"
@@ -88,12 +93,14 @@
         "bindings": [
           { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
           { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+          { "name": "PUSH_SENDER", "class_name": "PushSender" },
           { "name": "CHAT_ROOM", "class_name": "ChatRoom" }
         ]
       },
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
         { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+        { "tag": "v3", "new_sqlite_classes": ["PushSender"] },
         { "tag": "v4", "new_sqlite_classes": ["ChatRoom"] }
       ],
       "vars": {
@@ -105,6 +112,9 @@
         "FEATURE_DISCUSSION_IMAGES": "off",
         "FEATURE_INSIGHTS": "off",
         "FEATURE_PROGRESSION": "on",
+        // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
+        "FEATURE_NOTIFICATIONS": "off",
+        "FEATURE_PUSH": "off",
         "FEATURE_COMMUNITIES": "on",
         "FEATURE_MODES": "off"
       },

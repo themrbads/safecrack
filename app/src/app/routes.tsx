@@ -13,6 +13,8 @@ import { useFlag } from "../lib/flags";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
+import { InboxPage } from "../features/notifications/InboxPage";
+import { PrefsPage } from "../features/notifications/PrefsPage";
 import { ModesPage } from "../features/modes/ModesPage";
 import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
@@ -50,6 +52,8 @@ export const routes: RouteObject[] = [
       { path: "tail", element: <TailPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
+      { path: "notifications", element: <InboxPage /> },
+      { path: "settings/notifications", element: <PrefsPage /> },
       // Lazy: the discussions code (and zod, for the shared text rules) loads only on these routes.
       { path: "discuss", lazy: async () => ({ Component: (await import("../features/discussions/DiscussPage")).DiscussPage }) },
       { path: "discuss/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).ThreadPage }) },

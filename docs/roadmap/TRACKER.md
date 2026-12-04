@@ -349,16 +349,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | review | #38 | append-only mod_log, GET /admin/moderation/log, /mod log tab |
 | F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | review | #38 | appeals, second moderator rule, reversal restores content |
 | F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | review | #38 | classifier hook (heuristic now, Wave 5 AI can only raise to hold, daily budget) |
-| F5.9.01 | Community Notifications | New community posts | W3 | notifications | todo |  |  |
-| F5.9.02 | Community Notifications | New comments | W3 | notifications | todo |  |  |
-| F5.9.03 | Community Notifications | Replies | W3 | notifications | todo |  |  |
-| F5.9.04 | Community Notifications | Direct messages | W3 | notifications | todo |  |  |
-| F5.9.05 | Community Notifications | Group invitations | W3 | notifications | todo |  |  |
-| F5.9.06 | Community Notifications | Community announcements | W3 | notifications | todo |  |  |
-| F5.9.07 | Community Notifications | Tournament invitations | W3 | notifications | todo |  |  |
-| F5.9.08 | Community Notifications | Friend activity | W3 | notifications | todo |  |  |
-| F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | todo |  |  |
-| F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | todo |  |  |
+| F5.9.01 | Community Notifications | New community posts | W3 | notifications | review | #33 | needs discussions to call notify() (kinds `community_post`, `comment`) |
+| F5.9.02 | Community Notifications | New comments | W3 | notifications | review | #33 | needs discussions to call notify() |
+| F5.9.03 | Community Notifications | Replies | W3 | notifications | review | #33 | needs discussions to call notify() (kind `reply`) |
+| F5.9.04 | Community Notifications | Direct messages | W3 | notifications | review | #33 | needs chat to call notify() (kind `dm`) |
+| F5.9.05 | Community Notifications | Group invitations | W3 | notifications | review | #33 | kind `group_invite`; the caller is chat |
+| F5.9.06 | Community Notifications | Community announcements | W3 | notifications | review | #33 | kind `community_announcement`; the caller is communities |
+| F5.9.07 | Community Notifications | Tournament invitations | W3 | notifications | review | #33 | kind `tournament_invite`; the caller is tournaments (Wave 4) |
+| F5.9.08 | Community Notifications | Friend activity | W3 | notifications | review | #33 | 
+| F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | review | #33 | 
+| F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
 | F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | todo |  |  |
 | F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | todo |  |  |
 | F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | todo |  |  |
@@ -593,17 +593,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | todo |  |  |
 | F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | todo |  |  |
 | F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | todo |  |  |
-| F10.3.01 | Notification System | Browser notifications | W3 | notifications | todo |  |  |
-| F10.3.02 | Notification System | PWA push notifications | W3 | notifications | todo |  |  |
-| F10.3.03 | Notification System | New vault notifications | W3 | notifications | todo |  |  |
-| F10.3.04 | Notification System | Tournament announcements | W3 | notifications | todo |  |  |
-| F10.3.05 | Notification System | Friend activity | W3 | notifications | todo |  |  |
-| F10.3.06 | Notification System | Followed-player activity | W3 | notifications | todo |  |  |
-| F10.3.07 | Notification System | Community messages | W3 | notifications | todo |  |  |
-| F10.3.08 | Notification System | Direct messages | W3 | notifications | todo |  |  |
-| F10.3.09 | Notification System | Challenge invitations | W3 | notifications | todo |  |  |
-| F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | todo |  |  |
-| F10.3.11 | Notification System | Notification preferences | W3 | notifications | todo |  |  |
+| F10.3.01 | Notification System | Browser notifications | W3 | notifications | review | #33 | 
+| F10.3.02 | Notification System | PWA push notifications | W3 | notifications | review | #33 | 
+| F10.3.03 | Notification System | New vault notifications | W3 | notifications | review | #33 | 
+| F10.3.04 | Notification System | Tournament announcements | W3 | notifications | review | #33 | kind `tournament_announcement`; the caller is Wave 4 |
+| F10.3.05 | Notification System | Friend activity | W3 | notifications | review | #33 | 
+| F10.3.06 | Notification System | Followed-player activity | W3 | notifications | review | #33 | 
+| F10.3.07 | Notification System | Community messages | W3 | notifications | review | #33 | kind `community_post`; caller is discussions/communities |
+| F10.3.08 | Notification System | Direct messages | W3 | notifications | review | #33 | kind `dm`; the caller is chat |
+| F10.3.09 | Notification System | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
+| F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | review | #33 | 
+| F10.3.11 | Notification System | Notification preferences | W3 | notifications | review | #33 | 
 | F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
 | F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | todo |  |  |
 | F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | todo |  |  |
@@ -871,13 +871,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P10.14 | Community Platform | Community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
 | P10.15 | Community Platform | Moderation tools | W3 | communities | partial | #35 | Role tools built; remove, mute and warn come from moderation once it merges |
 | P10.16 | Community Platform | Reporting and blocking | W3 | communities | partial | #35 | Reporting through the content adapter; blocking is the social graph's |
-| P11.01 | Notification Infrastructure | In-app notifications | W3 | notifications | todo |  |  |
-| P11.02 | Notification Infrastructure | Browser push notifications | W3 | notifications | todo |  |  |
-| P11.03 | Notification Infrastructure | PWA notifications | W3 | notifications | todo |  |  |
-| P11.04 | Notification Infrastructure | Email notifications | W3 | notifications | todo |  |  |
-| P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | todo |  |  |
-| P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | todo |  |  |
-| P11.07 | Notification Infrastructure | Notification history | W3 | notifications | todo |  |  |
+| P11.01 | Notification Infrastructure | In-app notifications | W3 | notifications | review | #33 | 
+| P11.02 | Notification Infrastructure | Browser push notifications | W3 | notifications | review | #33 | 
+| P11.03 | Notification Infrastructure | PWA notifications | W3 | notifications | review | #33 | 
+| P11.04 | Notification Infrastructure | Email notifications | W3 | notifications | partial | #33 | email is a stub until we own a domain (ADR 0014) |
+| P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | review | #33 | 
+| P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | review | #33 | 
+| P11.07 | Notification Infrastructure | Notification history | W3 | notifications | review | #33 | 
 | P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | todo |  |  |
 | P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | todo |  |  |
 | P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | todo |  |  |

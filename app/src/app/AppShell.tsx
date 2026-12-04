@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
+import { NotificationBell } from "../features/notifications/NotificationBell";
 import { LevelChip } from "../features/progression/LevelChip";
 import { UnlockToasts } from "../features/progression/UnlockToasts";
 import { RevealHost } from "../features/reveal/RevealHost";
@@ -179,6 +180,7 @@ export function AppShell() {
                 Install
               </button>
             )}
+            <NotificationBell />
             <button
               type="button"
               className="icon-btn theme-btn"

@@ -1,5 +1,6 @@
 // Shared helpers (platform-core owns; any workstream may add small helpers here).
 import type { SafecrackEvent } from "@safecrack/shared";
+import type { PushSender } from "../notifications/sender";
 import type { RateLimiter } from "./rate-limit";
 
 export interface Env {
@@ -7,6 +8,8 @@ export interface Env {
   CACHE: KVNamespace;
   VAULT_ROOM: DurableObjectNamespace;
   RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
+  /** Web Push outbox drainer (workstream: notifications). One instance, "push". */
+  PUSH_SENDER: DurableObjectNamespace<PushSender>;
   // AI: Ai; // Wave 5
   ASSETS: Fetcher;
   // FILES: R2Bucket; // enable together with r2_buckets in wrangler.jsonc

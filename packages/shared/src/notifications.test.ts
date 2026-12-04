@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  capExempt,
   DEFAULT_SETTINGS,
   groupKeyFor,
   inQuietHours,
@@ -7,6 +8,7 @@ import {
   NOTIFY_KINDS,
   notifyInputSchema,
   prefEnabled,
+  safeAppPath,
   renderNotification,
 } from "./notifications";
 
@@ -83,5 +85,30 @@ describe("preferences", () => {
     expect(inQuietHours(s, at(5, 59))).toBe(true); // 06:59 local
     expect(inQuietHours(s, at(6, 0))).toBe(false); // 07:00 local
     expect(inQuietHours(DEFAULT_SETTINGS, at(3))).toBe(false);
+  });
+});
+
+describe("safe links and cap exemptions", () => {
+  it("a link is an app path or '/': never another origin", () => {
+    for (const bad of [
+      "//evil.example",
+      "/\\evil.example",
+      "https://evil.example",
+      "javascript:1",
+      "",
+    ])
+      expect(safeAppPath(bad), bad).toBe("/");
+    expect(safeAppPath("/vault/7")).toBe("/vault/7");
+    expect(
+      renderNotification("system", { actor: "x", count: 1, data: { url: "//evil.example" } }).url,
+    ).toBe("/");
+  });
+
+  it("account kinds and direct messages are exempt from the daily caps", () => {
+    expect(capExempt("moderation_notice")).toBe(true);
+    expect(capExempt("appeal_result")).toBe(true);
+    expect(capExempt("dm")).toBe(true);
+    expect(capExempt("mention")).toBe(false);
+    expect(capExempt("reaction_summary")).toBe(false);
   });
 });
