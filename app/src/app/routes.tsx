@@ -2,10 +2,13 @@
 // A shared link (?tail=) opens on Tail; ?api= is read before the router starts (lib/api).
 
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
 import { InboxPage } from "../features/notifications/InboxPage";
 import { PrefsPage } from "../features/notifications/PrefsPage";
+import { ModesPage } from "../features/modes/ModesPage";
+import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
@@ -32,6 +35,9 @@ export const routes: RouteObject[] = [
       { path: "you", element: <YouPage /> },
       { path: "notifications", element: <InboxPage /> },
       { path: "settings/notifications", element: <PrefsPage /> },
+      { path: "modes", element: <ModesPage /> },
+      { path: "modes/:pool", element: <ModeVaultPage /> },
+      { path: "leaderboard", element: <LeaderboardPage /> },
       { path: "insights", element: <InsightsRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },

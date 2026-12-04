@@ -41,6 +41,9 @@ export interface Env {
   // Profiles (workstream: profiles-stats)
   /** Var. "off" turns every /api/v1/profiles route into a 404. */
   FEATURE_PROFILES?: string;
+  // Leaderboards (workstream: leaderboards)
+  /** "on" serves /api/v1/leaderboards and runs the board job; anything else hides both. */
+  FEATURE_LEADERBOARDS?: string;
   /** "on" turns on the progression API and its cron job (workstream: progression). */
   FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
@@ -52,6 +55,9 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  // Vault modes (workstream: vault-modes)
+  /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
+  FEATURE_MODES?: string;
 }
 
 export type AppBindings = {

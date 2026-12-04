@@ -5,6 +5,7 @@ import { useGame } from "../../state/game";
 import { useHistory } from "../../state/history";
 import { useUi } from "../../state/ui";
 import { useWalletStore } from "../../state/wallet";
+import { ModeBar } from "../modes/ModeBar";
 import { Builder } from "../ticket-builder/Builder";
 import { Rail } from "./Rail";
 import { Strip } from "./Strip";
@@ -18,6 +19,7 @@ export function VaultPage() {
   const dev = useDevice();
   return (
     <div className="play">
+      <ModeBar />
       <Strip s={s} now={now} />
       <Builder
         s={s}

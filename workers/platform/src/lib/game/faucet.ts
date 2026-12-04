@@ -25,6 +25,7 @@ import { guardSpend } from "./budget";
 import { MINT, USDC, USDC_DECIMALS } from "./deployment";
 import { ownerTokenAccount, tokenAmount } from "./reads";
 import { PRIORITY_MICRO_LAMPORTS } from "./tickets";
+import { recordFaucetClaim } from "../../leaderboards/flags";
 
 export const FAUCET_AMOUNT = 50 * USDC;
 /** Only top up wallets that are running low. */
@@ -97,6 +98,8 @@ export async function runFaucet(
     const signature = await sendSigned(rpc, signed, "Faucet");
     // From here the transfer may land even if confirming fails, so keep the cooldown.
     sent = true;
+    // Same-network check for wash-tail links (workstream: leaderboards). Never throws.
+    await recordFaucetClaim(env, owner, ip);
     const confirmed = await confirmSignature(rpc, signature);
     log("info", "faucet", { owner, signature, confirmed });
     return { signature, amount: FAUCET_AMOUNT, confirmed };

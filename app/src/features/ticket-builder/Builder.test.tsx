@@ -116,3 +116,50 @@ describe("ticket builder", () => {
     expect(useUi.getState().draft).toEqual([true, false, null, null, null]);
   });
 });
+
+describe("beginner vault (two calls off)", () => {
+  const beginner = () => {
+    const s = makeState();
+    s.pool.legs = s.pool.legs.map((l, i) => (i >= 3 ? { ...l, kind: 4, label: "" } : l));
+    return s;
+  };
+
+  it("shows three calls, dims the off ones and never lets them be picked", async () => {
+    state = beginner();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: "Set three calls" });
+    const off = screen.getAllByLabelText(/is off in this vault/);
+    expect(off).toHaveLength(2);
+    for (const li of off) expect(li.querySelector("button")).toBeNull();
+    // Y on every call: the keyboard skips the off calls, which stay "no".
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(window, { key: "y" });
+    expect(useUi.getState().draft.slice(0, 3)).toEqual([true, true, true]);
+    expect(
+      useUi
+        .getState()
+        .draft.slice(3)
+        .every((p) => p !== true),
+    ).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Lock ticket/ })));
+    await screen.findByRole("button", { name: /Undo/ });
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+
+  it("locks a beginner ticket with the off calls as no", async () => {
+    state = { ...beginner(), taking: makeState({ lockIn: 6, next: false }).taking };
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: "Set three calls" });
+    for (const key of ["y", "y", "y"]) fireEvent.keyDown(window, { key });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Lock ticket/ })));
+    await waitFor(() => expect(buyTicket).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(buyTicket).mock.calls[0]![1]).toMatchObject({ picks: 0b00111 });
+  });
+});

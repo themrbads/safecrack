@@ -375,7 +375,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.31 | Social And Community Engineering | Notification systems | [notification-architecture](../research/notification-architecture.md); [web-push-vapid](../research/web-push-vapid.md); [ADR 0014](../adr/0014-notification-channels.md); [notify.ts](../../workers/platform/src/notifications/notify.ts) |
 | L13.9.32 | Social And Community Engineering | Social sharing |  |
 | L13.9.33 | Social And Community Engineering | Deep linking |  |
-| L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts` |
+| L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts`; [game-mode-design](../research/game-mode-design.md) (one loop, twelve variations); `scripts/create-mode-pool.mjs` presets |
 | L13.10.02 | Gamification And Competitive Systems | Progression systems | [progression-xp-curves](../research/progression-xp-curves.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md); `packages/shared/src/progression.ts` |
 | L13.10.03 | Gamification And Competitive Systems | Experience points | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (XP table); [idempotent-ledgers](../research/idempotent-ledgers.md); `XP` in `packages/shared/src/progression.ts` |
 | L13.10.04 | Gamification And Competitive Systems | Achievement systems | [progression-xp-curves](../research/progression-xp-curves.md) (achievement design); `ACHIEVEMENTS` in `packages/shared/src/progression.ts`; `app/src/features/progression/AchievementShelf.tsx` |
@@ -383,16 +383,16 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
 | L13.10.07 | Gamification And Competitive Systems | Player levels | [progression-xp-curves](../research/progression-xp-curves.md) (XP curves); `xpForLevel`/`levelForXp` in `packages/shared/src/progression.ts` |
 | L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
-| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture |  |
-| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms |  |
+| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
+| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
-| L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
-| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems |  |
+| L13.10.17 | Gamification And Competitive Systems | Competitive balance || [game-mode-design](../research/game-mode-design.md) (difficulty from leg thresholds, live yes-rates); [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) |
+| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
 | L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
@@ -528,10 +528,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
-| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance |  |
-| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse |  |
+| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (signals and their false positives); `workers/platform/src/leaderboards/flags.ts` |
+| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
 | L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
-| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming |  |
+| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse |  |
 | L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
@@ -599,19 +599,19 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.16.12 | Product Management And Game Economics / Product Management | Product positioning |  |
 | L13.16.13 | Product Management And Game Economics / Product Management | Product differentiation |  |
 | L13.16.14 | Product Management And Game Economics / Product Management | Product metrics |  |
-| L13.16.15 | Product Management And Game Economics / Game Economics | Prize pool mechanics |  |
+| L13.16.15 | Product Management And Game Economics / Game Economics | Prize pool mechanics || [game-mode-design](../research/game-mode-design.md); `programs/safecrack` pots per pool; [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) A |
 | L13.16.16 | Product Management And Game Economics / Game Economics | Shared reward calculations |  |
-| L13.16.17 | Product Management And Game Economics / Game Economics | Rollover mechanics |  |
+| L13.16.17 | Product Management And Game Economics / Game Economics | Rollover mechanics || [game-mode-design](../research/game-mode-design.md) (harder vaults roll over more; valve per pool) |
 | L13.16.18 | Product Management And Game Economics / Game Economics | Economic incentives |  |
 | L13.16.19 | Product Management And Game Economics / Game Economics | Reward sustainability |  |
 | L13.16.20 | Product Management And Game Economics / Game Economics | Treasury accounting |  |
 | L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures |  |
 | L13.16.22 | Product Management And Game Economics / Game Economics | Revenue models |  |
-| L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions |  |
+| L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions || [game-mode-design](../research/game-mode-design.md) (sponsor shown only with an indexed `PotFunded`); `workers/platform/src/modes/registry.ts` |
 | L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics |  |
 | L13.16.25 | Product Management And Game Economics / Game Economics | Game theory |  |
-| L13.16.26 | Product Management And Game Economics / Game Economics | Probability |  |
-| L13.16.27 | Product Management And Game Economics / Game Economics | Expected value |  |
+| L13.16.26 | Product Management And Game Economics / Game Economics | Probability || [game-mode-design](../research/game-mode-design.md) (win chance per ticket from observed yes-rates, nested move bands) |
+| L13.16.27 | Product Management And Game Economics / Game Economics | Expected value || [game-mode-design](../research/game-mode-design.md) (best-ticket win chance per mode) |
 | L13.16.28 | Product Management And Game Economics / Game Economics | Risk management |  |
 | L13.16.29 | Product Management And Game Economics / Game Economics | Token economics fundamentals |  |
 | L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation |  |
