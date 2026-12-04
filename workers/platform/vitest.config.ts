@@ -25,6 +25,7 @@ export default defineConfig(async () => ({
           NONCE_SECRET: "test-nonce-secret",
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
+          FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

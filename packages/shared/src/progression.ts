@@ -204,7 +204,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: "personal-best-day",
     name: "New personal best",
-    description: "Beat your best day (at least 5 correct calls) with more correct calls in one UTC day.",
+    description:
+      "Beat your best day (at least 5 correct calls) with more correct calls in one UTC day.",
     tier: "silver",
     group: "records",
     rule: { kind: "personalBestDay", minPrevious: 5 },
@@ -276,20 +277,131 @@ export interface QuestDef {
 /** Minimum calls in each week before "beat last week's accuracy" counts. */
 export const ACCURACY_MIN_CALLS = 10;
 
-const LAUNCH = "2026-12-01";
+// A Monday, so the launch week has a weekly set too.
+const LAUNCH = "2026-11-30";
 
 export const QUESTS: readonly QuestDef[] = [
-  { id: "run-5", measure: "run", kind: "run", period: "daily", name: "Five in a row", description: "Get 5 calls right in a row today.", target: 5, xp: 75, since: LAUNCH },
-  { id: "play-3", measure: "rounds", kind: "play", period: "daily", name: "Three vaults", description: "Play 3 vaults today.", target: 3, xp: 50, since: LAUNCH },
-  { id: "rounds-6", measure: "rounds", kind: "rounds", period: "daily", name: "Six rounds", description: "Complete 6 rounds today.", target: 6, xp: 75, since: LAUNCH },
-  { id: "beat-best", measure: "beatBest", kind: "beatBest", period: "daily", name: "Beat your last day", description: "Get more calls right today than on the last day you played.", target: 1, xp: 75, since: LAUNCH },
-  { id: "special-1", measure: "special", kind: "special", period: "daily", name: "Something different", description: "Play a special vault today.", target: 1, xp: 50, since: null },
-  { id: "run-10", measure: "run", kind: "run", period: "weekly", name: "Ten in a row", description: "Get 10 calls right in a row this week.", target: 10, xp: 250, since: LAUNCH },
-  { id: "rounds-25", measure: "rounds", kind: "rounds", period: "weekly", name: "Twenty-five rounds", description: "Complete 25 rounds this week.", target: 25, xp: 200, since: LAUNCH },
-  { id: "beat-accuracy", measure: "beatAccuracy", kind: "beatAccuracy", period: "weekly", name: "Sharper than last week", description: "Finish with better accuracy than last week (10+ calls in each).", target: 1, xp: 250, since: LAUNCH },
-  { id: "play-days-4", measure: "days", kind: "play", period: "weekly", name: "Four days", description: "Play on 4 different days this week.", target: 4, xp: 150, since: LAUNCH },
-  { id: "community-1", measure: "events", kind: "community", period: "weekly", name: "Community challenge", description: "Take part in a community challenge.", target: 1, xp: 200, since: null },
-  { id: "tournament-1", measure: "events", kind: "tournament", period: "weekly", name: "Tournament finisher", description: "Complete a tournament.", target: 1, xp: 300, since: null },
+  {
+    id: "run-5",
+    measure: "run",
+    kind: "run",
+    period: "daily",
+    name: "Five in a row",
+    description: "Get 5 calls right in a row today.",
+    target: 5,
+    xp: 75,
+    since: LAUNCH,
+  },
+  {
+    id: "play-3",
+    measure: "rounds",
+    kind: "play",
+    period: "daily",
+    name: "Three vaults",
+    description: "Play 3 vaults today.",
+    target: 3,
+    xp: 50,
+    since: LAUNCH,
+  },
+  {
+    id: "rounds-6",
+    measure: "rounds",
+    kind: "rounds",
+    period: "daily",
+    name: "Six rounds",
+    description: "Complete 6 rounds today.",
+    target: 6,
+    xp: 75,
+    since: LAUNCH,
+  },
+  {
+    id: "beat-best",
+    measure: "beatBest",
+    kind: "beatBest",
+    period: "daily",
+    name: "Beat your last day",
+    description: "Get more calls right today than on the last day you played.",
+    target: 1,
+    xp: 75,
+    since: LAUNCH,
+  },
+  {
+    id: "special-1",
+    measure: "special",
+    kind: "special",
+    period: "daily",
+    name: "Something different",
+    description: "Play a special vault today.",
+    target: 1,
+    xp: 50,
+    since: null,
+  },
+  {
+    id: "run-10",
+    measure: "run",
+    kind: "run",
+    period: "weekly",
+    name: "Ten in a row",
+    description: "Get 10 calls right in a row this week.",
+    target: 10,
+    xp: 250,
+    since: LAUNCH,
+  },
+  {
+    id: "rounds-25",
+    measure: "rounds",
+    kind: "rounds",
+    period: "weekly",
+    name: "Twenty-five rounds",
+    description: "Complete 25 rounds this week.",
+    target: 25,
+    xp: 200,
+    since: LAUNCH,
+  },
+  {
+    id: "beat-accuracy",
+    measure: "beatAccuracy",
+    kind: "beatAccuracy",
+    period: "weekly",
+    name: "Sharper than last week",
+    description: "Finish with better accuracy than last week (10+ calls in each).",
+    target: 1,
+    xp: 250,
+    since: LAUNCH,
+  },
+  {
+    id: "play-days-4",
+    measure: "days",
+    kind: "play",
+    period: "weekly",
+    name: "Four days",
+    description: "Play on 4 different days this week.",
+    target: 4,
+    xp: 150,
+    since: LAUNCH,
+  },
+  {
+    id: "community-1",
+    measure: "events",
+    kind: "community",
+    period: "weekly",
+    name: "Community challenge",
+    description: "Take part in a community challenge.",
+    target: 1,
+    xp: 200,
+    since: null,
+  },
+  {
+    id: "tournament-1",
+    measure: "events",
+    kind: "tournament",
+    period: "weekly",
+    name: "Tournament finisher",
+    description: "Complete a tournament.",
+    target: 1,
+    xp: 300,
+    since: null,
+  },
 ];
 
 export const questById = (id: string) => QUESTS.find((q) => q.id === id);
@@ -355,7 +467,13 @@ export interface StreakView {
   /** Consecutive played rounds with a majority of calls right. */
   win: { current: number; best: number };
   /** Consecutive UTC days played. `current` is 0 once the chain is broken by today's date. */
-  day: { current: number; best: number; freezes: number; playedToday: boolean; lastDay: string | null };
+  day: {
+    current: number;
+    best: number;
+    freezes: number;
+    playedToday: boolean;
+    lastDay: string | null;
+  };
 }
 
 export interface EarnedAchievement {

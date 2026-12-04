@@ -27,6 +27,8 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  /** "on" turns on the progression API and its cron job (workstream: progression). */
+  FEATURE_PROGRESSION?: string;
 }
 
 export type AppBindings = {
