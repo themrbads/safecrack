@@ -36,6 +36,8 @@ export default defineConfig(async () => ({
           NONCE_SECRET: "test-nonce-secret",
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
+          FEATURE_DISCUSSIONS: "on",
+          FEATURE_DISCUSSION_IMAGES: "on",
           FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
           FEATURE_NOTIFICATIONS: "on",
@@ -47,6 +49,8 @@ export default defineConfig(async () => ({
             VAPID_SUBJECT: "https://safecrack.test",
           }))),
         },
+        // Discussion images: a local bucket for tests only (wrangler.jsonc binds FILES once R2 exists).
+        r2Buckets: ["FILES"],
       },
     }),
   ],
