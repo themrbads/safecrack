@@ -1,0 +1,221 @@
+// Owned by workstream: moderation. The safety contract (docs/roadmap/briefs/wave3-contracts.md,
+// section 1). Every Wave 3 write path calls canPostIn or canInteract first, then checkContent for
+// text, and every list of other people's content drops blockedSet() members.
+// Decisions and the server/client enforcement split: docs/adr/0013-safety-model.md.
+import {
+  type ContentCheckInput,
+  type ContentCheckResult,
+  type ContentKind,
+  GLOBAL_SCOPE,
+  NOT_AVAILABLE,
+  type InteractAction,
+  type Permission,
+  type PostKind,
+  permissionsFor,
+  REFUSAL_MESSAGES,
+  type Role,
+  type ScopeRef,
+  scopeKey,
+  type Verdict,
+  verdictFor,
+} from "@safecrack/shared/safety";
+import type { Env } from "../lib/env";
+import { ApiException } from "../lib/errors";
+import { rateLimit } from "../lib/rate-limit";
+import { hasAcceptedGuidelines, isNewAccount } from "./accounts";
+import { blockedSet } from "./blocks";
+import { classify } from "./classifier";
+import { textHash } from "./heuristics";
+import { scopePolicy } from "./registry";
+import { activeSanctions, globalRole, sanctionFor } from "./sanctions";
+
+export { acceptGuidelines, hasAcceptedGuidelines, isNewAccount } from "./accounts";
+export { blockedSet, registerBlockHook } from "./blocks";
+export { type ContentClassifier, registerAiClassifier } from "./classifier";
+export {
+  type ContentAdapter,
+  type ContentInfo,
+  contentAdapter,
+  registerContentAdapter,
+  registerScopePolicy,
+  type ScopePolicy,
+  scopePolicy,
+} from "./registry";
+export { globalRole } from "./sanctions";
+
+/** New accounts (under 1 hour, no ticket) may make this many posts and replies a day. */
+export const NEW_ACCOUNT_POSTS_PER_DAY = 3;
+
+const OK: Verdict = { ok: true };
+
+/**
+ * May `actor` do `action` to `target`? Refuses when either has blocked the other ("blocked") or
+ * the actor is muted or banned site-wide ("sanctioned"). DM privacy and follow approval are the
+ * caller's (chat, social-graph): they may refuse with "privacy". Cost: two cached reads.
+ */
+export async function canInteract(
+  env: Env,
+  actor: string,
+  target: string,
+  _action: InteractAction,
+): Promise<Verdict> {
+  if (actor === target) return OK;
+  const [blocked, sanctions] = await Promise.all([
+    blockedSet(env, actor),
+    activeSanctions(env, actor),
+  ]);
+  if (blocked.has(target)) return { ok: false, reason: "blocked" };
+  if (sanctionFor(sanctions, GLOBAL_SCOPE)) return { ok: false, reason: "sanctioned" };
+  return OK;
+}
+
+/**
+ * May `actor` write in `scope`? In order: an active mute or ban (site-wide or in this scope),
+ * accepted guidelines, the scope's own policy (membership, read-only rooms), and the new-account
+ * limit (3 posts and replies a day; messages are limited by chat). Counts one hit on the
+ * new-account limit when it allows a post, so call it once per write, right before writing.
+ */
+export async function canPostIn(
+  env: Env,
+  actor: string,
+  scope: ScopeRef,
+  kind: PostKind,
+): Promise<Verdict> {
+  const sanctions = await activeSanctions(env, actor);
+  if (sanctionFor(sanctions, scopeKey(scope))) return { ok: false, reason: "sanctioned" };
+  if (!(await hasAcceptedGuidelines(env, actor))) return { ok: false, reason: "guidelines" };
+  const policy = await scopePolicy(scope.kind).canPost(env, actor, scope.id, kind);
+  if (!policy.ok) return policy;
+  if (kind !== "message" && (await isNewAccount(env, actor))) {
+    try {
+      await rateLimit(env, `safety:new-posts:${actor}`, NEW_ACCOUNT_POSTS_PER_DAY, 86_400);
+    } catch (err) {
+      if (err instanceof ApiException && err.code === "rate_limited") {
+        return { ok: false, reason: "rate" };
+      }
+      throw err;
+    }
+  }
+  return OK;
+}
+
+// Repeated text in the last hour, per isolate (best effort: another isolate starts counting from
+// zero, which the ADR accepts). hash -> wallet -> count.
+const REPEAT_WINDOW_MS = 3_600_000;
+const REPEAT_MAX_KEYS = 5_000;
+const recent = new Map<string, { at: number; wallets: Map<string, number> }>();
+
+function countRepeats(wallet: string, text: string): { self: number; others: number } {
+  const now = Date.now();
+  const key = textHash(text);
+  let entry = recent.get(key);
+  if (!entry || now - entry.at > REPEAT_WINDOW_MS) {
+    if (recent.size >= REPEAT_MAX_KEYS) recent.clear();
+    entry = { at: now, wallets: new Map() };
+    recent.set(key, entry);
+  }
+  const self = entry.wallets.get(wallet) ?? 0;
+  const others = entry.wallets.size - (self > 0 ? 1 : 0);
+  entry.wallets.set(wallet, self + 1);
+  return { self, others };
+}
+
+export function clearRepeatCache(): void {
+  recent.clear();
+}
+
+/**
+ * Score text before it is stored. `allow`: store it. `hold`: store it hidden (only the author
+ * sees it) and call reportHeld() so it reaches the queue. `block`: don't store it; answer with
+ * a plain message. Pure CPU apart from one cached account read.
+ */
+export async function checkContent(
+  env: Env,
+  input: ContentCheckInput,
+): Promise<ContentCheckResult> {
+  const isNew = await isNewAccount(env, input.wallet);
+  const repeats = countRepeats(input.wallet, input.text);
+  const r = await classify(
+    env,
+    { text: input.text, kind: input.kind, scope: input.scope },
+    {
+      isNewAccount: isNew,
+      links: input.links,
+      repeatsBySelf: repeats.self,
+      repeatsByOthers: repeats.others,
+    },
+  );
+  return { verdict: verdictFor(r.score), labels: r.labels, score: r.score };
+}
+
+/**
+ * Put content that checkContent held (or a target auto-held by report brigading) into the
+ * moderator queue. Idempotent per target. `snapshot` is the text at hold time.
+ */
+export async function reportHeld(
+  env: Env,
+  held: {
+    kind: ContentKind;
+    id: string;
+    scope: ScopeRef;
+    author: string;
+    text: string;
+    labels: string[];
+  },
+): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  const scope = scopeKey(held.scope);
+  const snapshot = JSON.stringify({ text: held.text, author: held.author, createdAt: now });
+  const labels = JSON.stringify(held.labels);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO reports (reporter, target_kind, target_id, scope, reason, note, snapshot, weight, created_at)
+       SELECT 'system', ?1, ?2, ?3, 'spam', ?4, ?5, 1, ?6
+       WHERE NOT EXISTS (SELECT 1 FROM reports WHERE reporter = 'system' AND target_kind = ?1 AND target_id = ?2 AND status = 'open')`,
+    ).bind(held.kind, held.id, scope, held.labels.join(","), snapshot, now),
+    env.DB.prepare(
+      `INSERT INTO report_targets (target_kind, target_id, scope, author, status, open_reports, weight, held, labels, snapshot, first_at, last_at)
+       VALUES (?1, ?2, ?3, ?4, 'open', 1, 1, 1, ?5, ?6, ?7, ?7)
+       ON CONFLICT (target_kind, target_id) DO UPDATE SET
+         held = 1, labels = excluded.labels, status = 'open', last_at = excluded.last_at`,
+    ).bind(held.kind, held.id, scope, held.author, labels, snapshot, now),
+  ]);
+}
+
+/** The wallet's role in `scope`: a global role first, then the scope policy's roleOf. */
+export async function roleIn(env: Env, wallet: string, scope: ScopeRef): Promise<Role | null> {
+  const g = await globalRole(env, wallet);
+  if (g) return g;
+  const policy = scopePolicy(scope.kind);
+  return policy.roleOf ? policy.roleOf(env, wallet, scope.id) : null;
+}
+
+/** Global staff by their role's permissions, everyone else through the scope's policy. */
+export async function canModerate(
+  env: Env,
+  wallet: string,
+  scope: ScopeRef,
+  permission: Permission,
+): Promise<boolean> {
+  const g = await globalRole(env, wallet);
+  if (g) return permissionsFor(g).includes(permission);
+  return scopePolicy(scope.kind).canModerate(env, wallet, scope.id, permission);
+}
+
+/**
+ * Turn a refusal into the shared error shape. "blocked" and "privacy" answer exactly like a
+ * missing user (404 "Not available"), so nobody learns they were blocked.
+ */
+export function assertAllowed(verdict: Verdict): void {
+  if (verdict.ok) return;
+  const message = REFUSAL_MESSAGES[verdict.reason];
+  switch (verdict.reason) {
+    case "blocked":
+    case "privacy":
+      throw new ApiException("not_found", NOT_AVAILABLE);
+    case "rate":
+      throw new ApiException("rate_limited", message, { reason: verdict.reason });
+    default:
+      throw new ApiException("forbidden", message, { reason: verdict.reason });
+  }
+}

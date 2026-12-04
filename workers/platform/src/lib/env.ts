@@ -27,6 +27,10 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  /** Var. Comma-separated wallets with full admin rights (moderation, review lists). */
+  ADMIN_WALLETS?: string;
+  /** Var. "heuristic" (default) or "ai" (Wave 5 Workers AI classifier, capped, heuristic fallback). */
+  MODERATION_CLASSIFIER?: string;
 }
 
 export type AppBindings = {

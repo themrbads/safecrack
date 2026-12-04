@@ -7,6 +7,7 @@ import { auth } from "./auth";
 import { game } from "./game";
 import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
+import { safety } from "./safety";
 
 export const VERSION = "0.1.0";
 
@@ -19,5 +20,6 @@ routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 routes.route("/", auth);
 routes.route("/", game);
 routes.route("/", realtimeRoutes);
+routes.route("/", safety);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
