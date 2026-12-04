@@ -557,8 +557,12 @@ kbd {
 .v-grip {
   fill: var(--ink-1);
 }
+/* The brass pointer: the fixed mark the dial scale turns under. */
 .v-index {
   fill: var(--brass);
+  stroke: var(--door-line);
+  stroke-width: 0.75;
+  stroke-linejoin: round;
 }
 .win-frame {
   fill: var(--bg-2);

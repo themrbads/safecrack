@@ -1,0 +1,201 @@
+import { Component, type ReactNode, useEffect } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Brand } from "../components/Brand";
+import { Icon } from "../components/Icon";
+import { Vault } from "../components/Vault";
+import { RevealHost } from "../features/reveal/RevealHost";
+import { useTheme } from "../features/settings/useTheme";
+import { identify, track } from "../lib/analytics";
+import { reportError } from "../lib/errors";
+import { money, usdc } from "../lib/format";
+import { readJson, writeJson } from "../lib/storage";
+import * as theme from "../lib/theme";
+import { useInstall } from "../lib/useInstall";
+import { claimFaucet, undoBuy } from "../state/actions";
+import { startClock } from "../state/clock";
+import { useGameState, usePlayer } from "../state/game";
+import { useSettings } from "../state/settings";
+import { useUi } from "../state/ui";
+import { useWalletStore } from "../state/wallet";
+import { TABS } from "./tabs";
+
+/** A screen that throws shows this instead of a blank page, and the error is reported. */
+class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err: unknown) {
+    reportError(err, "screen");
+  }
+  componentDidUpdate(prev: { path: string }) {
+    if (prev.path !== this.props.path && this.state.failed) this.setState({ failed: false });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="offline" role="alert">
+        <Vault />
+        <p>Something went wrong on this screen. Your tickets and wallet are safe.</p>
+        <button type="button" className="btn btn-ghost" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </div>
+    );
+  }
+}
+
+function Toasts() {
+  const toast = useUi((u) => u.toast);
+  const set = useUi((u) => u.set);
+  useEffect(() => {
+    if (!toast || toast.kind === "bad") return;
+    const id = setTimeout(() => set({ toast: null }), 5000);
+    return () => clearTimeout(id);
+  }, [toast, set]);
+  return (
+    <>
+      <div className="toast-slot" role="status">
+        {toast?.kind === "ok" && (
+          <div key={toast.id} className="toast">
+            {toast.text}
+          </div>
+        )}
+      </div>
+      <div className="toast-slot" role="alert">
+        {toast?.kind === "bad" && (
+          <div key={toast.id} className="toast bad">
+            <span>{toast.text}</span>
+            <button type="button" className="btn-link" onClick={() => set({ toast: null })}>
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Runs once for the whole app: the clock, wallet reconnect, Escape to undo, analytics identity. */
+function useAppEffects(owner: string) {
+  useEffect(() => startClock(), []);
+  useEffect(() => {
+    void useWalletStore.getState().reconnect();
+    const { burnerNew } = useWalletStore.getState();
+    track("wallet_connected", { kind: "burner", new: burnerNew });
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && useUi.getState().queued) {
+        e.preventDefault();
+        undoBuy();
+      }
+    };
+    addEventListener("keydown", esc);
+    return () => removeEventListener("keydown", esc);
+  }, []);
+  useEffect(() => {
+    identify(owner, { wallet_kind: useWalletStore.getState().connected ? "standard" : "burner" });
+  }, [owner]);
+}
+
+/** First visit: fund the new wallet without asking, so the first ticket is one screen away. */
+function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number } | null) {
+  const funding = useUi((u) => u.funding);
+  useEffect(() => {
+    if (!me || me.hasTokenAccount || funding) return;
+    const key = `safecrack.funded.${owner}`;
+    if (readJson(key, false)) return;
+    writeJson(key, true);
+    void claimFaucet(true);
+  }, [me, owner, funding]);
+  useEffect(() => {
+    if (funding === "done" && (me?.usdc ?? 0) > 0) useUi.getState().set({ funding: null });
+  }, [me, funding]);
+}
+
+export function AppShell() {
+  const { s, error, refetch, owner } = useGameState();
+  const me = usePlayer(s, owner);
+  const { funding, busy } = useUi();
+  const { sound, toggleSound } = useSettings();
+  const { shown: shownTheme } = useTheme();
+  const { canInstall, install } = useInstall();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useAppEffects(owner);
+  useAutoFund(owner, me);
+  const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
+
+  return (
+    <div className={`app tab-${tab}`}>
+      <header className="top">
+        <div className="top-in">
+          <Brand />
+          <nav className="tabs" aria-label="Main">
+            {TABS.map((t) => (
+              <NavLink key={t.path} to={t.path} end className="tab">
+                <Icon name={t.icon} />
+                <span>{t.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+          <div className="top-end">
+            {canInstall && (
+              <button type="button" className="btn btn-ghost btn-small install" onClick={() => void install()}>
+                Install
+              </button>
+            )}
+            <button type="button" className="icon-btn theme-btn" aria-pressed={shownTheme === "dark"} onClick={theme.toggle} title="Light or dark">
+              <Icon name="Sun" className="icon-sun" />
+              <Icon name="Moon" className="icon-moon" />
+              <span className="visually-hidden">Dark theme</span>
+            </button>
+            <button type="button" className="icon-btn" aria-pressed={sound} onClick={toggleSound} title={sound ? "Sound on" : "Sound off"}>
+              <Icon name={sound ? "SoundOn" : "SoundOff"} />
+              <span className="visually-hidden">Sound</span>
+            </button>
+            <button type="button" className="balance" onClick={() => navigate("/you")} aria-label={`Balance ${money(me?.usdc ?? 0)}`}>
+              <span className="num">{usdc(me?.usdc ?? 0)}</span>
+              <span className="balance-unit">play-USDC</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {!s && !error && (
+        <div className="skeleton" aria-label="Loading">
+          <div className="sk sk-wide" />
+          <div className="sk sk-rail" />
+        </div>
+      )}
+      {error && !s && (
+        <div className="offline" role="alert">
+          <Vault />
+          <p>Can't reach the Safecrack vault server right now.</p>
+          <button type="button" className="btn btn-ghost" onClick={() => void refetch()}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {s && (
+        <main className="main">
+          {funding === "working" && <p className="note">Setting up your wallet with 50.00 play-USDC…</p>}
+          {funding?.startsWith("failed") && (
+            <div className="note bad" role="alert">
+              Couldn't fund your wallet ({funding.slice(8)}).{" "}
+              <button type="button" className="btn-link" onClick={() => void claimFaucet()} disabled={busy}>
+                Try again
+              </button>
+            </div>
+          )}
+          <ScreenBoundary path={pathname}>
+            <Outlet />
+          </ScreenBoundary>
+        </main>
+      )}
+
+      {s && <RevealHost s={s} />}
+      <Toasts />
+    </div>
+  );
+}
