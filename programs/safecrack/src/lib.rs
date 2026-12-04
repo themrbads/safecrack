@@ -841,11 +841,7 @@ pub mod safecrack {
     /// Pay a winner with a proof of (wallet, amount). Anyone can submit it,
     /// the money only goes to a token account the wallet owns. The receipt
     /// account makes a second claim fail.
-    pub fn claim_prize(
-        ctx: Context<ClaimPrize>,
-        amount: u64,
-        proof: Vec<[u8; 32]>,
-    ) -> Result<()> {
+    pub fn claim_prize(ctx: Context<ClaimPrize>, amount: u64, proof: Vec<[u8; 32]>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let t = &ctx.accounts.tournament;
         let wallet = ctx.accounts.wallet_token.owner;
@@ -885,7 +881,10 @@ pub mod safecrack {
         receipt.bump = ctx.bumps.receipt;
         let t = &mut ctx.accounts.tournament;
         t.claimed = claimed;
-        t.claims = t.claims.checked_add(1).ok_or(SafecrackError::MathOverflow)?;
+        t.claims = t
+            .claims
+            .checked_add(1)
+            .ok_or(SafecrackError::MathOverflow)?;
         emit!(TournamentPrizeClaimed {
             tournament: t.key(),
             wallet,

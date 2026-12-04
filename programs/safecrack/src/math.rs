@@ -248,7 +248,9 @@ mod tests {
         for _ in 0..5_000 {
             let mask = (rng.next() % 32) as u8;
             let picks = (rng.next() % 32) as u8;
-            let by_leg = (0..LEGS).filter(|i| (picks >> i) & 1 == (mask >> i) & 1).count();
+            let by_leg = (0..LEGS)
+                .filter(|i| (picks >> i) & 1 == (mask >> i) & 1)
+                .count();
             assert_eq!(score(picks, mask) as usize, by_leg);
             assert_eq!(score(picks, mask) == LEGS as u8, picks == mask);
             // Bits above the five legs never count.

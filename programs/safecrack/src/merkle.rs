@@ -91,9 +91,7 @@ mod tests {
     #[test]
     fn a_node_is_not_a_leaf() {
         let t = Pubkey::new_unique();
-        let leaves: Vec<[u8; 32]> = (0..4)
-            .map(|i| leaf(&t, &Pubkey::new_unique(), i))
-            .collect();
+        let leaves: Vec<[u8; 32]> = (0..4).map(|i| leaf(&t, &Pubkey::new_unique(), i)).collect();
         let (root, _) = build(&leaves);
         let inner = node(&leaves[0], &leaves[1]);
         let sibling = node(&leaves[2], &leaves[3]);
