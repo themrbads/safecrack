@@ -310,16 +310,26 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       // Re-read state: events may have arrived while we waited on the network.
       const now = Date.now();
       const st = this.state() as RoomState;
+      const before = st.view;
       st.view = { ...st.view, stake: chain.pool.stake.toString(), chainSyncedAt: now };
       st.lastPollAt = now;
-      this.emit(chainDrafts(st.view, chain, lists.flat(), roundIdByAddress, this.known, now));
+      const drafts = chainDrafts(st.view, chain, lists.flat(), roundIdByAddress, this.known, now);
+      this.emit(drafts);
       // Pot messages carry the carry; this covers the gap when no round is open.
       st.view = { ...st.view, carry: chain.pool.carry.toString() };
-      this.save();
+      // A read that changed nothing is not written (saves SQLite row writes; lastPollAt and
+      // chainSyncedAt only matter while the room is awake).
+      if (
+        drafts.length ||
+        before.stake !== st.view.stake ||
+        before.carry !== st.view.carry ||
+        before.chainSyncedAt === null
+      ) {
+        this.save();
+      }
     } catch (err) {
       const st = this.state() as RoomState;
       st.lastPollAt = Date.now();
-      this.save();
       log("warn", "vault_room_poll_failed", { pool, err: String(err) });
     }
   }
