@@ -10,10 +10,19 @@ import { getState, usdc, mmss, short, explorer } from "./api.js";
 import { renderRoll } from "./roll.js";
 import { setVault } from "./vault.js";
 import * as feel from "./feel.js";
+import * as theme from "./theme.js";
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 120) : ms));
+
+/* ---------- light or dark ---------- */
+
+const themeBtn = $("theme-btn");
+const showTheme = () => themeBtn.setAttribute("aria-pressed", String(theme.getTheme() === "light"));
+themeBtn.addEventListener("click", theme.toggle);
+theme.subscribe(showTheme);
+showTheme();
 
 /* ---------- live board ---------- */
 

@@ -48,9 +48,9 @@ body {
   top: 0;
   z-index: 50;
   padding-top: env(safe-area-inset-top, 0px);
-  background: oklch(0.155 0.014 255 / 0.72);
+  background: var(--glass);
   backdrop-filter: blur(14px) saturate(1.3);
-  border-bottom: 1px solid oklch(1 0 0 / 0.05);
+  border-bottom: 1px solid var(--hairline);
 }
 .nav-row {
   display: flex;
@@ -70,8 +70,8 @@ body {
 .mark {
   width: 28px;
   height: 28px;
-  color: var(--brass);
-  filter: drop-shadow(0 0 8px var(--brass-glow));
+  color: var(--brass-fg);
+  filter: drop-shadow(0 0 8px var(--mark-glow));
 }
 .nav-links {
   display: none;
@@ -87,14 +87,33 @@ body {
 .nav-links a:hover {
   color: var(--ink);
 }
-.nav-row > .btn {
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+.icon {
+  width: 22px;
+  height: 22px;
+}
+@media (hover: hover) {
+  .icon-btn:hover {
+    color: var(--ink);
+    background: var(--surface-hover);
+  }
+}
+.nav-row > .theme-btn {
   margin-left: auto;
 }
 @media (min-width: 820px) {
   .nav-links {
     display: flex;
   }
-  .nav-row > .btn {
+  .nav-row > .theme-btn {
     margin-left: 0;
   }
 }
@@ -110,15 +129,15 @@ body {
   inset: -80px 0 0;
   z-index: -1;
   background:
-    radial-gradient(60% 55% at 72% 38%, oklch(0.83 0.13 82 / 0.13), transparent 70%),
-    radial-gradient(40% 40% at 12% 10%, oklch(0.79 0.1 238 / 0.08), transparent 70%);
+    radial-gradient(60% 55% at 72% 38%, var(--brass-wash), transparent 70%),
+    radial-gradient(40% 40% at 12% 10%, var(--info-dim), transparent 70%);
 }
 .hero-glow::after {
   /* faint machined rings behind the door */
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-radial-gradient(circle at 72% 40%, oklch(1 0 0 / 0.035) 0 1px, transparent 1px 38px);
+  background: repeating-radial-gradient(circle at 72% 40%, var(--etch) 0 1px, transparent 1px 38px);
   mask: radial-gradient(50% 60% at 72% 40%, #000, transparent);
 }
 .hero-grid {
@@ -147,8 +166,8 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--info);
-  background: oklch(0.79 0.1 238 / 0.12);
-  box-shadow: inset 0 0 0 1px oklch(0.79 0.1 238 / 0.3);
+  background: var(--info-dim);
+  box-shadow: inset 0 0 0 1px var(--info-line);
 }
 h1 {
   font: 900 var(--t-h1) / 0.9 var(--display);
@@ -164,7 +183,7 @@ h1 em {
   font-style: normal;
   font-size: 0.56em;
   line-height: 1;
-  background: var(--brass-metal);
+  background: var(--brass-type);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -238,7 +257,7 @@ h1 em {
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 0.55),
     inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
-    0 10px 24px -8px oklch(0 0 0 / 0.7),
+    0 10px 24px -8px var(--drop),
     0 0 40px -10px var(--brass-glow);
 }
 .plate::before,
@@ -341,7 +360,7 @@ h1 em {
   display: none;
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--yes) var(--yes-share, 50%), var(--no) var(--yes-share, 50%));
+  background: linear-gradient(90deg, var(--yes-fg) var(--yes-share, 50%), var(--no-fg) var(--yes-share, 50%));
   opacity: 0.75;
   transition: background var(--slow) var(--ease);
 }
@@ -357,7 +376,7 @@ h1 em {
 /* ---------- sections ---------- */
 .section {
   padding-block: clamp(56px, 7vw, 88px);
-  border-top: 1px solid oklch(1 0 0 / 0.04);
+  border-top: 1px solid var(--hairline);
 }
 .kicker {
   display: inline-flex;
@@ -367,7 +386,7 @@ h1 em {
   font: 700 0.78rem/1 var(--mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--brass);
+  color: var(--brass-fg);
 }
 .kicker::before {
   content: "";
@@ -382,8 +401,8 @@ h2 {
   max-width: 18ch;
 }
 .sec-copy,
-.calls-copy > p,
-.try-copy > p {
+.calls-copy > p:not(.kicker),
+.try-copy > p:not(.kicker) {
   margin-top: var(--s4);
   max-width: 36em;
   color: var(--ink-2);
@@ -519,11 +538,11 @@ h2 {
   opacity: 0.9;
 }
 .odds-grid span i.u {
-  background: var(--yes);
+  background: var(--yes-fg);
   translate: 0 -3px;
 }
 .odds-grid span i.d {
-  background: var(--no);
+  background: var(--no-fg);
   translate: 0 3px;
 }
 .odds-grid span.win {
@@ -564,15 +583,15 @@ h2 {
     --turn: 0deg;
   }
   .call-list li:hover .dial i::after {
-    background: var(--yes);
-    box-shadow: 0 0 10px var(--yes);
+    background: var(--hw-yes);
+    box-shadow: 0 0 10px var(--hw-yes);
   }
 }
 
 /* ---------- practice round ---------- */
 .try-section {
   background:
-    radial-gradient(50% 70% at 20% 60%, oklch(0.83 0.13 82 / 0.07), transparent 70%),
+    radial-gradient(50% 70% at 20% 60%, var(--brass-dim), transparent 70%),
     var(--bg-deep);
   border-block: 1px solid var(--line-soft);
 }
@@ -591,7 +610,7 @@ h2 {
   margin: var(--s6) auto 0;
 }
 .try-door .vault.open .vault-svg {
-  filter: drop-shadow(0 0 40px var(--brass-glow)) drop-shadow(0 18px 30px oklch(0.05 0.02 255 / 0.6));
+  filter: drop-shadow(0 0 40px var(--brass-glow)) var(--door-shadow);
 }
 .try-panel {
   padding: var(--s5);
@@ -630,7 +649,7 @@ h2 {
   color: var(--ink-3);
 }
 .try-legs .t-out.hit {
-  color: var(--brass);
+  color: var(--brass-fg);
 }
 .try-legs .keys {
   grid-column: 1 / -1;
@@ -639,7 +658,7 @@ h2 {
   min-height: 48px;
 }
 .try-legs li.hit .key[aria-pressed="true"] {
-  outline: 2px solid var(--brass);
+  outline: 2px solid var(--brass-fg);
   outline-offset: 2px;
 }
 .try-legs li.miss .key[aria-pressed="true"] {
@@ -662,7 +681,7 @@ h2 {
   color: var(--ink-2);
 }
 .try-result.win {
-  color: var(--brass);
+  color: var(--brass-fg);
 }
 @media (min-width: 560px) {
   .try-legs li {
@@ -700,7 +719,7 @@ h2 {
   gap: clamp(10px, 3vw, 28px);
   align-items: end;
   padding-top: var(--s4);
-  background: repeating-linear-gradient(0deg, oklch(1 0 0 / 0.04) 0 1px, transparent 1px 50px) left 0 bottom 52px / 100% var(--h) no-repeat;
+  background: repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 50px) left 0 bottom 52px / 100% var(--h) no-repeat;
 }
 .bar {
   display: flex;
@@ -727,8 +746,12 @@ h2 {
   order: 3;
   height: calc(var(--carry) / 160 * var(--h));
   margin-top: 2px;
-  background: repeating-linear-gradient(135deg, oklch(0.63 0.11 68 / 0.55) 0 4px, oklch(0.63 0.11 68 / 0.3) 4px 8px);
-  box-shadow: inset 0 0 0 1px oklch(0.63 0.11 68 / 0.6);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--brass-lo) 55%, transparent) 0 4px,
+    color-mix(in oklch, var(--brass-lo) 30%, transparent) 4px 8px
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--brass-lo) 60%, transparent);
 }
 .bar-l {
   order: 4;
@@ -739,7 +762,7 @@ h2 {
 }
 .bar-win .bar-v,
 .bar-win .bar-l {
-  color: var(--brass);
+  color: var(--brass-fg);
   font-weight: 800;
 }
 .bar-win .b-new {
@@ -764,7 +787,11 @@ h2 {
   margin-left: 0;
 }
 .sw-carry {
-  background: repeating-linear-gradient(135deg, oklch(0.63 0.11 68 / 0.7) 0 3px, oklch(0.63 0.11 68 / 0.35) 3px 6px);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--brass-lo) 70%, transparent) 0 3px,
+    color-mix(in oklch, var(--brass-lo) 35%, transparent) 3px 6px
+  );
 }
 .sw-new {
   background: var(--brass);
@@ -772,15 +799,14 @@ h2 {
 
 /* ---------- the receipt: a paper slip on the steel ---------- */
 .receipt {
-  --paper: oklch(0.95 0.012 85);
   justify-self: center;
   width: min(100%, 360px);
   padding: var(--s5) var(--s5) var(--s6);
-  color: oklch(0.24 0.02 255);
+  color: var(--paper-ink);
   background: var(--paper);
   font: 500 0.92rem/1.4 var(--mono);
   rotate: -1.2deg;
-  box-shadow: 0 20px 40px -12px oklch(0 0 0 / 0.6);
+  box-shadow: 0 20px 40px -12px var(--drop);
   /* torn bottom edge */
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
 }
@@ -816,7 +842,7 @@ h2 {
 }
 .r-cut {
   margin: var(--s3) 0;
-  border-top: 2px dashed oklch(0.24 0.02 255 / 0.35);
+  border-top: 2px dashed color-mix(in oklch, var(--paper-ink) 35%, transparent);
 }
 .money {
   padding: 0 6px;
@@ -927,8 +953,8 @@ h2 {
   height: 22px;
   border-radius: 50%;
   background:
-    linear-gradient(var(--brass), var(--brass)) center / 10px 2px no-repeat,
-    linear-gradient(var(--brass), var(--brass)) center / 2px 10px no-repeat;
+    linear-gradient(var(--brass-fg), var(--brass-fg)) center / 10px 2px no-repeat,
+    linear-gradient(var(--brass-fg), var(--brass-fg)) center / 2px 10px no-repeat;
   box-shadow: inset 0 0 0 1px var(--line);
   transition: rotate var(--mid) var(--spring);
 }
@@ -955,7 +981,7 @@ h2 {
   padding-block: clamp(40px, 6vw, 72px);
   border-radius: var(--r4);
   background:
-    radial-gradient(60% 80% at 50% 0%, oklch(0.83 0.13 82 / 0.14), transparent 70%),
+    radial-gradient(60% 80% at 50% 0%, var(--brass-wash), transparent 70%),
     var(--brushed),
     var(--surface-1);
   box-shadow: var(--bevel), var(--shadow), 0 0 0 1px var(--line-soft);
@@ -966,7 +992,7 @@ h2 {
 .final-box h2 .num {
   font-family: inherit;
   font-variant-numeric: tabular-nums;
-  color: var(--brass);
+  color: var(--brass-fg);
   white-space: nowrap;
 }
 .final-dial {

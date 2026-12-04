@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { loadWallet, resetWallet, faucet, buyTicket, sendFeedback } from "./chain.js";
 import { getState, usdc, short, mmss, explorer } from "./api.js";
 import { renderRoll } from "./roll.js";
 import { setVault } from "./vault.js";
 import * as feel from "./feel.js";
+import * as theme from "./theme.js";
 import { useDevice } from "./device.js";
 
 const TABS = ["Play", "Tail", "Live", "You"];
@@ -143,7 +144,14 @@ function Vault({ lamps = [], progress = null, spin = false, className = "" }) {
   return <div ref={ref} className={`vault ${className}`} aria-hidden="true" />;
 }
 
-function Icon({ name }) {
+/** The theme preference ("system", "light" or "dark") and the theme showing now. */
+function useTheme() {
+  const pref = useSyncExternalStore(theme.subscribe, theme.getPref);
+  const shown = useSyncExternalStore(theme.subscribe, theme.getTheme);
+  return { pref, shown };
+}
+
+function Icon({ name, className = "" }) {
   const paths = {
     Play: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M12 3v3.5",
     Tail: "M8 4h9a3 3 0 0 1 3 3v9 M4 8h10a2 2 0 0 1 2 2v10H6a2 2 0 0 1-2-2z",
@@ -151,9 +159,11 @@ function Icon({ name }) {
     You: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0",
     SoundOn: "M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11",
     SoundOff: "M4 9v6h4l5 4V5L8 9z M16.5 9.5l5 5 M21.5 9.5l-5 5",
+    Sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2.5v2 M12 19.5v2 M4.6 4.6l1.4 1.4 M18 18l1.4 1.4 M2.5 12h2 M19.5 12h2 M4.6 19.4L6 18 M18 6l1.4-1.4",
+    Moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",
   };
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="icon">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon ${className}`}>
       <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -724,6 +734,33 @@ function Live({ s, me, now, history, compact }) {
   );
 }
 
+const THEMES = [
+  ["light", "Light"],
+  ["dark", "Dark"],
+  ["system", "System"],
+];
+
+/** Light (the default), dark or the device's setting, as three radio buttons (arrow keys move between them). */
+function Appearance() {
+  const { pref } = useTheme();
+  return (
+    <div className="setting wrap-setting">
+      <div>
+        <b id="theme-label">Appearance</b>
+        <p className="fine">System follows your phone or computer, day and night.</p>
+      </div>
+      <div className="seg" role="radiogroup" aria-labelledby="theme-label">
+        {THEMES.map(([v, label]) => (
+          <label key={v}>
+            <input type="radio" name="theme" value={v} checked={pref === v} onChange={() => theme.setPref(v)} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeedback, canInstall, iosHint, onInstall, sound, onSound }) {
   const [confirm, setConfirm] = useState(false);
   const [answer, setAnswer] = useState("");
@@ -828,6 +865,7 @@ function You({ s, me, wallet, history, onFaucet, onReset, busy, feedback, onFeed
       )}
 
       <h2 className="section-title">Settings</h2>
+      <Appearance />
       <div className="setting">
         <div>
           <b>Sound and vibration</b>
@@ -1053,6 +1091,7 @@ export default function App() {
   const [lastBuy, setLastBuy] = useState(null);
   const [draft, setDraftState] = useState(() => readJson("safecrack.draft.v1", { picks: EMPTY }).picks);
   const [sound, setSoundState] = useState(feel.soundOn);
+  const { shown } = useTheme();
   const [history, setHistory] = useState(() => readJson(`safecrack.history.${owner}`, []));
   const [seen, setSeen] = useState(() => readJson(`safecrack.seen.${owner}`, []));
   const [asked, setAsked] = useState(() => readJson(`safecrack.asked.${owner}`, false));
@@ -1249,6 +1288,11 @@ export default function App() {
               Install
             </button>
           )}
+          <button className="icon-btn theme-btn theme-quick" aria-pressed={shown === "light"} onClick={theme.toggle} title="Light or dark">
+            <Icon name="Sun" className="icon-sun" />
+            <Icon name="Moon" className="icon-moon" />
+            <span className="visually-hidden">Light theme</span>
+          </button>
           <button className="icon-btn" aria-pressed={sound} onClick={toggleSound} title={sound ? "Sound on" : "Sound off"}>
             <Icon name={sound ? "SoundOn" : "SoundOff"} />
             <span className="visually-hidden">Sound and vibration</span>
