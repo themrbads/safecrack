@@ -39,6 +39,10 @@ export const routes: RouteObject[] = [
       { path: "tail", element: <TailPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
+      // Lazy: the discussions code (and zod, for the shared text rules) loads only on these routes.
+      { path: "discuss", lazy: async () => ({ Component: (await import("../features/discussions/DiscussPage")).DiscussPage }) },
+      { path: "discuss/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).ThreadPage }) },
+      { path: "p/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).PostRedirect }) },
       { path: "modes", element: <ModesPage /> },
       { path: "modes/:pool", element: <ModeVaultPage /> },
       { path: "leaderboard", element: <LeaderboardPage /> },
