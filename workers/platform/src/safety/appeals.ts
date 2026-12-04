@@ -209,6 +209,11 @@ export async function decideAppeal(
         sanctionId: appeal.sanction_id,
       }).run();
     }
+    // Last step, inside the guard: a failure here releases the claim too. A retry is safe
+    // because lifting an already lifted action does nothing.
+    await env.DB.prepare("UPDATE appeals SET status = ?2 WHERE id = ?1")
+      .bind(appealId, outcome)
+      .run();
   } catch (err) {
     await env.DB.prepare(
       "UPDATE appeals SET reviewed_by = NULL, reviewed_at = NULL WHERE id = ?1 AND status = 'open'",
@@ -217,9 +222,6 @@ export async function decideAppeal(
       .run();
     throw err;
   }
-  await env.DB.prepare("UPDATE appeals SET status = ?2 WHERE id = ?1")
-    .bind(appealId, outcome)
-    .run();
   await notify(env, {
     kind: "appeal_result",
     to: appeal.wallet,

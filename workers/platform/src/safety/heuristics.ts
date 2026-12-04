@@ -129,26 +129,39 @@ export function hostOf(link: string): string | null {
 const matchesDomain = (host: string, list: readonly string[]) =>
   list.some((d) => host === d || host.endsWith(`.${d}`));
 
-/** Every distinct link host in the text plus the extra links (a link listed twice counts once). */
+/** A link with scheme, "www." and trailing slashes dropped, so one link written twice is one link. */
+const linkKey = (link: string) =>
+  link
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/+$/, "");
+
+/**
+ * The hostname of every distinct link in the text plus the extra links. The same link given
+ * twice (in the text and in `extra`) counts once; two different links to one host count twice.
+ */
 export function linkHosts(text: string, extra: readonly string[] = []): string[] {
   const lower = text.toLowerCase();
+  const seen = new Set<string>();
   const hosts: string[] = [];
-  for (const m of lower.matchAll(URL_RE)) {
-    const h = hostOf(m[0]);
-    if (h) hosts.push(h);
-  }
+  const take = (link: string) => {
+    const key = linkKey(link);
+    if (seen.has(key)) return;
+    const h = hostOf(link);
+    if (!h) return;
+    seen.add(key);
+    hosts.push(h);
+  };
+  for (const m of lower.matchAll(URL_RE)) take(m[0]);
   for (const m of lower.matchAll(BARE_DOMAIN_RE)) {
     // Skip the domain part of a URL already counted above.
     const before = lower.slice(Math.max(0, m.index - 12), m.index);
     if (/(?:https?:\/\/|www\.)$/.test(before) || /[/.@]$/.test(before)) continue;
-    const h = hostOf(m[0]);
-    if (h) hosts.push(h);
+    take(m[0]);
   }
-  for (const l of extra) {
-    const h = hostOf(l);
-    if (h) hosts.push(h);
-  }
-  return [...new Set(hosts)];
+  for (const l of extra) take(l);
+  return hosts;
 }
 
 const add = (labels: ContentLabel[], label: ContentLabel) => {

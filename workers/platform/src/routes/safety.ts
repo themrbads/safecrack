@@ -43,6 +43,7 @@ import {
   liftSanction,
   logStatement,
   removeContent,
+  requirePermissionHidden,
   undoAction,
 } from "../safety/actions";
 import { appealsOf, createAppeal, decideAppeal, listAppeals, listModLog } from "../safety/appeals";
@@ -345,7 +346,7 @@ safety.get("/admin/moderation/me", requireSession, async (c) => {
 describeRoute({
   method: "get",
   path: "/api/v1/admin/moderation/queue",
-  summary: "Reported things, grouped by target, heaviest then oldest first (50 a page).",
+  summary: "Reported things, grouped by target, heaviest then oldest first (40 a page).",
   tags: ["moderation"],
   auth: true,
   query: ScopeQuery,
@@ -446,6 +447,8 @@ safety.post("/admin/moderation/sanctions", requireSession, jsonBody(zSanctionBod
     const t = await sanctionTarget(c.env, b.targetKind, b.targetId);
     wallet = t.author;
     scope = t.scope;
+    // Someone who may not act here gets the same 404 as for a thing that doesn't exist.
+    await requirePermissionHidden(c.env, me, scope, b.kind);
   } else {
     if (!(await globalRole(c.env, me)))
       throw new ApiException("forbidden", "Name the reported post, message or profile");

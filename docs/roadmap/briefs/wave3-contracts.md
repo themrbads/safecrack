@@ -33,7 +33,8 @@ registerScopePolicy(kind: ScopeKind, {
   canRead(env, wallet: string|null, scopeId?): Promise<boolean>,
   canPost(env, wallet, scopeId?, kind: PostKind): Promise<Verdict>,   // scope rules only; sanctions/guidelines are checked before
   canModerate(env, wallet, scopeId?, permission: Permission): Promise<boolean>,   // use permissionsFor(role)
-  roleOf?(env, wallet, scopeId?): Promise<"owner"|"admin"|"mod"|"member"|null>,
+  roleOf(env, wallet, scopeId?): Promise<"owner"|"admin"|"mod"|"member"|null>,   // REQUIRED: moderation refuses actions on owners/admins and fails closed (no scope staff action) without it
+  canReport?(env, reporter, scopeId?, targetId): Promise<boolean>,   // optional: createReport uses it instead of canRead. A DM policy implements it as "reporter is a participant of this message's room" (canRead has one shared scope and no room id). false answers 404
 })   // one per scope kind, at module load. Unregistered dm/group/community: closed (nobody reads or posts). public/tournament: open
 registerContentAdapter(kind: "post"|"message"|"community"|"profile", {
   describe(env, id): Promise<{ author, scope, text, createdAt, url?, removed?, held? } | null>,

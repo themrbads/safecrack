@@ -261,7 +261,12 @@ describe("actions", () => {
     const admin = await staff("admin");
     const id = addPost(author.wallet);
     const body = { targetKind: "post", targetId: id, reason: "spam" };
-    expect((await post("/api/v1/admin/moderation/remove", nobody.cookie, body)).status).toBe(403);
+    // Someone with no role learns nothing: a real post and a made-up one answer the same.
+    expect((await post("/api/v1/admin/moderation/remove", nobody.cookie, body)).status).toBe(404);
+    expect(
+      (await post("/api/v1/admin/moderation/remove", nobody.cookie, { ...body, targetId: "nope" }))
+        .status,
+    ).toBe(404);
 
     const own = addPost(mod.wallet);
     expect(

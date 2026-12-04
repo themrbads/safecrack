@@ -63,7 +63,29 @@ export async function requirePermission(
   if (ref) allowed = await canModerate(env, actor, ref, permission);
   else if (scope === GLOBAL_SCOPE)
     allowed = permissionsFor(await globalRole(env, actor)).includes(permission);
-  if (!allowed) throw new ApiException("forbidden", "You can't do that here");
+  if (!allowed) throw new ApiException("forbidden", DENIED);
+}
+
+const DENIED = "You can't do that here";
+
+/**
+ * requirePermission for acting on a named thing: someone with no site role who lacks the
+ * permission gets the same 404 as for a thing that doesn't exist, so probing ids reveals nothing.
+ */
+export async function requirePermissionHidden(
+  env: Env,
+  actor: string,
+  scope: ActionScope,
+  permission: Permission,
+): Promise<void> {
+  try {
+    await requirePermission(env, actor, scope, permission);
+  } catch (err) {
+    if (err instanceof ApiException && err.message === DENIED && !(await globalRole(env, actor))) {
+      throw new ApiException("not_found", NOT_AVAILABLE);
+    }
+    throw err;
+  }
 }
 
 /**
@@ -168,7 +190,22 @@ const NOTICE_TEXT: Record<string, string> = {
   remove: "A moderator removed something you posted.",
 };
 
-function tellPlayer(env: Env, wallet: string, kind: string, sanctionId: number, reason: string) {
+/** Best effort and idempotent (dedupeKey): a retry of an action that already happened tells again. */
+async function tellPlayer(
+  env: Env,
+  wallet: string,
+  kind: string,
+  sanctionId: number,
+  reason: string,
+): Promise<void> {
+  try {
+    await notifyPlayer(env, wallet, kind, sanctionId, reason);
+  } catch (err) {
+    log("error", "safety.notice_failed", { sanctionId, err: String(err) });
+  }
+}
+
+function notifyPlayer(env: Env, wallet: string, kind: string, sanctionId: number, reason: string) {
   return notify(env, {
     kind: "moderation_notice",
     to: wallet,
@@ -257,6 +294,7 @@ export async function issueSanction(
       .bind(input.wallet, input.scope, input.kind, now)
       .first<{ id: number; log_id: number | null }>();
     if (!existing) throw new ApiException("conflict", "Try that again");
+    await tellPlayer(env, input.wallet, input.kind, existing.id, input.reason);
     return { sanctionId: existing.id, logId: existing.log_id ?? 0, created: false };
   }
   await tellPlayer(env, input.wallet, input.kind, sanctionId, input.reason);
@@ -286,11 +324,15 @@ export async function removeContent(
   const info = await adapter.describe(env, input.id);
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);
   const scope = scopeKey(info.scope);
-  await requirePermission(env, input.actor, scope, "remove_content");
+  await requirePermissionHidden(env, input.actor, scope, "remove_content");
   await assertNotProtected(env, input.actor, info.author, scope);
   const active = await activeRemoval(env, input.kind, input.id);
-  if (active) return { ...active, created: false };
-  // The cap is enforced before acting: the removal that would pass it is refused.
+  if (active) {
+    await tellPlayer(env, info.author, "remove", active.sanctionId, input.reason);
+    return { ...active, created: false };
+  }
+  // Checked before acting, and again inside the insert below, so parallel removals can't
+  // overshoot the cap.
   await enforceMassRemovalCap(env, input.actor, nowSecs());
   await adapter.remove(env, input.id, input.reason);
   const now = nowSecs();
@@ -304,6 +346,7 @@ export async function removeContent(
         `INSERT INTO sanctions (wallet, scope, kind, reason, note, target_kind, target_id, snapshot, issued_by, created_at)
          SELECT ?1, ?2, 'remove', ?3, ?4, ?5, ?6, ?7, ?8, ?9
          WHERE NOT EXISTS (SELECT 1 FROM sanctions WHERE kind = 'remove' AND target_kind = ?5 AND target_id = ?6 AND lifted_at IS NULL)
+           AND (SELECT COUNT(*) FROM mod_log WHERE actor = ?8 AND action = 'remove' AND created_at > ?10) < ?11
          RETURNING id`,
       ).bind(
         info.author,
@@ -315,6 +358,8 @@ export async function removeContent(
         snapshot,
         input.actor,
         now,
+        now - MASS_WINDOW_SECS,
+        MASS_REMOVALS,
       ),
       logStatement(
         env,
@@ -331,7 +376,7 @@ export async function removeContent(
         now,
         true,
       ),
-      ...closeReportsStatements(env, input.kind, input.id, "actioned", input.actor, now),
+      ...closeReportsStatements(env, input.kind, input.id, "actioned", input.actor, now, true),
     ]);
   } catch (err) {
     await adapter.restore(env, input.id).catch(() => {});
@@ -340,7 +385,13 @@ export async function removeContent(
   const sanctionId = batch[0]?.results[0]?.id;
   if (sanctionId === undefined) {
     const existing = await activeRemoval(env, input.kind, input.id);
-    if (!existing) throw new ApiException("conflict", "Try that again");
+    if (!existing) {
+      // Nobody removed it, so the cap refused the insert: put the content back and pause.
+      await adapter.restore(env, input.id).catch(() => {});
+      await enforceMassRemovalCap(env, input.actor, nowSecs());
+      throw new ApiException("conflict", "Try that again");
+    }
+    await tellPlayer(env, info.author, "remove", existing.sanctionId, input.reason);
     return { ...existing, created: false };
   }
   await tellPlayer(env, info.author, "remove", sanctionId, input.reason);
@@ -374,23 +425,28 @@ export function closeReportsStatements(
   status: "actioned" | "dismissed",
   actor: string,
   now: number,
+  /** Only if a moderator removal of this target is in force (a removal the cap refused closes nothing). */
+  onlyIfRemoved = false,
 ): D1PreparedStatement[] {
   const column = status === "actioned" ? "actioned" : "dismissed";
+  const guard = onlyIfRemoved
+    ? " AND EXISTS (SELECT 1 FROM sanctions WHERE kind = 'remove' AND target_kind = ?1 AND target_id = ?2 AND lifted_at IS NULL)"
+    : "";
   return [
     env.DB.prepare(
       `INSERT INTO reporter_stats (wallet, ${column}, updated_at)
        SELECT reporter, COUNT(*), ?3 FROM reports
-       WHERE target_kind = ?1 AND target_id = ?2 AND status = 'open' AND reporter != 'system'
+       WHERE target_kind = ?1 AND target_id = ?2 AND status = 'open' AND reporter != 'system'${guard}
        GROUP BY reporter
        ON CONFLICT (wallet) DO UPDATE SET ${column} = ${column} + excluded.${column}, updated_at = excluded.updated_at`,
     ).bind(kind, id, now),
     env.DB.prepare(
       `UPDATE reports SET status = ?3, handled_by = ?4, handled_at = ?5
-       WHERE target_kind = ?1 AND target_id = ?2 AND status = 'open'`,
+       WHERE target_kind = ?1 AND target_id = ?2 AND status = 'open'${guard}`,
     ).bind(kind, id, status, actor, now),
     env.DB.prepare(
       `UPDATE report_targets SET status = ?3, open_reports = 0, handled_by = ?4, handled_at = ?5
-       WHERE target_kind = ?1 AND target_id = ?2`,
+       WHERE target_kind = ?1 AND target_id = ?2${guard}`,
     ).bind(kind, id, status, actor, now),
   ];
 }

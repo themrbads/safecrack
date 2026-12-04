@@ -1,5 +1,5 @@
 // Owned by workstream: moderation. Reports (F5.8.08, F5.1.15, F17.7.05) and the moderator queue.
-// A report costs 2 writes (the report and its queue row). Limits, weights and brigading:
+// A report costs about 10 D1 row writes (the report, its queue row and their indexes). Limits, weights and brigading:
 // docs/adr/0013-safety-model.md, decision 4.
 import {
   type ContentKind,
@@ -12,13 +12,14 @@ import {
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
-import { rateLimit, spendBudget } from "../lib/rate-limit";
+import { rateLimit, refundLimit, spendBudget } from "../lib/rate-limit";
 import {
   assertNotProtected,
   closeReportsStatements,
   logStatement,
-  requirePermission,
+  requirePermissionHidden,
 } from "./actions";
+import { isNewAccount } from "./accounts";
 import { contentAdapter, scopePolicy } from "./registry";
 import { globalRole } from "./sanctions";
 import { canModerate } from "./index";
@@ -32,8 +33,10 @@ export const BRIGADE_WEIGHT = 2.5;
 export const BRIGADE_WINDOW_SECS = 600;
 /** D1 allows 100 bound parameters: a page binds 2 per target plus the status. */
 export const QUEUE_PAGE = 40;
-/** All reports a day across everyone: each one writes about 8 rows with its indexes. */
+/** All reports a day across everyone: each one writes about 10 rows with its indexes. */
 export const REPORTS_PER_DAY_GLOBAL = 2_000;
+/** Part of that budget new accounts can use, so a swarm of fresh wallets can't lock everyone out. */
+export const REPORTS_PER_DAY_NEW = 500;
 /** Reporters at or under this weight are flagged for admins. */
 export const FLAG_MIN_DISMISSED = 5;
 
@@ -77,12 +80,18 @@ export async function createReport(
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);
   // A reporter who can't read the room gets the same answer as for something that isn't there,
   // so a 201 never confirms that a private room or DM exists.
-  if (!(await scopePolicy(info.scope.kind).canRead(env, reporter, info.scope.id))) {
-    throw new ApiException("not_found", NOT_AVAILABLE);
-  }
+  // A policy may name a stricter or different rule for reporting (a DM: you took part in it).
+  const policy = scopePolicy(info.scope.kind);
+  const mayReport = policy.canReport
+    ? await policy.canReport(env, reporter, info.scope.id, body.targetId)
+    : await policy.canRead(env, reporter, info.scope.id);
+  if (!mayReport) throw new ApiException("not_found", NOT_AVAILABLE);
   if (info.author === reporter)
     throw new ApiException("bad_request", "You can't report your own post");
 
+  // Accounts under an hour old (and no ticket) can report, but their reports weigh nothing
+  // towards a hold and draw on a small separate budget.
+  const fresh = await isNewAccount(env, reporter);
   await rateLimit(
     env,
     `reports:${reporter}`,
@@ -90,14 +99,22 @@ export async function createReport(
     86_400,
     "You've reached today's report limit",
   );
-  await spendBudget(env, "reports", REPORTS_PER_DAY_GLOBAL);
+  const budget = fresh
+    ? { name: "reports-new", perDay: REPORTS_PER_DAY_NEW }
+    : { name: "reports", perDay: REPORTS_PER_DAY_GLOBAL - REPORTS_PER_DAY_NEW };
+  try {
+    await spendBudget(env, budget.name, budget.perDay);
+  } catch (err) {
+    await refundLimit(env, `reports:${reporter}`).catch(() => {});
+    throw err;
+  }
 
   const stats = await env.DB.prepare(
     "SELECT actioned, dismissed FROM reporter_stats WHERE wallet = ?1",
   )
     .bind(reporter)
     .first<{ actioned: number; dismissed: number }>();
-  const weight = reporterWeight(stats?.actioned ?? 0, stats?.dismissed ?? 0);
+  const weight = fresh ? 0 : reporterWeight(stats?.actioned ?? 0, stats?.dismissed ?? 0);
   const now = nowSecs();
   const scope = scopeKey(info.scope);
   const snapshot = JSON.stringify({
@@ -142,6 +159,9 @@ export async function createReport(
     )
       .bind(reporter, body.targetKind, body.targetId)
       .first<{ id: number }>();
+    // A parallel request got there first: this one wrote nothing, so it costs nothing.
+    await refundLimit(env, `reports:${reporter}`).catch(() => {});
+    await refundLimit(env, `budget:${budget.name}`).catch(() => {});
     if (!existing) throw new ApiException("conflict", "Try that again");
     return { id: existing.id, duplicate: true };
   }
@@ -181,7 +201,7 @@ async function maybeHoldForBrigading(
        SELECT r.reporter, MAX(r.weight) AS w FROM reports r
        LEFT JOIN reporter_stats s ON s.wallet = r.reporter
        WHERE r.target_kind = ?1 AND r.target_id = ?2 AND r.status = 'open' AND r.created_at > ?3
-         AND r.reporter != 'system' AND r.reporter != ?4 AND COALESCE(s.flagged, 0) = 0
+         AND r.reporter != 'system' AND r.reporter != ?4 AND r.weight > 0 AND COALESCE(s.flagged, 0) = 0
        GROUP BY r.reporter)`,
   )
     .bind(kind, id, now - BRIGADE_WINDOW_SECS, author)
@@ -403,7 +423,7 @@ export async function resolveTarget(
     .bind(kind, id)
     .first<{ scope: string; author: string | null; held: number }>();
   if (!target) throw new ApiException("not_found", "Nothing reported here");
-  await requirePermission(env, actor, target.scope, "view_reports");
+  await requirePermissionHidden(env, actor, target.scope, "view_reports");
   // A moderator can't close reports about themselves, or about staff they may not act on.
   if (target.author) await assertNotProtected(env, actor, target.author, target.scope);
   const now = nowSecs();

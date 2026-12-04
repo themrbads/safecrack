@@ -23,6 +23,17 @@ export interface ScopePolicy {
    * new-account limits are checked by canPostIn before this is called.
    */
   canPost(env: Env, wallet: string, scopeId: string | undefined, kind: PostKind): Promise<Verdict>;
+  /**
+   * Optional. Can this wallet report this particular thing? createReport uses it instead of
+   * canRead when present. A DM policy needs it: reporting a message means being a participant of
+   * that message's room, which `canRead` (one shared scope, no room id) can't say.
+   */
+  canReport?(
+    env: Env,
+    reporter: string,
+    scopeId: string | undefined,
+    targetId: string,
+  ): Promise<boolean>;
   /** Scope moderators. Global staff are checked before this and need no policy. */
   canModerate(
     env: Env,

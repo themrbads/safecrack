@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registerScopePolicy } from "../src/safety";
 import { clearAccountCaches } from "../src/safety/accounts";
 import { issueSanction, removeContent } from "../src/safety/actions";
+import { decideAppeal } from "../src/safety/appeals";
 import { clearBlockCache } from "../src/safety/blocks";
 import { encodeCursor, QUEUE_PAGE } from "../src/safety/reports";
 import {
@@ -13,8 +14,10 @@ import {
   scopePolicy,
   unregister,
 } from "../src/safety/registry";
+import { forStaff, refOf } from "../src/safety/redact";
 import { runRetention } from "../src/safety/retention";
 import { adminWallets, clearSanctionCaches } from "../src/safety/sanctions";
+import { spendBudget } from "../src/lib/rate-limit";
 import { api, randomAddress } from "./helpers";
 import { player } from "./safety-helpers";
 
@@ -599,4 +602,275 @@ describe("retention logs what it closes", () => {
       .first<{ n: number }>();
     expect(again?.n).toBe(1);
   });
+});
+
+describe("opaque refs", () => {
+  const HEX = (b: ArrayBuffer) =>
+    [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+  it("differ per scope, per wallet, and can't be matched by hashing the wallet", async () => {
+    const w = randomAddress();
+    const a = await refOf(env, "group:a", w);
+    const b = await refOf(env, "group:b", w);
+    expect(a).not.toBe(b);
+    expect(a).toBe(await refOf(env, "group:a", w));
+    expect(a).not.toBe(await refOf(env, "group:a", randomAddress()));
+    for (const plain of [w, `safecrack-ref:${w}`, `group:a\n${w}`]) {
+      const sha = HEX(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(plain)));
+      expect(sha.startsWith(a.replace("user-", ""))).toBe(false);
+    }
+  });
+
+  it("show the same person differently in two communities' queues", async () => {
+    const owner = await player();
+    registerScopePolicy("group", {
+      canRead: async () => true,
+      canPost: async () => ({ ok: true }),
+      canModerate: async (_e, w) => w === owner.wallet,
+      roleOf: async (_e, w) => (w === owner.wallet ? "owner" : null),
+    });
+    try {
+      const author = await player();
+      const one = addPost(author.wallet, "x", { kind: "group", id: "gA" });
+      const two = addPost(author.wallet, "y", { kind: "group", id: "gB" });
+      await report((await player()).cookie, one);
+      await report((await player()).cookie, two);
+      const authorOf = async (scope: string) => {
+        const res = await api(`/api/v1/admin/moderation/queue?scope=${scope}`, {
+          cookie: owner.cookie,
+        });
+        return ((await res.json()) as { items: { author: string }[] }).items[0]?.author;
+      };
+      const [x, y] = [await authorOf("group:gA"), await authorOf("group:gB")];
+      expect(x).toMatch(/^user-/);
+      expect(y).toMatch(/^user-/);
+      expect(x).not.toBe(y);
+    } finally {
+      unregister("group", "policy");
+    }
+  });
+
+  it("fail closed without the secret, and leave system actors alone", async () => {
+    const noSecret = { ...env, NONCE_SECRET: undefined } as unknown as typeof env;
+    await expect(refOf(noSecret, "group:a", randomAddress())).rejects.toThrow();
+    const viewer = await player();
+    await expect(
+      forStaff(noSecret, viewer.wallet, { items: [{ author: randomAddress(), scope: "group:a" }] }),
+    ).rejects.toThrow();
+    const out = await forStaff(env, viewer.wallet, {
+      items: [
+        { actor: "system", targetWallet: "retention", scope: "group:a" },
+        { actor: randomAddress(), scope: "group:a" },
+      ],
+    });
+    expect(out.items[0]).toEqual({ actor: "system", targetWallet: "retention", scope: "group:a" });
+    expect(out.items[1]?.actor).toMatch(/^user-/);
+  });
+});
+
+describe("canReport", () => {
+  it("a policy's canReport replaces canRead for reports", async () => {
+    const author = await player();
+    const member = await player();
+    let allowed = true;
+    registerScopePolicy("group", {
+      canRead: async () => false,
+      canReport: async (_e, w, _scope, targetId) => allowed && w === member.wallet && !!targetId,
+      canPost: async () => ({ ok: true }),
+      canModerate: async () => false,
+      roleOf: async () => null,
+    });
+    try {
+      const id = addPost(author.wallet, "dm text", GROUP);
+      expect((await report(member.cookie, id)).status).toBe(201);
+      const outsider = await player();
+      expect((await report(outsider.cookie, id)).status).toBe(404);
+      allowed = false;
+      expect((await report((await player()).cookie, id)).status).toBe(404);
+    } finally {
+      unregister("group", "policy");
+    }
+  });
+});
+
+describe("sybil reports", () => {
+  it("five brand-new wallets can't hold anyone's content, but their reports are kept", async () => {
+    const author = await player();
+    const id = addPost(author.wallet);
+    for (let i = 0; i < 6; i++) {
+      expect((await report((await player({ ageSecs: 30 })).cookie, id)).status).toBe(201);
+    }
+    expect(calls).toEqual([]);
+    const row = await env.DB.prepare(
+      "SELECT held, open_reports AS n, weight FROM report_targets WHERE target_id = ?1",
+    )
+      .bind(id)
+      .first<{ held: number; n: number; weight: number }>();
+    expect(row).toEqual({ held: 0, n: 6, weight: 0 });
+    // Established reporters still do it; the new accounts add nothing to their weight.
+    for (let i = 0; i < 5; i++) await report((await player()).cookie, id);
+    expect(calls).toEqual([`hold:${id}`]);
+  });
+
+  it("a lost race refunds the reporter's daily count", async () => {
+    const author = await player();
+    const reporter = await player();
+    const id = addPost(author.wallet);
+    await Promise.all(Array.from({ length: 5 }, () => report(reporter.cookie, id)));
+    // 1 report written; the 4 that lost the race cost nothing, so 9 more fit in the day.
+    for (let i = 0; i < 9; i++) {
+      expect((await report(reporter.cookie, addPost(author.wallet))).status).toBe(201);
+    }
+    expect((await report(reporter.cookie, addPost(author.wallet))).status).toBe(429);
+  });
+});
+
+describe("staff probing", () => {
+  it("a player with no role gets the same 404 for a real and a made-up thing", async () => {
+    const author = await player();
+    const nobody = await player();
+    const real = addPost(author.wallet);
+    const act = (targetId: string) =>
+      post("/api/v1/admin/moderation/sanctions", nobody.cookie, {
+        targetKind: "post",
+        targetId,
+        kind: "mute",
+        reason: "spam",
+        duration: "15m",
+      });
+    expect((await act(real)).status).toBe(404);
+    expect((await act("missing")).status).toBe(404);
+    await report((await player()).cookie, real);
+    const resolve = (id: string) =>
+      post(`/api/v1/admin/moderation/targets/post/${id}/resolve`, nobody.cookie, {
+        status: "dismissed",
+        reason: "no_violation",
+      });
+    expect((await resolve(real)).status).toBe(404);
+    expect((await resolve("missing")).status).toBe(404);
+  });
+});
+
+describe("removal cap under parallel requests", () => {
+  it("lets only the removals under the cap through and puts the rest back", async () => {
+    const mod = await staff();
+    const now = Math.floor(Date.now() / 1000);
+    const stmts: D1PreparedStatement[] = [];
+    for (let i = 0; i < 19; i++) {
+      stmts.push(
+        env.DB.prepare(
+          "INSERT INTO mod_log (actor, action, target_kind, target_id, scope, reason, created_at) VALUES (?1, 'remove', 'post', ?2, 'public', 'spam', ?3)",
+        ).bind(mod.wallet, `old-${i}-${crypto.randomUUID()}`, now),
+      );
+    }
+    await env.DB.batch(stmts);
+    const author = await player();
+    const ids = [addPost(author.wallet), addPost(author.wallet), addPost(author.wallet)];
+    const results = await Promise.all(
+      ids.map((id) =>
+        post("/api/v1/admin/moderation/remove", mod.cookie, {
+          targetKind: "post",
+          targetId: id,
+          reason: "spam",
+        }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    const removed = ids.filter((id) => posts.get(id)?.removed);
+    expect(removed).toHaveLength(1);
+    const n = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM sanctions WHERE kind = 'remove' AND target_id IN (?1, ?2, ?3)`,
+    )
+      .bind(...ids)
+      .first<{ n: number }>();
+    expect(n?.n).toBe(1);
+  });
+});
+
+describe("appeal decision failures", () => {
+  it("a failure on the last step releases the claim, and a retry finishes", async () => {
+    const mod = await staff();
+    const second = await staff();
+    const target = await player();
+    const id = addPost(target.wallet);
+    const { sanctionId } = (await (
+      await post("/api/v1/admin/moderation/remove", mod.cookie, {
+        targetKind: "post",
+        targetId: id,
+        reason: "spam",
+      })
+    ).json()) as { sanctionId: number };
+    const { id: appealId } = (await (
+      await post("/api/v1/appeals", target.cookie, { sanctionId, text: "please" })
+    ).json()) as { id: number };
+    const flaky = {
+      ...env,
+      DB: {
+        prepare: (sql: string) =>
+          sql.startsWith("UPDATE appeals SET status")
+            ? { bind: () => ({ run: async () => Promise.reject(new Error("d1 hiccup")) }) }
+            : env.DB.prepare(sql),
+        batch: env.DB.batch.bind(env.DB),
+      },
+    } as unknown as typeof env;
+    await expect(decideAppeal(flaky, second.wallet, appealId, "reversed")).rejects.toThrow();
+    const mid = await env.DB.prepare("SELECT status, reviewed_by AS by FROM appeals WHERE id = ?1")
+      .bind(appealId)
+      .first<{ status: string; by: string | null }>();
+    expect(mid).toEqual({ status: "open", by: null });
+    await decideAppeal(env, second.wallet, appealId, "reversed");
+    const end = await env.DB.prepare("SELECT status FROM appeals WHERE id = ?1")
+      .bind(appealId)
+      .first<{ status: string }>();
+    expect(end?.status).toBe("reversed");
+  });
+});
+
+describe("retention closes reports of expired held items", () => {
+  it("closes the reports (credited), so the reporters can report again", async () => {
+    const author = await player();
+    const reporter = await player();
+    const id = addPost(author.wallet);
+    expect((await report(reporter.cookie, id)).status).toBe(201);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("UPDATE report_targets SET held = 1, first_at = ?2 WHERE target_id = ?1")
+      .bind(id, now - 15 * 86_400)
+      .run();
+    registerContentAdapter("post", {
+      describe: async (_e, i) => posts.get(i) ?? null,
+      remove: async () => {},
+      restore: async () => {},
+      prune: async () => 0,
+    });
+    await runRetention(env, now);
+    const r = await env.DB.prepare(
+      "SELECT status, handled_by AS by FROM reports WHERE target_id = ?1",
+    )
+      .bind(id)
+      .first<{ status: string; by: string }>();
+    expect(r).toEqual({ status: "actioned", by: "retention" });
+    const stats = await env.DB.prepare("SELECT actioned FROM reporter_stats WHERE wallet = ?1")
+      .bind(reporter.wallet)
+      .first<{ actioned: number }>();
+    expect(stats?.actioned).toBe(1);
+    // The unique index no longer blocks them.
+    expect((await report(reporter.cookie, id)).status).toBe(201);
+  });
+});
+
+describe("report budget", () => {
+  it("new accounts running out of budget doesn't lock out established players", async () => {
+    const author = await player();
+    // Earlier tests in the file may have spent some already: spend until it is empty.
+    for (let i = 0; i < 500; i++) {
+      try {
+        await spendBudget(env, "reports-new", 500);
+      } catch {
+        break;
+      }
+    }
+    const fresh = await player({ ageSecs: 30 });
+    expect((await report(fresh.cookie, addPost(author.wallet))).status).toBe(503);
+    expect((await report((await player()).cookie, addPost(author.wallet))).status).toBe(201);
+  }, 60_000);
 });

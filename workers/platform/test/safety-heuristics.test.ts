@@ -160,6 +160,9 @@ describe("scoreText", () => {
     expect(both.score).toBe(textOnly.score);
     expect(both.labels).toEqual(textOnly.labels);
     expect(verdictFor(both.score)).toBe(verdictFor(textOnly.score));
+    // Different links to one host still count each (a shortener spam run).
+    expect(linkHosts("bit.ly/a bit.ly/b bit.ly/c")).toEqual(["bit.ly", "bit.ly", "bit.ly"]);
+    expect(scoreText("bit.ly/a bit.ly/b bit.ly/c", established).labels).toContain("many_links");
     // Three different links still count as many.
     expect(scoreText("https://a1.xyz https://b2.xyz https://c3.xyz", established).labels).toContain(
       "many_links",

@@ -17,6 +17,9 @@ export const RETENTION = {
   deletedBodies: 30 * DAY,
 } as const;
 export const PAGE = 500;
+/** Held, still open and past the 14 days (?1 cutoff, ?2 page size). Ordered so the LIMIT picks the same rows in every statement. */
+const HELD_EXPIRED =
+  "status = 'open' AND held = 1 AND first_at < ?1 ORDER BY first_at, target_kind, target_id LIMIT ?2";
 const ADAPTER_PAGE = 200;
 const RUN_AT_MINUTE = 17;
 
@@ -25,6 +28,7 @@ export async function runRetention(
   now = Math.floor(Date.now() / 1000),
 ): Promise<Record<string, number>> {
   const changes = (r: D1Result) => r.meta.changes ?? 0;
+  const held = now - RETENTION.heldContent;
   const results = await env.DB.batch([
     env.DB.prepare(
       `DELETE FROM reports WHERE id IN (
@@ -41,26 +45,41 @@ export async function runRetention(
     env.DB.prepare(
       "DELETE FROM mod_log WHERE id IN (SELECT id FROM mod_log WHERE created_at < ?1 LIMIT ?2)",
     ).bind(now - RETENTION.modLog, PAGE),
-    // Held content nobody reviewed in 14 days: log it, then close its queue row (the adapter
-    // drops the content below). Both statements pick the same rows, the log first.
+    env.DB.prepare("DELETE FROM mod_pauses WHERE until < ?1").bind(now),
+    // Held content nobody reviewed in 14 days: the adapter drops it below. Log it, credit and
+    // close its reports (so the reporters can report again and the rows get pruned later), then
+    // close the queue row. All four statements pick the same rows: the selection only depends
+    // on report_targets, which changes last, and it is ordered so the LIMIT is stable.
     env.DB.prepare(
       `INSERT INTO mod_log (actor, action, target_kind, target_id, target_wallet, scope, reason, created_at)
        SELECT 'retention', 'held_expired', target_kind, target_id, author, scope, 'retention', ?3
-       FROM report_targets WHERE status = 'open' AND held = 1 AND first_at < ?1 LIMIT ?2`,
-    ).bind(now - RETENTION.heldContent, PAGE, now),
+       FROM report_targets WHERE ${HELD_EXPIRED}`,
+    ).bind(held, PAGE, now),
+    env.DB.prepare(
+      `INSERT INTO reporter_stats (wallet, actioned, updated_at)
+       SELECT reporter, COUNT(*), ?3 FROM reports
+       WHERE status = 'open' AND reporter != 'system' AND (target_kind, target_id) IN (
+         SELECT target_kind, target_id FROM report_targets WHERE ${HELD_EXPIRED})
+       GROUP BY reporter
+       ON CONFLICT (wallet) DO UPDATE SET actioned = actioned + excluded.actioned, updated_at = excluded.updated_at`,
+    ).bind(held, PAGE, now),
+    env.DB.prepare(
+      `UPDATE reports SET status = 'actioned', handled_by = 'retention', handled_at = ?3
+       WHERE status = 'open' AND (target_kind, target_id) IN (
+         SELECT target_kind, target_id FROM report_targets WHERE ${HELD_EXPIRED})`,
+    ).bind(held, PAGE, now),
     env.DB.prepare(
       `UPDATE report_targets SET status = 'actioned', handled_by = 'retention', handled_at = ?3, open_reports = 0
        WHERE (target_kind, target_id) IN (
-         SELECT target_kind, target_id FROM report_targets WHERE status = 'open' AND held = 1 AND first_at < ?1 LIMIT ?2)`,
-    ).bind(now - RETENTION.heldContent, PAGE, now),
-    env.DB.prepare("DELETE FROM mod_pauses WHERE until < ?1").bind(now),
+         SELECT target_kind, target_id FROM report_targets WHERE ${HELD_EXPIRED})`,
+    ).bind(held, PAGE, now),
   ]);
   const out: Record<string, number> = {
     reports: changes(results[0] as D1Result),
     reportTargets: changes(results[1] as D1Result),
     removedText: changes(results[2] as D1Result),
     modLog: changes(results[3] as D1Result),
-    heldClosed: changes(results[5] as D1Result),
+    heldClosed: changes(results[results.length - 1] as D1Result),
   };
   const cutoffs = {
     removed: now - RETENTION.removedText,
