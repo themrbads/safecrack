@@ -39,6 +39,8 @@
     "FEATURE_LEADERBOARDS": "off",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
     "FEATURE_PROFILES": "off",
+    "FEATURE_DISCUSSIONS": "off",
+    "FEATURE_DISCUSSION_IMAGES": "off",
     "FEATURE_INSIGHTS": "off",
     "FEATURE_PROGRESSION": "off",
     "FEATURE_MODES": "off"
@@ -93,6 +95,8 @@
         "FEATURE_LEADERBOARDS": "off",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
         "FEATURE_PROFILES": "on",
+        "FEATURE_DISCUSSIONS": "on",
+        "FEATURE_DISCUSSION_IMAGES": "off",
         "FEATURE_INSIGHTS": "off",
         "FEATURE_PROGRESSION": "on",
         "FEATURE_MODES": "off"
