@@ -288,13 +288,21 @@ async function currentPeriods(db: D1Database, wallet: string, state: FoldState, 
 describeRoute({
   method: "get",
   path: "/api/v1/quests",
-  summary: "Today's and this week's challenges, with progress and history",
+  summary:
+    "Today's and this week's challenges with progress (your session, or ?wallet= read-only) and history",
   tags: ["progression"],
 });
 progressionRoutes.get("/quests", async (c) => {
   const db = c.env.DB;
   const now = nowSecs();
-  const wallet = await optionalWallet(c);
+  // Progress is public chain data, so ?wallet= shows it read-only; claiming needs the session.
+  const session = await optionalWallet(c);
+  const asked = c.req.query("wallet");
+  if (asked !== undefined && !zAddress.safeParse(asked).success) {
+    throw new ApiException("bad_request", "Not a Solana address");
+  }
+  const wallet = asked ?? session;
+  const canClaim = !!session && session === wallet;
   const dk = dailyKey(now);
   const wk = weeklyKey(now);
   const comingSoon = comingSoonQuests().map((q) => ({
@@ -309,6 +317,8 @@ progressionRoutes.get("/quests", async (c) => {
       questSet(key).map((q) => ({ ...questView("", key, q, undefined, new Set(), now), id: null }));
     return c.json({
       signedIn: false,
+      wallet: null,
+      canClaim: false,
       daily: { periodKey: dk, endsAt: periodBounds(dk)?.end, quests: plain(dk) },
       weekly: { periodKey: wk, endsAt: periodBounds(wk)?.end, quests: plain(wk) },
       comingSoon,
@@ -354,7 +364,9 @@ progressionRoutes.get("/quests", async (c) => {
       };
     });
   return c.json({
-    signedIn: true,
+    signedIn: !!session,
+    wallet,
+    canClaim,
     daily: {
       periodKey: dk,
       endsAt: periodBounds(dk)?.end,

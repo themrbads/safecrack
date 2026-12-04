@@ -184,9 +184,15 @@ describe("evaluator", () => {
   it("a 30-player round costs about 10 D1 rows written per player (budget check)", async () => {
     const players = Array.from({ length: 30 }, () => randomAddress());
     // A first round so every player has saved state, then measure a normal second round.
-    await seedRound(at("2026-12-07T10:00:00Z"), players.map((owner) => ({ owner, score: 3 })));
+    await seedRound(
+      at("2026-12-07T10:00:00Z"),
+      players.map((owner) => ({ owner, score: 3 })),
+    );
     await runUntilIdle(at("2026-12-07T10:05:00Z"));
-    await seedRound(at("2026-12-07T10:15:00Z"), players.map((owner, i) => ({ owner, score: i % 6 })));
+    await seedRound(
+      at("2026-12-07T10:15:00Z"),
+      players.map((owner, i) => ({ owner, score: i % 6 })),
+    );
     const realBatch = env.DB.batch.bind(env.DB);
     let written = 0;
     let read = 0;
@@ -198,7 +204,11 @@ describe("evaluator", () => {
       }
       return res;
     });
-    const res = await evaluateRounds(env.DB, await findDirtyRounds(env.DB, at("2026-12-07T10:20:00Z")), at("2026-12-07T10:20:00Z"));
+    const res = await evaluateRounds(
+      env.DB,
+      await findDirtyRounds(env.DB, at("2026-12-07T10:20:00Z")),
+      at("2026-12-07T10:20:00Z"),
+    );
     expect(res).toMatchObject({ rounds: 1, wallets: 30, full: 0 });
     // Measured 312 written (index writes included) and 125 read: ~30k writes for a day of
     // 30-player rounds every 15 minutes, under the 100k free limit.
@@ -350,6 +360,18 @@ describe("API", () => {
     expect(body.weekly.periodKey).toBe(weeklyKey(today()));
     expect(body.daily.quests).toHaveLength(3);
     expect(body.comingSoon.map((q) => q.id)).toEqual(["special-1", "community-1", "tournament-1"]);
+  });
+
+  it("/quests?wallet= shows anyone's progress read-only", async () => {
+    await playToday(A);
+    const body = (await (await api(`/api/v1/quests?wallet=${A}`)).json()) as {
+      signedIn: boolean;
+      canClaim: boolean;
+      daily: { quests: { state: string }[] };
+    };
+    expect(body).toMatchObject({ signedIn: false, canClaim: false });
+    expect(body.daily.quests.some((q) => q.state === "done")).toBe(true);
+    expect((await api("/api/v1/quests?wallet=nope")).status).toBe(400);
   });
 
   it("/achievements lists the catalog with seasonal instances and a wallet's badges", async () => {
