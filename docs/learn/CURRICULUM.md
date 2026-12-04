@@ -383,7 +383,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.06 | Gamification And Competitive Systems | Challenge systems |  |
 | L13.10.07 | Gamification And Competitive Systems | Player levels |  |
 | L13.10.08 | Gamification And Competitive Systems | Reward systems |  |
-| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts` |
+| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
 | L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
@@ -527,7 +527,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
 | L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (signals and their false positives); `workers/platform/src/leaderboards/flags.ts` |
-| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (burner links, faucet network buckets); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
+| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
 | L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
 | L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |

@@ -297,7 +297,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.3.27 | Community Groups | Community invitations | W3 | communities | todo |  |  |
 | F5.3.28 | Community Groups | Community reporting | W3 | communities | todo |  |  |
 | F5.3.29 | Community Groups | Community moderation tools | W3 | communities | todo |  |  |
-| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | review | #24 | global boards: day/week/month/all, 7 metrics, Wilson + 20-call minimum, wash-tail flags |
+| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | review | #24 | global boards: day/week/month/all, 7 metrics, Wilson + 20-call minimum, wash-tail flags with appeal, privacy via profile cards, review fixes |
 | F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |

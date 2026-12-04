@@ -22,7 +22,7 @@ There is no perfect detector. The aim is to make cheating not worth it, and to k
 
 | Signal | Where it comes from | False-positive risk |
 |---|---|---|
-| Burner link | Both keys signed the same "link" statement (app-foundation). Strong: it's an admission. | None. The link lives in the browser today; `wallet_links` is ready for when an endpoint stores it. |
+| Burner link | Both keys signed the same "link" statement (app-foundation). Strong: it's an admission. | **Not built.** The link lives in the browser and nothing stores it server-side, so a rule on it could never fire. Add it together with a server endpoint. |
 | Same faucet network, same day | The faucet records an HMAC of the /24 (IPv4) or /48 (IPv6) prefix plus the day. Never the IP. | **High alone**: mobile carriers put many people behind one address (CGNAT), very common in Nigeria. So it only counts together with a tail between the two wallets. |
 | Tails only one poster | 5+ tickets, every one a tail of the same wallet | Medium: a real fan who only copies one favourite. They lose only those tails' rank. |
 | Mirror check (chain-v2's rule) | A tail counts for the poster's "Tailed" score only if the poster had the same picks in that vault, entered first | Low. A poster who "posts" picks they never played gets no credit. |
