@@ -1,7 +1,12 @@
 // Owned by workstream: platform-core. Sign-In With Solana (SIWS, Phantom's spec, CAIP-122 style).
 // The message text matches createSignInMessageText in @solana/wallet-standard-util, so a wallet's
 // own `solana:signIn` and a plain `signMessage` of our text verify the same way.
-import { type Address, getPublicKeyFromAddress, type SignatureBytes, verifySignature } from "@solana/kit";
+import {
+  type Address,
+  getPublicKeyFromAddress,
+  type SignatureBytes,
+  verifySignature,
+} from "@solana/kit";
 
 /** Wallet Standard SolanaSignInInput (all strings, optional fields omitted when absent). */
 export interface SignInInput {
@@ -60,7 +65,8 @@ export function parseSignInMessage(text: string): SignInInput | null {
   const out: SignInInput = { domain, address };
   const last = rest[rest.length - 1];
   const isFields = (block: string | undefined) =>
-    !!block && FIELDS.some(([, label]) => block.startsWith(`${label}: `) || block.startsWith("Resources:"));
+    !!block &&
+    FIELDS.some(([, label]) => block.startsWith(`${label}: `) || block.startsWith("Resources:"));
   if (rest.length && !isFields(rest[0])) out.statement = rest.shift();
   if (rest.length > 1 || (rest.length === 1 && !isFields(last))) return null;
   if (rest.length === 1) {

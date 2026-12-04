@@ -13,7 +13,11 @@ interface SiteverifyResult {
   hostname?: string;
 }
 
-export async function verifyTurnstile(env: Env, token: string | undefined, ip: string): Promise<void> {
+export async function verifyTurnstile(
+  env: Env,
+  token: string | undefined,
+  ip: string,
+): Promise<void> {
   if (!env.TURNSTILE_SECRET) return;
   if (!token) throw new ApiException("forbidden", "Complete the human check first");
   let result: SiteverifyResult;

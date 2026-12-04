@@ -51,9 +51,14 @@ export async function rateLimit(
   const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(key));
   const r = await stub.hit(limit, windowSecs);
   if (!r.ok) {
-    throw new ApiException("rate_limited", message, { retryAfter: r.retryAfter }, {
-      "retry-after": String(r.retryAfter),
-    });
+    throw new ApiException(
+      "rate_limited",
+      message,
+      { retryAfter: r.retryAfter },
+      {
+        "retry-after": String(r.retryAfter),
+      },
+    );
   }
   return r;
 }

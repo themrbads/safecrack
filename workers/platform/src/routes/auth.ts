@@ -8,7 +8,12 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createSession, endSession, pruneExpired, requireSession } from "../auth/session";
-import { formatSignInMessage, parseSignInMessage, type SignInInput, verifyEd25519 } from "../auth/siws";
+import {
+  formatSignInMessage,
+  parseSignInMessage,
+  type SignInInput,
+  verifyEd25519,
+} from "../auth/siws";
 import { getDb, nowSecs, schema } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
@@ -36,13 +41,19 @@ const SignInInputSchema = z.object({
 });
 const NonceResponse = z.object({
   nonce: z.string(),
-  input: SignInInputSchema.meta({ description: "Pass to wallet.signIn (Wallet Standard solana:signIn)" }),
+  input: SignInInputSchema.meta({
+    description: "Pass to wallet.signIn (Wallet Standard solana:signIn)",
+  }),
   message: z.string().meta({ description: "Or sign these exact UTF-8 bytes with signMessage" }),
 });
 const VerifyBody = z.object({
   address: zAddress,
   message: z.string().min(1).max(2000).meta({ description: "The signed SIWS text (UTF-8)" }),
-  signature: z.string().min(1).max(200).meta({ description: "Base64 ed25519 signature (64 bytes)" }),
+  signature: z
+    .string()
+    .min(1)
+    .max(200)
+    .meta({ description: "Base64 ed25519 signature (64 bytes)" }),
 });
 const SessionResponse = z.object({ wallet: z.string(), expiresAt: z.number().int() });
 const MeResponse = z.object({
@@ -54,7 +65,9 @@ const MeResponse = z.object({
 const iso = (secs: number) => new Date(secs * 1000).toISOString();
 const secsOf = (s: string | undefined) => (s ? Math.floor(Date.parse(s) / 1000) : Number.NaN);
 const randomNonce = () =>
-  [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 
 function fromBase64(s: string): Uint8Array {
   try {
@@ -118,7 +131,8 @@ auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
   const host = new URL(c.req.url).host;
   const fields = parseSignInMessage(body.message);
   if (!fields) throw new ApiException("bad_request", "Not a sign-in message");
-  if (fields.address !== body.address) throw new ApiException("unauthorized", "Message is for another wallet");
+  if (fields.address !== body.address)
+    throw new ApiException("unauthorized", "Message is for another wallet");
   if (fields.domain !== host) throw new ApiException("unauthorized", "Message is for another site");
   if (fields.chainId && fields.chainId !== CHAIN_ID && fields.chainId !== `solana:${CHAIN_ID}`) {
     throw new ApiException("unauthorized", "Message is for another network");
@@ -126,7 +140,8 @@ auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
   if (!fields.nonce) throw new ApiException("unauthorized", "Message has no nonce");
   const now = nowSecs();
   const issued = secsOf(fields.issuedAt);
-  if (!(Math.abs(now - issued) <= CLOCK_SKEW_SECS)) throw new ApiException("unauthorized", "Message is too old");
+  if (!(Math.abs(now - issued) <= CLOCK_SKEW_SECS))
+    throw new ApiException("unauthorized", "Message is too old");
   if (fields.expirationTime && !(secsOf(fields.expirationTime) > now)) {
     throw new ApiException("unauthorized", "Sign-in expired, start again");
   }
@@ -136,7 +151,11 @@ auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
 
   // Check the signature before spending the nonce, so a forged request can't burn it.
   const signature = fromBase64(body.signature);
-  const ok = await verifyEd25519(toAddress(body.address), signature, new TextEncoder().encode(body.message));
+  const ok = await verifyEd25519(
+    toAddress(body.address),
+    signature,
+    new TextEncoder().encode(body.message),
+  );
   if (!ok) throw new ApiException("unauthorized", "Bad signature");
 
   // Single statement, so two racing requests can't both use the nonce.
@@ -155,8 +174,14 @@ auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
     )
     .returning({ nonce: schema.authNonces.nonce });
   if (used.length !== 1) {
-    const row = await db.query.authNonces.findFirst({ where: eq(schema.authNonces.nonce, fields.nonce) });
-    const why = !row ? "Unknown nonce" : row.usedAt ? "Nonce already used" : "Sign-in expired, start again";
+    const row = await db.query.authNonces.findFirst({
+      where: eq(schema.authNonces.nonce, fields.nonce),
+    });
+    const why = !row
+      ? "Unknown nonce"
+      : row.usedAt
+        ? "Nonce already used"
+        : "Sign-in expired, start again";
     throw new ApiException("unauthorized", why);
   }
   const expiresAt = await createSession(c, body.address);
@@ -185,7 +210,9 @@ describeRoute({
 });
 auth.get("/me", requireSession, async (c) => {
   const wallet = c.get("wallet") as string;
-  const player = await getDb(c.env).query.players.findFirst({ where: eq(schema.players.wallet, wallet) });
+  const player = await getDb(c.env).query.players.findFirst({
+    where: eq(schema.players.wallet, wallet),
+  });
   if (!player) throw new ApiException("unauthorized", "Sign in first");
   return c.json({ wallet, createdAt: player.createdAt, lastSeen: player.lastSeen });
 });

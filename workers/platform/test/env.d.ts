@@ -1,8 +1,12 @@
 import type { D1Migration } from "cloudflare:test";
-import type { Env } from "../src/lib/env";
+import type { Env as AppEnv } from "../src/lib/env";
 
-declare module "cloudflare:test" {
-  interface ProvidedEnv extends Env {
-    TEST_MIGRATIONS: D1Migration[];
+// `env` from cloudflare:test is typed by the generated worker-configuration.d.ts; add what the
+// app's own Env and the test setup add on top.
+declare global {
+  namespace Cloudflare {
+    interface Env extends AppEnv {
+      TEST_MIGRATIONS: D1Migration[];
+    }
   }
 }

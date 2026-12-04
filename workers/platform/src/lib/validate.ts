@@ -21,7 +21,7 @@ export const queryParams = <S extends z.ZodType>(schema: S) =>
   validator("query", (value) => parse(schema, value, "query"));
 
 /** Base58 Solana address (32-byte ed25519 public key). */
-export const zAddress = z
-  .string()
-  .refine(isAddress, "not a Solana address")
-  .meta({ description: "Base58 Solana address", example: "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti" });
+export const zAddress = z.string().refine(isAddress, "not a Solana address").meta({
+  description: "Base58 Solana address",
+  example: "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti",
+});

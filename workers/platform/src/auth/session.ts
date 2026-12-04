@@ -13,9 +13,13 @@ export const SESSION_TTL_SECS = 30 * 24 * 3600;
 /** Write last_seen at most once an hour per session, to save D1 writes. */
 const TOUCH_EVERY_SECS = 3600;
 
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const hex = (b: ArrayBuffer) =>
+  [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const base64url = (b: Uint8Array) =>
-  btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  btoa(String.fromCharCode(...b))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 
 export async function hashToken(token: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
@@ -52,7 +56,9 @@ export async function createSession(c: Context<AppBindings>, wallet: string): Pr
 export async function endSession(c: Context<AppBindings>): Promise<void> {
   const token = getCookie(c, SESSION_COOKIE);
   if (token) {
-    await getDb(c.env).delete(schema.sessions).where(eq(schema.sessions.id, await hashToken(token)));
+    await getDb(c.env)
+      .delete(schema.sessions)
+      .where(eq(schema.sessions.id, await hashToken(token)));
   }
   deleteCookie(c, SESSION_COOKIE, { path: "/", secure: true });
 }
@@ -73,7 +79,10 @@ export const requireSession: MiddlewareHandler<AppBindings> = async (c, next) =>
     c.executionCtx.waitUntil(
       db.batch([
         db.update(schema.sessions).set({ lastSeen: now }).where(eq(schema.sessions.id, id)),
-        db.update(schema.players).set({ lastSeen: now }).where(eq(schema.players.wallet, session.wallet)),
+        db
+          .update(schema.players)
+          .set({ lastSeen: now })
+          .where(eq(schema.players.wallet, session.wallet)),
       ]),
     );
   }

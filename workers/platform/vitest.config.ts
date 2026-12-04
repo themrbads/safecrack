@@ -1,14 +1,16 @@
-import { generateKeyPairSync } from "node:crypto";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 // A throwaway hot key per test run, so no key ever sits in the repo.
-function testHotKey(): string {
-  const { privateKey } = generateKeyPairSync("ed25519");
-  const jwk = privateKey.export({ format: "jwk" });
-  const seed = Buffer.from(jwk.d as string, "base64url");
-  const pub = Buffer.from(jwk.x as string, "base64url");
-  return JSON.stringify([...seed, ...pub]);
+async function testHotKey(): Promise<string> {
+  const pair = (await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const jwk = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
+  const bytes = (b64url: string) =>
+    [...atob(b64url.replace(/-/g, "+").replace(/_/g, "/"))].map((ch) => ch.charCodeAt(0));
+  return JSON.stringify([...bytes(jwk.d as string), ...bytes(jwk.x as string)]);
 }
 
 export default defineConfig(async () => ({
@@ -19,7 +21,7 @@ export default defineConfig(async () => ({
         bindings: {
           ENVIRONMENT: "test",
           RPC_URL: "http://rpc.test",
-          HOT_KEY: testHotKey(),
+          HOT_KEY: await testHotKey(),
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

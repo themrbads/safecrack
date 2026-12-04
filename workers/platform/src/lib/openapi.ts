@@ -54,7 +54,10 @@ export function openapiDocument(version: string): Record<string, unknown> {
       }));
     }
     if (r.body) {
-      op.requestBody = { required: true, content: { "application/json": { schema: schema(r.body) } } };
+      op.requestBody = {
+        required: true,
+        content: { "application/json": { schema: schema(r.body) } },
+      };
     }
     op.responses = {
       "200": {

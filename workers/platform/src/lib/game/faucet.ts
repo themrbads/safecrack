@@ -51,8 +51,20 @@ export async function runFaucet(
   if (existing !== null && existing >= BigInt(FAUCET_MAX_BALANCE)) {
     throw new ApiException("bad_request", "You still have play-USDC");
   }
-  await rateLimit(env, `faucet:ip:${ip}`, FAUCET_PER_IP_PER_HOUR, 3600, "Too many faucet requests from this network, try later");
-  await rateLimit(env, `faucet:wallet:${owner}`, 1, FAUCET_COOLDOWN_SECS, "Try again in a few minutes");
+  await rateLimit(
+    env,
+    `faucet:ip:${ip}`,
+    FAUCET_PER_IP_PER_HOUR,
+    3600,
+    "Too many faucet requests from this network, try later",
+  );
+  await rateLimit(
+    env,
+    `faucet:wallet:${owner}`,
+    1,
+    FAUCET_COOLDOWN_SECS,
+    "Try again in a few minutes",
+  );
 
   const source = await ownerTokenAccount(hot.address);
   const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();

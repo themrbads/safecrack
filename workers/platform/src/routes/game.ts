@@ -77,7 +77,15 @@ const StateResponse = z.object({
     valveRounds: z.number(),
     priceWindowSecs: z.number(),
     roundsPlayed: z.number(),
-    legs: z.array(z.object({ kind: z.number(), a: z.number(), b: z.number(), bps: z.number(), label: z.string() })),
+    legs: z.array(
+      z.object({
+        kind: z.number(),
+        a: z.number(),
+        b: z.number(),
+        bps: z.number(),
+        label: z.string(),
+      }),
+    ),
   }),
   feeds: z.object({ SOL: z.string(), BTC: z.string() }),
   prices: z.object({ SOL: price, BTC: price }),
@@ -102,9 +110,17 @@ const FaucetBody = z.object({
     description: "Turnstile token; required only when the server has Turnstile turned on",
   }),
 });
-const FaucetResponse = z.object({ signature: z.string(), amount: z.number(), confirmed: z.boolean() });
+const FaucetResponse = z.object({
+  signature: z.string(),
+  amount: z.number(),
+  confirmed: z.boolean(),
+});
 const RelayBody = z.object({
-  tx: z.string().min(1).max(4096).meta({ description: "Base64 legacy transaction signed by the owner" }),
+  tx: z
+    .string()
+    .min(1)
+    .max(4096)
+    .meta({ description: "Base64 legacy transaction signed by the owner" }),
 });
 const SignatureResponse = z.object({ signature: z.string() });
 const FeedbackBody = z.object({
@@ -113,10 +129,14 @@ const FeedbackBody = z.object({
   answer: z.string().max(5000).optional(),
 });
 
-const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("cf-connecting-ip") ?? "local";
+const ip = (c: { req: { header(n: string): string | undefined } }) =>
+  c.req.header("cf-connecting-ip") ?? "local";
 
 export const game = new Hono<AppBindings>();
-game.use("/game/*", cors({ origin: "*", allowHeaders: ["content-type"], allowMethods: ["GET", "POST"] }));
+game.use(
+  "/game/*",
+  cors({ origin: "*", allowHeaders: ["content-type"], allowMethods: ["GET", "POST"] }),
+);
 
 describeRoute({
   method: "get",
@@ -133,7 +153,8 @@ game.get("/game/config", async (c) => {
 describeRoute({
   method: "get",
   path: "/api/v1/game/state",
-  summary: "Pot, rounds, live prices and tailable tickets; with ?owner also that wallet's balance and tickets",
+  summary:
+    "Pot, rounds, live prices and tailable tickets; with ?owner also that wallet's balance and tickets",
   tags: ["game"],
   query: StateQuery,
   response: StateResponse,
@@ -203,7 +224,8 @@ game.post("/game/relay", jsonBody(RelayBody), async (c) => {
   const hot = await getHotKey(c.env);
   const { tx, message } = decodeWireTransaction(c.req.valid("json").tx);
   const check = checkRelayTx(message, hot.address);
-  if (check.problem || !check.owner) throw new ApiException("bad_request", check.problem ?? "bad ticket");
+  if (check.problem || !check.owner)
+    throw new ApiException("bad_request", check.problem ?? "bad ticket");
   await rateLimit(c.env, `relay:${check.owner}`, RELAY_PER_MINUTE, 60);
   const signed = await cosign(tx, hot);
   const signature = await sendSigned(getRpc(c.env), signed, "Ticket");
@@ -234,7 +256,12 @@ game.post("/game/feedback", jsonBody(FeedbackBody), async (c) => {
   const answer = (body.answer ?? "").trim().slice(0, 1000);
   if (!answer) throw new ApiException("bad_request", "empty answer");
   await rateLimit(c.env, `feedback:${body.owner}`, FEEDBACK_PER_HOUR, 3600);
-  const row = { wallet: body.owner, rounds: Number(body.rounds) || 0, answer, createdAt: nowSecs() };
+  const row = {
+    wallet: body.owner,
+    rounds: Number(body.rounds) || 0,
+    answer,
+    createdAt: nowSecs(),
+  };
   await getDb(c.env).insert(schema.feedback).values(row);
   log("info", "feedback", { wallet: row.wallet, rounds: row.rounds });
   return c.json({ ok: true as const });

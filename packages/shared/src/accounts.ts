@@ -18,7 +18,16 @@ import {
   getUtf8Decoder,
   type ReadonlyUint8Array,
 } from "@solana/kit";
-import { LABEL_LEN, LEGS, type Leg, MAX_FEEDS, type Pool, type PricePoint, type Round, type Ticket } from "./domain";
+import {
+  LABEL_LEN,
+  LEGS,
+  type Leg,
+  MAX_FEEDS,
+  type Pool,
+  type PricePoint,
+  type Round,
+  type Ticket,
+} from "./domain";
 
 export const ACCOUNT_DISCRIMINATORS = {
   Pool: [241, 154, 109, 4, 17, 177, 109, 188],
@@ -104,7 +113,10 @@ const ticketDecoder: Decoder<Ticket> = getStructDecoder([
   ["bump", getU8Decoder()],
 ]);
 
-function body(kind: keyof typeof ACCOUNT_DISCRIMINATORS, data: ReadonlyUint8Array): ReadonlyUint8Array {
+function body(
+  kind: keyof typeof ACCOUNT_DISCRIMINATORS,
+  data: ReadonlyUint8Array,
+): ReadonlyUint8Array {
   const disc = ACCOUNT_DISCRIMINATORS[kind];
   if (data.length < 8 || disc.some((b, i) => data[i] !== b)) {
     throw new Error(`not a ${kind} account`);

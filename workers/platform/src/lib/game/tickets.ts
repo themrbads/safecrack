@@ -34,7 +34,15 @@ import {
 } from "@solana/kit";
 import { ApiException } from "../errors";
 import { ownerTokenAccount } from "./reads";
-import { CRYPTO_POOL, CRYPTO_VAULT, ENTER_DISCRIMINATOR, IDX, MINT, PROGRAM_ID, RELAY_POOLS } from "./deployment";
+import {
+  CRYPTO_POOL,
+  CRYPTO_VAULT,
+  ENTER_DISCRIMINATOR,
+  IDX,
+  MINT,
+  PROGRAM_ID,
+  RELAY_POOLS,
+} from "./deployment";
 
 const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
 const DEFAULT_PUBKEY = SYSTEM_PROGRAM; // 32 zero bytes, the program's "no poster"
@@ -188,7 +196,8 @@ export function checkRelayTx(msg: LegacyMessage, relayer: Address): RelayCheck {
   }
   if (!RELAY_POOLS.has(a[IDX.pool] as string)) return { problem: "unknown pool" };
   if (a[IDX.payer] !== relayer) return { problem: "payer must be the relayer" };
-  if (a.some((k, i) => i !== IDX.payer && k === relayer)) return { problem: "relayer used outside payer" };
+  if (a.some((k, i) => i !== IDX.payer && k === relayer))
+    return { problem: "relayer used outside payer" };
   if (a[IDX.owner] === relayer) return { problem: "bad owner" };
   return {
     problem: null,
@@ -220,7 +229,11 @@ export async function cosign(tx: Transaction, hot: KeyPairSigner): Promise<Trans
   for (const [addr, sig] of Object.entries(signed.signatures)) {
     const ok =
       sig !== null &&
-      (await verifySignature(await getPublicKeyFromAddress(addr as Address), sig, signed.messageBytes));
+      (await verifySignature(
+        await getPublicKeyFromAddress(addr as Address),
+        sig,
+        signed.messageBytes,
+      ));
     if (!ok) throw new ApiException("bad_request", "missing ticket owner signature");
   }
   return signed;

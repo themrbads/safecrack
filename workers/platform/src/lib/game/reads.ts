@@ -102,7 +102,8 @@ export interface GameReads {
 }
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
-const b64 = (data: Base64EncodedBytes | string): ReadonlyUint8Array => getBase64Encoder().encode(data);
+const b64 = (data: Base64EncodedBytes | string): ReadonlyUint8Array =>
+  getBase64Encoder().encode(data);
 
 /** Pyth PriceUpdateV2: price i64 @73, exponent i32 @89, publish time i64 @93. */
 export function readPyth(data: ReadonlyUint8Array): PriceView {
@@ -113,7 +114,9 @@ export function readPyth(data: ReadonlyUint8Array): PriceView {
 }
 
 const point = (p: PricePoint): PriceView | null =>
-  p.publishTs === 0n ? null : { price: Number(p.price) * 10 ** p.expo, publishTs: Number(p.publishTs) };
+  p.publishTs === 0n
+    ? null
+    : { price: Number(p.price) * 10 ** p.expo, publishTs: Number(p.publishTs) };
 
 export function legOutcome(leg: Pick<Leg, "kind" | "a" | "b" | "bps">, s: number[], e: number[]) {
   const at = (arr: number[], i: number) => arr[i] ?? Number.NaN;
@@ -186,7 +189,13 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
   if (!poolInfo.value) throw new ApiException("upstream_unavailable", "Pool account not found");
   const pool = decodePool(b64(poolInfo.value.data[0]));
   const t = nowSecs();
-  const legs = pool.legs.map((l) => ({ kind: l.kind, a: l.a, b: l.b, bps: l.bps, label: labelText(l.label) }));
+  const legs = pool.legs.map((l) => ({
+    kind: l.kind,
+    a: l.a,
+    b: l.b,
+    bps: l.bps,
+    label: labelText(l.label),
+  }));
 
   // One batched read: candidate live rounds, recent closed rounds and both price feeds.
   const liveIds = liveRoundIds(pool.lastOpened, pool.lastClosed);
@@ -217,14 +226,16 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
 
   const taking = live.filter((r) => t < r.lock);
   const running = live.find((r) => t >= r.lock) ?? null;
-  if (running && running.start.every(Boolean) && prices.every(Boolean)) {
+  if (running?.start.every(Boolean) && prices.every(Boolean)) {
     const s = running.start.map((p) => p?.price ?? 0);
     const e = prices.map((p) => p?.price ?? 0);
     running.liveMask = legs.reduce((m, leg, i) => (legOutcome(leg, s, e) ? m | (1 << i) : m), 0);
   }
 
   const ticketRounds = [...taking, ...(running ? [running] : [])];
-  const ticketAddrs = await Promise.all(ticketRounds.map((r) => roundPda(PROGRAM_ID, CRYPTO_POOL, r.id)));
+  const ticketAddrs = await Promise.all(
+    ticketRounds.map((r) => roundPda(PROGRAM_ID, CRYPTO_POOL, r.id)),
+  );
   const roundIdByKey = Object.fromEntries(ticketAddrs.map((a, i) => [a, ticketRounds[i]?.id]));
   const tickets = (
     await Promise.all(ticketAddrs.map((a) => ticketsWhere(rpc, TICKET_ROUND_OFFSET, a)))
@@ -264,7 +275,11 @@ export async function tokenAmount(rpc: Rpc, account: Address): Promise<bigint | 
 }
 
 export async function ownerTokenAccount(owner: Address): Promise<Address> {
-  const [ata] = await findAssociatedTokenPda({ mint: MINT, owner, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const [ata] = await findAssociatedTokenPda({
+    mint: MINT,
+    owner,
+    tokenProgram: TOKEN_PROGRAM_ADDRESS,
+  });
   return ata;
 }
 

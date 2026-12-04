@@ -9,15 +9,24 @@ import {
 import type { Env } from "../env";
 import { ApiException } from "../errors";
 
-export const PUBLIC_DEVNET_RPC = "https://api.devnet.solana.com";
-
 export type Rpc = ReturnType<typeof createSolanaRpc>;
 
 let cached: { url: string; rpc: Rpc } | undefined;
 
-/** RPC client for env.RPC_URL (Helius) or the public devnet endpoint; one per isolate. */
+/**
+ * RPC client for env.RPC_URL (Helius), one per isolate. There is deliberately no public-devnet
+ * fallback: api.devnet.solana.com answers 403 to every request carrying the CF-Worker header,
+ * which workerd adds to all outbound fetches (wrangler dev too). Locally, point RPC_URL at
+ * scripts/devnet-rpc-proxy.mjs.
+ */
 export function getRpc(env: Pick<Env, "RPC_URL">): Rpc {
-  const url = env.RPC_URL || PUBLIC_DEVNET_RPC;
+  const url = env.RPC_URL;
+  if (!url) {
+    throw new ApiException(
+      "upstream_unavailable",
+      "Solana RPC is not configured (set the RPC_URL secret)",
+    );
+  }
   if (cached?.url !== url) cached = { url, rpc: createSolanaRpc(url) };
   return cached.rpc;
 }
@@ -70,7 +79,8 @@ export async function confirmSignature(
   for (;;) {
     const { value } = await rpc.getSignatureStatuses([signature]).send();
     const status = value[0];
-    if (status?.err) throw new ApiException("bad_request", "Transaction failed on chain", status.err);
+    if (status?.err)
+      throw new ApiException("bad_request", "Transaction failed on chain", status.err);
     if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") {
       return true;
     }

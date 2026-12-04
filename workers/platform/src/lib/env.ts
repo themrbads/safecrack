@@ -11,7 +11,7 @@ export interface Env {
   // FILES: R2Bucket; // enable together with r2_buckets in wrangler.jsonc
   /** "production" | "staging" | "development" (wrangler.jsonc vars). */
   ENVIRONMENT?: string;
-  /** Secret. Solana RPC (Helius). Falls back to the public devnet RPC. */
+  /** Secret. Solana RPC (Helius). Required: public devnet RPC blocks Workers (CF-Worker header). */
   RPC_URL?: string;
   /** Secret. Platform hot key as a JSON array of 64 bytes: pays fees, funds the faucet. */
   HOT_KEY?: string;
