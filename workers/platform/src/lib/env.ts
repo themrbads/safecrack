@@ -39,6 +39,8 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {

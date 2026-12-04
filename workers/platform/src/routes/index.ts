@@ -8,6 +8,7 @@ import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
+import { social } from "./social";
 
 export const VERSION = "0.1.0";
 
@@ -22,5 +23,6 @@ routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
 routes.route("/", realtimeRoutes);
+routes.route("/", social);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
