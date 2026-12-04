@@ -5,7 +5,7 @@ import type { AppBindings, Env } from "./lib/env";
 import { log } from "./lib/log";
 import { routes } from "./routes";
 
-export { VaultRoom } from "./realtime/vault-room";
+export { VaultRoom } from "./realtime";
 
 const app = new Hono<AppBindings>();
 
