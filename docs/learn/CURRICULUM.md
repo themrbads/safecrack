@@ -119,7 +119,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.25 | Database Engineering | Database partitioning |  |
 | L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
 | L13.3.27 | Database Engineering | Disaster recovery |  |
-| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned) |
+| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
 | L13.3.31 | Database Engineering | Multi-tenant architecture |  |
@@ -368,10 +368,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.24 | Social And Community Engineering | Community roles |  |
 | L13.9.25 | Social And Community Engineering | Permissions |  |
 | L13.9.26 | Social And Community Engineering | Group administration |  |
-| L13.9.27 | Social And Community Engineering | Community moderation |  |
-| L13.9.28 | Social And Community Engineering | Reporting systems |  |
-| L13.9.29 | Social And Community Engineering | Content moderation |  |
-| L13.9.30 | Social And Community Engineering | Spam detection |  |
+| L13.9.27 | Social And Community Engineering | Community moderation | [moderation-systems](../research/moderation-systems.md); [ADR 0013](../adr/0013-safety-model.md); `workers/platform/src/safety/actions.ts`, `app/src/features/safety/ModPage.tsx` |
+| L13.9.28 | Social And Community Engineering | Reporting systems | [moderation-systems](../research/moderation-systems.md) (reports); `workers/platform/src/safety/reports.ts`, `app/src/features/safety/ReportButton.tsx` |
+| L13.9.29 | Social And Community Engineering | Content moderation | [ADR 0013](../adr/0013-safety-model.md) decision 3; `workers/platform/src/safety/index.ts` (`checkContent`), `classifier.ts` |
+| L13.9.30 | Social And Community Engineering | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts`, `test/safety-heuristics.test.ts` |
 | L13.9.31 | Social And Community Engineering | Notification systems |  |
 | L13.9.32 | Social And Community Engineering | Social sharing |  |
 | L13.9.33 | Social And Community Engineering | Deep linking |  |
@@ -524,14 +524,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.23 | Security And Reliability Engineering / Blockchain Security | Front-running |  |
 | L13.14.24 | Security And Reliability Engineering / Blockchain Security | MEV fundamentals |  |
 | L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
-| L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
+| L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md) (new-account limits); `workers/platform/src/safety/accounts.ts` |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
 | L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance |  |
 | L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse |  |
 | L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
 | L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming |  |
-| L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |
-| L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse |  |
+| L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts` |
+| L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse | `workers/platform/src/safety/index.ts` (`canPostIn` rate and new-account limits), report and appeal caps in `reports.ts` / `appeals.ts` |
 | L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
 | L13.14.35 | Security And Reliability Engineering / Reliability | Observability |  |
 | L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging |  |

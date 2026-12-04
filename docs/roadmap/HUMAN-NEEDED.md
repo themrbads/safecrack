@@ -24,6 +24,8 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
 
 - [ ] **H-W3. Wave 3 setup (about 10 min, orchestrator or Heris).** (1) R2 bucket `safecrack-files` for discussion images (10 GB free, but R2 may ask for a payment method on file: only do it if Heris agrees; see the R2 note below). Fallback: `discussions_images` stays off and posts are text and links only. (2) Web Push keys: run `node scripts/gen-vapid.mjs` (written by the `notifications` session) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` as Worker secrets for staging and production. Fallback: in-app inbox only, no push.
 
+- [ ] **H-MOD. First moderators (about 2 min, after deploy).** Set the Worker var `ADMIN_WALLETS` (plain var, not a secret) to Heris's wallet address in `workers/platform/wrangler.jsonc` for staging and production. That wallet can then open `/play/mod?flags=moderation_tools` and add other moderators through `PUT /api/v1/admin/moderation/moderators/<wallet>`. Also turn on the PostHog flag `moderation_tools` for Heris only. Fallback: nobody can moderate, the heuristics still hold and block spam.
+
 ## Not possible at $0 (decided, fallbacks in place)
 
 - **Email to players** (welcome, weekly summaries): Resend and similar need a verified domain we own, and `workers.dev` can't be verified. Fallback: in-app + Web Push. Unblocks the moment a domain exists (about $10 a year).
