@@ -7,6 +7,7 @@
  * Change additively only: new optional fields, new list members at the end.
  */
 import { z } from "zod";
+import type { ProfileCard } from "./handles";
 
 export const COMMUNITY_ROLES = ["owner", "admin", "mod", "member"] as const;
 export type CommunityRole = (typeof COMMUNITY_ROLES)[number];
@@ -308,15 +309,20 @@ export const zJoinBody = z.object({
 });
 export const zMyMembership = z.object({ notifyPref: z.enum(NOTIFY_PREFS) });
 
+/**
+ * A member in a team action: a wallet, or the opaque `ref` the members and requests lists give
+ * for every row (members who hid their wallet only ever appear by ref).
+ */
+export const zMemberId = z.string().min(32).max(120);
 export const zRequestsBody = z.object({
-  wallets: z.array(z.string().min(32).max(44)).min(1).max(50),
+  wallets: z.array(zMemberId).min(1).max(50),
   action: z.enum(["accept", "reject"]),
 });
 export const zRoleBody = z.object({
-  wallet: z.string().min(32).max(44),
+  wallet: zMemberId,
   role: z.enum(["admin", "mod", "member"]),
 });
-export const zWalletBody = z.object({ wallet: z.string().min(32).max(44) });
+export const zWalletBody = z.object({ wallet: zMemberId });
 
 // ---------- invites ----------
 
@@ -462,7 +468,7 @@ export interface CommunityStats {
   posts7d: number;
   eventsUpcoming: number;
   attended7d: number;
-  topContributors: { wallet: string; score: number }[];
+  topContributors: { card: ProfileCard; score: number }[];
   boardRebuiltAt: number | null;
   computedAt: number;
 }
@@ -477,7 +483,8 @@ export interface MyMembership {
 export interface CommunityPage extends CommunitySummary {
   rules: string[];
   rulesVersion: number;
-  ownerWallet: string | null;
+  /** Null for the starter communities (run by the Safecrack team). */
+  owner: ProfileCard | null;
   archived: boolean;
   me: MyMembership | null;
   /** What the viewer may do here (from their role). */
@@ -486,7 +493,8 @@ export interface CommunityPage extends CommunitySummary {
   chatRoomId: string;
   /** Linked asset chat room for the SOL and BTC starters. */
   assetRoomId: string | null;
-  pendingTransferTo: string | null;
+  /** An open ownership offer, shown to the owner and to the player it was offered to. */
+  pendingTransfer: { to: ProfileCard; expiresAt: number } | null;
 }
 
 export interface CommunityEvent {
@@ -497,7 +505,7 @@ export interface CommunityEvent {
   description: string;
   startsAt: number;
   endsAt: number;
-  host: string;
+  host: ProfileCard;
   sponsorLabel: string | null;
   sponsorUrl: string | null;
   vaultRef: string | null;

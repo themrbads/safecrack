@@ -27,6 +27,7 @@ import {
   zWalletBody,
   COMMUNITY_LIMITS,
 } from "@safecrack/shared/communities";
+import type { ProfileCard } from "@safecrack/shared";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
@@ -66,12 +67,8 @@ import {
   setRole,
   unban,
 } from "../communities/membership";
-import {
-  canReadAccess,
-  communityAccess,
-  communityPolicy,
-  forgetAccess,
-} from "../communities/policy";
+import { canReadAccess, communityAccess, communityPolicy } from "../communities/policy";
+import { memberRef, resolveMember } from "../communities/refs";
 import { tableExists } from "../communities/stats";
 import {
   type CommunityRow,
@@ -250,6 +247,20 @@ communities.get("/communities/:slug", async (c) => {
       ? pendingTransfer(c.env, row.id, nowSecs())
       : null,
   ]);
+  const top = statsRow
+    ? parseJsonArray<{ wallet: string; score: number }>(statsRow.top_contributors as string)
+    : [];
+  const showTransfer = transfer && (role === "owner" || transfer.to_wallet === viewer);
+  const showOwner = row.owner !== SYSTEM_OWNER && full;
+  const cards = await getProfileCards(
+    c.env,
+    [
+      ...top.map((t) => t.wallet),
+      ...(showOwner ? [row.owner] : []),
+      ...(showTransfer ? [transfer.to_wallet] : []),
+    ],
+    viewer ?? undefined,
+  );
   const stats: CommunityStats | null = statsRow
     ? {
         members: row.member_count,
@@ -258,7 +269,10 @@ communities.get("/communities/:slug", async (c) => {
         posts7d: Number(statsRow.posts_7d ?? 0),
         eventsUpcoming: Number(statsRow.events_upcoming ?? 0),
         attended7d: Number(statsRow.attended_7d ?? 0),
-        topContributors: parseJsonArray(statsRow.top_contributors as string),
+        topContributors: top.map((t) => ({
+          card: cards.get(t.wallet) as ProfileCard,
+          score: t.score,
+        })),
         boardRebuiltAt: (statsRow.board_rebuilt_at as number | null) ?? null,
         computedAt: Number(statsRow.computed_at ?? 0),
       }
@@ -267,7 +281,7 @@ communities.get("/communities/:slug", async (c) => {
     ...toSummary(row),
     rules: parseJsonArray(row.rules),
     rulesVersion: row.rules_version,
-    ownerWallet: row.owner === SYSTEM_OWNER ? null : full ? row.owner : null,
+    owner: showOwner ? (cards.get(row.owner) ?? null) : null,
     archived: row.archived_at !== null,
     me: member
       ? {
@@ -286,8 +300,9 @@ communities.get("/communities/:slug", async (c) => {
         : row.id === "btc"
           ? roomIdFor("asset", "BTC")
           : null,
-    pendingTransferTo:
-      transfer && (role === "owner" || transfer.to_wallet === viewer) ? transfer.to_wallet : null,
+    pendingTransfer: showTransfer
+      ? { to: cards.get(transfer.to_wallet) as ProfileCard, expiresAt: transfer.expires_at }
+      : null,
     restricted: !full,
   };
   c.header("cache-control", "private, max-age=0");
@@ -397,13 +412,50 @@ communities.patch("/communities/:slug/me", requireSession, jsonBody(zMyMembershi
 
 const zMembersQuery = z.object({
   role: z.enum(["owner", "admin", "mod", "member"]).optional(),
+  /** "banned" is for the team only. */
+  status: z.enum(["active", "banned"]).default("active"),
+  /** Handle prefix (wallet search would let anyone probe hidden wallets). */
   q: z.string().trim().max(20).optional(),
   cursor: z
     .string()
-    .regex(/^\d+:[1-9A-HJ-NP-Za-km-z]{32,44}$/)
+    .regex(/^\d+:\d+$/)
     .optional(),
 });
 const MEMBERS_PAGE = 30;
+
+/**
+ * List rows with cards. The team gets a `ref` on every row to act on (accept, ban, role); the
+ * wallet itself only appears when the card shows it, so a hidden wallet never leaves the Worker.
+ */
+async function memberRows<T extends { wallet: string }>(
+  c: C,
+  communityId: string,
+  rows: T[],
+  viewer: string | null,
+  staff: boolean,
+) {
+  const cards = await getProfileCards(
+    c.env,
+    rows.map((r) => r.wallet),
+    viewer ?? undefined,
+  );
+  return Promise.all(
+    rows.map(async ({ wallet, ...rest }) => {
+      const card = cards.get(wallet) as ProfileCard;
+      return {
+        ...rest,
+        card,
+        ...(staff ? { ref: await memberRef(c.env, communityId, wallet) } : {}),
+      };
+    }),
+  );
+}
+
+async function memberParam(c: C, row: CommunityRow, value: string): Promise<string> {
+  const wallet = await resolveMember(c.env, row.id, value);
+  if (!wallet) throw new ApiException("not_found", "Not a member");
+  return wallet;
+}
 
 doc("get", "/communities/{slug}/members", "Members, with a role filter and handle search", {
   query: zMembersQuery,
@@ -415,11 +467,18 @@ communities.get("/communities/:slug/members", queryParams(zMembersQuery), async 
   localLimit(`communities:members:${ip(c)}`, 60, 60);
   const q = c.req.valid("query");
   const { role: viewerRole } = await roleIn(c, row, viewer);
-  const staff = viewerRole === "owner" || viewerRole === "admin" || viewerRole === "mod";
-  const [afterJoined, afterWallet] = q.cursor ? q.cursor.split(":") : ["0", ""];
-  const hasProfiles = await tableExists(c.env.DB, "profiles");
+  const staff =
+    viewerRole === "owner" ||
+    viewerRole === "admin" ||
+    viewerRole === "mod" ||
+    isAdminWallet(c.env, viewer ?? undefined);
+  if (q.status === "banned" && !staff) {
+    throw new ApiException("forbidden", "Only the community's team can do that.");
+  }
+  const [afterKey, afterRow] = q.cursor ? q.cursor.split(":").map(Number) : [-1, 0];
   const search = q.q?.replace(/^@/, "").toLowerCase();
-  const binds: unknown[] = [row.id, Number(afterJoined), afterWallet, viewer ?? "", staff ? 1 : 0];
+  const orderCol = q.status === "banned" ? "m.updated_at" : "m.joined_at";
+  const binds: unknown[] = [row.id, afterKey, afterRow, viewer ?? "", staff ? 1 : 0, q.status];
   let where = "";
   if (q.role) {
     binds.push(q.role);
@@ -427,42 +486,34 @@ communities.get("/communities/:slug/members", queryParams(zMembersQuery), async 
   }
   if (search) {
     binds.push(`${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
-    where += hasProfiles
-      ? ` AND p.handle LIKE ?${binds.length} ESCAPE '\\'`
-      : ` AND m.wallet LIKE ?${binds.length} ESCAPE '\\'`;
+    where += ` AND p.handle LIKE ?${binds.length} ESCAPE '\\'`;
   }
   // Members who turned off "appear in suggestions" are left out for everyone but the team.
   const { results } = await c.env.DB.prepare(
-    `SELECT m.wallet, m.role, m.joined_at FROM community_members m
+    `SELECT m.rowid AS rid, m.wallet, m.role, m.joined_at, ${orderCol} AS k
+       FROM community_members m
        LEFT JOIN privacy_settings ps ON ps.wallet = m.wallet
-       ${hasProfiles ? "LEFT JOIN profiles p ON p.wallet = m.wallet" : ""}
-     WHERE m.community_id = ?1 AND m.status = 'active'
-       AND (m.joined_at > ?2 OR (m.joined_at = ?2 AND m.wallet > ?3))
+       ${search ? "LEFT JOIN profiles p ON p.wallet = m.wallet" : ""}
+     WHERE m.community_id = ?1 AND m.status = ?6
+       AND (${orderCol} > ?2 OR (${orderCol} = ?2 AND m.rowid > ?3))
        AND (?5 = 1 OR m.wallet = ?4 OR COALESCE(ps.appear_in_suggestions, 1) = 1)
        ${where}
-     ORDER BY m.joined_at, m.wallet LIMIT ${MEMBERS_PAGE + 1}`,
+     ORDER BY ${orderCol}, m.rowid LIMIT ${MEMBERS_PAGE + 1}`,
   )
     .bind(...binds)
-    .all<{ wallet: string; role: CommunityRole; joined_at: number }>();
+    .all<{ rid: number; wallet: string; role: CommunityRole; joined_at: number; k: number }>();
   const page = results.slice(0, MEMBERS_PAGE);
-  const cards = await getProfileCards(
-    c.env,
-    page.map((r) => r.wallet),
-    viewer ?? undefined,
-  );
   const last = page.at(-1);
+  const members = await memberRows(
+    c,
+    row.id,
+    page.map((r) => ({ wallet: r.wallet, role: r.role, joinedAt: r.joined_at })),
+    viewer,
+    staff,
+  );
   return c.json({
-    members: page.map((r) => {
-      const card = cards.get(r.wallet);
-      return {
-        card,
-        role: r.role,
-        joinedAt: r.joined_at,
-        // The team needs a target for member actions even when the wallet is hidden.
-        ...(staff || card?.wallet ? { wallet: r.wallet } : {}),
-      };
-    }),
-    nextCursor: results.length > MEMBERS_PAGE && last ? `${last.joined_at}:${last.wallet}` : null,
+    members,
+    nextCursor: results.length > MEMBERS_PAGE && last ? `${last.k}:${last.rid}` : null,
   });
 });
 
@@ -471,23 +522,12 @@ communities.get("/communities/:slug/requests", requireSession, async (c) => {
   const row = await load(c);
   await requireAction(c, row, "manage_requests");
   const { results } = await c.env.DB.prepare(
-    `SELECT wallet, updated_at FROM community_members
+    `SELECT wallet, updated_at AS at FROM community_members
      WHERE community_id = ?1 AND status = 'pending' ORDER BY updated_at LIMIT 200`,
   )
     .bind(row.id)
-    .all<{ wallet: string; updated_at: number }>();
-  const cards = await getProfileCards(
-    c.env,
-    results.map((r) => r.wallet),
-    me(c),
-  );
-  return c.json({
-    requests: results.map((r) => ({
-      wallet: r.wallet,
-      card: cards.get(r.wallet),
-      at: r.updated_at,
-    })),
-  });
+    .all<{ wallet: string; at: number }>();
+  return c.json({ requests: await memberRows(c, row.id, results, me(c), true) });
 });
 
 doc("post", "/communities/{slug}/requests", "Accept or reject join requests in bulk (team)", {
@@ -502,7 +542,9 @@ communities.post(
     const row = await load(c);
     await requireAction(c, row, "manage_requests");
     const { wallets, action } = c.req.valid("json");
-    const changed = await decideRequests(c.env, row, wallets, action, nowSecs());
+    const resolved = await Promise.all(wallets.map((w) => resolveMember(c.env, row.id, w)));
+    const targets = resolved.filter((w): w is string => w !== null);
+    const changed = await decideRequests(c.env, row, targets, action, nowSecs());
     return c.json({ changed });
   },
 );
@@ -515,7 +557,7 @@ communities.post("/communities/:slug/roles", requireSession, jsonBody(zRoleBody)
   const row = await load(c);
   const { role } = await roleIn(c, row, me(c));
   const body = c.req.valid("json");
-  await setRole(c.env, row, role, body.wallet, body.role, nowSecs());
+  await setRole(c.env, row, role, await memberParam(c, row, body.wallet), body.role, nowSecs());
   return c.json({ ok: true });
 });
 
@@ -531,7 +573,8 @@ communities.post("/communities/:slug/bans", requireSession, jsonBody(zWalletBody
     (await communityPolicy.canModerate(c.env, wallet, row.id, "ban"));
   if (!allowed) throw new ApiException("forbidden", "Only the community's team can do that.");
   const { role } = await roleIn(c, row, wallet);
-  await ban(c.env, row, wallet, role, c.req.valid("json").wallet, nowSecs());
+  const target = await memberParam(c, row, c.req.valid("json").wallet);
+  await ban(c.env, row, wallet, role, target, nowSecs());
   return c.json({ ok: true });
 });
 
@@ -542,7 +585,7 @@ communities.delete("/communities/:slug/bans/:wallet", requireSession, async (c) 
     isAdminWallet(c.env, wallet) ||
     (await communityPolicy.canModerate(c.env, wallet, row.id, "ban"));
   if (!allowed) throw new ApiException("forbidden", "Only the community's team can do that.");
-  await unban(c.env, row, c.req.param("wallet"), nowSecs());
+  await unban(c.env, row, await memberParam(c, row, c.req.param("wallet")), nowSecs());
   return c.json({ ok: true });
 });
 
@@ -560,7 +603,8 @@ communities.post(
     const row = await load(c);
     if (row.owner !== me(c))
       throw new ApiException("forbidden", "Only the owner can hand it over.");
-    await offerTransfer(c.env, row, c.req.valid("json").wallet, nowSecs());
+    const target = await memberParam(c, row, c.req.valid("json").wallet);
+    await offerTransfer(c.env, row, target, nowSecs());
     return c.json({ ok: true });
   },
 );
@@ -634,10 +678,15 @@ communities.get("/communities/:slug/invites", requireSession, async (c) => {
       revoked_at: number | null;
       created_at: number;
     }>();
+  const cards = await getProfileCards(
+    c.env,
+    results.map((r) => r.created_by),
+    me(c),
+  );
   return c.json({
     invites: results.map((r) => ({
       code: r.code,
-      createdBy: r.created_by,
+      createdBy: cards.get(r.created_by) as ProfileCard,
       maxUses: r.max_uses,
       uses: r.uses,
       expiresAt: r.expires_at,
@@ -756,8 +805,17 @@ communities.delete("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession,
 doc("get", "/communities/{slug}/announcements", "The latest announcements");
 communities.get("/communities/:slug/announcements", async (c) => {
   const row = await load(c);
-  if (!(await canSee(c, row, await viewerOf(c)))) notAvailable();
-  return c.json({ announcements: await listAnnouncements(c.env, row.id) });
+  const viewer = await viewerOf(c);
+  if (!(await canSee(c, row, viewer))) notAvailable();
+  const list = await listAnnouncements(c.env, row.id);
+  const cards = await getProfileCards(
+    c.env,
+    list.map((a) => a.author),
+    viewer ?? undefined,
+  );
+  return c.json({
+    announcements: list.map((a) => ({ ...a, author: cards.get(a.author) as ProfileCard })),
+  });
 });
 
 doc(
@@ -825,21 +883,19 @@ communities.get("/communities/:slug/modlog", requireSession, async (c) => {
     }>();
   const cards = await getProfileCards(
     c.env,
-    results.map((r) => r.actor),
+    results.flatMap((r) => (r.target_wallet ? [r.actor, r.target_wallet] : [r.actor])),
     me(c),
   );
   return c.json({
     entries: results.map((r) => ({
       id: r.id,
-      actor: cards.get(r.actor),
+      actor: cards.get(r.actor) as ProfileCard,
       action: r.action,
       targetKind: r.target_kind,
       targetId: r.target_id,
-      targetWallet: r.target_wallet,
+      target: r.target_wallet ? (cards.get(r.target_wallet) as ProfileCard) : null,
       reason: r.reason,
       createdAt: r.created_at,
     })),
   });
 });
-
-export { forgetAccess };

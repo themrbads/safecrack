@@ -1,13 +1,13 @@
 // Everything communities uses from other workstreams, in one place, so switching a stub to the
 // real module after `wt sync` is a one-line change here and nowhere else.
 //
-// Merged on main: chat rooms (contract 4), social graph (contract 3), Turnstile.
-// TODO(communities-stub): moderation (contract 1), notifications (contract 2), profile cards
-// (profiles-stats) and rebuildBoard (leaderboards) are local stand-ins with the documented
-// signatures until those PRs merge.
+// Merged on main: chat rooms (contract 4), social graph (contract 3), notifications (contract 2),
+// profile cards (contract 6), Turnstile.
+// TODO(communities-stub): moderation (contract 1) and rebuildBoard (leaderboards) are local
+// stand-ins with the documented signatures until those PRs merge.
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { log } from "../lib/log";
+import { targetByHandle } from "../profiles/store";
 import {
   type PostKind,
   type RefusalReason,
@@ -114,75 +114,20 @@ export function assertAllowed(verdict: Verdict): void {
   throw new ApiException("forbidden", message, { reason: verdict.reason });
 }
 
-// ---------- notifications (contract 2) ----------
+// ---------- notifications (contract 2, merged) ----------
 
-export interface NotifyInput {
-  kind: "community_announcement" | "community_invite" | "system";
-  to: string;
-  actor?: string;
-  ref?: { type: string; id: string };
-  dedupeKey: string;
-  groupKey?: string;
-  data?: Record<string, unknown>;
-}
+export { notify } from "../notifications/notify";
 
-/** Stand-in: remembers what it was asked to send (tests read it). Never throws, skips self. */
-export const sentNotifications: NotifyInput[] = [];
-export async function notify(_env: Env, input: NotifyInput): Promise<void> {
-  if (input.actor && input.actor === input.to) return;
-  if (sentNotifications.some((n) => n.dedupeKey === input.dedupeKey && n.to === input.to)) return;
-  if (sentNotifications.length > 10_000) sentNotifications.length = 0;
-  sentNotifications.push(input);
-  log("info", "communities.notify_stub", { kind: input.kind, key: input.dedupeKey });
-}
+// ---------- profiles-stats (contract 6, merged) ----------
 
-// ---------- profiles-stats ----------
+export { getProfileCards } from "../profiles/cards";
 
-export interface ProfileCard {
-  wallet: string | null;
-  handle: string | null;
-  displayName: string | null;
-  avatar: string;
-  walletHidden: boolean;
-  hideFromBoards: boolean;
-  href: string | null;
-}
-
-/** Stand-in: plain wallet cards (the real one applies handles and hidden wallets). */
-export async function getProfileCards(
-  _env: Pick<Env, "DB">,
-  wallets: readonly string[],
-  _viewer?: string,
-): Promise<Map<string, ProfileCard>> {
-  return new Map(
-    [...new Set(wallets)].map((w) => [
-      w,
-      {
-        wallet: w,
-        handle: null,
-        displayName: null,
-        avatar: "ring-0",
-        walletHidden: false,
-        hideFromBoards: false,
-        href: `/u/${w}`,
-      },
-    ]),
-  );
-}
-
-/** Wallet for a claimed handle (profiles-stats' `profiles` table), or null. */
+/** Wallet for a claimed handle, or null. Never returned to callers (a hidden wallet stays hidden). */
 export async function walletForHandle(
   env: Pick<Env, "DB">,
   handle: string,
 ): Promise<string | null> {
-  try {
-    const r = await env.DB.prepare("SELECT wallet FROM profiles WHERE handle = ?1")
-      .bind(handle.trim().replace(/^@/, "").toLowerCase())
-      .first<{ wallet: string }>();
-    return r?.wallet ?? null;
-  } catch {
-    return null; // TODO(communities-stub): profiles table not merged yet
-  }
+  return (await targetByHandle(env.DB, handle))?.wallet ?? null;
 }
 
 // ---------- leaderboards ----------
@@ -192,11 +137,17 @@ export async function walletForHandle(
  * leaderboards engine isn't available (the tab then shows its empty state).
  * Real: rebuildBoard(env.DB, `community:${id}`, periodAt("week", now), { members, now }).
  */
-export async function rebuildCommunityBoard(
-  _env: Env,
-  _communityId: string,
-  _members: readonly string[],
-  _now: number,
-): Promise<boolean> {
-  return false;
-}
+export const boardEngine = {
+  rebuild: async (
+    _env: Env,
+    _communityId: string,
+    _members: readonly string[],
+    _now: number,
+  ): Promise<boolean> => false,
+};
+export const rebuildCommunityBoard = (
+  env: Env,
+  communityId: string,
+  members: readonly string[],
+  now: number,
+) => boardEngine.rebuild(env, communityId, members, now);

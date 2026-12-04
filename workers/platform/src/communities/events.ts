@@ -7,11 +7,13 @@ import {
   EVENT_LIMITS,
   type EventKind,
 } from "@safecrack/shared/communities";
+import type { ProfileCard } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
-import { ensureRoom, notify, postSystemMessage, roomIdFor } from "./deps";
+import { ensureRoom, getProfileCards, notify, postSystemMessage, roomIdFor } from "./deps";
 import { eventRoomRef } from "./policy";
+import { readJobState, setState } from "./stats";
 import { type CommunityRow, notAvailable } from "./store";
 
 interface EventRow {
@@ -38,7 +40,7 @@ const EVENT_COLS = `e.id, e.community_id, e.kind, e.title, e.description, e.star
   e.host, e.sponsor_label, e.sponsor_url, e.vault_ref, e.tournament_id, e.pinned, e.room_id,
   e.rsvp_count, e.status`;
 
-function toEvent(r: EventRow): CommunityEvent {
+function toEvent(r: EventRow, host: ProfileCard): CommunityEvent {
   return {
     id: r.id,
     communityId: r.community_id,
@@ -47,7 +49,7 @@ function toEvent(r: EventRow): CommunityEvent {
     description: r.description,
     startsAt: r.starts_at,
     endsAt: r.ends_at,
-    host: r.host,
+    host,
     sponsorLabel: r.sponsor_label,
     sponsorUrl: r.sponsor_url,
     vaultRef: r.vault_ref,
@@ -58,6 +60,20 @@ function toEvent(r: EventRow): CommunityEvent {
     status: r.status,
     ...(r.rsvped === undefined ? {} : { rsvped: r.rsvped === 1 }),
   };
+}
+
+/** Events with host cards (a hidden host wallet never leaves the Worker). */
+async function withHosts(
+  env: Pick<Env, "DB">,
+  rows: EventRow[],
+  viewer: string | null,
+): Promise<CommunityEvent[]> {
+  const cards = await getProfileCards(
+    env,
+    rows.map((r) => r.host),
+    viewer ?? undefined,
+  );
+  return rows.map((r) => toEvent(r, cards.get(r.host) as ProfileCard));
 }
 
 export async function createEvent(
@@ -130,7 +146,7 @@ export async function eventById(
   )
     .bind(id, communityId, viewer ?? "")
     .first<EventRow>();
-  return r ? toEvent(r) : null;
+  return r ? ((await withHosts(env, [r], viewer))[0] ?? null) : null;
 }
 
 /** Upcoming and live events first (soonest first), then the last few that ended. */
@@ -149,7 +165,7 @@ export async function listEvents(
   )
     .bind(communityId, viewer ?? "", now - 7 * 86_400)
     .all<EventRow>();
-  const events = results.map(toEvent);
+  const events = await withHosts(env, results, viewer);
   const live = events.filter((e) => e.endsAt > now);
   const past = events.filter((e) => e.endsAt <= now).reverse();
   return [...live.sort((a, b) => Number(b.pinned) - Number(a.pinned)), ...past.slice(0, 10)];
@@ -198,14 +214,44 @@ export async function setRsvp(
 
 // ---------- reminders (jobs.ts) ----------
 
-const REMINDER_PAGE = 100;
+const REMINDER_PAGE = 50;
+
+/**
+ * Every notify() costs a few D1 reads and about three writes, so community fan-out shares one
+ * daily budget (UTC day, in community_job_state). Past it, reminders and announcement pages wait
+ * for the next day; the announcement is still pinned in chat. ADR 0018.
+ */
+export const NOTIFY_DAILY_BUDGET = 10_000;
+
+async function notifyBudget(env: Env, now: number): Promise<number> {
+  const day = new Date(now * 1000).toISOString().slice(0, 10);
+  const state = await readJobState(env);
+  const used = state.get("notify:day") === day ? Number(state.get("notify:used") ?? 0) : 0;
+  return Math.max(0, NOTIFY_DAILY_BUDGET - used);
+}
+
+async function spendNotifyBudget(env: Env, now: number, n: number) {
+  if (!n) return;
+  const day = new Date(now * 1000).toISOString().slice(0, 10);
+  await env.DB.prepare(
+    `INSERT INTO community_job_state (name, value, updated_at) VALUES ('notify:used', ?2, ?3)
+     ON CONFLICT (name) DO UPDATE SET
+       value = CASE WHEN (SELECT value FROM community_job_state WHERE name = 'notify:day') = ?1
+                    THEN CAST(value AS INTEGER) + ?2 ELSE ?2 END,
+       updated_at = ?3`,
+  )
+    .bind(day, n, now)
+    .run();
+  await setState(env.DB, "notify:day", day, now).run();
+}
 
 /**
  * Notify RSVPed members once, 15 minutes before an event starts. One indexed query finds due
- * events; RSVPs are paged 100 at a time with a cursor on the event row, so a big event finishes
+ * events; RSVPs are paged 50 at a time with a cursor on the event row, so a big event finishes
  * over a few ticks. dedupeKey `event:<id>:15m` makes a retry harmless.
  */
 export async function runEventReminders(env: Env, now: number): Promise<number> {
+  if ((await notifyBudget(env, now)) < REMINDER_PAGE) return 0;
   const { results: due } = await env.DB.prepare(
     `SELECT e.id, e.title, e.starts_at, e.reminder_cursor, c.slug, c.name
        FROM community_events e JOIN communities c ON c.id = e.community_id
@@ -253,6 +299,7 @@ export async function runEventReminders(env: Env, now: number): Promise<number> 
       .bind(ev.id, last, done ? now : null)
       .run();
   }
+  await spendNotifyBudget(env, now, sent);
   return sent;
 }
 
@@ -266,10 +313,15 @@ export async function announce(
   now: number,
 ): Promise<number> {
   const row = await env.DB.prepare(
-    `INSERT INTO community_announcements (community_id, author, text, created_at)
-     VALUES (?1, ?2, ?3, ?4) RETURNING id`,
+    // A second announcement on the same UTC day would only hit the per-day dedupe key, so it
+    // skips the fan-out (marked notified now) and is shown in chat and on the page only.
+    `INSERT INTO community_announcements (community_id, author, text, created_at, notified_at)
+     VALUES (?1, ?2, ?3, ?4, CASE WHEN EXISTS (
+       SELECT 1 FROM community_announcements
+       WHERE community_id = ?1 AND created_at >= ?5) THEN ?4 END)
+     RETURNING id`,
   )
-    .bind(c.id, wallet, text, now)
+    .bind(c.id, wallet, text, now, now - (now % 86_400))
     .first<{ id: number }>();
   await env.DB.prepare("UPDATE communities SET last_active_at = ?2 WHERE id = ?1")
     .bind(c.id, now)
@@ -298,15 +350,16 @@ export async function listAnnouncements(env: Pick<Env, "DB">, communityId: strin
   }));
 }
 
-const FANOUT_PAGE = 100;
+const FANOUT_PAGE = 50;
 const dayKey = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 
 /**
- * Pages announcement notifications to opted-in members (notify_pref all or announcements), 100
- * a tick. The dedupeKey is per community per UTC day, so a member gets at most one announcement
- * notification per community per day however many are posted.
+ * Pages announcement notifications to opted-in members (notify_pref all or announcements), 50
+ * a tick, inside the daily budget. The dedupeKey is per community per UTC day, so a member gets
+ * at most one announcement notification per community per day however many are posted.
  */
 export async function runAnnouncementFanout(env: Env, now: number): Promise<number> {
+  if ((await notifyBudget(env, now)) < FANOUT_PAGE) return 0;
   const a = await env.DB.prepare(
     `SELECT a.id, a.community_id, a.author, a.text, a.created_at, a.notify_cursor, c.slug, c.name
        FROM community_announcements a JOIN communities c ON c.id = a.community_id
@@ -337,7 +390,12 @@ export async function runAnnouncementFanout(env: Env, now: number): Promise<numb
       ref: { type: "community", id: a.community_id },
       dedupeKey: `community:${a.community_id}:announce:${dayKey(a.created_at)}`,
       groupKey: `community:${a.community_id}:announce`,
-      data: { community: a.slug, name: a.name, text: a.text.slice(0, 200) },
+      data: {
+        community: a.slug,
+        communityId: a.community_id,
+        name: a.name,
+        text: a.text.slice(0, 200),
+      },
     });
   }
   const done = results.length < FANOUT_PAGE;
@@ -346,5 +404,6 @@ export async function runAnnouncementFanout(env: Env, now: number): Promise<numb
   )
     .bind(a.id, results.at(-1)?.wallet ?? a.notify_cursor, done ? now : null)
     .run();
+  await spendNotifyBudget(env, now, results.length);
   return results.length;
 }

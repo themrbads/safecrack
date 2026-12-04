@@ -357,9 +357,9 @@ export async function pendingTransfer(
   env: Pick<Env, "DB">,
   id: string,
   now: number,
-): Promise<{ from_wallet: string; to_wallet: string } | null> {
+): Promise<{ from_wallet: string; to_wallet: string; expires_at: number } | null> {
   return env.DB.prepare(
-    `SELECT from_wallet, to_wallet FROM community_transfers
+    `SELECT from_wallet, to_wallet, expires_at FROM community_transfers
      WHERE community_id = ?1 AND expires_at > ?2`,
   )
     .bind(id, now)
@@ -474,7 +474,7 @@ export async function inviteWallet(
       actor,
       ref: { type: "community", id: c.id },
       dedupeKey: `community:${c.id}:invite:${target}`,
-      data: { community: c.slug, name: c.name },
+      data: { community: c.slug, communityId: c.id, name: c.name },
     }),
   );
   return "invited";
