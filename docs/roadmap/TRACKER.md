@@ -1,0 +1,981 @@
+# Safecrack roadmap tracker
+
+Generated from `docs/vision/master-roadmap.md` by `scripts/gen_tracker.py`. One row per roadmap line item.
+Agents update **Status**, **PR** and **Notes** on their own rows only. Never delete a row; mark it `dropped` with a reason only if Heris says so.
+
+Status values: `todo` · `research` · `building` · `review` · `shipped` · `partial` · `blocked-human` (see HUMAN-NEEDED.md) · `evaluate` (Part 12 platform, settled by an ADR).
+Parts 1, 16, 18, 19 and 20 have no rows: principles, stack notes, links and rollups of items tracked here.
+Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
+
+| ID | Section | Item | Wave | Workstream | Status | PR | Notes |
+|---|---|---|---|---|---|---|---|
+| F2.1.01 | Core Game Mechanics | A new vault opens every 15 minutes | — | existing | shipped |  |  |
+| F2.1.02 | Core Game Mechanics | Each round contains five YES/NO predictions | — | existing | shipped |  |  |
+| F2.1.03 | Core Game Mechanics | Predictions concern SOL and BTC price movements | — | existing | shipped |  |  |
+| F2.1.04 | Core Game Mechanics | A ticket costs 5 play-USDC | — | existing | shipped |  |  |
+| F2.1.05 | Core Game Mechanics | Transactions take place on Solana devnet | — | existing | shipped |  |  |
+| F2.1.06 | Core Game Mechanics | Players who correctly predict all five calls share the pot | — | existing | shipped |  |  |
+| F2.1.07 | Core Game Mechanics | If nobody predicts all five correctly, the pot rolls over | — | existing | shipped |  |  |
+| F2.1.08 | Core Game Mechanics | The pot increases as tickets enter subsequent rounds | — | existing | shipped |  |  |
+| F2.2.01 | Vault Visual Experience | Main vault door visual | — | existing | shipped |  |  |
+| F2.2.02 | Vault Visual Experience | Dial with 60 ticks | — | existing | shipped |  |  |
+| F2.2.03 | Vault Visual Experience | Five prediction tumbler windows | — | existing | shipped |  |  |
+| F2.2.04 | Vault Visual Experience | Twelve vault bolts | — | existing | shipped |  |  |
+| F2.2.05 | Vault Visual Experience | Brass pointer | W1 | app-foundation | partial |  | pointer is an index triangle + brass ring |
+| F2.2.06 | Vault Visual Experience | Animated dial progression | — | existing | shipped |  |  |
+| F2.2.07 | Vault Visual Experience | Tumbler results | — | existing | shipped |  |  |
+| F2.2.08 | Vault Visual Experience | Responsive visual detail | — | existing | shipped |  |  |
+| F2.2.09 | Vault Visual Experience | Reduced detail at smaller screen sizes | — | existing | shipped |  |  |
+| F2.3.01 | Ticket Builder | Five YES/NO prediction selections | — | existing | shipped |  |  |
+| F2.3.02 | Ticket Builder | Pin and key selection controls | W1 | app-foundation | partial |  | pin/key controls not confirmed |
+| F2.3.03 | Ticket Builder | Ticket purchase flow | — | existing | shipped |  |  |
+| F2.3.04 | Ticket Builder | Three-second undo period | — | existing | shipped |  |  |
+| F2.3.05 | Ticket Builder | Shorter undo period near the lock | — | existing | shipped |  |  |
+| F2.3.06 | Ticket Builder | Escape key cancellation | — | existing | shipped |  |  |
+| F2.3.07 | Ticket Builder | Preparing transaction state | — | existing | shipped |  |  |
+| F2.3.08 | Ticket Builder | Sending transaction state | — | existing | shipped |  |  |
+| F2.3.09 | Ticket Builder | Locked-in receipt | — | existing | shipped |  |  |
+| F2.3.10 | Ticket Builder | Not-seen-yet receipt for unconfirmed transactions | — | existing | shipped |  |  |
+| F2.4.01 | Live Pot | Real-time pot display | — | existing | shipped |  |  |
+| F2.4.02 | Live Pot | Pot increment animations | — | existing | shipped |  |  |
+| F2.4.03 | Live Pot | New ticket indicators | W1 | app-foundation | partial |  | only the pot '+' chip, no per-ticket marker |
+| F2.4.04 | Live Pot | Screen reader announcements | — | existing | shipped |  |  |
+| F2.4.05 | Live Pot | Controlled accessibility update frequency | — | existing | shipped |  |  |
+| F2.5.01 | Round Management | Round countdown | — | existing | shipped |  |  |
+| F2.5.02 | Round Management | Round status rail | — | existing | shipped |  |  |
+| F2.5.03 | Round Management | Round transitions | — | existing | shipped |  |  |
+| F2.5.04 | Round Management | Handoff animation | W1 | app-foundation | partial |  | handoff timing exists, no animation |
+| F2.5.05 | Round Management | Locking state | W1 | app-foundation | partial |  | last-call colour only, no distinct locking state |
+| F2.5.06 | Round Management | Round history | — | existing | shipped |  |  |
+| F2.6.01 | Social And Crowd Features | Crowd prediction distribution | — | existing | shipped |  |  |
+| F2.6.02 | Social And Crowd Features | YES/NO participation percentages | W1 | app-foundation | partial |  | percentages not confirmed in UI |
+| F2.6.03 | Social And Crowd Features | Ticket tailing | — | existing | shipped |  |  |
+| F2.6.04 | Social And Crowd Features | Copying another player's ticket | — | existing | shipped |  |  |
+| F2.7.01 | Player Experience | Current tickets | — | existing | shipped |  |  |
+| F2.7.02 | Player Experience | Historical tickets | — | existing | shipped |  |  |
+| F2.7.03 | Player Experience | Previous vault results | — | existing | shipped |  |  |
+| F2.7.04 | Player Experience | Mobile-friendly ticket history | — | existing | shipped |  |  |
+| F2.7.05 | Player Experience | Player milestones | — | existing | shipped |  |  |
+| F2.8.01 | Reveal Experience | Sequential prediction reveal | — | existing | shipped |  |  |
+| F2.8.02 | Reveal Experience | Approximately 0.7-second reveal intervals | — | existing | shipped |  |  |
+| F2.8.03 | Reveal Experience | Longer final reveal | — | existing | shipped |  |  |
+| F2.8.04 | Reveal Experience | Miss notification | — | existing | shipped |  |  |
+| F2.8.05 | Reveal Experience | Faster reveal after the first incorrect prediction | — | existing | shipped |  |  |
+| F2.8.06 | Reveal Experience | No unnecessary celebration when the player merely gets their stake back | — | existing | shipped |  |  |
+| F2.9.01 | Sound And Haptics | Interactive sound effects | — | existing | shipped |  |  |
+| F2.9.02 | Sound And Haptics | Mobile vibration | — | existing | shipped |  |  |
+| F2.9.03 | Sound And Haptics | Sound activation after first user interaction | — | existing | shipped |  |  |
+| F2.9.04 | Sound And Haptics | Sound and haptic settings | W1 | app-foundation | partial |  | one switch for sound and vibration |
+| F2.10.01 | Visual Design | Light theme | — | existing | shipped |  |  |
+| F2.10.02 | Visual Design | Dark theme | — | existing | shipped |  |  |
+| F2.10.03 | Visual Design | System theme | — | existing | shipped |  |  |
+| F2.10.04 | Visual Design | Steel and brass visual identity | — | existing | shipped |  |  |
+| F2.10.05 | Visual Design | IBM Plex typography | — | existing | shipped |  |  |
+| F2.11.01 | Responsive Experiences | Desktop side rail | — | existing | shipped |  |  |
+| F2.11.02 | Responsive Experiences | Tablet stacked layout | — | existing | shipped |  |  |
+| F2.11.03 | Responsive Experiences | Tablet status strip | — | existing | shipped |  |  |
+| F2.11.04 | Responsive Experiences | Mobile bottom navigation | — | existing | shipped |  |  |
+| F2.11.05 | Responsive Experiences | Mobile sticky purchase dock | — | existing | shipped |  |  |
+| F2.12.01 | Pwa | Web app manifest | — | existing | shipped |  |  |
+| F2.12.02 | Pwa | Application icons | — | existing | shipped |  |  |
+| F2.12.03 | Pwa | Service worker | — | existing | shipped |  |  |
+| F2.12.04 | Pwa | Installable application experience | — | existing | shipped |  |  |
+| F2.13.01 | Landing Page | Redesigned marketing website | — | existing | shipped |  |  |
+| F2.13.02 | Landing Page | Game explanation | — | existing | shipped |  |  |
+| F2.13.03 | Landing Page | Practice mode | — | existing | shipped |  |  |
+| F2.13.04 | Landing Page | Practice rounds without requiring a wallet | — | existing | shipped |  |  |
+| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | todo |  |  |
+| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | todo |  |  |
+| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | todo |  |  |
+| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | todo |  |  |
+| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | todo |  |  |
+| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | todo |  |  |
+| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | todo |  |  |
+| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | todo |  |  |
+| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | todo |  |  |
+| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | todo |  |  |
+| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | todo |  |  |
+| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | todo |  |  |
+| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
+| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
+| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
+| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | todo |  |  |
+| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | todo |  |  |
+| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | todo |  |  |
+| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | todo |  |  |
+| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | todo |  |  |
+| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | todo |  |  |
+| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | todo |  |  |
+| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | todo |  |  |
+| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | todo |  |  |
+| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | todo |  |  |
+| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | todo |  |  |
+| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | todo |  |  |
+| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | todo |  |  |
+| F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | todo |  |  |
+| F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | todo |  |  |
+| F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | todo |  |  |
+| F3.3.04 | Daily And Weekly Challenges | Complete a certain number of rounds | W2 | progression | todo |  |  |
+| F3.3.05 | Daily And Weekly Challenges | Participate in a special vault | W2 | progression | todo |  |  |
+| F3.3.06 | Daily And Weekly Challenges | Beat your previous performance | W2 | progression | todo |  |  |
+| F3.3.07 | Daily And Weekly Challenges | Participate in a community challenge | W2 | progression | todo |  |  |
+| F3.3.08 | Daily And Weekly Challenges | Complete a tournament | W2 | progression | todo |  |  |
+| F3.3.09 | Daily And Weekly Challenges | Challenge tracking | W2 | progression | todo |  |  |
+| F3.3.10 | Daily And Weekly Challenges | Challenge progress | W2 | progression | todo |  |  |
+| F3.3.11 | Daily And Weekly Challenges | Challenge completion states | W2 | progression | todo |  |  |
+| F3.3.12 | Daily And Weekly Challenges | Achievement rewards | W2 | progression | todo |  |  |
+| F3.3.13 | Daily And Weekly Challenges | Challenge history | W2 | progression | todo |  |  |
+| F3.3.14 | Daily And Weekly Challenges | Daily resets | W2 | progression | todo |  |  |
+| F3.3.15 | Daily And Weekly Challenges | Weekly resets | W2 | progression | todo |  |  |
+| F3.4.01 | Streak And Mastery System | Consecutive winning streaks | W2 | progression | todo |  |  |
+| F3.4.02 | Streak And Mastery System | Participation streaks | W2 | progression | todo |  |  |
+| F3.4.03 | Streak And Mastery System | Prediction accuracy milestones | W2 | progression | todo |  |  |
+| F3.4.04 | Streak And Mastery System | SOL prediction mastery | W2 | progression | todo |  |  |
+| F3.4.05 | Streak And Mastery System | BTC prediction mastery | W2 | progression | todo |  |  |
+| F3.4.06 | Streak And Mastery System | Total vault milestones | W2 | progression | todo |  |  |
+| F3.4.07 | Streak And Mastery System | Experience points | W2 | progression | todo |  |  |
+| F3.4.08 | Streak And Mastery System | Player levels | W2 | progression | todo |  |  |
+| F3.4.09 | Streak And Mastery System | Achievement badges | W2 | progression | todo |  |  |
+| F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | todo |  |  |
+| F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | todo |  |  |
+| F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | todo |  |  |
+| F3.5.01 | Team Vaults | Create a team | W4 | teams | todo |  |  |
+| F3.5.02 | Team Vaults | Team name and branding | W4 | teams | todo |  |  |
+| F3.5.03 | Team Vaults | Team profile | W4 | teams | todo |  |  |
+| F3.5.04 | Team Vaults | Team invitations | W4 | teams | todo |  |  |
+| F3.5.05 | Team Vaults | Team membership management | W4 | teams | todo |  |  |
+| F3.5.06 | Team Vaults | Team prediction competitions | W4 | teams | todo |  |  |
+| F3.5.07 | Team Vaults | Team accuracy | W4 | teams | todo |  |  |
+| F3.5.08 | Team Vaults | Team rankings | W4 | teams | todo |  |  |
+| F3.5.09 | Team Vaults | Team leaderboards | W4 | teams | todo |  |  |
+| F3.5.10 | Team Vaults | Team challenges | W4 | teams | todo |  |  |
+| F3.5.11 | Team Vaults | Team achievements | W4 | teams | todo |  |  |
+| F3.5.12 | Team Vaults | Team history | W4 | teams | todo |  |  |
+| F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | todo |  |  |
+| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | todo |  |  |
+| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | todo |  |  |
+| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | todo |  |  |
+| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | todo |  |  |
+| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | todo |  |  |
+| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | todo |  |  |
+| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | todo |  |  |
+| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | todo |  |  |
+| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | todo |  |  |
+| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | todo |  |  |
+| F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | todo |  |  |
+| F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | todo |  |  |
+| F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | todo |  |  |
+| F3.7.04 | Spectator Mode | Crowd sentiment | W4 | spectator-events | todo |  |  |
+| F3.7.05 | Spectator Mode | Live result reveals | W4 | spectator-events | todo |  |  |
+| F3.7.06 | Spectator Mode | Spectator comments | W4 | spectator-events | todo |  |  |
+| F3.7.07 | Spectator Mode | Community reactions | W4 | spectator-events | todo |  |  |
+| F3.7.08 | Spectator Mode | Tournament standings | W4 | spectator-events | todo |  |  |
+| F3.7.09 | Spectator Mode | Shareable spectator links | W4 | spectator-events | todo |  |  |
+| F4.1.01 | Public Player Profiles | Username | W2 | profiles-stats | todo |  |  |
+| F4.1.02 | Public Player Profiles | Display name | W2 | profiles-stats | todo |  |  |
+| F4.1.03 | Public Player Profiles | Profile picture | W2 | profiles-stats | todo |  |  |
+| F4.1.04 | Public Player Profiles | Player biography | W2 | profiles-stats | todo |  |  |
+| F4.1.05 | Public Player Profiles | Wallet address or privacy-controlled wallet display | W2 | profiles-stats | todo |  |  |
+| F4.1.06 | Public Player Profiles | Account creation date | W2 | profiles-stats | todo |  |  |
+| F4.1.07 | Public Player Profiles | Total vaults participated in | W2 | profiles-stats | todo |  |  |
+| F4.1.08 | Public Player Profiles | Total correct predictions | W2 | profiles-stats | todo |  |  |
+| F4.1.09 | Public Player Profiles | Overall prediction accuracy | W2 | profiles-stats | todo |  |  |
+| F4.1.10 | Public Player Profiles | SOL prediction accuracy | W2 | profiles-stats | todo |  |  |
+| F4.1.11 | Public Player Profiles | BTC prediction accuracy | W2 | profiles-stats | todo |  |  |
+| F4.1.12 | Public Player Profiles | Winning streak | W2 | profiles-stats | todo |  |  |
+| F4.1.13 | Public Player Profiles | Best historical performance | W2 | profiles-stats | todo |  |  |
+| F4.1.14 | Public Player Profiles | Achievements | W2 | profiles-stats | todo |  |  |
+| F4.1.15 | Public Player Profiles | Player level | W2 | profiles-stats | todo |  |  |
+| F4.1.16 | Public Player Profiles | Tournament history | W2 | profiles-stats | todo |  |  |
+| F4.1.17 | Public Player Profiles | Competition history | W2 | profiles-stats | todo |  |  |
+| F4.1.18 | Public Player Profiles | Favourite game modes | W2 | profiles-stats | todo |  |  |
+| F4.2.01 | Player Statistics | Total tickets | W2 | profiles-stats | todo |  |  |
+| F4.2.02 | Player Statistics | Total predictions | W2 | profiles-stats | todo |  |  |
+| F4.2.03 | Player Statistics | Correct predictions | W2 | profiles-stats | todo |  |  |
+| F4.2.04 | Player Statistics | Incorrect predictions | W2 | profiles-stats | todo |  |  |
+| F4.2.05 | Player Statistics | Overall accuracy | W2 | profiles-stats | todo |  |  |
+| F4.2.06 | Player Statistics | Accuracy by asset | W2 | profiles-stats | todo |  |  |
+| F4.2.07 | Player Statistics | Accuracy over time | W2 | profiles-stats | todo |  |  |
+| F4.2.08 | Player Statistics | Historical performance | W2 | profiles-stats | todo |  |  |
+| F4.2.09 | Player Statistics | Performance by vault type | W2 | profiles-stats | todo |  |  |
+| F4.2.10 | Player Statistics | Performance across market conditions | W2 | profiles-stats | todo |  |  |
+| F4.2.11 | Player Statistics | Participation frequency | W2 | profiles-stats | todo |  |  |
+| F4.2.12 | Player Statistics | Streak history | W2 | profiles-stats | todo |  |  |
+| F4.2.13 | Player Statistics | Tournament performance | W2 | profiles-stats | todo |  |  |
+| F4.3.01 | Player Reputation | Historical prediction accuracy | W2 | profiles-stats | todo |  |  |
+| F4.3.02 | Player Reputation | Consistency | W2 | profiles-stats | todo |  |  |
+| F4.3.03 | Player Reputation | Tournament achievements | W2 | profiles-stats | todo |  |  |
+| F4.3.04 | Player Reputation | Community contributions | W2 | profiles-stats | todo |  |  |
+| F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | todo |  |  |
+| F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | todo |  |  |
+| F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | todo |  |  |
+| F4.4.01 | Player Following System | Follow players | W3 | social-graph | todo |  |  |
+| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | todo |  |  |
+| F4.4.03 | Player Following System | Followers list | W3 | social-graph | todo |  |  |
+| F4.4.04 | Player Following System | Following list | W3 | social-graph | todo |  |  |
+| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | todo |  |  |
+| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | todo |  |  |
+| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | todo |  |  |
+| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | todo |  |  |
+| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
+| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
+| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
+| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | todo |  |  |
+| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | todo |  |  |
+| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | todo |  |  |
+| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | todo |  |  |
+| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | todo |  |  |
+| F5.1.06 | Community Discussion System | Comments | W3 | discussions | todo |  |  |
+| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | todo |  |  |
+| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | todo |  |  |
+| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | todo |  |  |
+| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | todo |  |  |
+| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | todo |  |  |
+| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | todo |  |  |
+| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | todo |  |  |
+| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | todo |  |  |
+| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | todo |  |  |
+| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | todo |  |  |
+| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | todo |  |  |
+| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | todo |  |  |
+| F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
+| F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
+| F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |
+| F5.2.04 | Real-Time Community Chat / Global Chat | General announcements | W3 | chat | todo |  |  |
+| F5.2.05 | Real-Time Community Chat / Vault-Specific Chat | Each active vault can have its own discussion room | W3 | chat | todo |  |  |
+| F5.2.06 | Real-Time Community Chat / Vault-Specific Chat | Players discuss predictions before lock | W3 | chat | todo |  |  |
+| F5.2.07 | Real-Time Community Chat / Vault-Specific Chat | Players share opinions | W3 | chat | todo |  |  |
+| F5.2.08 | Real-Time Community Chat / Vault-Specific Chat | Players react to incoming results | W3 | chat | todo |  |  |
+| F5.2.09 | Real-Time Community Chat / Vault-Specific Chat | Chat closes or transitions after settlement according to the room rules | W3 | chat | todo |  |  |
+| F5.2.10 | Real-Time Community Chat / Asset-Specific Chat | SOL discussion room | W3 | chat | todo |  |  |
+| F5.2.11 | Real-Time Community Chat / Asset-Specific Chat | BTC discussion room | W3 | chat | todo |  |  |
+| F5.2.12 | Real-Time Community Chat / Asset-Specific Chat | Additional supported asset rooms | W3 | chat | todo |  |  |
+| F5.2.13 | Real-Time Community Chat / Tournament Chat | Tournament-specific discussions | W3 | chat | todo |  |  |
+| F5.2.14 | Real-Time Community Chat / Tournament Chat | Player interaction | W3 | chat | todo |  |  |
+| F5.2.15 | Real-Time Community Chat / Tournament Chat | Live spectator conversations | W3 | chat | todo |  |  |
+| F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | todo |  |  |
+| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | todo |  |  |
+| F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | todo |  |  |
+| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | todo |  |  |
+| F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | todo |  |  |
+| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | todo |  |  |
+| F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | todo |  |  |
+| F5.2.23 | Real-Time Community Chat / Group Chat | Create private groups | W3 | chat | todo |  |  |
+| F5.2.24 | Real-Time Community Chat / Group Chat | Invite players | W3 | chat | todo |  |  |
+| F5.2.25 | Real-Time Community Chat / Group Chat | Group membership management | W3 | chat | todo |  |  |
+| F5.2.26 | Real-Time Community Chat / Group Chat | Group messages | W3 | chat | todo |  |  |
+| F5.2.27 | Real-Time Community Chat / Group Chat | Group announcements | W3 | chat | todo |  |  |
+| F5.2.28 | Real-Time Community Chat / Group Chat | Group administrators | W3 | chat | todo |  |  |
+| F5.2.29 | Real-Time Community Chat / Group Chat | Group moderation | W3 | chat | todo |  |  |
+| F5.2.30 | Real-Time Community Chat / Group Chat | Group-specific competitions | W3 | chat | todo |  |  |
+| F5.3.01 | Community Groups | SOL Community | W3 | communities | todo |  |  |
+| F5.3.02 | Community Groups | BTC Community | W3 | communities | todo |  |  |
+| F5.3.03 | Community Groups | Safecrack Beginners | W3 | communities | todo |  |  |
+| F5.3.04 | Community Groups | Technical Analysis Community | W3 | communities | todo |  |  |
+| F5.3.05 | Community Groups | Competitive Prediction Players | W3 | communities | todo |  |  |
+| F5.3.06 | Community Groups | Nigerian Safecrack Community | W3 | communities | todo |  |  |
+| F5.3.07 | Community Groups | DeFi Community | W3 | communities | todo |  |  |
+| F5.3.08 | Community Groups | Solana Ecosystem Community | W3 | communities | todo |  |  |
+| F5.3.09 | Community Groups | Tournament Players | W3 | communities | todo |  |  |
+| F5.3.10 | Community Groups | Creator Communities | W3 | communities | todo |  |  |
+| F5.3.11 | Community Groups | Community name | W3 | communities | todo |  |  |
+| F5.3.12 | Community Groups | Community description | W3 | communities | todo |  |  |
+| F5.3.13 | Community Groups | Community image | W3 | communities | todo |  |  |
+| F5.3.14 | Community Groups | Public or private visibility | W3 | communities | todo |  |  |
+| F5.3.15 | Community Groups | Community membership | W3 | communities | todo |  |  |
+| F5.3.16 | Community Groups | Community administrators | W3 | communities | todo |  |  |
+| F5.3.17 | Community Groups | Moderators | W3 | communities | todo |  |  |
+| F5.3.18 | Community Groups | Community rules | W3 | communities | todo |  |  |
+| F5.3.19 | Community Groups | Community posts | W3 | communities | todo |  |  |
+| F5.3.20 | Community Groups | Community chat | W3 | communities | todo |  |  |
+| F5.3.21 | Community Groups | Community announcements | W3 | communities | todo |  |  |
+| F5.3.22 | Community Groups | Community events | W3 | communities | todo |  |  |
+| F5.3.23 | Community Groups | Community tournaments | W3 | communities | todo |  |  |
+| F5.3.24 | Community Groups | Community leaderboard | W3 | communities | todo |  |  |
+| F5.3.25 | Community Groups | Community statistics | W3 | communities | todo |  |  |
+| F5.3.26 | Community Groups | Member discovery | W3 | communities | todo |  |  |
+| F5.3.27 | Community Groups | Community invitations | W3 | communities | todo |  |  |
+| F5.3.28 | Community Groups | Community reporting | W3 | communities | todo |  |  |
+| F5.3.29 | Community Groups | Community moderation tools | W3 | communities | todo |  |  |
+| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | todo |  |  |
+| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | todo |  |  |
+| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | todo |  |  |
+| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | todo |  |  |
+| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | todo |  |  |
+| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | todo |  |  |
+| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | todo |  |  |
+| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | todo |  |  |
+| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | todo |  |  |
+| F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | todo |  |  |
+| F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | todo |  |  |
+| F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | todo |  |  |
+| F5.5.04 | Community Challenges | Five-vault accuracy challenge | W4 | spectator-events | todo |  |  |
+| F5.5.05 | Community Challenges | Community tournament | W4 | spectator-events | todo |  |  |
+| F5.5.06 | Community Challenges | New-member participation challenge | W4 | spectator-events | todo |  |  |
+| F5.5.07 | Community Challenges | Challenge creation | W4 | spectator-events | todo |  |  |
+| F5.5.08 | Community Challenges | Challenge invitations | W4 | spectator-events | todo |  |  |
+| F5.5.09 | Community Challenges | Challenge rules | W4 | spectator-events | todo |  |  |
+| F5.5.10 | Community Challenges | Challenge duration | W4 | spectator-events | todo |  |  |
+| F5.5.11 | Community Challenges | Participation tracking | W4 | spectator-events | todo |  |  |
+| F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | todo |  |  |
+| F5.5.13 | Community Challenges | Final results | W4 | spectator-events | todo |  |  |
+| F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | todo |  |  |
+| F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | todo |  |  |
+| F5.6.02 | Community Events | Special prediction events | W3 | communities | todo |  |  |
+| F5.6.03 | Community Events | Live discussion events | W3 | communities | todo |  |  |
+| F5.6.04 | Community Events | Community competitions | W3 | communities | todo |  |  |
+| F5.6.05 | Community Events | Sponsored community events | W3 | communities | todo |  |  |
+| F5.6.06 | Community Events | Creator-hosted events | W3 | communities | todo |  |  |
+| F5.6.07 | Community Events | Special vault announcements | W3 | communities | todo |  |  |
+| F5.6.08 | Community Events | Community participation campaigns | W3 | communities | todo |  |  |
+| F5.7.01 | Community Discovery | Discover communities | W3 | communities | todo |  |  |
+| F5.7.02 | Community Discovery | Trending communities | W3 | communities | todo |  |  |
+| F5.7.03 | Community Discovery | Recommended communities | W3 | communities | todo |  |  |
+| F5.7.04 | Community Discovery | Popular communities | W3 | communities | todo |  |  |
+| F5.7.05 | Community Discovery | Communities based on interests | W3 | communities | todo |  |  |
+| F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | todo |  |  |
+| F5.7.07 | Community Discovery | Search communities | W3 | communities | todo |  |  |
+| F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | todo |  |  |
+| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | todo |  |  |
+| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | todo |  |  |
+| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | todo |  |  |
+| F5.8.04 | Community Moderation | Post removal | W3 | moderation | todo |  |  |
+| F5.8.05 | Community Moderation | User warnings | W3 | moderation | todo |  |  |
+| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | todo |  |  |
+| F5.8.07 | Community Moderation | User bans | W3 | moderation | todo |  |  |
+| F5.8.08 | Community Moderation | Reporting | W3 | moderation | todo |  |  |
+| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | todo |  |  |
+| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | todo |  |  |
+| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | todo |  |  |
+| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | todo |  |  |
+| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | todo |  |  |
+| F5.9.01 | Community Notifications | New community posts | W3 | notifications | todo |  |  |
+| F5.9.02 | Community Notifications | New comments | W3 | notifications | todo |  |  |
+| F5.9.03 | Community Notifications | Replies | W3 | notifications | todo |  |  |
+| F5.9.04 | Community Notifications | Direct messages | W3 | notifications | todo |  |  |
+| F5.9.05 | Community Notifications | Group invitations | W3 | notifications | todo |  |  |
+| F5.9.06 | Community Notifications | Community announcements | W3 | notifications | todo |  |  |
+| F5.9.07 | Community Notifications | Tournament invitations | W3 | notifications | todo |  |  |
+| F5.9.08 | Community Notifications | Friend activity | W3 | notifications | todo |  |  |
+| F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | todo |  |  |
+| F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | todo |  |  |
+| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | todo |  |  |
+| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | todo |  |  |
+| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | todo |  |  |
+| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | todo |  |  |
+| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | todo |  |  |
+| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | todo |  |  |
+| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | todo |  |  |
+| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | todo |  |  |
+| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | todo |  |  |
+| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | todo |  |  |
+| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | todo |  |  |
+| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | todo |  |  |
+| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | todo |  |  |
+| F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | todo |  |  |
+| F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | todo |  |  |
+| F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | todo |  |  |
+| F6.1.04 | Crowd Sentiment | Sentiment changes before lock | W2 | insights | todo |  |  |
+| F6.1.05 | Crowd Sentiment | Historical crowd consensus | W2 | insights | todo |  |  |
+| F6.1.06 | Crowd Sentiment | Majority versus minority positioning | W2 | insights | todo |  |  |
+| F6.1.07 | Crowd Sentiment | Crowd prediction accuracy | W2 | insights | todo |  |  |
+| F6.1.08 | Crowd Sentiment | Crowd performance by asset | W2 | insights | todo |  |  |
+| F6.1.09 | Crowd Sentiment | Crowd performance by vault type | W2 | insights | todo |  |  |
+| F6.2.01 | Player Prediction Intelligence | Personal prediction dashboard | W2 | profiles-stats | todo |  |  |
+| F6.2.02 | Player Prediction Intelligence | Prediction accuracy over time | W2 | profiles-stats | todo |  |  |
+| F6.2.03 | Player Prediction Intelligence | SOL versus BTC performance | W2 | profiles-stats | todo |  |  |
+| F6.2.04 | Player Prediction Intelligence | YES versus NO tendencies | W2 | profiles-stats | todo |  |  |
+| F6.2.05 | Player Prediction Intelligence | Performance by market condition | W2 | profiles-stats | todo |  |  |
+| F6.2.06 | Player Prediction Intelligence | Performance by time period | W2 | profiles-stats | todo |  |  |
+| F6.2.07 | Player Prediction Intelligence | Historical performance charts | W2 | profiles-stats | todo |  |  |
+| F6.2.08 | Player Prediction Intelligence | Consistency analysis | W2 | profiles-stats | todo |  |  |
+| F6.2.09 | Player Prediction Intelligence | Personal strengths | W2 | profiles-stats | todo |  |  |
+| F6.2.10 | Player Prediction Intelligence | Areas for improvement | W2 | profiles-stats | todo |  |  |
+| F6.3.01 | Prediction Comparison | Compare personal predictions against the crowd | W2 | insights | todo |  |  |
+| F6.3.02 | Prediction Comparison | Compare personal predictions against followed players | W2 | insights | todo |  |  |
+| F6.3.03 | Prediction Comparison | Compare community predictions | W2 | insights | todo |  |  |
+| F6.3.04 | Prediction Comparison | Compare tournament participants | W2 | insights | todo |  |  |
+| F6.3.05 | Prediction Comparison | Track consensus accuracy | W2 | insights | todo |  |  |
+| F6.3.06 | Prediction Comparison | Analyze majority and minority outcomes | W2 | insights | todo |  |  |
+| F6.4.01 | Historical Data Explorer | Historical vaults | W2 | insights | todo |  |  |
+| F6.4.02 | Historical Data Explorer | Historical prediction questions | W2 | insights | todo |  |  |
+| F6.4.03 | Historical Data Explorer | Historical crowd distributions | W2 | insights | todo |  |  |
+| F6.4.04 | Historical Data Explorer | Historical price movements | W2 | insights | todo |  |  |
+| F6.4.05 | Historical Data Explorer | Historical outcomes | W2 | insights | todo |  |  |
+| F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | todo |  |  |
+| F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | todo |  |  |
+| F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | todo |  |  |
+| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | todo |  |  |
+| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | todo |  |  |
+| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | todo |  |  |
+| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | todo |  |  |
+| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | todo |  |  |
+| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | todo |  |  |
+| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo |  |  |
+| F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | todo |  |  |
+| F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | todo |  |  |
+| F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | todo |  |  |
+| F7.2.04 | Ai Market Analyst | Historical price comparisons | W5 | ai-market-community | todo |  |  |
+| F7.2.05 | Ai Market Analyst | Market volatility explanations | W5 | ai-market-community | todo |  |  |
+| F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | todo |  |  |
+| F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | todo |  |  |
+| F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | todo |  |  |
+| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | todo |  |  |
+| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | todo |  |  |
+| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | todo |  |  |
+| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | todo |  |  |
+| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | todo |  |  |
+| F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | todo |  |  |
+| F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | todo |  |  |
+| F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | todo |  |  |
+| F7.4.04 | Ai Community Features | Community activity summaries | W5 | ai-market-community | todo |  |  |
+| F7.4.05 | Ai Community Features | Moderation assistance | W5 | ai-market-community | todo |  |  |
+| F7.4.06 | Ai Community Features | Spam detection | W5 | ai-market-community | todo |  |  |
+| F7.4.07 | Ai Community Features | Search across community discussions | W5 | ai-market-community | todo |  |  |
+| F7.5.01 | Ai Engineering Concepts | Large language models | W5 | analytics-data | todo |  |  |
+| F7.5.02 | Ai Engineering Concepts | Prompt engineering | W5 | analytics-data | todo |  |  |
+| F7.5.03 | Ai Engineering Concepts | Structured outputs | W5 | analytics-data | todo |  |  |
+| F7.5.04 | Ai Engineering Concepts | Function calling | W5 | analytics-data | todo |  |  |
+| F7.5.05 | Ai Engineering Concepts | Tool calling | W5 | analytics-data | todo |  |  |
+| F7.5.06 | Ai Engineering Concepts | Embeddings | W5 | analytics-data | todo |  |  |
+| F7.5.07 | Ai Engineering Concepts | Vector databases | W5 | analytics-data | todo |  |  |
+| F7.5.08 | Ai Engineering Concepts | Retrieval-Augmented Generation | W5 | analytics-data | todo |  |  |
+| F7.5.09 | Ai Engineering Concepts | AI evaluation | W5 | analytics-data | todo |  |  |
+| F7.5.10 | Ai Engineering Concepts | Hallucination prevention | W5 | analytics-data | todo |  |  |
+| F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | todo |  |  |
+| F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | todo |  |  |
+| F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | todo |  |  |
+| F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | todo |  |  |
+| F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | todo |  |  |
+| F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | todo |  |  |
+| F8.1.04 | Wallet Integrations | Solana Wallet Adapter | W1 | app-foundation | todo |  |  |
+| F8.1.05 | Wallet Integrations | Multiple wallet support | W1 | app-foundation | todo |  |  |
+| F8.1.06 | Wallet Integrations | Wallet authentication | W1 | app-foundation | todo |  |  |
+| F8.1.07 | Wallet Integrations | Wallet ownership verification | W1 | app-foundation | todo |  |  |
+| F8.1.08 | Wallet Integrations | Wallet-linked player profiles | W1 | app-foundation | todo |  |  |
+| F8.1.09 | Wallet Integrations | Wallet transaction history | W1 | app-foundation | todo |  |  |
+| F8.1.10 | Wallet Integrations | Optional embedded wallets | W1 | app-foundation | todo |  |  |
+| F8.1.11 | Wallet Integrations | Wallet session management | W1 | app-foundation | todo |  |  |
+| F8.2.01 | Solana Payment Infrastructure | SOL transaction handling | W1 | platform-core | todo |  |  |
+| F8.2.02 | Solana Payment Infrastructure | SPL token support | W1 | platform-core | todo |  |  |
+| F8.2.03 | Solana Payment Infrastructure | USDC integration | W1 | platform-core | todo |  |  |
+| F8.2.04 | Solana Payment Infrastructure | Associated token accounts | W1 | platform-core | todo |  |  |
+| F8.2.05 | Solana Payment Infrastructure | Token account validation | W1 | platform-core | todo |  |  |
+| F8.2.06 | Solana Payment Infrastructure | Transaction simulation | W1 | platform-core | todo |  |  |
+| F8.2.07 | Solana Payment Infrastructure | Transaction signing | W1 | platform-core | todo |  |  |
+| F8.2.08 | Solana Payment Infrastructure | Transaction confirmation | W1 | platform-core | todo |  |  |
+| F8.2.09 | Solana Payment Infrastructure | Transaction status monitoring | W1 | platform-core | todo |  |  |
+| F8.2.10 | Solana Payment Infrastructure | Failed transaction handling | W1 | platform-core | todo |  |  |
+| F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | todo |  |  |
+| F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | todo |  |  |
+| F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  |  |
+| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | todo |  |  |
+| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | todo |  |  |
+| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | todo |  |  |
+| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | todo |  |  |
+| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | todo |  |  |
+| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | todo |  |  |
+| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | todo |  |  |
+| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
+| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
+| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
+| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | todo |  |  |
+| F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | todo |  |  |
+| F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | todo |  |  |
+| F8.4.04 | Blockchain Infrastructure | WebSocket subscriptions | W1 | indexer | todo |  |  |
+| F8.4.05 | Blockchain Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
+| F8.4.06 | Blockchain Infrastructure | Transaction indexing | W1 | indexer | todo |  |  |
+| F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | todo |  |  |
+| F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | todo |  |  |
+| F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | todo |  |  |
+| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
+| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | todo |  |  |
+| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | todo |  |  |
+| F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | todo |  |  |
+| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | todo |  |  |
+| F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | todo |  |  |
+| F8.5.07 | Additional Ecosystem Opportunities | DeFi partnerships | W6 | solana-extras | todo |  |  |
+| F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | todo |  |  |
+| F8.5.09 | Additional Ecosystem Opportunities | Solana mobile experiences | W6 | solana-extras | todo |  |  |
+| F8.5.10 | Additional Ecosystem Opportunities | Third-party application integrations | W6 | solana-extras | todo |  |  |
+| F8.6.01 | Partner-Sponsored Vaults | DeFi protocols | W6 | partners | todo |  |  |
+| F8.6.02 | Partner-Sponsored Vaults | NFT communities | W6 | partners | todo |  |  |
+| F8.6.03 | Partner-Sponsored Vaults | Solana infrastructure providers | W6 | partners | todo |  |  |
+| F8.6.04 | Partner-Sponsored Vaults | Wallet providers | W6 | partners | todo |  |  |
+| F8.6.05 | Partner-Sponsored Vaults | Token ecosystems | W6 | partners | todo |  |  |
+| F8.6.06 | Partner-Sponsored Vaults | Developer communities | W6 | partners | todo |  |  |
+| F8.6.07 | Partner-Sponsored Vaults | Solana ecosystem organizations | W6 | partners | todo |  |  |
+| F8.6.08 | Partner-Sponsored Vaults | Sponsored vault creation | W6 | partners | todo |  |  |
+| F8.6.09 | Partner-Sponsored Vaults | Partner branding | W6 | partners | todo |  |  |
+| F8.6.10 | Partner-Sponsored Vaults | Custom descriptions | W6 | partners | todo |  |  |
+| F8.6.11 | Partner-Sponsored Vaults | Sponsored prize pools | W6 | partners | todo |  |  |
+| F8.6.12 | Partner-Sponsored Vaults | Partner announcements | W6 | partners | todo |  |  |
+| F8.6.13 | Partner-Sponsored Vaults | Campaign tracking | W6 | partners | todo |  |  |
+| F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | todo |  |  |
+| F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | todo |  |  |
+| F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | todo |  |  |
+| F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | todo |  |  |
+| F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | todo |  |  |
+| F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | todo |  |  |
+| F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | todo |  |  |
+| F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | todo |  |  |
+| F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | todo |  |  |
+| F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | todo |  |  |
+| F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | todo |  |  |
+| F9.1.09 | Public Safecrack Api | Retrieve tournament information | W6 | public-api | todo |  |  |
+| F9.1.10 | Public Safecrack Api | Retrieve community information | W6 | public-api | todo |  |  |
+| F9.1.11 | Public Safecrack Api | Verify settlement results | W6 | public-api | todo |  |  |
+| F9.1.12 | Public Safecrack Api | Access historical datasets | W6 | public-api | todo |  |  |
+| F9.2.01 | Safecrack Sdk | Fetch vault information | W6 | sdk-webhooks | todo |  |  |
+| F9.2.02 | Safecrack Sdk | Retrieve player statistics | W6 | sdk-webhooks | todo |  |  |
+| F9.2.03 | Safecrack Sdk | Subscribe to vault events | W6 | sdk-webhooks | todo |  |  |
+| F9.2.04 | Safecrack Sdk | Retrieve crowd sentiment | W6 | sdk-webhooks | todo |  |  |
+| F9.2.05 | Safecrack Sdk | Retrieve tournament information | W6 | sdk-webhooks | todo |  |  |
+| F9.2.06 | Safecrack Sdk | Access historical results | W6 | sdk-webhooks | todo |  |  |
+| F9.2.07 | Safecrack Sdk | Verify round information | W6 | sdk-webhooks | todo |  |  |
+| F9.2.08 | Safecrack Sdk | Integrate prediction experiences | W6 | sdk-webhooks | todo |  |  |
+| F9.3.01 | Webhook Infrastructure | Vault created | W6 | sdk-webhooks | todo |  |  |
+| F9.3.02 | Webhook Infrastructure | Vault opened | W6 | sdk-webhooks | todo |  |  |
+| F9.3.03 | Webhook Infrastructure | Vault locked | W6 | sdk-webhooks | todo |  |  |
+| F9.3.04 | Webhook Infrastructure | Ticket submitted | W6 | sdk-webhooks | todo |  |  |
+| F9.3.05 | Webhook Infrastructure | Ticket confirmed | W6 | sdk-webhooks | todo |  |  |
+| F9.3.06 | Webhook Infrastructure | Vault settled | W6 | sdk-webhooks | todo |  |  |
+| F9.3.07 | Webhook Infrastructure | Winner identified | W6 | sdk-webhooks | todo |  |  |
+| F9.3.08 | Webhook Infrastructure | Prize pool updated | W6 | sdk-webhooks | todo |  |  |
+| F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | todo |  |  |
+| F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | todo |  |  |
+| F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | todo |  |  |
+| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | todo |  |  |
+| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | todo |  |  |
+| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
+| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | todo |  |  |
+| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | todo |  |  |
+| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | todo |  |  |
+| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | todo |  |  |
+| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | todo |  |  |
+| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | todo |  |  |
+| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | todo |  |  |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | todo |  |  |
+| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | todo |  |  |
+| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | todo |  |  |
+| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | todo |  |  |
+| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | todo |  |  |
+| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | todo |  |  |
+| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | todo |  |  |
+| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | todo |  |  |
+| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | todo |  |  |
+| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | todo |  |  |
+| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | todo |  |  |
+| F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
+| F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | todo |  |  |
+| F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | todo |  |  |
+| F9.6.04 | White-Label Experiences | Configurable game experiences | W6 | partners | todo |  |  |
+| F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | todo |  |  |
+| F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | todo |  |  |
+| F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | todo |  |  |
+| F10.1.01 | Retention Features | Daily challenges | W2 | progression | todo |  |  |
+| F10.1.02 | Retention Features | Weekly challenges | W2 | progression | todo |  |  |
+| F10.1.03 | Retention Features | Streaks | W2 | progression | todo |  |  |
+| F10.1.04 | Retention Features | Player progression | W2 | progression | todo |  |  |
+| F10.1.05 | Retention Features | Achievements | W2 | progression | todo |  |  |
+| F10.1.06 | Retention Features | Personal statistics | W2 | progression | todo |  |  |
+| F10.1.07 | Retention Features | Community participation | W2 | progression | todo |  |  |
+| F10.1.08 | Retention Features | Tournament participation | W2 | progression | todo |  |  |
+| F10.1.09 | Retention Features | Friend activity | W2 | progression | todo |  |  |
+| F10.1.10 | Retention Features | Followed-player activity | W2 | progression | todo |  |  |
+| F10.1.11 | Retention Features | Relevant notifications | W2 | progression | todo |  |  |
+| F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | todo |  |  |
+| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | todo |  |  |
+| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | todo |  |  |
+| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | todo |  |  |
+| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | todo |  |  |
+| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | todo |  |  |
+| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | todo |  |  |
+| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | todo |  |  |
+| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | todo |  |  |
+| F10.3.01 | Notification System | Browser notifications | W3 | notifications | todo |  |  |
+| F10.3.02 | Notification System | PWA push notifications | W3 | notifications | todo |  |  |
+| F10.3.03 | Notification System | New vault notifications | W3 | notifications | todo |  |  |
+| F10.3.04 | Notification System | Tournament announcements | W3 | notifications | todo |  |  |
+| F10.3.05 | Notification System | Friend activity | W3 | notifications | todo |  |  |
+| F10.3.06 | Notification System | Followed-player activity | W3 | notifications | todo |  |  |
+| F10.3.07 | Notification System | Community messages | W3 | notifications | todo |  |  |
+| F10.3.08 | Notification System | Direct messages | W3 | notifications | todo |  |  |
+| F10.3.09 | Notification System | Challenge invitations | W3 | notifications | todo |  |  |
+| F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | todo |  |  |
+| F10.3.11 | Notification System | Notification preferences | W3 | notifications | todo |  |  |
+| F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
+| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | todo |  |  |
+| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | todo |  |  |
+| F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | todo |  |  |
+| F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | todo |  |  |
+| F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | todo |  |  |
+| F10.4.07 | Distribution Channels | Community campaigns | W6 | solana-extras | todo |  |  |
+| F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | todo |  |  |
+| F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | todo |  |  |
+| F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | todo |  |  |
+| F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | todo |  |  |
+| F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | todo |  |  |
+| F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | todo |  |  |
+| F10.5.04 | Product Analytics | First ticket completion | W1 | app-foundation | todo |  |  |
+| F10.5.05 | Product Analytics | Ticket submission conversion | W1 | app-foundation | todo |  |  |
+| F10.5.06 | Product Analytics | Repeat participation | W1 | app-foundation | todo |  |  |
+| F10.5.07 | Product Analytics | Vault participation frequency | W1 | app-foundation | todo |  |  |
+| F10.5.08 | Product Analytics | Daily active users | W1 | app-foundation | todo |  |  |
+| F10.5.09 | Product Analytics | Weekly active users | W1 | app-foundation | todo |  |  |
+| F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | todo |  |  |
+| F10.5.11 | Product Analytics | Retention | W1 | app-foundation | todo |  |  |
+| F10.5.12 | Product Analytics | Churn | W1 | app-foundation | todo |  |  |
+| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  |  |
+| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  |  |
+| F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | todo |  |  |
+| F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | todo |  |  |
+| F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | todo |  |  |
+| F11.1.03 | Cloudflare Workers | Authentication checks | W1 | platform-core | todo |  |  |
+| F11.1.04 | Cloudflare Workers | API middleware | W1 | platform-core | todo |  |  |
+| F11.1.05 | Cloudflare Workers | Business logic | W1 | platform-core | todo |  |  |
+| F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | todo |  |  |
+| F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | todo |  |  |
+| F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  |  |
+| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | todo |  |  |
+| F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | todo |  |  |
+| F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | todo |  |  |
+| F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | todo |  |  |
+| F11.2.04 | Cloudflare Durable Objects | Live participant tracking | W1 | realtime | todo |  |  |
+| F11.2.05 | Cloudflare Durable Objects | Crowd updates | W1 | realtime | todo |  |  |
+| F11.2.06 | Cloudflare Durable Objects | Real-time broadcasting | W1 | realtime | todo |  |  |
+| F11.2.07 | Cloudflare Durable Objects | Chat rooms | W1 | realtime | todo |  |  |
+| F11.2.08 | Cloudflare Durable Objects | Multiplayer state | W1 | realtime | todo |  |  |
+| F11.2.09 | Cloudflare Durable Objects | Tournament coordination | W1 | realtime | todo |  |  |
+| F11.3.01 | Cloudflare D1 | Player records | W1 | platform-core | todo |  |  |
+| F11.3.02 | Cloudflare D1 | Application metadata | W1 | platform-core | todo |  |  |
+| F11.3.03 | Cloudflare D1 | Tournament information | W1 | platform-core | todo |  |  |
+| F11.3.04 | Cloudflare D1 | Achievement records | W1 | platform-core | todo |  |  |
+| F11.3.05 | Cloudflare D1 | Community information | W1 | platform-core | todo |  |  |
+| F11.3.06 | Cloudflare D1 | Partner information | W1 | platform-core | todo |  |  |
+| F11.4.01 | Cloudflare Kv | Cached application information | W1 | platform-core | todo |  |  |
+| F11.4.02 | Cloudflare Kv | Frequently accessed configuration | W1 | platform-core | todo |  |  |
+| F11.4.03 | Cloudflare Kv | Lightweight key-value storage | W1 | platform-core | todo |  |  |
+| F11.4.04 | Cloudflare Kv | Temporary lookup information | W1 | platform-core | todo |  |  |
+| F11.5.01 | Cloudflare R2 | Profile images | W1 | platform-core | todo |  |  |
+| F11.5.02 | Cloudflare R2 | Achievement graphics | W1 | platform-core | todo |  |  |
+| F11.5.03 | Cloudflare R2 | Social sharing cards | W1 | platform-core | todo |  |  |
+| F11.5.04 | Cloudflare R2 | Community images | W1 | platform-core | todo |  |  |
+| F11.5.05 | Cloudflare R2 | Tournament artwork | W1 | platform-core | todo |  |  |
+| F11.5.06 | Cloudflare R2 | Data exports | W1 | platform-core | todo |  |  |
+| F11.6.01 | Cloudflare Queues | Ticket processing events | W1 | platform-core | todo |  |  |
+| F11.6.02 | Cloudflare Queues | Statistics updates | W1 | platform-core | todo |  |  |
+| F11.6.03 | Cloudflare Queues | Notification jobs | W1 | platform-core | todo |  |  |
+| F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  |  |
+| F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  |  |
+| F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  |  |
+| F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | todo |  |  |
+| F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | todo |  |  |
+| F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | todo |  |  |
+| F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | todo |  |  |
+| F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | todo |  |  |
+| F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | todo |  |  |
+| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | todo |  |  |
+| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo |  |  |
+| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | todo |  |  |
+| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | todo |  |  |
+| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo |  |  |
+| F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | todo |  |  |
+| F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | todo |  |  |
+| F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | todo |  |  |
+| F11.9.04 | Additional Cloudflare Services | Turnstile | W7 | observability-reliability | todo |  |  |
+| F11.9.05 | Additional Cloudflare Services | Cloudflare Access | W7 | observability-reliability | todo |  |  |
+| F11.9.06 | Additional Cloudflare Services | Browser Rendering | W7 | observability-reliability | todo |  |  |
+| F11.9.07 | Additional Cloudflare Services | Vectorize | W7 | observability-reliability | todo |  |  |
+| F11.9.08 | Additional Cloudflare Services | Hyperdrive | W7 | observability-reliability | todo |  |  |
+| F11.9.09 | Additional Cloudflare Services | Analytics | W7 | observability-reliability | todo |  |  |
+| F11.9.10 | Additional Cloudflare Services | Wrangler CLI | W7 | observability-reliability | todo |  |  |
+| F12.1.01 | Core Infrastructure | Workers | W0 | adr | evaluate |  |  |
+| F12.1.02 | Core Infrastructure | Durable Objects | W0 | adr | evaluate |  |  |
+| F12.1.03 | Core Infrastructure | D1 | W0 | adr | evaluate |  |  |
+| F12.1.04 | Core Infrastructure | KV | W0 | adr | evaluate |  |  |
+| F12.1.05 | Core Infrastructure | R2 | W0 | adr | evaluate |  |  |
+| F12.1.06 | Core Infrastructure | Queues | W0 | adr | evaluate |  |  |
+| F12.1.07 | Core Infrastructure | Workflows | W0 | adr | evaluate |  |  |
+| F12.1.08 | Core Infrastructure | Workers AI | W0 | adr | evaluate |  |  |
+| F12.1.09 | Core Infrastructure | Vectorize | W0 | adr | evaluate |  |  |
+| F12.1.10 | Core Infrastructure | Pages | W0 | adr | evaluate |  |  |
+| F12.1.11 | Core Infrastructure | Turnstile | W0 | adr | evaluate |  |  |
+| F12.1.12 | Core Infrastructure | Wrangler | W0 | adr | evaluate |  |  |
+| F12.2.01 | Solana Infrastructure | Solana RPC | W0 | adr | evaluate |  |  |
+| F12.2.02 | Solana Infrastructure | Enhanced transaction information | W0 | adr | evaluate |  |  |
+| F12.2.03 | Solana Infrastructure | Webhooks | W0 | adr | evaluate |  |  |
+| F12.2.04 | Solana Infrastructure | Transaction monitoring | W0 | adr | evaluate |  |  |
+| F12.2.05 | Solana Infrastructure | Blockchain data | W0 | adr | evaluate |  |  |
+| F12.2.06 | Solana Infrastructure | Solana RPC | W0 | adr | evaluate |  |  |
+| F12.2.07 | Solana Infrastructure | WebSocket subscriptions | W0 | adr | evaluate |  |  |
+| F12.2.08 | Solana Infrastructure | Blockchain infrastructure | W0 | adr | evaluate |  |  |
+| F12.2.09 | Solana Infrastructure | Transaction monitoring | W0 | adr | evaluate |  |  |
+| F12.2.10 | Solana Infrastructure | Solana CLI | W0 | adr | evaluate |  |  |
+| F12.2.11 | Solana Infrastructure | Anchor | W0 | adr | evaluate |  |  |
+| F12.2.12 | Solana Infrastructure | Solana Kit | W0 | adr | evaluate |  |  |
+| F12.2.13 | Solana Infrastructure | Wallet Standard | W0 | adr | evaluate |  |  |
+| F12.2.14 | Solana Infrastructure | Wallet Adapter | W0 | adr | evaluate |  |  |
+| F12.2.15 | Solana Infrastructure | LiteSVM | W0 | adr | evaluate |  |  |
+| F12.2.16 | Solana Infrastructure | Mollusk | W0 | adr | evaluate |  |  |
+| F12.2.17 | Solana Infrastructure | Surfpool | W0 | adr | evaluate |  |  |
+| F12.3.01 | Oracle And Market Data | Pyth Network | W0 | adr | evaluate |  |  |
+| F12.3.02 | Oracle And Market Data | Switchboard | W0 | adr | evaluate |  |  |
+| F12.3.03 | Oracle And Market Data | CoinGecko API | W0 | adr | evaluate |  |  |
+| F12.3.04 | Oracle And Market Data | Other reputable market data providers | W0 | adr | evaluate |  |  |
+| F12.4.01 | Database And Backend | PostgreSQL | W0 | adr | evaluate |  |  |
+| F12.4.02 | Database And Backend | Authentication | W0 | adr | evaluate |  |  |
+| F12.4.03 | Database And Backend | Realtime | W0 | adr | evaluate |  |  |
+| F12.4.04 | Database And Backend | Storage | W0 | adr | evaluate |  |  |
+| F12.4.05 | Database And Backend | Edge Functions | W0 | adr | evaluate |  |  |
+| F12.4.06 | Database And Backend | Cloudflare D1 | W0 | adr | evaluate |  |  |
+| F12.4.07 | Database And Backend | PostgreSQL | W0 | adr | evaluate |  |  |
+| F12.4.08 | Database And Backend | Redis | W0 | adr | evaluate |  |  |
+| F12.4.09 | Database And Backend | Turso | W0 | adr | evaluate |  |  |
+| F12.4.10 | Database And Backend | Drizzle ORM | W0 | adr | evaluate |  |  |
+| F12.4.11 | Database And Backend | Prisma ORM | W0 | adr | evaluate |  |  |
+| F12.5.01 | Wallet And Authentication | Privy | W0 | adr | evaluate |  |  |
+| F12.5.02 | Wallet And Authentication | Dynamic | W0 | adr | evaluate |  |  |
+| F12.5.03 | Wallet And Authentication | Phantom | W0 | adr | evaluate |  |  |
+| F12.5.04 | Wallet And Authentication | Solflare | W0 | adr | evaluate |  |  |
+| F12.5.05 | Wallet And Authentication | Solana Wallet Standard | W0 | adr | evaluate |  |  |
+| F12.5.06 | Wallet And Authentication | Solana Wallet Adapter | W0 | adr | evaluate |  |  |
+| F12.6.01 | Analytics And Observability | Product analytics | W0 | adr | evaluate |  |  |
+| F12.6.02 | Analytics And Observability | Session replay | W0 | adr | evaluate |  |  |
+| F12.6.03 | Analytics And Observability | Funnels | W0 | adr | evaluate |  |  |
+| F12.6.04 | Analytics And Observability | Feature flags | W0 | adr | evaluate |  |  |
+| F12.6.05 | Analytics And Observability | Experiments | W0 | adr | evaluate |  |  |
+| F12.6.06 | Analytics And Observability | Error monitoring | W0 | adr | evaluate |  |  |
+| F12.6.07 | Analytics And Observability | Performance monitoring | W0 | adr | evaluate |  |  |
+| F12.6.08 | Analytics And Observability | Application tracing | W0 | adr | evaluate |  |  |
+| F12.6.09 | Analytics And Observability | Infrastructure dashboards | W0 | adr | evaluate |  |  |
+| F12.6.10 | Analytics And Observability | Metrics visualization | W0 | adr | evaluate |  |  |
+| F12.6.11 | Analytics And Observability | Monitoring | W0 | adr | evaluate |  |  |
+| F12.6.12 | Analytics And Observability | Distributed tracing | W0 | adr | evaluate |  |  |
+| F12.6.13 | Analytics And Observability | Metrics | W0 | adr | evaluate |  |  |
+| F12.6.14 | Analytics And Observability | Logs | W0 | adr | evaluate |  |  |
+| F12.6.15 | Analytics And Observability | Observability instrumentation | W0 | adr | evaluate |  |  |
+| F12.7.01 | Communication And Notifications | Transactional email | W0 | adr | evaluate |  |  |
+| F12.7.02 | Communication And Notifications | Welcome messages | W0 | adr | evaluate |  |  |
+| F12.7.03 | Communication And Notifications | Announcements | W0 | adr | evaluate |  |  |
+| F12.7.04 | Communication And Notifications | Performance summaries | W0 | adr | evaluate |  |  |
+| F12.7.05 | Communication And Notifications | Browser notifications | W0 | adr | evaluate |  |  |
+| F12.7.06 | Communication And Notifications | PWA push notifications | W0 | adr | evaluate |  |  |
+| F12.7.07 | Communication And Notifications | User messaging | W0 | adr | evaluate |  |  |
+| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  |  |
+| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  |  |
+| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  |  |
+| F12.7.11 | Communication And Notifications | X API | W0 | adr | evaluate |  |  |
+| F12.8.01 | Ai And Data Intelligence | OpenAI API | W0 | adr | evaluate |  |  |
+| F12.8.02 | Ai And Data Intelligence | Cloudflare Workers AI | W0 | adr | evaluate |  |  |
+| F12.8.03 | Ai And Data Intelligence | Vectorize | W0 | adr | evaluate |  |  |
+| F12.8.04 | Ai And Data Intelligence | pgvector | W0 | adr | evaluate |  |  |
+| F12.8.05 | Ai And Data Intelligence | Python | W0 | adr | evaluate |  |  |
+| F12.8.06 | Ai And Data Intelligence | Pandas | W0 | adr | evaluate |  |  |
+| F12.8.07 | Ai And Data Intelligence | Scikit-learn | W0 | adr | evaluate |  |  |
+| F12.9.01 | Deployment And Developer Infrastructure | GitHub Actions | W0 | adr | evaluate |  |  |
+| F12.9.02 | Deployment And Developer Infrastructure | Docker | W0 | adr | evaluate |  |  |
+| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | evaluate |  |  |
+| F12.9.04 | Deployment And Developer Infrastructure | Vercel | W0 | adr | evaluate |  |  |
+| F12.9.05 | Deployment And Developer Infrastructure | Cloudflare Pages | W0 | adr | evaluate |  |  |
+| F12.9.06 | Deployment And Developer Infrastructure | OpenAPI | W0 | adr | evaluate |  |  |
+| F12.9.07 | Deployment And Developer Infrastructure | npm | W0 | adr | evaluate |  |  |
+| F12.9.08 | Deployment And Developer Infrastructure | Playwright | W0 | adr | evaluate |  |  |
+| F12.9.09 | Deployment And Developer Infrastructure | Vitest | W0 | adr | evaluate |  |  |
+| F12.10.01 | Important Platform Selection Decisions | Cloudflare D1 versus Supabase | W0 | adr | evaluate |  |  |
+| F12.10.02 | Important Platform Selection Decisions | Helius versus QuickNode | W0 | adr | evaluate |  |  |
+| F12.10.03 | Important Platform Selection Decisions | Workers AI versus OpenAI API | W0 | adr | evaluate |  |  |
+| F12.10.04 | Important Platform Selection Decisions | Cloudflare Queues versus other queue systems | W0 | adr | evaluate |  |  |
+| F12.10.05 | Important Platform Selection Decisions | Durable Objects versus Supabase Realtime or Redis | W0 | adr | evaluate |  |  |
+| F12.10.06 | Important Platform Selection Decisions | Cloudflare Pages versus Vercel | W0 | adr | evaluate |  |  |
+| F12.10.07 | Important Platform Selection Decisions | Privy versus Dynamic | W0 | adr | evaluate |  |  |
+| P01.01 | Safecrack Backend Foundation | Backend application | W1 | platform-core | todo |  |  |
+| P01.02 | Safecrack Backend Foundation | REST APIs | W1 | platform-core | todo |  |  |
+| P01.03 | Safecrack Backend Foundation | Authentication | W1 | platform-core | todo |  |  |
+| P01.04 | Safecrack Backend Foundation | Database connection | W1 | platform-core | todo |  |  |
+| P01.05 | Safecrack Backend Foundation | Request validation | W1 | platform-core | todo |  |  |
+| P01.06 | Safecrack Backend Foundation | Error handling | W1 | platform-core | todo |  |  |
+| P01.07 | Safecrack Backend Foundation | Logging | W1 | platform-core | todo |  |  |
+| P01.08 | Safecrack Backend Foundation | API documentation | W1 | platform-core | todo |  |  |
+| P02.01 | Player Identity System | Wallet authentication | W2 | profiles-stats | todo |  |  |
+| P02.02 | Player Identity System | Player profiles | W2 | profiles-stats | todo |  |  |
+| P02.03 | Player Identity System | Profile customization | W2 | profiles-stats | todo |  |  |
+| P02.04 | Player Identity System | Player statistics | W2 | profiles-stats | todo |  |  |
+| P02.05 | Player Identity System | Historical activity | W2 | profiles-stats | todo |  |  |
+| P02.06 | Player Identity System | Profile privacy controls | W2 | profiles-stats | todo |  |  |
+| P03.01 | Real-Time Vault Infrastructure | WebSocket infrastructure | W1 | realtime | todo |  |  |
+| P03.02 | Real-Time Vault Infrastructure | Vault-specific rooms | W1 | realtime | todo |  |  |
+| P03.03 | Real-Time Vault Infrastructure | Live participants | W1 | realtime | todo |  |  |
+| P03.04 | Real-Time Vault Infrastructure | Real-time events | W1 | realtime | todo |  |  |
+| P03.05 | Real-Time Vault Infrastructure | Crowd updates | W1 | realtime | todo |  |  |
+| P03.06 | Real-Time Vault Infrastructure | Live pot updates | W1 | realtime | todo |  |  |
+| P03.07 | Real-Time Vault Infrastructure | Reconnection handling | W1 | realtime | todo |  |  |
+| P04.01 | Solana Transaction Infrastructure | Solana wallet integration | W1 | indexer | todo |  |  |
+| P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | todo |  |  |
+| P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | todo |  |  |
+| P04.04 | Solana Transaction Infrastructure | Transaction submission | W1 | indexer | todo |  |  |
+| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | todo |  |  |
+| P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | todo |  |  |
+| P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
+| P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | todo |  |  |
+| P05.01 | Price Oracle Infrastructure | Pyth integration | W1 | chain-v2 | todo |  |  |
+| P05.02 | Price Oracle Infrastructure | SOL price feed | W1 | chain-v2 | todo |  |  |
+| P05.03 | Price Oracle Infrastructure | BTC price feed | W1 | chain-v2 | todo |  |  |
+| P05.04 | Price Oracle Infrastructure | Price freshness validation | W1 | chain-v2 | todo |  |  |
+| P05.05 | Price Oracle Infrastructure | Price snapshots | W1 | chain-v2 | todo |  |  |
+| P05.06 | Price Oracle Infrastructure | Settlement calculations | W1 | chain-v2 | todo |  |  |
+| P05.07 | Price Oracle Infrastructure | Oracle failure handling | W1 | chain-v2 | todo |  |  |
+| P06.01 | Vault Lifecycle Engine | Round creation | W7 | crank-cloudflare | todo |  |  |
+| P06.02 | Vault Lifecycle Engine | Round scheduling | W7 | crank-cloudflare | todo |  |  |
+| P06.03 | Vault Lifecycle Engine | Ticket locking | W7 | crank-cloudflare | todo |  |  |
+| P06.04 | Vault Lifecycle Engine | Round transitions | W7 | crank-cloudflare | todo |  |  |
+| P06.05 | Vault Lifecycle Engine | Outcome verification | W7 | crank-cloudflare | todo |  |  |
+| P06.06 | Vault Lifecycle Engine | Settlement | W7 | crank-cloudflare | todo |  |  |
+| P06.07 | Vault Lifecycle Engine | Results recording | W7 | crank-cloudflare | todo |  |  |
+| P06.08 | Vault Lifecycle Engine | Failure recovery | W7 | crank-cloudflare | todo |  |  |
+| P06.09 | Vault Lifecycle Engine | Event notifications | W7 | crank-cloudflare | todo |  |  |
+| P07.01 | Player Performance System | Prediction history | W2 | profiles-stats | todo |  |  |
+| P07.02 | Player Performance System | Accuracy calculations | W2 | profiles-stats | todo |  |  |
+| P07.03 | Player Performance System | Player statistics | W2 | profiles-stats | todo |  |  |
+| P07.04 | Player Performance System | Performance charts | W2 | profiles-stats | todo |  |  |
+| P07.05 | Player Performance System | Streak tracking | W2 | profiles-stats | todo |  |  |
+| P07.06 | Player Performance System | Player profiles | W2 | profiles-stats | todo |  |  |
+| P07.07 | Player Performance System | Personal analytics | W2 | profiles-stats | todo |  |  |
+| P08.01 | Competitive System | Global leaderboard | W4 | tournaments | todo |  |  |
+| P08.02 | Competitive System | Weekly leaderboard | W4 | tournaments | todo |  |  |
+| P08.03 | Competitive System | Tournaments | W4 | tournaments | todo |  |  |
+| P08.04 | Competitive System | Tournament scoring | W4 | tournaments | todo |  |  |
+| P08.05 | Competitive System | Head-to-head challenges | W4 | tournaments | todo |  |  |
+| P08.06 | Competitive System | Team competitions | W4 | tournaments | todo |  |  |
+| P08.07 | Competitive System | Achievements | W4 | tournaments | todo |  |  |
+| P09.01 | Social System | Follow players | W3 | social-graph | todo |  |  |
+| P09.02 | Social System | Activity feeds | W3 | social-graph | todo |  |  |
+| P09.03 | Social System | Comments | W3 | social-graph | todo |  |  |
+| P09.04 | Social System | Reactions | W3 | social-graph | todo |  |  |
+| P09.05 | Social System | Direct messages | W3 | social-graph | todo |  |  |
+| P09.06 | Social System | Notifications | W3 | social-graph | todo |  |  |
+| P09.07 | Social System | Shareable prediction cards | W3 | social-graph | todo |  |  |
+| P10.01 | Community Platform | Community creation | W3 | communities | todo |  |  |
+| P10.02 | Community Platform | Community discovery | W3 | communities | todo |  |  |
+| P10.03 | Community Platform | Public communities | W3 | communities | todo |  |  |
+| P10.04 | Community Platform | Private communities | W3 | communities | todo |  |  |
+| P10.05 | Community Platform | Community memberships | W3 | communities | todo |  |  |
+| P10.06 | Community Platform | Community roles | W3 | communities | todo |  |  |
+| P10.07 | Community Platform | Community discussion feed | W3 | communities | todo |  |  |
+| P10.08 | Community Platform | Community chat | W3 | communities | todo |  |  |
+| P10.09 | Community Platform | Group chat | W3 | communities | todo |  |  |
+| P10.10 | Community Platform | Vault-specific chat | W3 | communities | todo |  |  |
+| P10.11 | Community Platform | Community announcements | W3 | communities | todo |  |  |
+| P10.12 | Community Platform | Community tournaments | W3 | communities | todo |  |  |
+| P10.13 | Community Platform | Community leaderboards | W3 | communities | todo |  |  |
+| P10.14 | Community Platform | Community events | W3 | communities | todo |  |  |
+| P10.15 | Community Platform | Moderation tools | W3 | communities | todo |  |  |
+| P10.16 | Community Platform | Reporting and blocking | W3 | communities | todo |  |  |
+| P11.01 | Notification Infrastructure | In-app notifications | W3 | notifications | todo |  |  |
+| P11.02 | Notification Infrastructure | Browser push notifications | W3 | notifications | todo |  |  |
+| P11.03 | Notification Infrastructure | PWA notifications | W3 | notifications | todo |  |  |
+| P11.04 | Notification Infrastructure | Email notifications | W3 | notifications | todo |  |  |
+| P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | todo |  |  |
+| P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | todo |  |  |
+| P11.07 | Notification Infrastructure | Notification history | W3 | notifications | todo |  |  |
+| P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | todo |  |  |
+| P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | todo |  |  |
+| P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | todo |  |  |
+| P12.04 | Analytics Platform | Player analytics | W5 | analytics-data | todo |  |  |
+| P12.05 | Analytics Platform | Crowd sentiment analytics | W5 | analytics-data | todo |  |  |
+| P12.06 | Analytics Platform | Historical performance | W5 | analytics-data | todo |  |  |
+| P12.07 | Analytics Platform | Product dashboards | W5 | analytics-data | todo |  |  |
+| P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | todo |  |  |
+| P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | todo |  |  |
+| P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | todo |  |  |
+| P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
+| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
+| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
+| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
+| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
+| P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
+| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | todo |  |  |
+| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | todo |  |  |
+| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | todo |  |  |
+| P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
+| P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
+| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | todo |  |  |
+| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
+| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | todo |  |  |
+| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | todo |  |  |
+| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
+| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | todo |  |  |
+| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | todo |  |  |
+| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | todo |  |  |
+| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | todo |  |  |
+| P16.01 | Partner Ecosystem | Partner registration | W6 | partners | todo |  |  |
+| P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | todo |  |  |
+| P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | todo |  |  |
+| P16.04 | Partner Ecosystem | Campaign management | W6 | partners | todo |  |  |
+| P16.05 | Partner Ecosystem | Custom branding | W6 | partners | todo |  |  |
+| P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | todo |  |  |
+| P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | todo |  |  |
+| P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | todo |  |  |
+| P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | todo |  |  |
+| P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | todo |  |  |
+| P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | todo |  |  |
+| P17.04 | Production Infrastructure | Monitoring | W7 | observability-reliability | todo |  |  |
+| P17.05 | Production Infrastructure | Logging | W7 | observability-reliability | todo |  |  |
+| P17.06 | Production Infrastructure | Error tracking | W7 | observability-reliability | todo |  |  |
+| P17.07 | Production Infrastructure | Load testing | W7 | observability-reliability | todo |  |  |
+| P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | todo |  |  |
+| P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | todo |  |  |
+| P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | todo |  |  |
+| F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | todo |  |  |
+| F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | todo |  |  |
+| F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | todo |  |  |
+| F17.1.04 | Source Of Truth | Analytics data | W1 | platform-core | todo |  |  |
+| F17.1.05 | Source Of Truth | Temporary real-time state | W1 | platform-core | todo |  |  |
+| F17.2.01 | Event-Driven Architecture | TicketSubmitted | W1 | indexer | todo |  |  |
+| F17.2.02 | Event-Driven Architecture | TicketConfirmed | W1 | indexer | todo |  |  |
+| F17.2.03 | Event-Driven Architecture | VaultOpened | W1 | indexer | todo |  |  |
+| F17.2.04 | Event-Driven Architecture | VaultLocked | W1 | indexer | todo |  |  |
+| F17.2.05 | Event-Driven Architecture | PriceSnapshotRecorded | W1 | indexer | todo |  |  |
+| F17.2.06 | Event-Driven Architecture | VaultSettled | W1 | indexer | todo |  |  |
+| F17.2.07 | Event-Driven Architecture | WinnerIdentified | W1 | indexer | todo |  |  |
+| F17.2.08 | Event-Driven Architecture | AchievementUnlocked | W1 | indexer | todo |  |  |
+| F17.2.09 | Event-Driven Architecture | TournamentCompleted | W1 | indexer | todo |  |  |
+| F17.3.01 | Idempotency | Ticket registration | W1 | indexer | todo |  |  |
+| F17.3.02 | Idempotency | Prize distribution | W1 | indexer | todo |  |  |
+| F17.3.03 | Idempotency | Statistics | W1 | indexer | todo |  |  |
+| F17.3.04 | Idempotency | Notifications | W1 | indexer | todo |  |  |
+| F17.3.05 | Idempotency | Webhooks | W1 | indexer | todo |  |  |
+| F17.3.06 | Idempotency | Settlement | W1 | indexer | todo |  |  |
+| F17.4.01 | Security | Private keys | W7 | security-compliance | todo |  |  |
+| F17.4.02 | Security | Signing secrets | W7 | security-compliance | todo |  |  |
+| F17.4.03 | Security | API secrets | W7 | security-compliance | todo |  |  |
+| F17.4.04 | Security | Administrative credentials | W7 | security-compliance | todo |  |  |
+| F17.4.05 | Security | Secure environment variables | W7 | security-compliance | todo |  |  |
+| F17.4.06 | Security | Server-side validation | W7 | security-compliance | todo |  |  |
+| F17.4.07 | Security | Access control | W7 | security-compliance | todo |  |  |
+| F17.4.08 | Security | Signature verification | W7 | security-compliance | todo |  |  |
+| F17.4.09 | Security | Rate limiting | W7 | security-compliance | todo |  |  |
+| F17.4.10 | Security | Transaction verification | W7 | security-compliance | todo |  |  |
+| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | todo |  |  |
+| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | todo |  |  |
+| F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | todo |  |  |
+| F17.5.04 | Reliability | What happens when a WebSocket disconnects? | W7 | observability-reliability | todo |  |  |
+| F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | todo |  |  |
+| F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | todo |  |  |
+| F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | todo |  |  |
+| F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | todo |  |  |
+| F17.6.02 | Data Integrity | Ticket records | W1 | indexer | todo |  |  |
+| F17.6.03 | Data Integrity | Player records | W1 | indexer | todo |  |  |
+| F17.6.04 | Data Integrity | Vault records | W1 | indexer | todo |  |  |
+| F17.6.05 | Data Integrity | Settlement records | W1 | indexer | todo |  |  |
+| F17.6.06 | Data Integrity | Tournament records | W1 | indexer | todo |  |  |
+| F17.6.07 | Data Integrity | Community records | W1 | indexer | todo |  |  |
+| F17.6.08 | Data Integrity | Analytics records | W1 | indexer | todo |  |  |
+| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | todo |  |  |
+| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | todo |  |  |
+| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | todo |  |  |
+| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | todo |  |  |
+| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | todo |  |  |
+| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | todo |  |  |
+| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | todo |  |  |
+| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | todo |  |  |
