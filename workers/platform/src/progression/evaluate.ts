@@ -40,8 +40,9 @@ export const RECENT_SECS = 6 * 3600;
 const CRAWL_PAGE = 25;
 const MAX_ROUNDS = 4;
 const MAX_WALLETS = 40;
-/** Full refolds are heavier (whole history); only a few per tick. */
-const MAX_FULL = 3;
+/** Full refolds are heavier (whole history, 5 D1 calls each); at most 2 per tick, so a tick stays
+ * around 20 D1 calls next to the indexer's ~13 (50 subrequests per invocation). */
+const MAX_FULL = 2;
 /** A round with tickets whose entry isn't indexed yet is retried at most this often. */
 const PENDING_RETRY_SECS = 600;
 /** D1 allows 100 bound parameters per statement. */

@@ -181,6 +181,31 @@ describe("evaluator", () => {
     ).toBeNull();
   });
 
+  it("a 30-player round costs about 10 D1 rows written per player (budget check)", async () => {
+    const players = Array.from({ length: 30 }, () => randomAddress());
+    // A first round so every player has saved state, then measure a normal second round.
+    await seedRound(at("2026-12-07T10:00:00Z"), players.map((owner) => ({ owner, score: 3 })));
+    await runUntilIdle(at("2026-12-07T10:05:00Z"));
+    await seedRound(at("2026-12-07T10:15:00Z"), players.map((owner, i) => ({ owner, score: i % 6 })));
+    const realBatch = env.DB.batch.bind(env.DB);
+    let written = 0;
+    let read = 0;
+    vi.spyOn(env.DB, "batch").mockImplementation(async (stmts) => {
+      const res = await realBatch(stmts);
+      for (const r of res) {
+        written += r.meta.rows_written ?? 0;
+        read += r.meta.rows_read ?? 0;
+      }
+      return res;
+    });
+    const res = await evaluateRounds(env.DB, await findDirtyRounds(env.DB, at("2026-12-07T10:20:00Z")), at("2026-12-07T10:20:00Z"));
+    expect(res).toMatchObject({ rounds: 1, wallets: 30, full: 0 });
+    // Measured 312 written (index writes included) and 125 read: ~30k writes for a day of
+    // 30-player rounds every 15 minutes, under the 100k free limit.
+    expect(written).toBeLessThan(30 * 12);
+    expect(read).toBeLessThan(30 * 10);
+  });
+
   it("does nothing with the flag off", async () => {
     await seedRound(at("2026-12-07T10:00:00Z"), [{ owner: A, score: 4 }]);
     const { progressionTick } = await import("../src/progression/evaluate");
