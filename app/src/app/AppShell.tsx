@@ -4,6 +4,7 @@ import { Brand } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
 import { RevealHost } from "../features/reveal/RevealHost";
+import { ShareSheet } from "../features/share/ShareSheet";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
 import { API, apiOverridden, clearApiOverride } from "../lib/api";
@@ -223,6 +224,7 @@ export function AppShell() {
       )}
 
       {s && <RevealHost s={s} />}
+      <ShareSheet />
       <Toasts />
     </div>
   );

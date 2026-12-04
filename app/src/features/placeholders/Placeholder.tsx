@@ -1,9 +1,10 @@
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Chip } from "../../components/Chip";
 import { Pins } from "../../components/Pins";
 import { usdc } from "../../lib/format";
 import { roundStatus } from "../../lib/game";
 import { useGame } from "../../state/game";
+import { useShare } from "../share/useShare";
 
 /** A screen a later wave fills in: profiles, communities, tournaments, the developer portal. */
 export function Placeholder({ title, what }: { title: string; what: string }) {
@@ -29,6 +30,9 @@ export function Placeholder({ title, what }: { title: string; what: string }) {
 export function VaultRound() {
   const { s, now } = useGame();
   const id = Number(useParams().roundId);
+  const [query] = useSearchParams();
+  const tail = query.get("tail");
+  const share = useShare();
   const r = [...s.taking, ...(s.running ? [s.running] : []), ...s.recent].find((x) => x.id === id);
   if (!r) return <Placeholder title={`Vault #${Number.isFinite(id) ? id : "?"}`} what="The page for older vaults" />;
   return (
@@ -42,6 +46,20 @@ export function VaultRound() {
         </p>
       </header>
       {r.result != null && r.state === 1 && <Pins picks={r.result} labels={s.pool.legs.map((l) => l.label)} />}
+      {(tail || share.enabled) && (
+        <div className="row-actions">
+          {tail && r.state === 0 && (
+            <Link to={`/tail?tail=${encodeURIComponent(tail)}`} className="btn btn-primary">
+              Tail this ticket
+            </Link>
+          )}
+          {share.enabled && (
+            <button type="button" className="btn btn-ghost" onClick={() => share.open({ kind: "vault_result", roundId: r.id })}>
+              Share this vault
+            </button>
+          )}
+        </div>
+      )}
       <p>
         <Link to="/">Back to the open vault</Link>
       </p>

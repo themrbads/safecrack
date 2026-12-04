@@ -20,7 +20,8 @@ export type ShareChannel = (typeof SHARE_CHANNELS)[number];
 
 /** What a screen asks to share. Only public data: ids the chain or a public page already shows. */
 export type ShareInput =
-  | { kind: "ticket" | "win"; roundId: number | string; ticket: string }
+  /** `tail` ("<owner>-<picks>") lets the vault page offer the app's tail flow. */
+  | { kind: "ticket" | "win"; roundId: number | string; ticket: string; tail?: string }
   | { kind: "vault_result"; roundId: number | string }
   | { kind: "profile"; handle: string }
   | { kind: "achievement"; handle: string; achievementId: string; name?: string }
@@ -49,7 +50,7 @@ export function sharePath(input: ShareInput): string {
   switch (input.kind) {
     case "ticket":
     case "win":
-      return `${APP_BASE}/vault/${enc(String(input.roundId))}?t=${enc(input.ticket)}`;
+      return `${APP_BASE}/vault/${enc(String(input.roundId))}?t=${enc(input.ticket)}${input.tail ? `&tail=${enc(input.tail)}` : ""}`;
     case "vault_result":
       return `${APP_BASE}/vault/${enc(String(input.roundId))}`;
     case "profile":

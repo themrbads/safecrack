@@ -9,6 +9,7 @@ import { useGame } from "../../state/game";
 import { useHistory } from "../../state/history";
 import { useUi } from "../../state/ui";
 import { Settings } from "../settings/Settings";
+import { InvitesEntry } from "../share/InvitePages";
 import { WalletSection } from "./WalletSection";
 
 const RESULT = {
@@ -130,6 +131,7 @@ export function YouPage() {
 
       <Settings />
       <WalletSection />
+      <InvitesEntry />
       {(canInstall || iosHint) && (
         <>
           <h3 className="sub-head">Put it on your phone</h3>

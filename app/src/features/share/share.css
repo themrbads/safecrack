@@ -1,0 +1,46 @@
+/* Sharing and invites (workstream: sharing-growth). Uses the tokens in src/tokens.css. */
+.share-sheet h2 {
+  font-size: var(--fs-h3);
+}
+.share-card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  border-radius: var(--r-1);
+  background: var(--bg-3);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.share-text {
+  color: var(--ink-2);
+}
+.share-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.share-link input,
+.invite-link input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-1);
+  background: var(--bg-1);
+  color: var(--ink-1);
+  font-size: var(--fs-meta);
+}
+.invite-link {
+  display: grid;
+  gap: var(--s-2);
+  margin-block: var(--s-4);
+}
+.invite .vault {
+  max-width: 160px;
+}
+.rules,
+.campaigns {
+  display: grid;
+  gap: var(--s-2);
+  padding-left: var(--s-5);
+  color: var(--ink-2);
+}

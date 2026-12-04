@@ -34,3 +34,4 @@ workers/**/node_modules
 # app tests
 app/test-results/
 app/playwright-report/
+*.tsbuildinfo

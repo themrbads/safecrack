@@ -4,7 +4,9 @@ import { claimFaucet, queueBuy, share, undoBuy } from "../../state/actions";
 import { useGame } from "../../state/game";
 import { useHistory } from "../../state/history";
 import { useUi } from "../../state/ui";
-import { useWalletStore } from "../../state/wallet";
+import { activeSigner, useWalletStore } from "../../state/wallet";
+import { ticketAddress } from "../share/ticketAddress";
+import { useShare } from "../share/useShare";
 import { Builder } from "../ticket-builder/Builder";
 import { Rail } from "./Rail";
 import { Strip } from "./Strip";
@@ -16,6 +18,13 @@ export function VaultPage() {
   const firstVisit = useHistory((h) => h.history.length === 0);
   const wallet = useWalletStore((w) => w.connected?.wallet.name);
   const dev = useDevice();
+  const sharing = useShare();
+  // With the sharing flag, the receipt's share opens the sheet with the ticket's own page.
+  const shareTicket = (t: { pool: string; roundId: number; picks: number }) => {
+    const owner = activeSigner().address;
+    const ticket = ticketAddress(s.programId, t.pool, t.roundId, owner, t.picks);
+    sharing.open({ kind: "ticket", roundId: t.roundId, ticket, tail: `${owner}-${t.picks}` });
+  };
   return (
     <div className="play">
       <Strip s={s} now={now} />
@@ -29,7 +38,7 @@ export function VaultPage() {
         onUndo={undoBuy}
         step={ui.step}
         lastBuy={ui.lastBuy}
-        onShare={share}
+        onShare={sharing.enabled ? shareTicket : share}
         onAnother={() => ui.set({ lastBuy: null })}
         funding={ui.funding}
         onFaucet={() => void claimFaucet()}
