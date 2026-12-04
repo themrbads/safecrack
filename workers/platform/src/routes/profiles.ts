@@ -1,14 +1,26 @@
-// Owned by workstream: profiles-stats. Public profiles and profile cards.
+// Owned by workstream: profiles-stats. Public profiles, profile cards, personal stats, and the
+// stats rebuild.
 //
-// A profile read is one D1 query (or none, from the 30 s isolate cache). Cards are many wallets
-// in one round trip (src/profiles/cards.ts).
+// Reads are precomputed rows: a profile is one D1 round trip (profiles + player_stats), stats is
+// the stored summary JSON, the daily series reads at most 90 player_stats_daily rows, and history
+// pages through tickets by owner (same cursor shape as the indexer's /players/:wallet/tickets).
+// Nothing here aggregates over `tickets` on a request. Cards are many wallets in one round trip
+// (src/profiles/cards.ts).
 //
 // Privacy (docs/research/profile-privacy-public-chains.md): a private profile is a 404 to
 // everyone but its owner. A hidden wallet is left out of the profile, by-wallet lookups of it
-// are a 404 to others. Tickets stay public on chain either way; the app says so.
+// are a 404 to others, and history drops ticket addresses and signatures for others.
+// Tickets stay public on chain either way; the app says so.
 //
 // FEATURE_PROFILES=off (Worker var) turns every /profiles route into a 404.
-import { profileUpdateSchema, type ProfileCard } from "@safecrack/shared";
+import {
+  callResults,
+  type ProfileCard,
+  profileUpdateSchema,
+  ROUND_SETTLED,
+  ROUND_VOID,
+  ticketScore,
+} from "@safecrack/shared";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import { z } from "zod";
@@ -19,6 +31,7 @@ import { describeRoute } from "../lib/openapi";
 import { localLimit, rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams } from "../lib/validate";
 import { cardFor, getProfileCards } from "../profiles/cards";
+import { drain, rebuildStats } from "../profiles/rollup";
 import { loadSections } from "../profiles/sections";
 import {
   canView,
@@ -31,6 +44,7 @@ import {
   updateProfile,
   walletHidden,
 } from "../profiles/store";
+import type { StatsSummary } from "../profiles/summary";
 
 export const profileRoutes = new Hono<AppBindings>();
 
@@ -101,8 +115,154 @@ async function profileJson(c: Context<AppBindings>, t: Target) {
   };
 }
 
+const statsJson = (t: Target) => ({
+  stats: t.stats ? (JSON.parse(t.stats.summary) as StatsSummary) : null,
+  updatedAt: t.stats?.updated_at ?? null,
+});
+
+// --- series ----------------------------------------------------------------------------------
+
+const SeriesQuery = z.object({
+  metric: z.enum(["accuracy", "tickets", "calls", "correct"]).default("accuracy"),
+  period: z.enum(["day", "week"]).default("day"),
+  /** Days (period=day, max 90) or weeks (period=week, max 52) back from today. */
+  span: z.coerce.number().int().min(1).max(90).optional(),
+});
+type SeriesQuery = z.infer<typeof SeriesQuery>;
+
+const dayStr = (secs: number) => new Date(secs * 1000).toISOString().slice(0, 10);
+
+async function seriesJson(c: Context<AppBindings>, t: Target, q: SeriesQuery) {
+  const value = (correct: number, calls: number, tickets: number) =>
+    q.metric === "accuracy"
+      ? calls
+        ? Math.round((correct / calls) * 100)
+        : null
+      : q.metric === "tickets"
+        ? tickets
+        : q.metric === "calls"
+          ? calls
+          : correct;
+  if (q.period === "week") {
+    const weeks = t.stats ? (JSON.parse(t.stats.summary) as StatsSummary).weekly : [];
+    const span = Math.min(q.span ?? 12, 52);
+    return {
+      metric: q.metric,
+      period: q.period,
+      points: weeks.slice(-span).map((w) => ({
+        t: w.week,
+        value: value(w.correct, w.total, w.total / 5),
+        correct: w.correct,
+        calls: w.total,
+      })),
+    };
+  }
+  const span = q.span ?? 30;
+  const today = nowSecs();
+  const from = dayStr(today - (span - 1) * 86_400);
+  const rows = (
+    await c.env.DB.prepare(
+      "SELECT day, tickets, calls, correct FROM player_stats_daily WHERE wallet = ? AND day >= ? ORDER BY day",
+    )
+      .bind(t.wallet, from)
+      .all<{ day: string; tickets: number; calls: number; correct: number }>()
+  ).results;
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const points = Array.from({ length: span }, (_, i) => {
+    const day = dayStr(today - (span - 1 - i) * 86_400);
+    const r = byDay.get(day);
+    return {
+      t: day,
+      value: r ? value(r.correct, r.calls, r.tickets) : q.metric === "accuracy" ? null : 0,
+      correct: r?.correct ?? 0,
+      calls: r?.calls ?? 0,
+    };
+  });
+  return { metric: q.metric, period: q.period, points };
+}
+
+// --- history ---------------------------------------------------------------------------------
+
+const HistoryQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().max(200).optional(),
+});
+
+function encodeCursor(key: [number, string]): string {
+  return btoa(JSON.stringify(key)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeCursor(raw: string | undefined): [number, string] | undefined {
+  if (!raw) return undefined;
+  try {
+    const v = JSON.parse(atob(raw.replace(/-/g, "+").replace(/_/g, "/")));
+    if (Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "string")
+      return [v[0], v[1]];
+  } catch {}
+  throw new ApiException("bad_request", "Bad cursor");
+}
+
+interface HistoryRow {
+  address: string;
+  round: string;
+  picks: number;
+  entry_sig: string;
+  entry_slot: number;
+  entry_at: number | null;
+  claim_sig: string | null;
+  payout_owner: number | null;
+  outcome: string | null;
+  round_id: number | null;
+  state: number | null;
+  result_mask: number | null;
+  lock_ts: number | null;
+}
+
+async function historyJson(c: Context<AppBindings>, t: Target, q: z.infer<typeof HistoryQuery>) {
+  const cursor = decodeCursor(q.cursor);
+  const showChain = !walletHidden(t) || t.wallet === c.get("wallet");
+  const rows = (
+    await c.env.DB.prepare(
+      `SELECT t.address, t.round, t.picks, t.entry_sig, t.entry_slot, t.entry_at, t.claim_sig,
+         t.payout_owner, t.outcome, r.round_id, r.state, r.result_mask, r.lock_ts
+       FROM tickets t LEFT JOIN rounds r ON r.address = t.round
+       WHERE t.owner = ? AND t.entry_slot IS NOT NULL
+         ${cursor ? "AND (t.entry_slot < ? OR (t.entry_slot = ? AND t.address < ?))" : ""}
+       ORDER BY t.entry_slot DESC, t.address DESC LIMIT ?`,
+    )
+      .bind(t.wallet, ...(cursor ? [cursor[0], cursor[0], cursor[1]] : []), q.limit + 1)
+      .all<HistoryRow>()
+  ).results;
+  const page = rows.slice(0, q.limit);
+  const last = page[page.length - 1];
+  return {
+    items: page.map((r) => {
+      const settled = r.state === ROUND_SETTLED && r.result_mask !== null;
+      return {
+        round: r.round,
+        roundId: r.round_id === null ? null : String(r.round_id),
+        lockTs: r.lock_ts,
+        entryAt: r.entry_at,
+        picks: r.picks,
+        state: r.state === ROUND_VOID ? "void" : settled ? "settled" : "open",
+        resultMask: settled ? r.result_mask : null,
+        score: settled ? ticketScore(r.picks, r.result_mask as number) : null,
+        results: settled ? callResults(r.picks, r.result_mask as number) : null,
+        outcome: r.outcome ?? "pending",
+        payout: r.payout_owner === null ? null : String(r.payout_owner),
+        // Explorer links lead straight to the wallet, so they follow wallet visibility.
+        ticket: showChain ? r.address : null,
+        entrySig: showChain ? r.entry_sig : null,
+        claimSig: showChain ? r.claim_sig : null,
+      };
+    }),
+    nextCursor:
+      rows.length > q.limit && last ? encodeCursor([last.entry_slot, last.address]) : null,
+  };
+}
+
 /** Public reads: a per-isolate speed bump per IP (no Durable Object hit per read). */
-const PUBLIC_READS_PER_MINUTE = 120;
+export const PUBLIC_READS_PER_MINUTE = 120;
 const readLimit: MiddlewareHandler<AppBindings> = async (c, next) => {
   localLimit(
     `profiles:ip:${c.req.header("cf-connecting-ip") ?? "local"}`,
@@ -144,6 +304,26 @@ profileRoutes.put("/profiles/me", requireSession, jsonBody(profileUpdateSchema),
   return c.json(await profileJson(c, await self(c)));
 });
 
+describeRoute({
+  method: "get",
+  path: "/api/v1/profiles/me/stats",
+  summary: "Your statistics",
+  tags: ["profiles"],
+  auth: true,
+});
+profileRoutes.get("/profiles/me/stats", requireSession, async (c) =>
+  c.json(statsJson(await self(c))),
+);
+profileRoutes.get(
+  "/profiles/me/stats/series",
+  requireSession,
+  queryParams(SeriesQuery),
+  async (c) => c.json(await seriesJson(c, await self(c), c.req.valid("query"))),
+);
+profileRoutes.get("/profiles/me/history", requireSession, queryParams(HistoryQuery), async (c) =>
+  c.json(await historyJson(c, await self(c), c.req.valid("query"))),
+);
+
 // --- cards -------------------------------------------------------------------------------------
 
 const CardsQuery = z.object({
@@ -180,13 +360,86 @@ profileRoutes.get(
 );
 
 for (const base of ["/profiles/by-wallet/:wallet", "/profiles/:handle"]) {
+  const doc = base.replace(":wallet", "{wallet}").replace(":handle", "{handle}");
   describeRoute({
     method: "get",
-    path: `/api/v1${base.replace(":wallet", "{wallet}").replace(":handle", "{handle}")}`,
+    path: `/api/v1${doc}`,
     summary: "Public profile",
     tags: ["profiles"],
+  });
+  describeRoute({
+    method: "get",
+    path: `/api/v1${doc}/stats`,
+    summary: "Player statistics",
+    tags: ["profiles"],
+  });
+  describeRoute({
+    method: "get",
+    path: `/api/v1${doc}/stats/series`,
+    summary: "Stats over time",
+    tags: ["profiles"],
+    query: SeriesQuery,
+  });
+  describeRoute({
+    method: "get",
+    path: `/api/v1${doc}/history`,
+    summary: "Ticket history",
+    tags: ["profiles"],
+    query: HistoryQuery,
   });
   profileRoutes.get(base, readLimit, optionalSession, async (c) =>
     c.json(await profileJson(c, await resolve(c))),
   );
+  profileRoutes.get(`${base}/stats`, readLimit, optionalSession, async (c) =>
+    c.json(statsJson(await resolve(c))),
+  );
+  profileRoutes.get(
+    `${base}/stats/series`,
+    readLimit,
+    optionalSession,
+    queryParams(SeriesQuery),
+    async (c) => c.json(await seriesJson(c, await resolve(c), c.req.valid("query"))),
+  );
+  profileRoutes.get(
+    `${base}/history`,
+    readLimit,
+    optionalSession,
+    queryParams(HistoryQuery),
+    async (c) => c.json(await historyJson(c, await resolve(c), c.req.valid("query"))),
+  );
 }
+
+// --- internal: rebuild ------------------------------------------------------------------------
+
+async function sameSecret(given: string | undefined, expected: string | undefined) {
+  if (!expected || given === undefined) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(given)),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
+const admin = new Hono<AppBindings>();
+admin.use("*", async (c, next) => {
+  const auth = c.req.header("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : undefined;
+  if (!(await sameSecret(token, c.env.INDEXER_ADMIN_SECRET))) {
+    return errorResponse(c, "unauthorized", "Bad admin token");
+  }
+  await next();
+});
+
+const StepsQuery = z.object({ steps: z.coerce.number().int().min(1).max(20).default(10) });
+
+// POST /internal/profiles/rebuild?steps= — empty the stats tables and rebuild from the read
+// model (scripts/rebuild-stats.mjs). Runs `steps` rollup steps now; the cron finishes the rest.
+admin.post("/rebuild", queryParams(StepsQuery), async (c) =>
+  c.json(await rebuildStats(c.env.DB, nowSecs(), c.req.valid("query").steps)),
+);
+// POST /internal/profiles/step?steps= — run rollup steps now (catch up faster than the cron).
+admin.post("/step", queryParams(StepsQuery), async (c) =>
+  c.json(await drain(c.env.DB, nowSecs(), c.req.valid("query").steps)),
+);
+profileRoutes.route("/internal/profiles", admin);

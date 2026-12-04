@@ -4,6 +4,7 @@
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
+import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
@@ -27,7 +28,8 @@ export const routes: RouteObject[] = [
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
       { path: "vault/:roundId", element: <VaultRound /> },
-      { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
+      { path: "u/:handle", element: <PlayerRoute /> },
+      { path: "me/stats", element: <MeStatsRoute /> },
       { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
       { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },

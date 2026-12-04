@@ -7,7 +7,7 @@ import { handleQueue, scheduled } from "./indexer";
 import { runJobs } from "./jobs";
 import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
-import { requestLog } from "./lib/log";
+import { log, requestLog } from "./lib/log";
 import { routes } from "./routes";
 
 export { RateLimiter } from "./lib/rate-limit";
@@ -39,6 +39,24 @@ export function isAppRoute(pathname: string): boolean {
   return !last.includes(".");
 }
 
+/**
+ * Minute cron: the indexer step, then the job registry (src/jobs.ts). The jobs always run, even
+ * when the indexer step throws or there is no RPC_URL.
+ */
+export async function runCron(
+  controller: ScheduledController,
+  env: Env,
+  ctx: ExecutionContext,
+  steps = { indexer: scheduled, jobs: runJobs },
+): Promise<void> {
+  try {
+    await steps.indexer(controller, env, ctx);
+  } catch (err) {
+    log("error", "cron.indexer_failed", { err: String(err) });
+  }
+  await steps.jobs(env, ctx, controller.scheduledTime);
+}
+
 export default {
   fetch: (request, env, ctx) => {
     const url = new URL(request.url);
@@ -48,11 +66,7 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  // Indexer step first, then the job registry (src/jobs.ts). Jobs run even without RPC_URL.
-  scheduled: async (controller, env, ctx) => {
-    await scheduled(controller, env, ctx);
-    await runJobs(env, ctx, controller.scheduledTime);
-  },
+  scheduled: (controller, env, ctx) => runCron(controller, env, ctx),
   // Events queue consumer. Owned by indexer; consumers register in src/indexer/publish.ts.
   queue: (batch, env) => handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
 } satisfies ExportedHandler<Env>;

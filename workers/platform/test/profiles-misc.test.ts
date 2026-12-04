@@ -1,5 +1,5 @@
-// Profile sections (verified badges need a signature) and the Drizzle mirror.
-import { env } from "cloudflare:workers";
+// Profile sections (verified badges need a signature), the Drizzle mirror, and the rebuild route.
+import { env, exports } from "cloudflare:workers";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vitest";
 import { schema } from "../src/lib/db";
@@ -57,7 +57,15 @@ describe("profile sections", () => {
 
 describe("D1 schema (profiles-stats)", () => {
   it("Drizzle tables match the migrated SQL tables", async () => {
-    for (const table of [schema.profiles, schema.handleHistory]) {
+    for (const table of [
+      schema.profiles,
+      schema.handleHistory,
+      schema.statsTickets,
+      schema.statsRounds,
+      schema.statsCursor,
+      schema.playerStats,
+      schema.playerStatsDaily,
+    ]) {
       const config = getTableConfig(table);
       const info = await env.DB.prepare(`PRAGMA table_info(${config.name})`).all<{
         name: string;
@@ -66,5 +74,19 @@ describe("D1 schema (profiles-stats)", () => {
         config.columns.map((c) => c.name).sort(),
       );
     }
+  });
+});
+
+describe("internal rebuild", () => {
+  const post = (path: string, headers: Record<string, string> = {}) =>
+    exports.default.fetch(`http://x/api/v1/internal/profiles${path}`, { method: "POST", headers });
+  it("needs the admin token", async () => {
+    expect((await post("/rebuild")).status).toBe(401);
+    expect((await post("/rebuild", { authorization: "Bearer nope" })).status).toBe(401);
+  });
+  it("rebuilds with the token", async () => {
+    const res = await post("/rebuild?steps=2", { authorization: "Bearer test-admin-secret" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ done: true });
   });
 });
