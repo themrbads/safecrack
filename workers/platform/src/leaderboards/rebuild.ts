@@ -26,6 +26,8 @@ export interface RebuildResult {
 }
 
 const tableCache = new Map<string, { at: number; ok: boolean }>();
+/** For tests: forget which tables exist. */
+export const resetTableCache = () => tableCache.clear();
 
 /** Does a table another workstream owns exist yet? Remembered per isolate for 5 minutes. */
 export async function tableExists(db: D1Database, name: string, now: number): Promise<boolean> {
