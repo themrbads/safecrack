@@ -4,19 +4,19 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { CHAT_LIMITS, type ChatMessage, isWallet } from "../../../../packages/shared/src/chat";
+import { CHAT_LIMITS, type ChatMessage, SYSTEM_SENDER } from "../../../../packages/shared/src/chat";
 import { ChatError, type DmRequest, type DmState, chatCall, useRoomList, useUnread } from "./api";
 import { roomPath, roomTitle } from "./ChatPage";
 import { ChatGate } from "./Gate";
-import { nameOf } from "./RoomView";
+import { personName } from "./RoomView";
 
 const fail = (e: unknown) => (e instanceof ChatError ? e.message : "Something went wrong. Try again.");
 
-function NewDm({ wallet, onClose }: { wallet: string; onClose: () => void }) {
+function NewDm({ who, onClose }: { who: string; onClose: () => void }) {
   const navigate = useNavigate();
   const q = useQuery({
-    queryKey: ["chat", "dm", wallet],
-    queryFn: () => chatCall<{ room: string; state: DmState }>(`/dm/${wallet}`),
+    queryKey: ["chat", "dm", who],
+    queryFn: () => chatCall<{ room: string; state: DmState }>("/dm", "POST", { who }),
     retry: false,
   });
   const [text, setText] = useState("");
@@ -46,7 +46,7 @@ function NewDm({ wallet, onClose }: { wallet: string; onClose: () => void }) {
   if (state === "request_received")
     return (
       <p className="note" role="status">
-        {nameOf(wallet)} already asked to message you. <Link to="/messages/requests">See requests</Link>
+        Someone you asked already wrote to you first. <Link to="/messages/requests">See requests</Link>
       </p>
     );
   if (state === "request_sent" || sent)
@@ -59,7 +59,7 @@ function NewDm({ wallet, onClose }: { wallet: string; onClose: () => void }) {
     e.preventDefault();
     setErr(null);
     try {
-      await chatCall(`/dm/${wallet}/request`, "POST", { text });
+      await chatCall("/dm/request", "POST", { who, text });
       setSent(true);
       void qc.invalidateQueries({ queryKey: ["chat"] });
     } catch (e) {
@@ -68,7 +68,7 @@ function NewDm({ wallet, onClose }: { wallet: string; onClose: () => void }) {
   }
   return (
     <form className="chat-sheet" onSubmit={(e) => void submit(e)}>
-      <p className="fine">{nameOf(wallet)} doesn't take messages from everyone. Send one short message. They choose whether to reply.</p>
+      <p className="fine">They don't take messages from everyone. Send one short message. They choose whether to reply.</p>
       <textarea
         aria-label="Message request"
         rows={3}
@@ -104,7 +104,7 @@ function Home({ me }: { me: string }) {
   const counts = new Map((unread.data?.rooms ?? []).map((u) => [u.room, u.unread]));
   const dms = (rooms.data?.mine ?? []).filter((r) => r.kind === "dm" && r.my_status === "active");
   const pending = unread.data?.requests ?? 0;
-  const valid = isWallet(to.trim()) && to.trim() !== me;
+  const valid = to.trim().replace(/^@/, "").length >= 3 && to.trim() !== me;
   return (
     <section className="page chat-home" aria-labelledby="dm-h">
       <header className="page-head">
@@ -125,13 +125,14 @@ function Home({ me }: { me: string }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid) return;
-          setOpen(to.trim());
-          setParams({ to: to.trim() });
+          const who = to.trim().replace(/^@/, "");
+          setOpen(who);
+          setParams({ to: who });
         }}
       >
         <input
-          aria-label="Wallet to message"
-          placeholder="Wallet address"
+          aria-label="Who to message"
+          placeholder="@handle or wallet address"
           value={to}
           onChange={(e) => setTo(e.target.value)}
           spellCheck={false}
@@ -143,7 +144,7 @@ function Home({ me }: { me: string }) {
       {open && (
         <NewDm
           key={open}
-          wallet={open}
+          who={open}
           onClose={() => {
             setOpen(null);
             setParams({});
@@ -194,7 +195,7 @@ function Request({ r, onDone }: { r: DmRequest; onDone: () => void }) {
     queryKey: ["chat", "request-text", r.room],
     queryFn: async () => {
       const h = await chatCall<{ messages: ChatMessage[] }>(`/rooms/${encodeURIComponent(r.room)}/history`);
-      return h.messages.find((m) => m.from === r.from)?.text ?? "";
+      return h.messages.find((m) => m.from !== SYSTEM_SENDER)?.text ?? "";
     },
     retry: false,
   });
@@ -210,7 +211,7 @@ function Request({ r, onDone }: { r: DmRequest; onDone: () => void }) {
   }
   return (
     <li className="chat-request">
-      <p className="chat-row-title">{nameOf(r.from)} wants to message you</p>
+      <p className="chat-row-title">{personName(r.from)} wants to message you</p>
       <p className="chat-text">{first.data ?? (first.isError ? "Couldn't load the message." : "…")}</p>
       {err && (
         <p className="chat-error" role="alert">

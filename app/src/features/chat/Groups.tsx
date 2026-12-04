@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CHAT_LIMITS } from "../../../../packages/shared/src/chat";
-import { ChatError, type GroupInfo, type GroupMember, chatCall } from "./api";
+import { ChatError, type GroupInfo, chatCall } from "./api";
 import { ChatGate } from "./Gate";
-import { RoomView, nameOf } from "./RoomView";
+import { RoomView, personName } from "./RoomView";
 
 const fail = (e: unknown) => (e instanceof ChatError ? e.message : "Something went wrong. Try again.");
 
@@ -56,7 +56,7 @@ export function CreateGroup({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Manage({ id, info, me, onChange }: { id: string; info: GroupInfo; me: GroupMember; onChange: () => void }) {
+function Manage({ id, info, me, onChange }: { id: string; info: GroupInfo; me: NonNullable<GroupInfo["me"]>; onChange: () => void }) {
   const [who, setWho] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -74,22 +74,22 @@ function Manage({ id, info, me, onChange }: { id: string; info: GroupInfo; me: G
   return (
     <section className="chat-sheet" aria-label="Manage group">
       <p className="fine">
-        {info.group.about ?? "No description."} {info.members.filter((m) => m.status === "active").length} members.
+        {info.group.about ?? "No description."} {info.group.member_count} members.
       </p>
       <ul className="chat-members">
         {info.members.map((m) => (
-          <li key={m.wallet}>
+          <li key={m.key}>
             <span>
-              {nameOf(m.wallet)} <span className="fine">{m.status === "invited" ? "invited" : m.role}</span>
+              {m.you ? "You" : personName(m.person)} <span className="fine">{m.status === "invited" ? "invited" : m.role}</span>
             </span>
-            {me.role === "owner" && m.wallet !== me.wallet && m.status === "active" && (
+            {me.role === "owner" && !m.you && m.status === "active" && (
               <span className="row-actions">
                 <button
                   type="button"
                   className="btn-link"
                   onClick={() =>
                     void run(() =>
-                      chatCall(`/groups/${id}/members/${m.wallet}/role`, "POST", { role: m.role === "admin" ? "member" : "admin" }),
+                      chatCall(`/groups/${id}/members/${m.key}/role`, "POST", { role: m.role === "admin" ? "member" : "admin" }),
                     )
                   }
                 >
@@ -98,17 +98,17 @@ function Manage({ id, info, me, onChange }: { id: string; info: GroupInfo; me: G
                 <button
                   type="button"
                   className="btn-link"
-                  onClick={() => void run(() => chatCall(`/groups/${id}/transfer/${m.wallet}`, "POST"))}
+                  onClick={() => void run(() => chatCall(`/groups/${id}/transfer/${m.key}`, "POST"))}
                 >
                   Make owner
                 </button>
               </span>
             )}
-            {staff && m.wallet !== me.wallet && m.role !== "owner" && (
+            {staff && !m.you && m.role !== "owner" && (
               <button
                 type="button"
                 className="btn-link"
-                onClick={() => void run(() => chatCall(`/groups/${id}/members/${m.wallet}/remove`, "POST"))}
+                onClick={() => void run(() => chatCall(`/groups/${id}/members/${m.key}/remove`, "POST"))}
               >
                 Remove
               </button>
@@ -193,7 +193,7 @@ function Group({ id }: { id: string }) {
       <section className="page">
         <header className="page-head">
           <h2>{group.name}</h2>
-          <p>{nameOf(group.owner)} invited you to this group.</p>
+          <p>You were invited to this group ({group.member_count} members). The invite lapses after 14 days.</p>
         </header>
         <div className="row-actions">
           {(["accept", "decline"] as const).map((a) => (

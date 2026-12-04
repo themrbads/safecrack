@@ -2,11 +2,11 @@
 // Chat lives on the Worker, next to /api/v1/game; the old round server has none, so `chatOrigin`
 // is null there and the screens say chat isn't available here.
 import { useQuery } from "@tanstack/react-query";
-import type { ChatRoomSummary, DmState } from "../../../../packages/shared/src/chat";
+import type { ChatPerson, ChatRoomSummary, DmState } from "../../../../packages/shared/src/chat";
 import { accountBase, currentAccount } from "../../lib/auth";
 import { API, errorText } from "../../lib/api";
 
-export type { ChatRoomSummary, DmState };
+export type { ChatPerson, ChatRoomSummary, DmState };
 
 export const chatOrigin: string | null = API.endsWith("/api/v1/game") ? new URL(API, location.href).origin : null;
 const base = accountBase(API);
@@ -51,19 +51,23 @@ export interface Unread {
   requests: number;
 }
 export interface DmRequest {
-  from: string;
+  /** How the sender shows themselves; the wallet is null when they hide it. */
+  from: ChatPerson;
   room: string;
   at: number;
 }
+/** A group member as the server names them: a key for the manage calls, never a wallet. */
 export interface GroupMember {
-  wallet: string;
+  key: string;
   role: "owner" | "admin" | "member";
   status: "active" | "invited";
+  you: boolean;
+  person: ChatPerson;
 }
 export interface GroupInfo {
-  group: { id: string; name: string; about: string | null; owner: string };
+  group: { id: string; name: string; about: string | null; member_count: number };
   room: string;
-  me: GroupMember | null;
+  me: { role: "owner" | "admin" | "member"; status: "active" | "invited" } | null;
   members: GroupMember[];
 }
 
@@ -106,6 +110,43 @@ export function useBlocked(me: string | null | undefined): Set<string> {
   return new Set(q.data ?? []);
 }
 
+/** Authors you blocked from a message whose wallet is hidden: the alias is stable per room. */
+const aliasKey = (roomId: string) => `chat.blocked-aliases:${roomId}`;
+export function readAliasBlocks(roomId: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(aliasKey(roomId)) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function addAliasBlock(roomId: string, alias: string): string[] {
+  const next = [...new Set([...readAliasBlocks(roomId), alias])].slice(-200);
+  try {
+    localStorage.setItem(aliasKey(roomId), JSON.stringify(next));
+  } catch {
+    /* private mode: the server-side block still holds for groups and DMs */
+  }
+  return next;
+}
+
+/** Public rooms keep no read marker on the server (it would cost a D1 write per reader). */
+const readKey = (roomId: string) => `chat.read:${roomId}`;
+export function localRead(roomId: string): number {
+  try {
+    return Number(localStorage.getItem(readKey(roomId))) || 0;
+  } catch {
+    return 0;
+  }
+}
+export function saveLocalRead(roomId: string, seq: number): void {
+  try {
+    if (seq > localRead(roomId)) localStorage.setItem(readKey(roomId), String(seq));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Human text for the codes a send can fail with. */
 export const SEND_ERRORS: Record<string, string> = {
   empty: "Write something first.",
@@ -116,6 +157,7 @@ export const SEND_ERRORS: Record<string, string> = {
   read_only: "This room is read-only right now.",
   not_available: "Not available.",
   request_pending: "Waiting for them to accept your request.",
+  request_limit: "You've sent a lot of requests. Try again tomorrow.",
   sanctioned: "Chat is paused for your account.",
   guidelines: "Accept the community guidelines to chat.",
   blocked_content: "That message can't be sent.",
@@ -123,6 +165,7 @@ export const SEND_ERRORS: Record<string, string> = {
   cooldown: "You sent too fast. Try again in a minute.",
   busy: "Your last message is still sending.",
   bad_frame: "That didn't send.",
+  daily_limit: "You've hit today's limit for this room. Try again tomorrow.",
 };
 
 /** Report a message to moderation. TODO(chat-shim): the body follows moderation's reports route

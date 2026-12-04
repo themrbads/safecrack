@@ -7,13 +7,13 @@ import { useFlag } from "../../lib/flags";
 import { type ChatRoomSummary, chatCall, useRoomInfo, useRoomList, useUnread } from "./api";
 import { ChatGate } from "./Gate";
 import { CreateGroup } from "./Groups";
-import { RoomView, nameOf } from "./RoomView";
+import { RoomView, personName } from "./RoomView";
 
 export const roomPath = (r: Pick<ChatRoomSummary, "id" | "kind">) =>
   r.kind === "group" ? `/groups/${encodeURIComponent(r.id.slice("group:".length))}` : `/chat/${encodeURIComponent(r.id)}`;
 
 export function roomTitle(r: ChatRoomSummary): string {
-  if (r.kind === "dm") return r.peer ? nameOf(r.peer) : "Direct message";
+  if (r.kind === "dm") return r.peer ? personName(r.peer) : "Direct message";
   if (r.title) return r.title;
   if (r.kind === "global") return "Everyone";
   if (r.kind === "asset") return `${r.ref ?? ""} traders`;
@@ -144,7 +144,9 @@ export function RoomGate({ roomId, back }: { roomId: string; back?: string }) {
     );
   const r = info.data.room;
   const leave = async () => {
-    await chatCall(`/rooms/${encodeURIComponent(roomId)}/read`, "POST", { upto: r.head_seq }).catch(() => {});
+    // Public rooms keep their read marker in the browser; the server only has one for DMs and groups.
+    if (roomId.startsWith("dm:") || roomId.startsWith("group:"))
+      await chatCall(`/rooms/${encodeURIComponent(roomId)}/read`, "POST", { upto: r.head_seq }).catch(() => {});
     void qc.invalidateQueries({ queryKey: ["chat"] });
     navigate(back ?? "/chat");
   };

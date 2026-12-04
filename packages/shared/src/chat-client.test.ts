@@ -329,10 +329,26 @@ describe("ChatRoomClient", () => {
     h.client.markRead(2);
     h.client.markRead(2);
     h.client.markRead(1);
-    h.client.markRead();
     const f = h.last().frames().slice(1);
     expect(f.filter((x) => x.t === "typing")).toHaveLength(2);
-    expect(f.filter((x) => x.t === "read").map((x) => x.upto)).toEqual([2, 3]);
+    expect(f.filter((x) => x.t === "read").map((x) => x.upto)).toEqual([2]);
+  });
+
+  it("folds read markers into one frame per receipt interval", async () => {
+    const h = harness({ heartbeatMs: 60_000 });
+    h.live();
+    for (let n = 1; n <= 30; n++) h.client.markRead(n);
+    const reads = () =>
+      h
+        .last()
+        .frames()
+        .filter((x) => x.t === "read")
+        .map((x) => x.upto);
+    expect(reads()).toEqual([1]); // the first goes at once, the rest wait
+    await h.advance(CHAT_LIMITS.receiptEveryMs + 10);
+    expect(reads()).toEqual([1, 30]); // one trailing frame with the newest seq
+    await h.advance(CHAT_LIMITS.receiptEveryMs * 3);
+    expect(reads()).toEqual([1, 30]);
   });
 
   it("backs off with jitter, polls history after 3 failures, and goes live again", async () => {

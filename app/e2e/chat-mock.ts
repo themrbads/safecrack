@@ -13,10 +13,12 @@ export const VAULT_ROOM = "vault:HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH";
 const ORIGIN = `http://localhost:${4173 + Number(process.env.WT_PORT_OFFSET ?? 0)}`;
 export const CHAT_LINK = (flags = "chat,chat_dms,chat_groups") => `?api=${encodeURIComponent(`${ORIGIN}/api/v1/game`)}&flags=${flags}`;
 
+const card = (wallet: string) => ({ wallet, handle: null, name: null, avatar: null, href: null });
 interface Msg {
   seq: number;
   id: string;
   from: string;
+  author?: { handle: null; name: null; avatar: null; href: null };
   text: string;
   at: number;
   cid?: string;
@@ -56,18 +58,22 @@ export class ChatMock {
     return r;
   }
 
+  /** DM rooms are opaque (`dm:<24 hex>`), made once per pair like the server's chat_dm_pairs. */
+  private pairs = new Map<string, string>();
+  private peers = new Map<string, [string, string]>();
   dmId(a: string, b: string) {
-    return `dm:${[a, b].sort().join(":")}`;
+    const key = [a, b].sort().join("|");
+    let id = this.pairs.get(key);
+    if (!id) {
+      id = `dm:${(this.pairs.size + 1).toString(16).padStart(24, "a")}`;
+      this.pairs.set(key, id);
+      this.peers.set(id, [a, b]);
+    }
+    return id;
   }
 
   private summary(r: Room, me: string | null) {
-    const peer =
-      r.kind === "dm"
-        ? r.id
-            .slice(3)
-            .split(":")
-            .find((w) => w !== me)
-        : undefined;
+    const peer = r.kind === "dm" ? this.peers.get(r.id)?.find((w) => w !== me) : undefined;
     return {
       id: r.id,
       kind: r.kind,
@@ -79,13 +85,13 @@ export class ChatMock {
       last_message_at: r.msgs.at(-1)?.at ?? null,
       pinned_text: null,
       unread: 0,
-      ...(peer ? { peer, my_status: r.members?.get(me ?? "") } : {}),
+      ...(peer ? { peer: card(peer), my_status: r.members?.get(me ?? "") } : {}),
     };
   }
 
   private post(room: Room, from: string, text: string, extra: Partial<Msg> = {}): Msg {
     const seq = room.msgs.length + 1;
-    const m: Msg = { seq, id: `${room.id}#${seq}`, from, text, at: Date.now(), ...extra };
+    const m: Msg = { seq, id: `${room.id}#${seq}`, from, author: card(from) as never, text, at: Date.now(), ...extra };
     room.msgs.push(m);
     for (const c of this.conns) if (c.room === room) c.ws.send(JSON.stringify({ t: "msg", ...m }));
     return m;
@@ -134,10 +140,9 @@ export class ChatMock {
         if (!r || (r.kind === "dm" && !r.members?.has(me ?? ""))) return gone(route);
         return json(route, { room: this.summary(r, me), can_write: !!me, refusal: null, staff: false });
       }
-      m = path.match(/^\/dm\/([^/]+)\/request$/);
-      if (m) {
-        const to = dec(m[1] as string);
-        if (!me) return gone(route);
+      if (path === "/dm/request" && method === "POST") {
+        const to = String(body.who);
+        if (!me || to === me) return gone(route);
         const id = this.dmId(me, to);
         const r = this.rooms.get(id) ?? this.room(id, "dm", null, null);
         r.members = new Map([
@@ -148,20 +153,20 @@ export class ChatMock {
         this.post(r, me, String(body.text));
         return json(route, { room: id, state: "request_sent" });
       }
-      m = path.match(/^\/dm\/([^/]+)$/);
-      if (m) {
-        const to = dec(m[1] as string);
+      if (path === "/dm" && method === "POST") {
+        const to = String(body.who);
         if (!me || to === me) return gone(route);
-        const r = this.rooms.get(this.dmId(me, to));
+        const id = this.pairs.get([me, to].sort().join("|"));
+        const r = id ? this.rooms.get(id) : undefined;
         const mine = r?.members?.get(me);
         if (r && mine === "active" && r.members?.get(to) === "active") return json(route, { room: r.id, state: "open" });
         if (r && mine === "active") return json(route, { room: r.id, state: "request_sent" });
         if (r && mine === "request") return json(route, { room: r.id, state: "request_received" });
-        return json(route, { room: this.dmId(me, to), state: "request_new" });
+        return json(route, { room: "", state: "request_new" });
       }
       if (path === "/requests") {
         const open = this.requestsSent.filter((r) => r.to === me && this.rooms.get(r.room)?.members?.get(me ?? "") === "request");
-        return json(route, { requests: open.map((r) => ({ from: r.from, room: r.room, at: Date.now() })) });
+        return json(route, { requests: open.map((r) => ({ from: card(r.from), room: r.room, at: Date.now() })) });
       }
       m = path.match(/^\/requests\/([^/]+)\/(accept|decline)$/);
       if (m) {

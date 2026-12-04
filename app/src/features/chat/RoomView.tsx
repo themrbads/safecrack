@@ -5,7 +5,18 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { Link } from "react-router";
 import { CHAT_LIMITS, type ChatMessage, SYSTEM_SENDER } from "../../../../packages/shared/src/chat";
 import { clock, short } from "../../lib/format";
-import { ChatError, SEND_ERRORS, chatCall, reportMessage, useBlocked, useSession } from "./api";
+import {
+  ChatError,
+  type ChatPerson,
+  SEND_ERRORS,
+  addAliasBlock,
+  chatCall,
+  readAliasBlocks,
+  reportMessage,
+  saveLocalRead,
+  useBlocked,
+  useSession,
+} from "./api";
 import { type ChatRoomHandle, useChatRoom } from "./useChatRoom";
 
 const BANNERS: Record<string, string> = {
@@ -15,8 +26,20 @@ const BANNERS: Record<string, string> = {
   offline: "You're offline. Your message will go out when you're back.",
 };
 
-/** Name shown for a wallet. Handles come from profiles once they land (TODO(chat-shim)). */
-export const nameOf = (wallet: string) => (wallet === SYSTEM_SENDER ? "Safecrack" : short(wallet));
+/** How a person is shown: @handle, else display name, else a short wallet when they show it. */
+export function personName(p: Pick<ChatPerson, "handle" | "name" | "wallet"> | null | undefined): string {
+  if (p?.handle) return `@${p.handle}`;
+  if (p?.name) return p.name;
+  return p?.wallet ? short(p.wallet) : "A player";
+}
+
+/** Name shown for a message's author (the id is a wallet, or a per-room alias for a hidden one). */
+export function nameOf(m: Pick<ChatMessage, "from" | "author">): string {
+  if (m.from === SYSTEM_SENDER) return "Safecrack";
+  if (m.author?.handle) return `@${m.author.handle}`;
+  if (m.author?.name) return m.author.name;
+  return m.from.startsWith("~") ? "A player" : short(m.from);
+}
 
 /** Report a message. TODO(chat-shim): replace with `ReportButton` from features/safety (moderation). */
 function ReportMessage({ id }: { id: string }) {
@@ -45,6 +68,7 @@ function Bubble({
   canWrite,
   onReply,
   onDelete,
+  onBlock,
   seen,
 }: {
   m: ChatMessage;
@@ -53,6 +77,7 @@ function Bubble({
   canWrite: boolean;
   onReply: (m: ChatMessage) => void;
   onDelete: (m: ChatMessage) => void;
+  onBlock: (m: ChatMessage) => void;
   seen: boolean;
 }) {
   if (m.from === SYSTEM_SENDER)
@@ -70,12 +95,12 @@ function Bubble({
   return (
     <li className={`chat-msg${mine ? " mine" : ""}`} data-seq={m.seq}>
       <div className="chat-meta">
-        <span className="chat-name">{mine ? "You" : nameOf(m.from)}</span>
+        <span className="chat-name">{mine ? "You" : nameOf(m)}</span>
         <time className="chat-time num">{clock(m.at)}</time>
       </div>
       {quoted && (
         <blockquote className="chat-quote">
-          <span className="chat-name">{quoted.from === m.from ? "" : nameOf(quoted.from)}</span>{" "}
+          <span className="chat-name">{quoted.from === m.from ? "" : nameOf(quoted)}</span>{" "}
           {quoted.deleted ? "Message removed" : quoted.text.slice(0, 80)}
         </blockquote>
       )}
@@ -91,7 +116,12 @@ function Bubble({
             Delete
           </button>
         ) : (
-          <ReportMessage id={m.id} />
+          <>
+            <ReportMessage id={m.id} />
+            <button type="button" className="btn-link chat-act" onClick={() => onBlock(m)}>
+              Block
+            </button>
+          </>
         )}
         {mine && seen && <span className="chat-quiet">Seen</span>}
       </div>
@@ -143,7 +173,7 @@ function Composer({
       {replyTo && (
         <div className="chat-replying">
           <span>
-            Replying to {nameOf(replyTo.from)}: {replyTo.text.slice(0, 60)}
+            Replying to {nameOf(replyTo)}: {replyTo.text.slice(0, 60)}
           </span>
           <button type="button" className="btn-link" onClick={clearReply}>
             Cancel
@@ -203,6 +233,12 @@ function Composer({
   );
 }
 
+/** A typing frame carries ids; the name is whatever the room last showed for that id. */
+function typingName(id: string, messages: ChatMessage[]): string {
+  const m = [...messages].reverse().find((x) => x.from === id);
+  return m ? nameOf(m) : "Someone";
+}
+
 export interface RoomViewProps {
   roomId: string;
   title?: string;
@@ -218,14 +254,15 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
   const room = useChatRoom(roomId);
   const session = useSession();
   const me = room.you ?? session.data ?? null;
-  const blocked = useBlocked(me);
+  const blocked = useBlocked(session.data ?? null);
+  const [aliases, setAliases] = useState<string[]>(() => readAliasBlocks(roomId));
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [fault, setFault] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const stick = useRef(true);
   const [more, setMore] = useState(false);
 
-  const visible = room.messages.filter((m) => !blocked.has(m.from));
+  const visible = room.messages.filter((m) => !blocked.has(m.from) && !aliases.includes(m.from));
   const bySeq = new Map(room.messages.map((m) => [m.seq, m]));
   const lastSeen = Math.max(
     0,
@@ -243,7 +280,11 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
   }, [tick]);
 
   useEffect(() => {
-    if (room.lastSeq && document.visibilityState === "visible") room.markRead(room.lastSeq);
+    if (room.lastSeq && document.visibilityState === "visible") {
+      room.markRead(room.lastSeq);
+      // Public rooms keep no marker on the server, so the browser keeps its own.
+      saveLocalRead(roomId, room.lastSeq);
+    }
   });
 
   function onScroll() {
@@ -259,6 +300,17 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
       await chatCall(`/rooms/${encodeURIComponent(roomId)}/messages/${m.seq}`, "DELETE");
     } catch (e) {
       setFault(e instanceof ChatError ? e.message : "Couldn't delete that.");
+    }
+  }
+
+  /** Blocks the author of a message by the message, so a hidden wallet is never looked up. */
+  async function block(m: ChatMessage) {
+    setFault(null);
+    try {
+      await chatCall(`/rooms/${encodeURIComponent(roomId)}/messages/${m.seq}/block`, "POST", {});
+      setAliases(addAliasBlock(roomId, m.from));
+    } catch (e) {
+      setFault(e instanceof ChatError ? e.message : "Couldn't block them.");
     }
   }
 
@@ -309,6 +361,7 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
               canWrite={room.canWrite}
               onReply={(x) => setReplyTo(x)}
               onDelete={(x) => void remove(x)}
+              onBlock={(x) => void block(x)}
               seen={room.receipts && m.seq <= lastSeen}
             />
           ))}
@@ -329,7 +382,7 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
       </div>
       {room.typing.length > 0 && (
         <p className="fine chat-typing" aria-live="polite">
-          {room.typing.length === 1 ? `${nameOf(room.typing[0] as string)} is typing…` : "Several people are typing…"}
+          {room.typing.length === 1 ? `${typingName(room.typing[0] as string, room.messages)} is typing…` : "Several people are typing…"}
         </p>
       )}
       {fault && (

@@ -126,10 +126,10 @@ test("refusals and signed-out visitors", async ({ browser }) => {
   await expect(visitor.getByText(/Sign in to see your messages/)).toBeVisible();
 
   const alice = await player(await browser.newContext(), chat, ALICE);
-  await alice.goto(`/play/chat/${encodeURIComponent(`dm:${BOB}:${VAULT_ROOM.slice(6)}`)}${CHAT_LINK()}`);
+  await alice.goto(`/play/chat/${encodeURIComponent(`dm:${"0".repeat(24)}`)}${CHAT_LINK()}`);
   await expect(alice.getByRole("heading", { name: "Not available" })).toBeVisible();
 
   await alice.goto(`/play/messages${CHAT_LINK()}&to=${ALICE}`);
-  await expect(alice.getByLabel("Wallet to message")).toBeVisible();
+  await expect(alice.getByLabel("Who to message")).toBeVisible();
   await expect(alice.getByRole("button", { name: "New message" })).toBeDisabled();
 });

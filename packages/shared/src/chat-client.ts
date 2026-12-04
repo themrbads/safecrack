@@ -150,6 +150,9 @@ export class ChatRoomClient {
   private lastHeard = 0;
   private lastTypingSent = Number.NEGATIVE_INFINITY;
   private readSent = 0;
+  private readSentAt = Number.NEGATIVE_INFINITY;
+  private readTimer: unknown = null;
+  private readWant = 0;
   private reconnectTimer: unknown = null;
   private heartbeatTimer: unknown = null;
   private pollTimer: unknown = null;
@@ -264,7 +267,24 @@ export class ChatRoomClient {
   /** Tells the room you've read up to `upto` (only ever forwards). */
   markRead(upto: number = this.state.lastSeq): void {
     if (upto <= this.readSent) return;
-    if (this.raw(JSON.stringify({ t: "read", upto }))) this.readSent = upto;
+    // One frame per receiptEveryMs, not one per message: the first goes at once, the rest are
+    // folded into a single trailing frame that carries the newest seq.
+    const wait = this.readSentAt + CHAT_LIMITS.receiptEveryMs - this.o.now();
+    if (wait > 0) {
+      this.readWant = Math.max(this.readWant, upto);
+      if (this.readTimer === null)
+        this.readTimer = this.o.setTimeout(() => {
+          this.readTimer = null;
+          const want = this.readWant;
+          this.readWant = 0;
+          if (want) this.markRead(want);
+        }, wait);
+      return;
+    }
+    if (this.raw(JSON.stringify({ t: "read", upto }))) {
+      this.readSent = upto;
+      this.readSentAt = this.o.now();
+    }
   }
 
   /** Loads the page before the oldest message held. Returns how many arrived. */
@@ -631,6 +651,10 @@ export class ChatRoomClient {
     this.synced = false;
     this.resyncing = false;
     this.readSent = 0;
+    this.readSentAt = Number.NEGATIVE_INFINITY;
+    this.readWant = 0;
+    if (this.readTimer !== null) this.o.clearTimeout(this.readTimer);
+    this.readTimer = null;
     const ws = this.ws;
     this.ws = null;
     if (!ws) return;
