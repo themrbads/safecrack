@@ -83,7 +83,9 @@ export async function encryptPayload(
     const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
       "deriveBits",
     ])) as CryptoKeyPair;
-    asPublic = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+    asPublic = new Uint8Array(
+      (await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
+    );
     asPrivate = pair.privateKey;
   }
   const uaKey = await crypto.subtle.importKey(
@@ -94,7 +96,12 @@ export async function encryptPayload(
     [],
   );
   const ecdhSecret = new Uint8Array(
-    await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, asPrivate, 256),
+    // workers-types spells the field `$public`; the runtime (WebCrypto) reads `public`.
+    await crypto.subtle.deriveBits(
+      { name: "ECDH", public: uaKey } as unknown as SubtleCryptoDeriveKeyAlgorithm,
+      asPrivate,
+      256,
+    ),
   );
   // HKDF written out as HMACs, exactly as the RFC's pseudocode.
   const prkKey = await hmac(authSecret, ecdhSecret);
@@ -215,7 +222,7 @@ export async function sendPush(
     return { result: "retry", status: 0 };
   }
   // Read nothing back: push services send small bodies and we don't need them.
-  res.body?.cancel();
+  await res.body?.cancel().catch(() => {});
   const s = res.status;
   if (s >= 200 && s < 300) return { result: "sent", status: s };
   if (s === 404 || s === 410) return { result: "gone", status: s };

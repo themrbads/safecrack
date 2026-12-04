@@ -76,12 +76,17 @@ export async function drainOutbox(env: Env, now: number, limit: number): Promise
       if (!r.p256dh || !r.auth) return { row: r, result: "orphan" };
       try {
         const payload = JSON.parse(r.payload) as PushPayload;
-        const { result, status } = await sendPush(keys, { endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth }, r.payload, {
-          ttl: TTL_SECS,
-          urgency: r.urgent ? "high" : "normal",
-          topic: await topicFor(payload.tag),
-          now,
-        });
+        const { result, status } = await sendPush(
+          keys,
+          { endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth },
+          r.payload,
+          {
+            ttl: TTL_SECS,
+            urgency: r.urgent ? "high" : "normal",
+            topic: await topicFor(payload.tag),
+            now,
+          },
+        );
         // Status only: the endpoint is a secret capability and is never logged.
         if (result === "drop") log("warn", "push.rejected", { status });
         return { row: r, result };
@@ -101,7 +106,9 @@ export async function drainOutbox(env: Env, now: number, limit: number): Promise
       stmts.push(db.prepare("DELETE FROM push_outbox WHERE id = ?").bind(row.id));
       stmts.push(
         db
-          .prepare("UPDATE push_subscriptions SET last_ok_at = ?, fail_count = 0 WHERE endpoint = ?")
+          .prepare(
+            "UPDATE push_subscriptions SET last_ok_at = ?, fail_count = 0 WHERE endpoint = ?",
+          )
           .bind(now, row.endpoint),
       );
     } else if (result === "gone" || result === "orphan") {
@@ -124,9 +131,7 @@ export async function drainOutbox(env: Env, now: number, limit: number): Promise
       );
       stmts.push(
         db
-          .prepare(
-            "DELETE FROM push_subscriptions WHERE endpoint = ? AND fail_count >= ?",
-          )
+          .prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND fail_count >= ?")
           .bind(row.endpoint, MAX_SUB_FAILURES),
       );
     }
@@ -157,7 +162,8 @@ export class PushSender extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const r = await drainOutbox(this.env, nowSecs(), ALARM_BATCH);
     if (r.more) await this.ctx.storage.setAlarm(Date.now() + 1000);
-    else if (r.nextAt !== null) await this.ctx.storage.setAlarm(Math.max(r.nextAt * 1000, Date.now() + 1000));
+    else if (r.nextAt !== null)
+      await this.ctx.storage.setAlarm(Math.max(r.nextAt * 1000, Date.now() + 1000));
   }
 }
 

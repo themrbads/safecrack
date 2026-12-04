@@ -96,15 +96,23 @@ async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOut
   const community = typeof n.data?.communityId === "string" ? n.data.communityId : null;
   const dayStart = unixDay(now) * 86400;
   const db = env.DB;
-  const [settingsRes, prefsRes, muteRes, countRes, counterRes] = await db.batch([
+  const [seenRes, settingsRes, prefsRes, muteRes, countRes, counterRes] = await db.batch([
+    // Seen keys first, so a repeat call while capped doesn't count as suppressed.
+    db
+      .prepare("SELECT 1 AS s FROM notification_keys WHERE wallet = ? AND dedupe_key = ?")
+      .bind(n.to, n.dedupeKey),
     db.prepare("SELECT * FROM notification_settings WHERE wallet = ?").bind(n.to),
     db
       .prepare("SELECT channel, enabled FROM notification_prefs WHERE wallet = ? AND kind = ?")
       .bind(n.to, n.kind),
     db
       .prepare(
-        `SELECT 1 AS m FROM notification_subjects WHERE wallet = ? AND mode = 'mute'
-         AND ((subject_type = 'player' AND subject_id = ?) OR (subject_type = 'community' AND subject_id = ?))
+        // Player mutes live in social-graph's `mutes` (scope 'all' covers notifications);
+        // community mutes in notification_subjects.
+        `SELECT 1 AS m FROM mutes WHERE muter = ?1 AND muted = ?2 AND scope = 'all'
+         UNION ALL
+         SELECT 1 FROM notification_subjects WHERE wallet = ?1 AND mode = 'mute'
+           AND ((subject_type = 'player' AND subject_id = ?2) OR (subject_type = 'community' AND subject_id = ?3))
          LIMIT 1`,
       )
       .bind(n.to, n.actor ?? "", community ?? ""),
@@ -118,6 +126,7 @@ async function run(env: Env, input: NotifyInput, now: number): Promise<NotifyOut
       .prepare("SELECT pushes FROM notification_counters WHERE wallet = ? AND day = ?")
       .bind(n.to, unixDay(now)),
   ]);
+  if (seenRes?.results.length) return "duplicate";
   if (muteRes?.results.length) return "muted";
 
   const settings = settingsFromRow(settingsRes?.results[0] as SettingsRow | undefined);

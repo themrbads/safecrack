@@ -5,6 +5,7 @@ import { DAILY_CAP } from "@safecrack/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { channels } from "../src/notifications/channels";
 import { deliverNotification, notify } from "../src/notifications/notify";
+import * as sender from "../src/notifications/sender";
 import * as shims from "../src/notifications/shims";
 import { randomAddress } from "./helpers";
 
@@ -46,6 +47,8 @@ beforeEach(async () => {
   to = randomAddress();
   actor = randomAddress();
   await env.DB.exec("DELETE FROM push_outbox");
+  // Keep the PushSender asleep: these tests look at the queue, not at sending.
+  vi.spyOn(sender, "kickSender").mockResolvedValue();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -145,6 +148,7 @@ describe("notify()", () => {
   });
 
   it("caps in-app rows per day and counts what it suppressed", async () => {
+    await deliverNotification(env, { kind: "mention", to, actor, dedupeKey: "early" }, NOW);
     const stmts = Array.from({ length: DAILY_CAP.inapp }, (_, i) =>
       env.DB.prepare(
         `INSERT INTO notifications (wallet, kind, group_key, count, created_at, updated_at)
@@ -159,6 +163,10 @@ describe("notify()", () => {
       .bind(to)
       .first<{ suppressed: number }>();
     expect(c?.suppressed).toBe(1);
+    // A repeat of an already-delivered key is a duplicate, not another suppression.
+    expect(
+      await deliverNotification(env, { kind: "mention", to, actor, dedupeKey: "early" }, NOW),
+    ).toBe("duplicate");
     // Tomorrow the cap is fresh.
     expect(
       await deliverNotification(

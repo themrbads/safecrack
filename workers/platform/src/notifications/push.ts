@@ -3,6 +3,7 @@
 import { DAILY_CAP, inQuietHours, KIND_SPECS, type NotificationSettings } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import type { ChannelResult, Delivery, DeliveryPrefs } from "./channels";
+import { kickSender } from "./sender";
 
 /** At most this many devices per player get each push. */
 export const MAX_DEVICES = 5;
@@ -75,5 +76,6 @@ export async function enqueuePush(env: Env, n: Delivery, p: DeliveryPrefs): Prom
        ON CONFLICT (wallet, day) DO UPDATE SET pushes = pushes + 1`,
     ).bind(n.wallet, day),
   ]);
+  await kickSender(env, nextAt);
   return "sent";
 }
