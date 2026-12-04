@@ -10,8 +10,7 @@ export interface Env {
   // Indexer (workstream: indexer)
   EVENTS: Queue<{ events: SafecrackEvent[] }>;
   PROGRAM_ID: string;
-  PUBLIC_RPC_URL: string;
-  RPC_URL?: string; // secret: Helius devnet URL with key
+  RPC_URL?: string; // secret: Helius devnet URL (public devnet answers 403 to Workers)
   HELIUS_WEBHOOK_SECRET?: string; // secret: the webhook's authHeader value
   INDEXER_ADMIN_SECRET?: string; // secret: bearer token for /api/v1/internal/indexer/*
   // FILES: R2Bucket; // enable together with r2_buckets in wrangler.jsonc

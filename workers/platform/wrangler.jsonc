@@ -34,11 +34,10 @@
       }
     ]
   },
-  // Indexer: public devnet is the fallback; set the Helius URL with `wrangler secret put RPC_URL`.
-  // Secrets: RPC_URL, HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET.
+  // Indexer secrets: RPC_URL (Helius devnet; public devnet answers 403 to Workers),
+  // HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET. Set them with `wrangler secret put`.
   "vars": {
-    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
-    "PUBLIC_RPC_URL": "https://api.devnet.solana.com"
+    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
   },
   "triggers": { "crons": ["*/1 * * * *"] },
   "observability": { "enabled": true },
@@ -77,8 +76,7 @@
         ]
       },
       "vars": {
-        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
-        "PUBLIC_RPC_URL": "https://api.devnet.solana.com"
+        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
       },
       "triggers": { "crons": ["*/1 * * * *"] },
       "observability": { "enabled": true }

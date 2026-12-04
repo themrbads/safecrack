@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { scheduled } from "./indexer/scheduled";
+import { handleQueue, scheduled } from "./indexer";
 import { errorResponse } from "./lib/errors";
 import type { AppBindings, Env } from "./lib/env";
 import { log } from "./lib/log";
@@ -29,6 +29,6 @@ export default {
     return app.fetch(request, env, ctx);
   },
   scheduled,
-  // Queue consumer stub. Owned by indexer.
-  queue: async (_batch, _env, _ctx) => {},
+  // Events queue consumer. Owned by indexer; consumers register in src/indexer/publish.ts.
+  queue: (batch, env) => handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
 } satisfies ExportedHandler<Env>;
