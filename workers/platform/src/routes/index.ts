@@ -6,6 +6,7 @@ import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
+import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { discussions } from "./discussions";
@@ -25,6 +26,7 @@ routes.route("/", auth);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
+routes.route("/", leaderboards);
 routes.route("/", insights);
 routes.route("/", realtimeRoutes);
 routes.route("/", safety);
