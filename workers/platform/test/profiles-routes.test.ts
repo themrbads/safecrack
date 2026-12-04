@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { applyTransactions } from "../src/indexer/apply";
 import { decodeTransaction } from "../src/indexer/decode";
 import worker from "../src/index";
+import { PUBLIC_READS_PER_MINUTE } from "../src/routes/profiles";
 import { clearCardCache, getProfileCards, PRIVACY_LAG_MS } from "../src/profiles/cards";
 import { clearProfileCache, targetByHandle } from "../src/profiles/store";
-import { resetLocalLimits } from "../src/lib/rate-limit";
+import { getPlayerTotals } from "../src/profiles/totals";
+import { localLimit, resetLocalLimits } from "../src/lib/rate-limit";
 import { drain, STATS_TABLES } from "../src/profiles/rollup";
 import { api, BASE, errorOf, newWallet, signText } from "./helpers";
 import { resetDb, TXS } from "./indexer-helpers";
@@ -261,13 +263,13 @@ describe("privacy", () => {
   it("answers junk handles with a 404 without a lookup, and limits public reads per IP", async () => {
     expect((await get("/profiles/x")).status).toBe(404);
     expect((await get("/profiles/has%20space")).status).toBe(404);
-    let last = 0;
-    for (let i = 0; i < 121; i++) {
-      last = (
-        await api("/api/v1/profiles/nobody_x", { headers: { "cf-connecting-ip": "10.9.9.9" } })
-      ).status;
-    }
-    expect(last).toBe(429);
+    // Fill this IP's window directly so the test doesn't depend on how fast 120 requests run.
+    for (let i = 0; i < PUBLIC_READS_PER_MINUTE; i++)
+      localLimit("profiles:ip:10.9.9.9", PUBLIC_READS_PER_MINUTE, 60);
+    const res = await api("/api/v1/profiles/nobody_x", {
+      headers: { "cf-connecting-ip": "10.9.9.9" },
+    });
+    expect(res.status).toBe(429);
     expect((await get("/profiles/nobody_x")).status).toBe(404);
   });
 
@@ -368,6 +370,32 @@ describe("stats from the rollup", () => {
     // A wallet with no tickets and no profile doesn't exist here.
     expect((await get("/profiles/by-wallet/11111111111111111111111111111111")).status).toBe(404);
     expect((await get("/profiles/by-wallet/not-a-wallet")).status).toBe(400);
+  });
+
+  it("getPlayerTotals reads a few wallets cheaply and skips private profiles", async () => {
+    const totals = await getPlayerTotals(env, [PLAYER, "11111111111111111111111111111111"]);
+    expect(totals.size).toBe(1);
+    expect(totals.get(PLAYER)).toMatchObject({
+      tickets: 1,
+      calls: 5,
+      correct: 3,
+      accuracy: 60,
+      btc: { correct: 2, total: 2 },
+    });
+    await env.DB.prepare(
+      `INSERT INTO profiles (wallet, handle, avatar, profile_visibility, created_at, updated_at)
+       VALUES (?, 'shy', 'ring-1', 'private', 1, 1)`,
+    )
+      .bind(PLAYER)
+      .run();
+    expect((await getPlayerTotals(env, [PLAYER])).size).toBe(0);
+    expect((await getPlayerTotals(env, [PLAYER], PLAYER)).size).toBe(1);
+    await expect(
+      getPlayerTotals(
+        env,
+        Array.from({ length: 91 }, (_, i) => `w${i}`),
+      ),
+    ).rejects.toThrow(RangeError);
   });
 
   it("serves series and history, and history follows wallet visibility", async () => {

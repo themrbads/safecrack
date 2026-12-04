@@ -262,7 +262,7 @@ async function historyJson(c: Context<AppBindings>, t: Target, q: z.infer<typeof
 }
 
 /** Public reads: a per-isolate speed bump per IP (no Durable Object hit per read). */
-const PUBLIC_READS_PER_MINUTE = 120;
+export const PUBLIC_READS_PER_MINUTE = 120;
 const readLimit: MiddlewareHandler<AppBindings> = async (c, next) => {
   localLimit(
     `profiles:ip:${c.req.header("cf-connecting-ip") ?? "local"}`,
