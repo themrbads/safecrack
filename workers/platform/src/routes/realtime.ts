@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
 import { errorResponse } from "../lib/errors";
 import { isLivePool, publishVaultEvent, vaultRoom } from "../realtime";
+import { demoPage } from "../realtime/demo";
 import type { RealtimeEnv } from "../realtime/vault-room";
 
 export const realtimeRoutes = new Hono<AppBindings>();
@@ -63,4 +64,16 @@ realtimeRoutes.post("/vaults/:pool/event", async (c) => {
   if (!result.ok && result.reason !== "duplicate")
     return errorResponse(c, "bad_request", result.reason ?? "Rejected");
   return c.json(result);
+});
+
+/** Local demo page (two tabs side by side). Only when the REALTIME_DEMO var is "1". */
+realtimeRoutes.get("/vaults/:pool/demo", (c) => {
+  const pool = c.req.param("pool");
+  if (
+    (c.env as RealtimeEnv & { REALTIME_DEMO?: string }).REALTIME_DEMO !== "1" ||
+    !isLivePool(c.env, pool)
+  ) {
+    return errorResponse(c, "not_found", "Route not found");
+  }
+  return c.html(demoPage(pool));
 });
