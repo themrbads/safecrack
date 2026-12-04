@@ -1,6 +1,6 @@
 // Owned by workstream: vault-modes. Special vaults (roadmap 3.1).
 //
-//   GET  /modes                       live and upcoming mode vaults (empty while FEATURE_MODES is off)
+//   GET  /modes[?tag=]                live and upcoming mode vaults (empty while FEATURE_MODES is off)
 //   GET  /modes/:id                   one mode vault by pool address
 //   POST /admin/modes                 register a mode pool as a draft (ADMIN_WALLETS + session)
 //   POST /admin/modes/:id/status      flip draft / live / ended (ADMIN_WALLETS + session)
@@ -14,7 +14,7 @@ import { requireSession } from "../auth/session";
 import type { AppBindings, Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { jsonBody } from "../lib/validate";
+import { jsonBody, queryParams } from "../lib/validate";
 import { MAX_LIVE_POOLS, resetModesCache, snapshot, view, views } from "../modes/registry";
 
 export const modes = new Hono<AppBindings>();
@@ -23,17 +23,28 @@ const POOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const nowSecs = () => Math.floor(Date.now() / 1000);
 export const modesOn = (env: Env) => env.FEATURE_MODES === "on";
 
+const ListQuery = z.object({
+  tag: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,40}$/)
+    .optional()
+    .meta({ description: "Only vaults with this community or tournament tag" }),
+});
+
 describeRoute({
   method: "get",
   path: "/api/v1/modes",
   summary: "Live and upcoming special vaults, with their next start or end time",
   tags: ["modes"],
+  query: ListQuery,
 });
-modes.get("/modes", async (c) => {
+modes.get("/modes", queryParams(ListQuery), async (c) => {
   c.header("cache-control", "public, max-age=30");
   if (!modesOn(c.env)) return c.json({ enabled: false, now: nowSecs(), items: [] });
+  const { tag } = c.req.valid("query");
   const now = nowSecs();
-  return c.json({ enabled: true, now, items: views(await snapshot(c.env), now) });
+  const items = views(await snapshot(c.env), now);
+  return c.json({ enabled: true, now, items: tag ? items.filter((v) => v.tag === tag) : items });
 });
 
 describeRoute({

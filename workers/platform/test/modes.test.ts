@@ -96,12 +96,13 @@ async function addMode(pool: string, o: Record<string, unknown> = {}) {
     ends_at: null,
     sponsor_wallet: null,
     sponsor_name: null,
+    tag: null,
     status: "live",
     ...o,
   };
   await env.DB.prepare(
     `INSERT INTO vault_modes (pool, mode, title, theme, schedule, starts_at, ends_at, sponsor_wallet,
-       sponsor_name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
+       sponsor_name, tag, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
   )
     .bind(
       pool,
@@ -113,6 +114,7 @@ async function addMode(pool: string, o: Record<string, unknown> = {}) {
       row.ends_at,
       row.sponsor_wallet,
       row.sponsor_name,
+      row.tag,
       row.status,
     )
     .run();
@@ -211,6 +213,18 @@ describe("GET /api/v1/modes", () => {
     expect((await call(`/api/v1/modes/${missing}`, ON)).status).toBe(404);
     expect((await call(`/api/v1/modes/${draft}`, ON)).status).toBe(404);
     expect((await call(`/api/v1/modes/${live}`, ON)).status).toBe(200);
+  });
+
+  it("filters by community or tournament tag, and rejects a bad tag", async () => {
+    const club = randomAddress();
+    const cup = randomAddress();
+    for (const p of [club, cup]) await addPool(p);
+    await addMode(club, { mode: "community", tag: "sol-club" });
+    await addMode(cup, { mode: "tournament", tag: "cup-1" });
+    resetModesCache();
+    const body = (await (await call("/api/v1/modes?tag=sol-club", ON)).json()) as ModesBody;
+    expect(body.items.map((i) => i.id)).toEqual([club]);
+    expect((await call("/api/v1/modes?tag=<b>", ON)).status).toBe(400);
   });
 
   it("shows a sponsor only when an indexed PotFunded from that wallet exists", async () => {

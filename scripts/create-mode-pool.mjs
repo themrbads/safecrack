@@ -136,8 +136,8 @@ function nextPoolId(d) {
   return Math.max(4, ...ids) + 1;
 }
 
-/** Sign in with the ops key (SIWS) and register the row as a draft. */
-async function register(base, kp, body) {
+/** Sign in with the ops key (SIWS); returns `post(path, json)` carrying the session cookie. */
+export async function adminSession(base, kp) {
   const post = async (path, json, cookie) => {
     const r = await fetch(new URL(path, base), {
       method: "POST",
@@ -159,7 +159,13 @@ async function register(base, kp, body) {
   const { r: vr, j: vj } = await post("/api/v1/auth/verify", { address, message: start.message, signature });
   if (!vr.ok) throw new Error(`sign-in failed: ${JSON.stringify(vj)}`);
   const cookie = (vr.headers.get("set-cookie") ?? "").split(";")[0];
-  const { r, j } = await post("/api/v1/admin/modes", body, cookie);
+  return (path, json) => post(path, json, cookie);
+}
+
+/** Register the row as a draft. */
+async function register(base, kp, body) {
+  const post = await adminSession(base, kp);
+  const { r, j } = await post("/api/v1/admin/modes", body);
   if (r.status === 409) log("registry already has this pool; left as it is");
   else if (!r.ok) throw new Error(`register failed (${r.status}): ${JSON.stringify(j)}`);
   else log("registered as draft:", j.pool);
