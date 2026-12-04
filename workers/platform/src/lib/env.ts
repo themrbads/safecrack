@@ -27,6 +27,11 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  /** Var. Comma-separated site admin wallets (leaderboards, communities, moderation). */
+  ADMIN_WALLETS?: string;
+  // Communities (workstream: communities)
+  /** Var. "off" turns every /api/v1/communities and /discover/communities route into a 404. */
+  FEATURE_COMMUNITIES?: string;
 }
 
 export type AppBindings = {

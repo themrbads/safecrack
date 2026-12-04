@@ -137,6 +137,8 @@ export const communityScopeKey = (id: string) => `community:${id}`;
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "new",
   "create",
+  "mine",
+  "interests",
   "discover",
   "search",
   "settings",
@@ -293,3 +295,219 @@ export const zUpdateCommunity = z.object({
   tags: zCommunityTags.optional(),
 });
 export type UpdateCommunity = z.infer<typeof zUpdateCommunity>;
+
+export const zRulesBody = z.object({ rules: zCommunityRules });
+export const zAcceptRules = z.object({ version: z.number().int().positive() });
+export const zJoinBody = z.object({
+  invite: z
+    .string()
+    .regex(/^[a-z2-7]{10}$/)
+    .optional(),
+  /** The rules version the player just read; required when the community has rules. */
+  rulesVersion: z.number().int().positive().optional(),
+});
+export const zMyMembership = z.object({ notifyPref: z.enum(NOTIFY_PREFS) });
+
+export const zRequestsBody = z.object({
+  wallets: z.array(z.string().min(32).max(44)).min(1).max(50),
+  action: z.enum(["accept", "reject"]),
+});
+export const zRoleBody = z.object({
+  wallet: z.string().min(32).max(44),
+  role: z.enum(["admin", "mod", "member"]),
+});
+export const zWalletBody = z.object({ wallet: z.string().min(32).max(44) });
+
+// ---------- invites ----------
+
+export const INVITE_DEFAULTS = { maxUses: 10, expiresHours: 72 } as const;
+export const zCreateInvite = z.object({
+  maxUses: z.number().int().min(1).max(100).default(INVITE_DEFAULTS.maxUses),
+  expiresHours: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .default(INVITE_DEFAULTS.expiresHours),
+});
+/** Direct invite: a handle (profiles) or a wallet. */
+export const zDirectInvite = z
+  .object({
+    handle: z.string().min(1).max(30).optional(),
+    wallet: z.string().min(32).max(44).optional(),
+  })
+  .refine((v) => Boolean(v.handle) !== Boolean(v.wallet), "give a handle or a wallet");
+
+// ---------- events (F5.3.22, F5.6) ----------
+
+export const EVENT_KINDS = [
+  "discussion",
+  "special_prediction",
+  "tournament",
+  "competition",
+  "campaign",
+  "vault_announcement",
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export const EVENT_KIND_LABELS: Record<EventKind, string> = {
+  discussion: "Live discussion",
+  special_prediction: "Special prediction",
+  tournament: "Tournament",
+  competition: "Competition",
+  campaign: "Campaign",
+  vault_announcement: "Vault announcement",
+};
+
+export const EVENT_LIMITS = {
+  titleMax: 80,
+  descriptionMax: 500,
+  /** Longest event window. */
+  maxDurationSecs: 14 * 86_400,
+  /** How far ahead an event can be scheduled. */
+  maxLeadSecs: 90 * 86_400,
+  /** Reminder before the start. */
+  reminderSecs: 15 * 60,
+  /** Live discussion rooms open this long before the start. */
+  roomEarlySecs: 10 * 60,
+} as const;
+
+const httpsUrl = z
+  .string()
+  .max(200)
+  .url()
+  .refine((u) => u.startsWith("https://"), "https links only");
+
+export const zCreateEvent = z
+  .object({
+    kind: z.enum(EVENT_KINDS),
+    title: plain(EVENT_LIMITS.titleMax).pipe(z.string().min(3)),
+    description: plain(EVENT_LIMITS.descriptionMax).default(""),
+    startsAt: z.number().int().positive(),
+    endsAt: z.number().int().positive(),
+    host: z.string().min(32).max(44).optional(),
+    sponsorLabel: plain(40).optional(),
+    sponsorUrl: httpsUrl.optional(),
+    vaultRef: z
+      .string()
+      .regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/)
+      .optional(),
+    pinned: z.boolean().default(false),
+  })
+  .refine((e) => e.endsAt > e.startsAt, "the end must be after the start")
+  .refine(
+    (e) => e.endsAt - e.startsAt <= EVENT_LIMITS.maxDurationSecs,
+    "events last 14 days at most",
+  )
+  .refine((e) => e.kind !== "vault_announcement" || Boolean(e.vaultRef), "link the vault");
+export type CreateEvent = z.infer<typeof zCreateEvent>;
+
+// ---------- announcements ----------
+
+export const ANNOUNCEMENT_MAX = 500;
+export const zAnnounce = z.object({ text: plain(ANNOUNCEMENT_MAX).pipe(z.string().min(1)) });
+
+// ---------- discovery (F5.7) ----------
+
+export const DISCOVER_MODES = [
+  "trending",
+  "popular",
+  "recommended",
+  "interests",
+  "followed",
+  "search",
+  "creators",
+] as const;
+export type DiscoverMode = (typeof DISCOVER_MODES)[number];
+export const SEARCH_MAX = 30;
+export const zDiscoverQuery = z.object({
+  mode: z.enum(DISCOVER_MODES).default("trending"),
+  q: z.string().trim().max(SEARCH_MAX).optional(),
+  tag: z.enum(COMMUNITY_TAG_IDS).optional(),
+});
+export const zInterests = z.object({ tags: zCommunityTags });
+
+/**
+ * Trending score (docs/research/community-discovery-ranking.md): joins count double, posts once,
+ * over a gentle age gravity so new communities can rise without burying established busy ones.
+ * Needs at least 3 joins and 3 posts in 7 days to show at all.
+ */
+export function trendingScore(joins7d: number, posts7d: number, ageDays: number): number {
+  if (joins7d < 3 || posts7d < 3) return 0;
+  const age = Math.min(Math.max(ageDays, 0), 30);
+  return (2 * joins7d + posts7d) / (age + 2) ** 0.8;
+}
+
+// ---------- API shapes ----------
+
+/** A community as lists and the page show it. Private ones are only sent to members. */
+export interface CommunitySummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  image: string | null;
+  visibility: Visibility;
+  joinMode: JoinMode;
+  tags: CommunityTag[];
+  kind: CommunityKind;
+  verifiedCreator: boolean;
+  memberCount: number;
+}
+
+export interface CommunityStats {
+  members: number;
+  joined7d: number;
+  active7d: number;
+  posts7d: number;
+  eventsUpcoming: number;
+  attended7d: number;
+  topContributors: { wallet: string; score: number }[];
+  boardRebuiltAt: number | null;
+  computedAt: number;
+}
+
+export interface MyMembership {
+  status: MemberStatus;
+  role: CommunityRole | null;
+  notifyPref: NotifyPref;
+  rulesAccepted: number;
+}
+
+export interface CommunityPage extends CommunitySummary {
+  rules: string[];
+  rulesVersion: number;
+  ownerWallet: string | null;
+  archived: boolean;
+  me: MyMembership | null;
+  /** What the viewer may do here (from their role). */
+  can: CommunityAction[];
+  stats: CommunityStats | null;
+  chatRoomId: string;
+  /** Linked asset chat room for the SOL and BTC starters. */
+  assetRoomId: string | null;
+  pendingTransferTo: string | null;
+}
+
+export interface CommunityEvent {
+  id: number;
+  communityId: string;
+  kind: EventKind;
+  title: string;
+  description: string;
+  startsAt: number;
+  endsAt: number;
+  host: string;
+  sponsorLabel: string | null;
+  sponsorUrl: string | null;
+  vaultRef: string | null;
+  tournamentId: string | null;
+  pinned: boolean;
+  roomId: string | null;
+  rsvpCount: number;
+  status: "scheduled" | "cancelled";
+  rsvped?: boolean;
+}
+
+export const actionsFor = (role: CommunityRole | null): CommunityAction[] =>
+  COMMUNITY_ACTIONS.filter((a) => canDo(role, a));

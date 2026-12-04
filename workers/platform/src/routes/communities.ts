@@ -1,0 +1,845 @@
+// Owned by workstream: communities. /api/v1/communities/* and /api/v1/discover/communities.
+// Flag: FEATURE_COMMUNITIES=off turns every route here into a 404 (the contract helpers in
+// src/communities/policy.ts keep working). Reads take an optional session; writes require one.
+// Private communities show outsiders only their card (name, description, join button).
+import {
+  actionsFor,
+  type CommunityAction,
+  type CommunityPage,
+  type CommunityRole,
+  type CommunityStats,
+  canDo,
+  communityScopeKey,
+  zAcceptRules,
+  zAnnounce,
+  zCreateCommunity,
+  zCreateEvent,
+  zCreateInvite,
+  zDirectInvite,
+  zDiscoverQuery,
+  zInterests,
+  zJoinBody,
+  zMyMembership,
+  zRequestsBody,
+  zRoleBody,
+  zRulesBody,
+  zUpdateCommunity,
+  zWalletBody,
+  COMMUNITY_LIMITS,
+} from "@safecrack/shared/communities";
+import { and, eq, gt } from "drizzle-orm";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
+import { getCookie } from "hono/cookie";
+import { z } from "zod";
+import { hashToken, requireSession, SESSION_COOKIE } from "../auth/session";
+import "../communities";
+import {
+  assertAllowed,
+  canPostIn,
+  checkContent,
+  getProfileCards,
+  roomIdFor,
+  walletForHandle,
+} from "../communities/deps";
+import { discover, interestTags, myCommunities, setInterestTags } from "../communities/discovery";
+import {
+  announce,
+  cancelEvent,
+  createEvent,
+  listAnnouncements,
+  listEvents,
+  setRsvp,
+} from "../communities/events";
+import {
+  acceptTransfer,
+  ban,
+  cancelTransfer,
+  createInvite,
+  decideRequests,
+  inviteWallet,
+  join,
+  leave,
+  type MemberRow,
+  membershipOf,
+  offerTransfer,
+  pendingTransfer,
+  setRole,
+  unban,
+} from "../communities/membership";
+import {
+  canReadAccess,
+  communityAccess,
+  communityPolicy,
+  forgetAccess,
+} from "../communities/policy";
+import { tableExists } from "../communities/stats";
+import {
+  type CommunityRow,
+  checkCreateLimits,
+  communityBySlug,
+  createCommunity,
+  isAdminWallet,
+  notAvailable,
+  nowSecs,
+  parseJsonArray,
+  SYSTEM_OWNER,
+  setArchived,
+  setRules,
+  toSummary,
+  updateCommunity,
+} from "../communities/store";
+import { getDb, schema } from "../lib/db";
+import type { AppBindings } from "../lib/env";
+import { ApiException } from "../lib/errors";
+import { describeRoute } from "../lib/openapi";
+import { localLimit, rateLimit } from "../lib/rate-limit";
+import { verifyTurnstile } from "../lib/turnstile";
+import { jsonBody, queryParams, zAddress } from "../lib/validate";
+
+export const communities = new Hono<AppBindings>();
+type C = Context<AppBindings>;
+
+const flag: MiddlewareHandler<AppBindings> = async (c, next) => {
+  if (c.env.FEATURE_COMMUNITIES === "off") throw new ApiException("not_found", "Route not found");
+  await next();
+};
+communities.use("/communities", flag);
+communities.use("/communities/*", flag);
+communities.use("/discover/communities", flag);
+
+/** The signed-in wallet if there is a valid session cookie, else null (never throws). */
+async function viewerOf(c: C): Promise<string | null> {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!token) return null;
+  const s = await getDb(c.env).query.sessions.findFirst({
+    where: and(
+      eq(schema.sessions.id, await hashToken(token)),
+      gt(schema.sessions.expiresAt, nowSecs()),
+    ),
+  });
+  return s?.wallet ?? null;
+}
+
+const me = (c: C) => c.get("wallet") as string;
+const ip = (c: C) => c.req.header("cf-connecting-ip") ?? "local";
+
+async function load(c: C): Promise<CommunityRow> {
+  const row = await communityBySlug(c.env, c.req.param("slug") ?? "");
+  if (!row) notAvailable();
+  return row;
+}
+
+/** Role used for running the community: membership, and site admins as admins of starters. */
+async function roleIn(c: C, row: CommunityRow, wallet: string | null) {
+  if (!wallet) return { role: null as CommunityRole | null, member: null as MemberRow | null };
+  const member = await membershipOf(c.env, row.id, wallet);
+  let role = member?.status === "active" ? member.role : null;
+  if (!role && row.kind === "starter" && isAdminWallet(c.env, wallet)) role = "admin";
+  return { role, member };
+}
+
+async function requireAction(c: C, row: CommunityRow, action: CommunityAction) {
+  const { role } = await roleIn(c, row, me(c));
+  if (!canDo(role, action))
+    throw new ApiException("forbidden", "Only the community's team can do that.");
+  return role;
+}
+
+async function canSee(c: C, row: CommunityRow, wallet: string | null) {
+  const access = await communityAccess(c.env, row.id, wallet);
+  return canReadAccess(access) || isAdminWallet(c.env, wallet ?? undefined);
+}
+
+const doc = (
+  method: "get" | "post" | "put" | "patch" | "delete",
+  path: string,
+  summary: string,
+  extra: { body?: z.ZodType; query?: z.ZodObject; auth?: boolean } = {},
+) => describeRoute({ method, path: `/api/v1${path}`, summary, tags: ["communities"], ...extra });
+
+// ---------- discovery ----------
+
+doc(
+  "get",
+  "/discover/communities",
+  "Discover communities: trending, popular, recommended, interests, followed, search, creators",
+  {
+    query: zDiscoverQuery,
+  },
+);
+communities.get("/discover/communities", queryParams(zDiscoverQuery), async (c) => {
+  localLimit(`communities:discover:${ip(c)}`, 60, 60);
+  const q = c.req.valid("query");
+  const viewer = await viewerOf(c);
+  const result = await discover(c.env, q.mode, viewer, { q: q.q, tag: q.tag });
+  c.header("cache-control", viewer ? "private, max-age=30" : "public, max-age=60");
+  return c.json(result);
+});
+
+// ---------- the viewer's own lists (static paths before /:slug) ----------
+
+doc("get", "/communities/mine", "Communities you are in, asked to join or invited to", {
+  auth: true,
+});
+communities.get("/communities/mine", requireSession, async (c) =>
+  c.json({ communities: await myCommunities(c.env, me(c)) }),
+);
+
+doc("get", "/communities/interests", "Your interest tags (up to 5)", { auth: true });
+communities.get("/communities/interests", requireSession, async (c) =>
+  c.json({ tags: await interestTags(c.env, me(c)) }),
+);
+
+doc("put", "/communities/interests", "Set your interest tags", { body: zInterests, auth: true });
+communities.put("/communities/interests", requireSession, jsonBody(zInterests), async (c) => {
+  await setInterestTags(c.env, me(c), c.req.valid("json").tags);
+  return c.json({ tags: c.req.valid("json").tags });
+});
+
+// ---------- create ----------
+
+doc(
+  "post",
+  "/communities",
+  "Start a community (24 h signed in, one ticket played, 3 owned, 1 a day)",
+  {
+    body: zCreateCommunity,
+    auth: true,
+  },
+);
+communities.post("/communities", requireSession, jsonBody(zCreateCommunity), async (c) => {
+  const body = c.req.valid("json");
+  const wallet = me(c);
+  const now = nowSecs();
+  const { first } = await checkCreateLimits(c.env, wallet, now);
+  if (first) {
+    await verifyTurnstile(c.env, {
+      token: body.turnstileToken,
+      ip: ip(c),
+      hostname: new URL(c.req.url).hostname,
+      action: "community_create",
+    });
+  }
+  assertAllowed(await canPostIn(c.env, wallet, { kind: "public" }, "post"));
+  const row = await createCommunity(c.env, wallet, body, now);
+  return c.json({ community: toSummary(row) }, 201);
+});
+
+// ---------- the page ----------
+
+doc("get", "/communities/{slug}", "A community page: card, rules, your membership, stats");
+communities.get("/communities/:slug", async (c) => {
+  const row = await load(c);
+  const viewer = await viewerOf(c);
+  const { role, member } = await roleIn(c, row, viewer);
+  const staff =
+    role === "owner" ||
+    role === "admin" ||
+    role === "mod" ||
+    isAdminWallet(c.env, viewer ?? undefined);
+  if (row.archived_at !== null && !staff) notAvailable();
+  const full =
+    row.visibility === "public" || role !== null || isAdminWallet(c.env, viewer ?? undefined);
+  const [statsRow, transfer] = await Promise.all([
+    full
+      ? c.env.DB.prepare("SELECT * FROM community_stats WHERE community_id = ?1")
+          .bind(row.id)
+          .first<Record<string, number | string | null>>()
+      : null,
+    role === "owner" || (viewer && member?.status === "active")
+      ? pendingTransfer(c.env, row.id, nowSecs())
+      : null,
+  ]);
+  const stats: CommunityStats | null = statsRow
+    ? {
+        members: row.member_count,
+        joined7d: Number(statsRow.joined_7d ?? 0),
+        active7d: Number(statsRow.active_7d ?? 0),
+        posts7d: Number(statsRow.posts_7d ?? 0),
+        eventsUpcoming: Number(statsRow.events_upcoming ?? 0),
+        attended7d: Number(statsRow.attended_7d ?? 0),
+        topContributors: parseJsonArray(statsRow.top_contributors as string),
+        boardRebuiltAt: (statsRow.board_rebuilt_at as number | null) ?? null,
+        computedAt: Number(statsRow.computed_at ?? 0),
+      }
+    : null;
+  const page: CommunityPage & { restricted: boolean } = {
+    ...toSummary(row),
+    rules: parseJsonArray(row.rules),
+    rulesVersion: row.rules_version,
+    ownerWallet: row.owner === SYSTEM_OWNER ? null : full ? row.owner : null,
+    archived: row.archived_at !== null,
+    me: member
+      ? {
+          status: member.status,
+          role: member.status === "active" ? member.role : null,
+          notifyPref: member.notify_pref,
+          rulesAccepted: member.rules_accepted,
+        }
+      : null,
+    can: actionsFor(role),
+    stats,
+    chatRoomId: roomIdFor("community", row.id),
+    assetRoomId:
+      row.id === "sol"
+        ? roomIdFor("asset", "SOL")
+        : row.id === "btc"
+          ? roomIdFor("asset", "BTC")
+          : null,
+    pendingTransferTo:
+      transfer && (role === "owner" || transfer.to_wallet === viewer) ? transfer.to_wallet : null,
+    restricted: !full,
+  };
+  c.header("cache-control", "private, max-age=0");
+  return c.json({ community: page });
+});
+
+doc("patch", "/communities/{slug}", "Edit settings (owner, admins)", {
+  body: zUpdateCommunity,
+  auth: true,
+});
+communities.patch("/communities/:slug", requireSession, jsonBody(zUpdateCommunity), async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "edit_settings");
+  await updateCommunity(c.env, me(c), row, c.req.valid("json"), nowSecs());
+  return c.json({ community: toSummary((await communityBySlug(c.env, row.slug)) as CommunityRow) });
+});
+
+doc("put", "/communities/{slug}/rules", "Replace the rules (members accept the new version)", {
+  body: zRulesBody,
+  auth: true,
+});
+communities.put("/communities/:slug/rules", requireSession, jsonBody(zRulesBody), async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "edit_rules");
+  const version = await setRules(c.env, me(c), row, c.req.valid("json").rules, nowSecs());
+  return c.json({ rules: c.req.valid("json").rules, rulesVersion: version });
+});
+
+doc("post", "/communities/{slug}/rules/accept", "Accept the current rules", {
+  body: zAcceptRules,
+  auth: true,
+});
+communities.post(
+  "/communities/:slug/rules/accept",
+  requireSession,
+  jsonBody(zAcceptRules),
+  async (c) => {
+    const row = await load(c);
+    const { version } = c.req.valid("json");
+    if (version !== row.rules_version) {
+      throw new ApiException("conflict", "The rules changed. Read them again.", {
+        version: row.rules_version,
+      });
+    }
+    await c.env.DB.prepare(
+      `UPDATE community_members SET rules_accepted = ?3, updated_at = ?4
+     WHERE community_id = ?1 AND wallet = ?2 AND status = 'active'`,
+    )
+      .bind(row.id, me(c), version, nowSecs())
+      .run();
+    return c.json({ ok: true, rulesAccepted: version });
+  },
+);
+
+doc("post", "/communities/{slug}/archive", "Archive the community (owner)", { auth: true });
+communities.post("/communities/:slug/archive", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "archive");
+  await setArchived(c.env, row.id, true);
+  return c.json({ ok: true });
+});
+communities.delete("/communities/:slug/archive", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "archive");
+  await setArchived(c.env, row.id, false);
+  return c.json({ ok: true });
+});
+
+// ---------- membership ----------
+
+doc("post", "/communities/{slug}/join", "Join, ask to join, or accept an invite (idempotent)", {
+  body: zJoinBody,
+  auth: true,
+});
+communities.post("/communities/:slug/join", requireSession, jsonBody(zJoinBody), async (c) => {
+  const row = await load(c);
+  await rateLimit(c.env, `communities:join:${me(c)}`, 30, 3600);
+  const body = c.req.valid("json");
+  const r = await join(c.env, c.executionCtx, row, me(c), body, nowSecs());
+  return c.json(r);
+});
+
+doc("post", "/communities/{slug}/leave", "Leave, or withdraw a request (idempotent)", {
+  auth: true,
+});
+communities.post("/communities/:slug/leave", requireSession, async (c) => {
+  const row = await load(c);
+  await leave(c.env, row, me(c), nowSecs());
+  return c.json({ ok: true });
+});
+
+doc("patch", "/communities/{slug}/me", "Your notification choice for this community", {
+  body: zMyMembership,
+  auth: true,
+});
+communities.patch("/communities/:slug/me", requireSession, jsonBody(zMyMembership), async (c) => {
+  const row = await load(c);
+  const r = await c.env.DB.prepare(
+    `UPDATE community_members SET notify_pref = ?3, updated_at = ?4
+     WHERE community_id = ?1 AND wallet = ?2 AND status = 'active'`,
+  )
+    .bind(row.id, me(c), c.req.valid("json").notifyPref, nowSecs())
+    .run();
+  if (!r.meta.changes) throw new ApiException("not_found", "Join first");
+  return c.json({ notifyPref: c.req.valid("json").notifyPref });
+});
+
+const zMembersQuery = z.object({
+  role: z.enum(["owner", "admin", "mod", "member"]).optional(),
+  q: z.string().trim().max(20).optional(),
+  cursor: z
+    .string()
+    .regex(/^\d+:[1-9A-HJ-NP-Za-km-z]{32,44}$/)
+    .optional(),
+});
+const MEMBERS_PAGE = 30;
+
+doc("get", "/communities/{slug}/members", "Members, with a role filter and handle search", {
+  query: zMembersQuery,
+});
+communities.get("/communities/:slug/members", queryParams(zMembersQuery), async (c) => {
+  const row = await load(c);
+  const viewer = await viewerOf(c);
+  if (!(await canSee(c, row, viewer))) notAvailable();
+  localLimit(`communities:members:${ip(c)}`, 60, 60);
+  const q = c.req.valid("query");
+  const { role: viewerRole } = await roleIn(c, row, viewer);
+  const staff = viewerRole === "owner" || viewerRole === "admin" || viewerRole === "mod";
+  const [afterJoined, afterWallet] = q.cursor ? q.cursor.split(":") : ["0", ""];
+  const hasProfiles = await tableExists(c.env.DB, "profiles");
+  const search = q.q?.replace(/^@/, "").toLowerCase();
+  const binds: unknown[] = [row.id, Number(afterJoined), afterWallet, viewer ?? "", staff ? 1 : 0];
+  let where = "";
+  if (q.role) {
+    binds.push(q.role);
+    where += ` AND m.role = ?${binds.length}`;
+  }
+  if (search) {
+    binds.push(`${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+    where += hasProfiles
+      ? ` AND p.handle LIKE ?${binds.length} ESCAPE '\\'`
+      : ` AND m.wallet LIKE ?${binds.length} ESCAPE '\\'`;
+  }
+  // Members who turned off "appear in suggestions" are left out for everyone but the team.
+  const { results } = await c.env.DB.prepare(
+    `SELECT m.wallet, m.role, m.joined_at FROM community_members m
+       LEFT JOIN privacy_settings ps ON ps.wallet = m.wallet
+       ${hasProfiles ? "LEFT JOIN profiles p ON p.wallet = m.wallet" : ""}
+     WHERE m.community_id = ?1 AND m.status = 'active'
+       AND (m.joined_at > ?2 OR (m.joined_at = ?2 AND m.wallet > ?3))
+       AND (?5 = 1 OR m.wallet = ?4 OR COALESCE(ps.appear_in_suggestions, 1) = 1)
+       ${where}
+     ORDER BY m.joined_at, m.wallet LIMIT ${MEMBERS_PAGE + 1}`,
+  )
+    .bind(...binds)
+    .all<{ wallet: string; role: CommunityRole; joined_at: number }>();
+  const page = results.slice(0, MEMBERS_PAGE);
+  const cards = await getProfileCards(
+    c.env,
+    page.map((r) => r.wallet),
+    viewer ?? undefined,
+  );
+  const last = page.at(-1);
+  return c.json({
+    members: page.map((r) => {
+      const card = cards.get(r.wallet);
+      return {
+        card,
+        role: r.role,
+        joinedAt: r.joined_at,
+        // The team needs a target for member actions even when the wallet is hidden.
+        ...(staff || card?.wallet ? { wallet: r.wallet } : {}),
+      };
+    }),
+    nextCursor: results.length > MEMBERS_PAGE && last ? `${last.joined_at}:${last.wallet}` : null,
+  });
+});
+
+doc("get", "/communities/{slug}/requests", "Join requests waiting (team)", { auth: true });
+communities.get("/communities/:slug/requests", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "manage_requests");
+  const { results } = await c.env.DB.prepare(
+    `SELECT wallet, updated_at FROM community_members
+     WHERE community_id = ?1 AND status = 'pending' ORDER BY updated_at LIMIT 200`,
+  )
+    .bind(row.id)
+    .all<{ wallet: string; updated_at: number }>();
+  const cards = await getProfileCards(
+    c.env,
+    results.map((r) => r.wallet),
+    me(c),
+  );
+  return c.json({
+    requests: results.map((r) => ({
+      wallet: r.wallet,
+      card: cards.get(r.wallet),
+      at: r.updated_at,
+    })),
+  });
+});
+
+doc("post", "/communities/{slug}/requests", "Accept or reject join requests in bulk (team)", {
+  body: zRequestsBody,
+  auth: true,
+});
+communities.post(
+  "/communities/:slug/requests",
+  requireSession,
+  jsonBody(zRequestsBody),
+  async (c) => {
+    const row = await load(c);
+    await requireAction(c, row, "manage_requests");
+    const { wallets, action } = c.req.valid("json");
+    const changed = await decideRequests(c.env, row, wallets, action, nowSecs());
+    return c.json({ changed });
+  },
+);
+
+doc("post", "/communities/{slug}/roles", "Make someone an admin, a mod, or a member again", {
+  body: zRoleBody,
+  auth: true,
+});
+communities.post("/communities/:slug/roles", requireSession, jsonBody(zRoleBody), async (c) => {
+  const row = await load(c);
+  const { role } = await roleIn(c, row, me(c));
+  const body = c.req.valid("json");
+  await setRole(c.env, row, role, body.wallet, body.role, nowSecs());
+  return c.json({ ok: true });
+});
+
+doc("post", "/communities/{slug}/bans", "Ban someone from this community (team with ban rights)", {
+  body: zWalletBody,
+  auth: true,
+});
+communities.post("/communities/:slug/bans", requireSession, jsonBody(zWalletBody), async (c) => {
+  const row = await load(c);
+  const wallet = me(c);
+  const allowed =
+    isAdminWallet(c.env, wallet) ||
+    (await communityPolicy.canModerate(c.env, wallet, row.id, "ban"));
+  if (!allowed) throw new ApiException("forbidden", "Only the community's team can do that.");
+  const { role } = await roleIn(c, row, wallet);
+  await ban(c.env, row, wallet, role, c.req.valid("json").wallet, nowSecs());
+  return c.json({ ok: true });
+});
+
+communities.delete("/communities/:slug/bans/:wallet", requireSession, async (c) => {
+  const row = await load(c);
+  const wallet = me(c);
+  const allowed =
+    isAdminWallet(c.env, wallet) ||
+    (await communityPolicy.canModerate(c.env, wallet, row.id, "ban"));
+  if (!allowed) throw new ApiException("forbidden", "Only the community's team can do that.");
+  await unban(c.env, row, c.req.param("wallet"), nowSecs());
+  return c.json({ ok: true });
+});
+
+// ---------- ownership ----------
+
+doc("post", "/communities/{slug}/transfer", "Offer the community to a member (they must accept)", {
+  body: zWalletBody,
+  auth: true,
+});
+communities.post(
+  "/communities/:slug/transfer",
+  requireSession,
+  jsonBody(zWalletBody),
+  async (c) => {
+    const row = await load(c);
+    if (row.owner !== me(c))
+      throw new ApiException("forbidden", "Only the owner can hand it over.");
+    await offerTransfer(c.env, row, c.req.valid("json").wallet, nowSecs());
+    return c.json({ ok: true });
+  },
+);
+
+communities.post("/communities/:slug/transfer/accept", requireSession, async (c) => {
+  const row = await load(c);
+  await acceptTransfer(c.env, row, me(c), nowSecs());
+  return c.json({ ok: true });
+});
+
+communities.delete("/communities/:slug/transfer", requireSession, async (c) => {
+  const row = await load(c);
+  const offer = await pendingTransfer(c.env, row.id, nowSecs());
+  if (row.owner !== me(c) && offer?.to_wallet !== me(c)) notAvailable();
+  await cancelTransfer(c.env, row.id);
+  return c.json({ ok: true });
+});
+
+// ---------- invites ----------
+
+doc("post", "/communities/{slug}/invites", "Make an invite link (20 a day per admin)", {
+  body: zCreateInvite,
+  auth: true,
+});
+communities.post(
+  "/communities/:slug/invites",
+  requireSession,
+  jsonBody(zCreateInvite),
+  async (c) => {
+    const row = await load(c);
+    if (row.archived_at !== null) notAvailable();
+    await requireAction(c, row, "invite");
+    await rateLimit(
+      c.env,
+      `communities:invites:${me(c)}`,
+      COMMUNITY_LIMITS.invitesPerAdminPerDay,
+      86_400,
+      "That's enough invites for today",
+    );
+    const body = c.req.valid("json");
+    const inv = await createInvite(c.env, row, me(c), body.maxUses, body.expiresHours, nowSecs());
+    return c.json(
+      {
+        invite: {
+          code: inv.code,
+          maxUses: inv.max_uses,
+          uses: 0,
+          expiresAt: inv.expires_at,
+          url: `/c/${row.slug}?invite=${inv.code}`,
+        },
+      },
+      201,
+    );
+  },
+);
+
+communities.get("/communities/:slug/invites", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "invite");
+  const { results } = await c.env.DB.prepare(
+    `SELECT code, created_by, max_uses, uses, expires_at, revoked_at, created_at
+     FROM community_invites WHERE community_id = ?1 ORDER BY created_at DESC LIMIT 50`,
+  )
+    .bind(row.id)
+    .all<{
+      code: string;
+      created_by: string;
+      max_uses: number;
+      uses: number;
+      expires_at: number;
+      revoked_at: number | null;
+      created_at: number;
+    }>();
+  return c.json({
+    invites: results.map((r) => ({
+      code: r.code,
+      createdBy: r.created_by,
+      maxUses: r.max_uses,
+      uses: r.uses,
+      expiresAt: r.expires_at,
+      revoked: r.revoked_at !== null,
+      url: `/c/${row.slug}?invite=${r.code}`,
+    })),
+  });
+});
+
+communities.delete("/communities/:slug/invites/:code", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "invite");
+  await c.env.DB.prepare(
+    "UPDATE community_invites SET revoked_at = ?3 WHERE code = ?1 AND community_id = ?2 AND revoked_at IS NULL",
+  )
+    .bind(c.req.param("code"), row.id, nowSecs())
+    .run();
+  return c.json({ ok: true });
+});
+
+doc("post", "/communities/{slug}/invites/direct", "Invite one player by handle or wallet", {
+  body: zDirectInvite,
+  auth: true,
+});
+communities.post(
+  "/communities/:slug/invites/direct",
+  requireSession,
+  jsonBody(zDirectInvite),
+  async (c) => {
+    const row = await load(c);
+    if (row.archived_at !== null) notAvailable();
+    await requireAction(c, row, "invite");
+    const body = c.req.valid("json");
+    const target = body.wallet ?? (await walletForHandle(c.env, body.handle as string));
+    if (!target || !zAddress.safeParse(target).success) notAvailable();
+    if (target === me(c)) throw new ApiException("bad_request", "You're already here.");
+    await rateLimit(
+      c.env,
+      `communities:invites:${me(c)}`,
+      COMMUNITY_LIMITS.invitesPerAdminPerDay,
+      86_400,
+      "That's enough invites for today",
+    );
+    const status = await inviteWallet(c.env, c.executionCtx, row, me(c), target, nowSecs());
+    return c.json({ status });
+  },
+);
+
+// ---------- events ----------
+
+doc("get", "/communities/{slug}/events", "Upcoming, live and recent events");
+communities.get("/communities/:slug/events", async (c) => {
+  const row = await load(c);
+  const viewer = await viewerOf(c);
+  if (!(await canSee(c, row, viewer))) notAvailable();
+  return c.json({ events: await listEvents(c.env, row.id, viewer, nowSecs()) });
+});
+
+doc("post", "/communities/{slug}/events", "Create an event (team)", {
+  body: zCreateEvent,
+  auth: true,
+});
+communities.post("/communities/:slug/events", requireSession, jsonBody(zCreateEvent), async (c) => {
+  const row = await load(c);
+  if (row.archived_at !== null) notAvailable();
+  await requireAction(c, row, "create_event");
+  await rateLimit(
+    c.env,
+    `communities:events:${row.id}`,
+    10,
+    86_400,
+    "That's enough events for today",
+  );
+  const body = c.req.valid("json");
+  const text = await checkContent(c.env, {
+    wallet: me(c),
+    scope: { kind: "community", id: row.id },
+    kind: "post",
+    text: `${body.title}\n${body.description}`,
+    links: body.sponsorUrl ? [body.sponsorUrl] : undefined,
+  });
+  if (text.verdict !== "allow") {
+    throw new ApiException(
+      "bad_request",
+      "Some of that text isn't allowed here. Try rewording it.",
+    );
+  }
+  return c.json({ event: await createEvent(c.env, row, me(c), body, nowSecs()) }, 201);
+});
+
+communities.delete("/communities/:slug/events/:id{[0-9]+}", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "create_event");
+  await cancelEvent(c.env, row.id, Number(c.req.param("id")), nowSecs());
+  return c.json({ ok: true });
+});
+
+doc("put", "/communities/{slug}/events/{id}/rsvp", "RSVP to an event (members)", { auth: true });
+communities.put("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, async (c) => {
+  const row = await load(c);
+  const access = await communityAccess(c.env, row.id, me(c));
+  if (access.role === null) notAvailable();
+  return c.json({
+    event: await setRsvp(c.env, row.id, Number(c.req.param("id")), me(c), true, nowSecs()),
+  });
+});
+communities.delete("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, async (c) => {
+  const row = await load(c);
+  return c.json({
+    event: await setRsvp(c.env, row.id, Number(c.req.param("id")), me(c), false, nowSecs()),
+  });
+});
+
+// ---------- announcements ----------
+
+doc("get", "/communities/{slug}/announcements", "The latest announcements");
+communities.get("/communities/:slug/announcements", async (c) => {
+  const row = await load(c);
+  if (!(await canSee(c, row, await viewerOf(c)))) notAvailable();
+  return c.json({ announcements: await listAnnouncements(c.env, row.id) });
+});
+
+doc(
+  "post",
+  "/communities/{slug}/announcements",
+  "Post an announcement: pinned in chat, sent to members who opted in",
+  {
+    body: zAnnounce,
+    auth: true,
+  },
+);
+communities.post(
+  "/communities/:slug/announcements",
+  requireSession,
+  jsonBody(zAnnounce),
+  async (c) => {
+    const row = await load(c);
+    if (row.archived_at !== null) notAvailable();
+    await requireAction(c, row, "announce");
+    const scope = { kind: "community" as const, id: row.id };
+    if (!isAdminWallet(c.env, me(c))) assertAllowed(await canPostIn(c.env, me(c), scope, "post"));
+    const { text } = c.req.valid("json");
+    const check = await checkContent(c.env, { wallet: me(c), scope, kind: "post", text });
+    if (check.verdict !== "allow") {
+      throw new ApiException(
+        "bad_request",
+        "Some of that text isn't allowed here. Try rewording it.",
+      );
+    }
+    await rateLimit(
+      c.env,
+      `communities:announce:${row.id}`,
+      5,
+      86_400,
+      "That's enough announcements for today",
+    );
+    const id = await announce(c.env, row, me(c), text, nowSecs());
+    return c.json({ id }, 201);
+  },
+);
+
+// ---------- mod log ----------
+
+doc("get", "/communities/{slug}/modlog", "Moderation actions in this community (team)", {
+  auth: true,
+});
+communities.get("/communities/:slug/modlog", requireSession, async (c) => {
+  const row = await load(c);
+  await requireAction(c, row, "view_mod_log");
+  if (!(await tableExists(c.env.DB, "mod_log"))) return c.json({ entries: [] });
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, actor, action, target_kind, target_id, target_wallet, reason, created_at
+     FROM mod_log WHERE scope = ?1 ORDER BY id DESC LIMIT 50`,
+  )
+    .bind(communityScopeKey(row.id))
+    .all<{
+      id: number;
+      actor: string;
+      action: string;
+      target_kind: string;
+      target_id: string;
+      target_wallet: string | null;
+      reason: string;
+      created_at: number;
+    }>();
+  const cards = await getProfileCards(
+    c.env,
+    results.map((r) => r.actor),
+    me(c),
+  );
+  return c.json({
+    entries: results.map((r) => ({
+      id: r.id,
+      actor: cards.get(r.actor),
+      action: r.action,
+      targetKind: r.target_kind,
+      targetId: r.target_id,
+      targetWallet: r.target_wallet,
+      reason: r.reason,
+      createdAt: r.created_at,
+    })),
+  });
+});
+
+export { forgetAccess };

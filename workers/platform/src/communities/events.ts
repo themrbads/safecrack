@@ -1,0 +1,350 @@
+// Owned by workstream: communities. Community events (F5.3.22, F5.6), RSVPs, the 15-minute
+// reminder, and announcements with their paged fan-out. Nothing here moves money: sponsor fields
+// are a label and a link, campaigns are counters, tournaments come from Wave 4.
+import {
+  type CommunityEvent,
+  type CreateEvent,
+  EVENT_LIMITS,
+  type EventKind,
+} from "@safecrack/shared/communities";
+import type { Env } from "../lib/env";
+import { ApiException } from "../lib/errors";
+import { log } from "../lib/log";
+import { ensureRoom, notify, postSystemMessage, roomIdFor } from "./deps";
+import { eventRoomRef } from "./policy";
+import { type CommunityRow, notAvailable } from "./store";
+
+interface EventRow {
+  id: number;
+  community_id: string;
+  kind: EventKind;
+  title: string;
+  description: string;
+  starts_at: number;
+  ends_at: number;
+  host: string;
+  sponsor_label: string | null;
+  sponsor_url: string | null;
+  vault_ref: string | null;
+  tournament_id: string | null;
+  pinned: number;
+  room_id: string | null;
+  rsvp_count: number;
+  status: "scheduled" | "cancelled";
+  rsvped?: number | null;
+}
+
+const EVENT_COLS = `e.id, e.community_id, e.kind, e.title, e.description, e.starts_at, e.ends_at,
+  e.host, e.sponsor_label, e.sponsor_url, e.vault_ref, e.tournament_id, e.pinned, e.room_id,
+  e.rsvp_count, e.status`;
+
+function toEvent(r: EventRow): CommunityEvent {
+  return {
+    id: r.id,
+    communityId: r.community_id,
+    kind: r.kind,
+    title: r.title,
+    description: r.description,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    host: r.host,
+    sponsorLabel: r.sponsor_label,
+    sponsorUrl: r.sponsor_url,
+    vaultRef: r.vault_ref,
+    tournamentId: r.tournament_id,
+    pinned: r.pinned === 1,
+    roomId: r.room_id,
+    rsvpCount: r.rsvp_count,
+    status: r.status,
+    ...(r.rsvped === undefined ? {} : { rsvped: r.rsvped === 1 }),
+  };
+}
+
+export async function createEvent(
+  env: Env,
+  c: CommunityRow,
+  wallet: string,
+  body: CreateEvent,
+  now: number,
+): Promise<CommunityEvent> {
+  if (body.startsAt < now - 300)
+    throw new ApiException("bad_request", "Pick a start time in the future.");
+  if (body.startsAt > now + EVENT_LIMITS.maxLeadSecs) {
+    throw new ApiException("bad_request", "Events can be scheduled up to 90 days ahead.");
+  }
+  if (body.kind === "tournament") {
+    // Wave 4 (tournaments) adds the hook that creates the tournament; until then the app hides it.
+    throw new ApiException("bad_request", "Community tournaments aren't open yet.");
+  }
+  const row = await env.DB.prepare(
+    `INSERT INTO community_events (community_id, kind, title, description, starts_at, ends_at,
+       host, sponsor_label, sponsor_url, vault_ref, pinned, created_by, created_at, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
+     RETURNING id`,
+  )
+    .bind(
+      c.id,
+      body.kind,
+      body.title,
+      body.description,
+      body.startsAt,
+      body.endsAt,
+      body.host ?? wallet,
+      body.sponsorLabel ?? null,
+      body.sponsorUrl ?? null,
+      body.vaultRef ?? null,
+      body.pinned || body.kind === "vault_announcement" ? 1 : 0,
+      wallet,
+      now,
+    )
+    .first<{ id: number }>();
+  const id = row?.id as number;
+  const stmts = [
+    env.DB.prepare("UPDATE communities SET last_active_at = ?2 WHERE id = ?1").bind(c.id, now),
+  ];
+  if (body.kind === "discussion") {
+    // A room of its own, open for the event window (the community policy checks the window).
+    const roomId = await ensureRoom(env, {
+      kind: "community",
+      ref: eventRoomRef(c.id, id),
+      title: body.title,
+    });
+    stmts.push(
+      env.DB.prepare("UPDATE community_events SET room_id = ?2 WHERE id = ?1").bind(id, roomId),
+    );
+  }
+  await env.DB.batch(stmts);
+  return (await eventById(env, c.id, id, null)) as CommunityEvent;
+}
+
+export async function eventById(
+  env: Pick<Env, "DB">,
+  communityId: string,
+  id: number,
+  viewer: string | null,
+): Promise<CommunityEvent | null> {
+  const r = await env.DB.prepare(
+    `SELECT ${EVENT_COLS},
+       (SELECT 1 FROM event_rsvps v WHERE v.event_id = e.id AND v.wallet = ?3) AS rsvped
+     FROM community_events e WHERE e.id = ?1 AND e.community_id = ?2`,
+  )
+    .bind(id, communityId, viewer ?? "")
+    .first<EventRow>();
+  return r ? toEvent(r) : null;
+}
+
+/** Upcoming and live events first (soonest first), then the last few that ended. */
+export async function listEvents(
+  env: Pick<Env, "DB">,
+  communityId: string,
+  viewer: string | null,
+  now: number,
+): Promise<CommunityEvent[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${EVENT_COLS},
+       (SELECT 1 FROM event_rsvps v WHERE v.event_id = e.id AND v.wallet = ?2) AS rsvped
+     FROM community_events e
+     WHERE e.community_id = ?1 AND e.starts_at > ?3
+     ORDER BY e.starts_at LIMIT 50`,
+  )
+    .bind(communityId, viewer ?? "", now - 7 * 86_400)
+    .all<EventRow>();
+  const events = results.map(toEvent);
+  const live = events.filter((e) => e.endsAt > now);
+  const past = events.filter((e) => e.endsAt <= now).reverse();
+  return [...live.sort((a, b) => Number(b.pinned) - Number(a.pinned)), ...past.slice(0, 10)];
+}
+
+export async function cancelEvent(env: Env, communityId: string, id: number, now: number) {
+  const r = await env.DB.prepare(
+    `UPDATE community_events SET status = 'cancelled', updated_at = ?3
+     WHERE id = ?1 AND community_id = ?2`,
+  )
+    .bind(id, communityId, now)
+    .run();
+  if (!r.meta.changes) notAvailable();
+}
+
+/** RSVP on or off (idempotent; the count moves by changes()). */
+export async function setRsvp(
+  env: Env,
+  communityId: string,
+  id: number,
+  wallet: string,
+  on: boolean,
+  now: number,
+): Promise<CommunityEvent> {
+  const ev = await eventById(env, communityId, id, wallet);
+  if (!ev) notAvailable();
+  if (on && (ev.status !== "scheduled" || ev.endsAt <= now)) {
+    throw new ApiException("conflict", "This event is over.");
+  }
+  const write = on
+    ? env.DB.prepare(
+        "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+      ).bind(id, wallet, now)
+    : env.DB.prepare("DELETE FROM event_rsvps WHERE event_id = ?1 AND wallet = ?2").bind(
+        id,
+        wallet,
+      );
+  await env.DB.batch([
+    write,
+    env.DB.prepare(
+      "UPDATE community_events SET rsvp_count = MAX(0, rsvp_count + (?2 * changes())) WHERE id = ?1",
+    ).bind(id, on ? 1 : -1),
+  ]);
+  return (await eventById(env, communityId, id, wallet)) as CommunityEvent;
+}
+
+// ---------- reminders (jobs.ts) ----------
+
+const REMINDER_PAGE = 100;
+
+/**
+ * Notify RSVPed members once, 15 minutes before an event starts. One indexed query finds due
+ * events; RSVPs are paged 100 at a time with a cursor on the event row, so a big event finishes
+ * over a few ticks. dedupeKey `event:<id>:15m` makes a retry harmless.
+ */
+export async function runEventReminders(env: Env, now: number): Promise<number> {
+  const { results: due } = await env.DB.prepare(
+    `SELECT e.id, e.title, e.starts_at, e.reminder_cursor, c.slug, c.name
+       FROM community_events e JOIN communities c ON c.id = e.community_id
+      WHERE e.status = 'scheduled' AND e.reminded_at IS NULL
+        AND e.starts_at <= ?1 AND e.starts_at > ?2
+      ORDER BY e.starts_at LIMIT 3`,
+  )
+    .bind(now + EVENT_LIMITS.reminderSecs, now - 3600)
+    .all<{
+      id: number;
+      title: string;
+      starts_at: number;
+      reminder_cursor: string | null;
+      slug: string;
+      name: string;
+    }>();
+  let sent = 0;
+  for (const ev of due) {
+    const { results } = await env.DB.prepare(
+      `SELECT wallet FROM event_rsvps WHERE event_id = ?1 AND wallet > ?2
+       ORDER BY wallet LIMIT ${REMINDER_PAGE}`,
+    )
+      .bind(ev.id, ev.reminder_cursor ?? "")
+      .all<{ wallet: string }>();
+    for (const { wallet } of results) {
+      await notify(env, {
+        kind: "system",
+        to: wallet,
+        ref: { type: "community_event", id: String(ev.id) },
+        dedupeKey: `event:${ev.id}:15m`,
+        data: {
+          title: `Starting soon: ${ev.title}`,
+          text: `${ev.name} event starts in 15 minutes`,
+          url: `/c/${ev.slug}?tab=events`,
+          community: ev.slug,
+        },
+      });
+      sent += 1;
+    }
+    const done = results.length < REMINDER_PAGE;
+    const last = results.at(-1)?.wallet ?? ev.reminder_cursor;
+    await env.DB.prepare(
+      "UPDATE community_events SET reminder_cursor = ?2, reminded_at = ?3 WHERE id = ?1",
+    )
+      .bind(ev.id, last, done ? now : null)
+      .run();
+  }
+  return sent;
+}
+
+// ---------- announcements ----------
+
+export async function announce(
+  env: Env,
+  c: CommunityRow,
+  wallet: string,
+  text: string,
+  now: number,
+): Promise<number> {
+  const row = await env.DB.prepare(
+    `INSERT INTO community_announcements (community_id, author, text, created_at)
+     VALUES (?1, ?2, ?3, ?4) RETURNING id`,
+  )
+    .bind(c.id, wallet, text, now)
+    .first<{ id: number }>();
+  await env.DB.prepare("UPDATE communities SET last_active_at = ?2 WHERE id = ?1")
+    .bind(c.id, now)
+    .run();
+  try {
+    await postSystemMessage(env, roomIdFor("community", c.id), text, { pinned: true });
+  } catch (err) {
+    // The announcement row and its notifications still go out; chat catches up on the next one.
+    log("warn", "communities.announce_chat_failed", { id: c.id, err: String(err) });
+  }
+  return row?.id as number;
+}
+
+export async function listAnnouncements(env: Pick<Env, "DB">, communityId: string) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, author, text, created_at FROM community_announcements
+     WHERE community_id = ?1 ORDER BY id DESC LIMIT 10`,
+  )
+    .bind(communityId)
+    .all<{ id: number; author: string; text: string; created_at: number }>();
+  return results.map((r) => ({
+    id: r.id,
+    author: r.author,
+    text: r.text,
+    createdAt: r.created_at,
+  }));
+}
+
+const FANOUT_PAGE = 100;
+const dayKey = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
+
+/**
+ * Pages announcement notifications to opted-in members (notify_pref all or announcements), 100
+ * a tick. The dedupeKey is per community per UTC day, so a member gets at most one announcement
+ * notification per community per day however many are posted.
+ */
+export async function runAnnouncementFanout(env: Env, now: number): Promise<number> {
+  const a = await env.DB.prepare(
+    `SELECT a.id, a.community_id, a.author, a.text, a.created_at, a.notify_cursor, c.slug, c.name
+       FROM community_announcements a JOIN communities c ON c.id = a.community_id
+      WHERE a.notified_at IS NULL ORDER BY a.id LIMIT 1`,
+  ).first<{
+    id: number;
+    community_id: string;
+    author: string;
+    text: string;
+    created_at: number;
+    notify_cursor: string | null;
+    slug: string;
+    name: string;
+  }>();
+  if (!a) return 0;
+  const { results } = await env.DB.prepare(
+    `SELECT wallet FROM community_members
+     WHERE community_id = ?1 AND status = 'active' AND notify_pref != 'none' AND wallet > ?2
+     ORDER BY wallet LIMIT ${FANOUT_PAGE}`,
+  )
+    .bind(a.community_id, a.notify_cursor ?? "")
+    .all<{ wallet: string }>();
+  for (const { wallet } of results) {
+    await notify(env, {
+      kind: "community_announcement",
+      to: wallet,
+      actor: a.author,
+      ref: { type: "community", id: a.community_id },
+      dedupeKey: `community:${a.community_id}:announce:${dayKey(a.created_at)}`,
+      groupKey: `community:${a.community_id}:announce`,
+      data: { community: a.slug, name: a.name, text: a.text.slice(0, 200) },
+    });
+  }
+  const done = results.length < FANOUT_PAGE;
+  await env.DB.prepare(
+    "UPDATE community_announcements SET notify_cursor = ?2, notified_at = ?3 WHERE id = ?1",
+  )
+    .bind(a.id, results.at(-1)?.wallet ?? a.notify_cursor, done ? now : null)
+    .run();
+  return results.length;
+}

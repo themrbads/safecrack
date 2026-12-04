@@ -5,6 +5,7 @@
 // Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
 // indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
 // pages and keep a cursor so the next tick carries on.
+import { communitiesJob } from "./communities";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 
@@ -15,7 +16,7 @@ export interface Job {
   run(env: Env, ctx: ExecutionContext, scheduledTime: number): Promise<void>;
 }
 
-export const jobs: Job[] = [];
+export const jobs: Job[] = [communitiesJob];
 
 export async function runJobs(
   env: Env,
