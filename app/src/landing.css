@@ -220,7 +220,7 @@
 .leg-n {
   font-family: var(--mono);
   font-size: var(--fs-meta);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .leg-q {
   color: var(--ink-1);

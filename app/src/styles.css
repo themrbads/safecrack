@@ -261,7 +261,7 @@
 .call-n {
   font-family: var(--mono);
   font-size: var(--fs-meta);
-  color: var(--ink-4);
+  color: var(--ink-3);
   letter-spacing: 0.04em;
 }
 .call.is-next .call-n {
@@ -704,7 +704,7 @@
 .tail-rank {
   font-family: var(--mono);
   font-size: var(--fs-meta);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .tail-who {
   display: grid;
