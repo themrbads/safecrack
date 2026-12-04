@@ -34,12 +34,32 @@ describe("profile sections", () => {
     ]);
     expect(s.tournaments).toEqual([]);
   });
+
+  it("leaves out signatures for a hidden wallet seen by someone else", async () => {
+    const s = await loadSections(
+      env,
+      "W",
+      [
+        {
+          owner: "progression",
+          load: async () => ({
+            achievements: [
+              { id: "a", name: "Perfect", earnedAt: 1, evidence: [{ signature: "5ig" }] },
+            ],
+          }),
+        },
+      ],
+      { hideSignatures: true },
+    );
+    expect(s.achievements[0]).toMatchObject({ verified: true, evidence: [] });
+  });
 });
 
 describe("D1 schema (profiles-stats)", () => {
   it("Drizzle tables match the migrated SQL tables", async () => {
     for (const table of [
       schema.profiles,
+      schema.handleHistory,
       schema.statsTickets,
       schema.statsRounds,
       schema.statsCursor,

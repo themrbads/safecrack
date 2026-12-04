@@ -1,20 +1,28 @@
-// Owned by workstream: profiles-stats. Profile rows, privacy, and the 30 s isolate cache.
-// A public profile read is one D1 round trip (profile + player_stats in one batch).
+// Owned by workstream: profiles-stats. Profile rows, privacy, and the 5 s isolate cache.
+// A public profile read is one D1 round trip (profile + player_stats in one batch), or none
+// within 5 s in the same isolate.
 import {
   cleanText,
   DEFAULT_AVATAR,
+  DISPLAY_NAME_PROBLEMS,
+  displayNameProblem,
   HANDLE_CHANGE_SECS,
+  HANDLE_PATTERN,
   HANDLE_PROBLEMS,
+  HANDLE_RELEASE_SECS,
+  handleKey,
   handleProblem,
   normalizeHandle,
   type ProfileUpdate,
 } from "@safecrack/shared";
 import { ApiException } from "../lib/errors";
+import { forgetCard, PRIVACY_LAG_MS } from "./cards";
 import type { StatsSummary } from "./summary";
 
 export interface ProfileRow {
   wallet: string;
   handle: string | null;
+  handle_key: string | null;
   display_name: string | null;
   bio: string | null;
   avatar: string;
@@ -32,7 +40,7 @@ export interface StatsRow {
   updated_at: number;
 }
 
-/** A wallet's profile as stored, or the defaults for a wallet that never signed in. */
+/** A wallet's profile and stats as stored; `profile` is null for a wallet that never signed in. */
 export interface Target {
   wallet: string;
   profile: ProfileRow | null;
@@ -40,10 +48,11 @@ export interface Target {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Isolate cache: 30 s, per isolate. Cache API does nothing on *.workers.dev, and KV writes on the
-// hot path would burn the 1k/day budget, so this plus the precomputed D1 columns is the cache.
-
-const TTL_MS = 30_000;
+// Isolate cache, per isolate. Cache API does nothing on *.workers.dev, and KV writes on the hot
+// path would burn the 1k/day budget. Kept to 5 s because it holds the privacy columns: an edit
+// clears this isolate at once, and other isolates serve the old setting for at most 5 s
+// (PRIVACY_LAG_MS, wave3-contracts.md contract 6).
+const TTL_MS = PRIVACY_LAG_MS;
 const MAX_ENTRIES = 500;
 const cache = new Map<string, { at: number; value: Target | null }>();
 
@@ -65,6 +74,7 @@ function remember(key: string, value: Target | null, now: number) {
 /** Drop a wallet's cached entries in this isolate (after its owner edits the profile). */
 export function forget(wallet: string, handles: (string | null)[] = []) {
   cache.delete(`w:${wallet}`);
+  forgetCard(wallet);
   for (const h of handles) if (h) cache.delete(`h:${h}`);
 }
 
@@ -92,6 +102,8 @@ export async function targetByWallet(db: D1Database, wallet: string, nowMs = Dat
 
 export async function targetByHandle(db: D1Database, rawHandle: string, nowMs = Date.now()) {
   const handle = normalizeHandle(rawHandle);
+  // Not a handle shape: no lookup, and nothing cached for junk strings.
+  if (!HANDLE_PATTERN.test(handle)) return null;
   const key = `h:${handle}`;
   const hit = cached(key, nowMs);
   if (hit !== undefined) return hit;
@@ -177,6 +189,9 @@ export async function ensureProfile(db: D1Database, wallet: string, now: number)
     .run();
 }
 
+const badRequest = (message: string, details: Record<string, unknown>) =>
+  new ApiException("bad_request", message, details);
+
 /** Apply an edit from the owner. Throws ApiException (400 / 409 / 429) on a rule. */
 export async function updateProfile(
   db: D1Database,
@@ -190,12 +205,14 @@ export async function updateProfile(
     .bind(wallet)
     .first<ProfileRow>()) as ProfileRow;
   const after: ProfileRow = { ...before, updated_at: now };
+  const history: D1PreparedStatement[] = [];
+  const heldSince = now - HANDLE_RELEASE_SECS;
 
   if (body.handle !== undefined) {
     const handle = normalizeHandle(body.handle);
     if (handle !== before.handle) {
       const problem = handleProblem(handle);
-      if (problem) throw new ApiException("bad_request", HANDLE_PROBLEMS[problem], { problem });
+      if (problem) throw badRequest(HANDLE_PROBLEMS[problem], { problem, field: "handle" });
       if (
         before.handle &&
         before.handle_changed_at &&
@@ -206,12 +223,62 @@ export async function updateProfile(
           retryAt: at,
         });
       }
+      const key = handleKey(handle);
+      const held = await db
+        .prepare("SELECT wallet FROM handle_history WHERE handle_key = ? AND released_at > ?")
+        .bind(key, heldSince)
+        .first<{ wallet: string }>();
+      if (held && held.wallet !== wallet) {
+        throw new ApiException("conflict", "That handle was in use recently. Pick another", {
+          problem: "recently_used",
+        });
+      }
       after.handle = handle;
+      after.handle_key = key;
       after.handle_changed_at = now;
+      history.push(db.prepare("DELETE FROM handle_history WHERE handle_key = ?").bind(key));
+      if (before.handle) {
+        history.push(
+          db
+            .prepare(
+              `INSERT INTO handle_history (handle_key, handle, wallet, released_at)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(handle_key) DO UPDATE SET handle = excluded.handle,
+                 wallet = excluded.wallet, released_at = excluded.released_at`,
+            )
+            .bind(before.handle_key ?? handleKey(before.handle), before.handle, wallet, now),
+        );
+      }
     }
   }
-  if (body.displayName !== undefined)
-    after.display_name = body.displayName ? cleanText(body.displayName) || null : null;
+  if (body.displayName !== undefined) {
+    if (!body.displayName) after.display_name = null;
+    else {
+      const name = cleanText(body.displayName);
+      const problem = displayNameProblem(name);
+      if (problem) {
+        throw badRequest(DISPLAY_NAME_PROBLEMS[problem], { problem, field: "displayName" });
+      }
+      // A display name that reads as someone else's handle (current or held) is impersonation.
+      const key = handleKey(name);
+      const other = await db
+        .prepare(
+          `SELECT wallet FROM profiles WHERE handle_key = ? AND wallet != ?
+           UNION ALL
+           SELECT wallet FROM handle_history WHERE handle_key = ? AND wallet != ? AND released_at > ?
+           LIMIT 1`,
+        )
+        .bind(key, wallet, key, wallet, heldSince)
+        .first();
+      if (other) {
+        throw badRequest("That name reads as another player's handle", {
+          problem: "looks_like_handle",
+          field: "displayName",
+        });
+      }
+      after.display_name = name;
+    }
+  }
   if (body.bio !== undefined) after.bio = body.bio ? cleanText(body.bio) || null : null;
   if (body.avatar !== undefined) after.avatar = body.avatar;
   if (body.walletVisibility !== undefined) after.wallet_visibility = body.walletVisibility;
@@ -219,26 +286,29 @@ export async function updateProfile(
   if (body.hideFromBoards !== undefined) after.hide_from_boards = body.hideFromBoards ? 1 : 0;
 
   try {
-    await db
-      .prepare(
-        `UPDATE profiles SET handle = ?, display_name = ?, bio = ?, avatar = ?,
-           wallet_visibility = ?, profile_visibility = ?, hide_from_boards = ?,
-           handle_changed_at = ?, updated_at = ?
-         WHERE wallet = ?`,
-      )
-      .bind(
-        after.handle,
-        after.display_name,
-        after.bio,
-        after.avatar,
-        after.wallet_visibility,
-        after.profile_visibility,
-        after.hide_from_boards,
-        after.handle_changed_at,
-        now,
-        wallet,
-      )
-      .run();
+    await db.batch([
+      db
+        .prepare(
+          `UPDATE profiles SET handle = ?, handle_key = ?, display_name = ?, bio = ?, avatar = ?,
+             wallet_visibility = ?, profile_visibility = ?, hide_from_boards = ?,
+             handle_changed_at = ?, updated_at = ?
+           WHERE wallet = ?`,
+        )
+        .bind(
+          after.handle,
+          after.handle_key,
+          after.display_name,
+          after.bio,
+          after.avatar,
+          after.wallet_visibility,
+          after.profile_visibility,
+          after.hide_from_boards,
+          after.handle_changed_at,
+          now,
+          wallet,
+        ),
+      ...history,
+    ]);
   } catch (err) {
     if (String(err).includes("UNIQUE")) {
       throw new ApiException("conflict", "That handle is taken", { problem: "taken" });

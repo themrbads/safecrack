@@ -1,23 +1,9 @@
--- Profiles and player statistics (workstream: profiles-stats). ADR 0010, research notes
--- docs/research/player-statistics.md and profile-privacy-public-chains.md.
+-- Player statistics (workstream: profiles-stats). Research note docs/research/player-statistics.md.
+-- The profiles table itself is migration 0007.
 --
--- profiles is off-chain app data the player edits. Everything else here is derived from the
--- indexer's read model (tickets, rounds, pools, price_snapshots) by the `stats-rollup` cron job,
--- and can be thrown away and rebuilt (POST /api/v1/internal/profiles/rebuild).
-
-CREATE TABLE IF NOT EXISTS profiles (
-  wallet TEXT PRIMARY KEY,
-  handle TEXT UNIQUE,                         -- lowercase a-z 0-9 _, 3..20; NULL until claimed
-  display_name TEXT,                          -- plain text, up to 32 chars
-  bio TEXT,                                   -- plain text, up to 160 chars
-  avatar TEXT NOT NULL DEFAULT 'ring-0',      -- preset id (ADR 0010: no uploads yet)
-  wallet_visibility TEXT NOT NULL DEFAULT 'public',  -- public | hidden
-  profile_visibility TEXT NOT NULL DEFAULT 'public', -- public | private
-  hide_from_boards INTEGER NOT NULL DEFAULT 0,       -- read by leaderboards
-  handle_changed_at INTEGER,                  -- last handle claim or change (once a week)
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
+-- Everything here is derived from the indexer's read model (tickets, rounds, pools,
+-- price_snapshots) by the `stats-rollup` cron job, and can be thrown away and rebuilt
+-- (POST /api/v1/internal/profiles/rebuild).
 
 -- One row per settled or voided ticket the rollup has counted. Its primary key is what makes a
 -- second run a no-op: the rollup inserts with a plain INSERT, so a duplicate aborts the batch.

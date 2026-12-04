@@ -1,6 +1,8 @@
 import "./lib/solana/secure-context";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+// Registers the "community" scope policy with moderation's registry at load (contract 5).
+import "./communities/policy";
 import { handleQueue, scheduled } from "./indexer";
 import { runJobs } from "./jobs";
 import type { AppBindings, Env } from "./lib/env";

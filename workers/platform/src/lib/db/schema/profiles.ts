@@ -1,11 +1,13 @@
-// Owned by workstream: profiles-stats. Drizzle mirror of migrations/0007_profiles_stats.sql.
-// The rollup writes with raw SQL (batched, guarded); these mirrors are for typed reads elsewhere
-// (leaderboards reads player_stats and profiles.hide_from_boards).
+// Owned by workstream: profiles-stats. Drizzle mirror of migrations/0007_profiles.sql and
+// 0019_player_stats.sql, for typed reads elsewhere (leaderboards reads player_stats and
+// profiles.hide_from_boards). Profile writes go through src/profiles/store.ts so the handle rules
+// and the cache stay in one place; the rollup writes stats with raw SQL (batched, guarded).
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const profiles = sqliteTable("profiles", {
   wallet: text("wallet").primaryKey(),
   handle: text("handle").unique(),
+  handleKey: text("handle_key").unique(),
   displayName: text("display_name"),
   bio: text("bio"),
   avatar: text("avatar").notNull(),
@@ -15,6 +17,13 @@ export const profiles = sqliteTable("profiles", {
   handleChangedAt: integer("handle_changed_at"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
+});
+
+export const handleHistory = sqliteTable("handle_history", {
+  handleKey: text("handle_key").primaryKey(),
+  handle: text("handle").notNull(),
+  wallet: text("wallet").notNull(),
+  releasedAt: integer("released_at").notNull(),
 });
 
 export const statsTickets = sqliteTable(
