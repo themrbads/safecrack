@@ -96,3 +96,15 @@ test("a vault that closed first says no play-USDC was taken and keeps the calls"
   });
   await expect(page.locator(".calls .key[aria-pressed=true]")).toHaveCount(5);
 });
+
+test("realtime_vaults on with no VaultRoom socket still plays over /state polling", async ({ page }) => {
+  const api = new MockApi({ funded: true });
+  await setup(page, api);
+  const socket = page.waitForEvent("websocket", { predicate: (ws) => ws.url().includes("/api/v1/vaults/") });
+  await page.goto("/play/?flags=realtime_vaults");
+  await socket;
+  await setCalls(page);
+  await page.getByRole("button", { name: /Lock ticket/ }).click();
+  await expect(page.getByRole("heading", { name: /vault #42/ })).toBeVisible({ timeout: 10_000 });
+  expect(api.calls).toContain("relay");
+});

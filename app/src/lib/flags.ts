@@ -4,11 +4,12 @@
 //   wallet-link      link the burner to a connected wallet (signed by both)
 //   sign-in          Sign In With Solana with the wallet in use (needs the Worker to serve the app)
 //   turnstile        Turnstile check before the faucet (when the Worker enforces it)
+//   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
 
-export type Flag = "wallet-connect" | "wallet-link" | "sign-in" | "turnstile";
+export type Flag = "wallet-connect" | "wallet-link" | "sign-in" | "turnstile" | "realtime_vaults";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

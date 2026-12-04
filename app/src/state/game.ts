@@ -1,6 +1,7 @@
-// Server state: the round server's /state, through TanStack Query. It polls every 4 seconds
-// as the fallback until the realtime VaultRoom socket (app/src/lib/useVaultRoom.ts, from the
-// realtime workstream) lands. Tickets this browser just bought show at once through
+// Server state: the round server's /state, through TanStack Query, polled every 4 seconds.
+// With the realtime_vaults flag on and the VaultRoom socket (lib/useVaultRoom.ts, from the
+// realtime workstream) live, it polls every 30 s and the socket's counts are overlaid on top
+// (lib/live.ts). Tickets this browser just bought show at once through
 // expectations (lib/game.ts) until the server has caught up on them.
 
 import { useMemo } from "react";
@@ -8,10 +9,12 @@ import { QueryClient, keepPreviousData, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { getState } from "../lib/api";
 import { caughtUp, targetOf, withExpected, type Expectation } from "../lib/game";
+import { overlayLive } from "../lib/live";
 import type { GameState, Player } from "../lib/types";
 import { track } from "../lib/analytics";
 import { useClock, useNow } from "./clock";
 import { useHistory } from "./history";
+import { LIVE_POLL_MS, useLive } from "./live";
 import { useUi } from "./ui";
 import { activeSigner, useOwner, useWalletStore } from "./wallet";
 
@@ -63,14 +66,15 @@ async function fetchState(owner: string) {
 /** The game as the server last reported it, plus this browser's pending tickets. */
 export function useGameState() {
   const owner = useOwner();
+  const live = useLive();
   const q = useQuery({
     queryKey: stateKey(owner),
     queryFn: () => fetchState(owner),
-    refetchInterval: POLL_MS,
+    refetchInterval: live.status === "live" ? LIVE_POLL_MS : POLL_MS,
     placeholderData: keepPreviousData,
   });
   const expected = useExpected((e) => e.list);
-  const s = useMemo(() => (q.data ? withExpected(q.data, expected) : null), [q.data, expected]);
+  const s = useMemo(() => (q.data ? withExpected(overlayLive(q.data, live.view), expected) : null), [q.data, live.view, expected]);
   return { s, error: q.error ? q.error.message : null, refetch: q.refetch, owner };
 }
 

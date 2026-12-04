@@ -1,4 +1,4 @@
-import { Component, type ReactNode, useEffect } from "react";
+import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
 import { Icon } from "../components/Icon";
@@ -8,6 +8,7 @@ import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
 import { API, apiOverridden, clearApiOverride } from "../lib/api";
 import { reportError } from "../lib/errors";
+import { useFlag } from "../lib/flags";
 import { money, usdc } from "../lib/format";
 import { readJson, writeJson } from "../lib/storage";
 import * as theme from "../lib/theme";
@@ -19,6 +20,10 @@ import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { useWalletStore } from "../state/wallet";
 import { TABS } from "./tabs";
+
+const LiveLink = lazy(() => import("./LiveLink"));
+/** The VaultRoom socket lives on the Worker, next to /api/v1/game (not on the old round server). */
+const liveOrigin = API.endsWith("/api/v1/game") ? new URL(API, location.href).origin : null;
 
 /** A screen that throws shows this instead of a blank page, and the error is reported. */
 class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
@@ -126,10 +131,16 @@ export function AppShell() {
   const { pathname } = useLocation();
   useAppEffects(owner);
   useAutoFund(owner, me);
+  const realtime = useFlag("realtime_vaults") && liveOrigin && s;
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
   return (
     <div className={`app tab-${tab}`}>
+      {realtime && (
+        <Suspense fallback={null}>
+          <LiveLink pool={s.pool.address} apiOrigin={liveOrigin} />
+        </Suspense>
+      )}
       <header className="top">
         <div className="top-in">
           <Brand />
