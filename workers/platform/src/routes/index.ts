@@ -5,6 +5,7 @@ import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { chatRoutes } from "./chat";
+import { communities } from "./communities";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
@@ -26,6 +27,7 @@ routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", auth);
 routes.route("/", chatRoutes);
+routes.route("/", communities);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);

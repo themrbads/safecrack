@@ -32,6 +32,7 @@ export default defineConfig(async () => ({
           FEATURE_DISCUSSION_IMAGES: "on",
           FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
+          FEATURE_COMMUNITIES: "on",
           FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },

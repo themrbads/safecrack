@@ -6,6 +6,7 @@
 // indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
 // pages and keep a cursor so the next tick carries on.
 import { vaultRoomsJob } from "./chat/vault";
+import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
@@ -30,6 +31,9 @@ export const jobs: Job[] = [
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   vaultRoomsJob,
   retentionJob,
+  // Last: its notifications are the one part of a tick whose size varies, so they only use what
+  // the others left of the 50 subrequests.
+  communitiesJob,
 ];
 
 export async function runJobs(
