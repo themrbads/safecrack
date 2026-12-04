@@ -234,10 +234,10 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | todo |  |  |
 | F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | todo |  |  |
 | F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | todo |  |  |
-| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | review | moderation PR | ReportButton + POST /reports (workstreams: moderation wiring); discussions mounts the button |
-| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | review | moderation PR | checkContent + post adapter hooks (hold, remove, restore, prune) |
-| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | review | moderation PR | blocks API, canInteract, BlockButton; discussions filters with blockedSet |
-| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | review | moderation PR | /guidelines page, guidelines gate, acceptGuidelines |
+| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | review | #38 | ReportButton + POST /reports (workstreams: moderation wiring); discussions mounts the button |
+| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | review | #38 | checkContent + post adapter hooks (hold, remove, restore, prune) |
+| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | review | #38 | blocks API, canInteract, BlockButton; discussions filters with blockedSet |
+| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | review | #38 | /guidelines page, guidelines gate, acceptGuidelines |
 | F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
 | F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
 | F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |
@@ -336,19 +336,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | todo |  |  |
 | F5.7.07 | Community Discovery | Search communities | W3 | communities | todo |  |  |
 | F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | todo |  |  |
-| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | review | moderation PR | roles in scope-policy registry + moderators table (PUT /admin/moderation/moderators) |
-| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | review | moderation PR | permissionsFor role table, checked server side |
-| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | review | moderation PR | removeContent via "message" adapter; chat registers it |
-| F5.8.04 | Community Moderation | Post removal | W3 | moderation | review | moderation PR | removeContent via "post" adapter, tombstone, 10-minute undo |
-| F5.8.05 | Community Moderation | User warnings | W3 | moderation | review | moderation PR | warn sanction + notice via notify() |
-| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | review | moderation PR | mute 15m/1h/24h/7d, enforced in canPostIn |
-| F5.8.07 | Community Moderation | User bans | W3 | moderation | review | moderation PR | ban with optional end, appealable |
-| F5.8.08 | Community Moderation | Reporting | W3 | moderation | review | moderation PR | POST /reports, dedupe, caps, snapshots, brigading hold, reporter weight |
-| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | review | moderation PR | heuristic scoreText, 87 tests |
-| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | review | moderation PR | new-account limits, repeat-text and cross-room checks, mass-removal pause |
-| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | review | moderation PR | append-only mod_log, GET /admin/moderation/log, /mod log tab |
-| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | review | moderation PR | appeals, second moderator rule, reversal restores content |
-| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | review | moderation PR | classifier hook (heuristic now, Wave 5 AI can only raise to hold, daily budget) |
+| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | review | #38 | roles in scope-policy registry + moderators table (PUT /admin/moderation/moderators) |
+| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | review | #38 | permissionsFor role table, checked server side |
+| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | review | #38 | removeContent via "message" adapter; chat registers it |
+| F5.8.04 | Community Moderation | Post removal | W3 | moderation | review | #38 | removeContent via "post" adapter, tombstone, 10-minute undo |
+| F5.8.05 | Community Moderation | User warnings | W3 | moderation | review | #38 | warn sanction + notice via notify() |
+| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | review | #38 | mute 15m/1h/24h/7d, enforced in canPostIn |
+| F5.8.07 | Community Moderation | User bans | W3 | moderation | review | #38 | ban with optional end, appealable |
+| F5.8.08 | Community Moderation | Reporting | W3 | moderation | review | #38 | POST /reports, dedupe, caps, snapshots, brigading hold, reporter weight |
+| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | review | #38 | heuristic scoreText, 87 tests |
+| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | review | #38 | new-account limits, repeat-text and cross-room checks, mass-removal pause |
+| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | review | #38 | append-only mod_log, GET /admin/moderation/log, /mod log tab |
+| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | review | #38 | appeals, second moderator rule, reversal restores content |
+| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | review | #38 | classifier hook (heuristic now, Wave 5 AI can only raise to hold, daily budget) |
 | F5.9.01 | Community Notifications | New community posts | W3 | notifications | todo |  |  |
 | F5.9.02 | Community Notifications | New comments | W3 | notifications | todo |  |  |
 | F5.9.03 | Community Notifications | Replies | W3 | notifications | todo |  |  |
@@ -971,11 +971,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.6.06 | Data Integrity | Tournament records | W1 | indexer | partial | #13 | Not built: no tournament accounts yet (Wave 3+) |
 | F17.6.07 | Data Integrity | Community records | W1 | indexer | partial | #13 | Not built: communities are off-chain app data (Wave 3+) |
 | F17.6.08 | Data Integrity | Analytics records | W1 | indexer | partial | #13 | Not built: PostHog is analytics only; stats read model is a later workstream |
-| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | review | moderation PR | sessions list + sign out everywhere, data export, blocks, guidelines; DM/follow privacy toggles come from social-graph |
-| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | review | moderation PR | ADR 0013 decision 5: server-side protected, not end-to-end; blocked pair answers 404 |
-| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | review | moderation PR | blocks both ways, hooks sever follows |
-| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | partial | moderation PR | partial: scope policy registry is live; communities registers its policy |
-| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | review | moderation PR | report flow end to end (UI, API, queue, e2e) |
-| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | review | moderation PR | rate limits, new-account limits, heuristics, link checks |
-| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | review | moderation PR | retention job (reports 180d, removed text 30d, log 1y), data export |
-| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | review | moderation PR | sessions page, sign out everywhere, rate limits, guidelines |
+| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | review | #38 | sessions list + sign out everywhere, data export, blocks, guidelines; DM/follow privacy toggles come from social-graph |
+| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | review | #38 | ADR 0013 decision 5: server-side protected, not end-to-end; blocked pair answers 404 |
+| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | review | #38 | blocks both ways, hooks sever follows |
+| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | partial | #38 | partial: scope policy registry is live; communities registers its policy |
+| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | review | #38 | report flow end to end (UI, API, queue, e2e) |
+| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | review | #38 | rate limits, new-account limits, heuristics, link checks |
+| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | review | #38 | retention job (reports 180d, removed text 30d, log 1y), data export |
+| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | review | #38 | sessions page, sign out everywhere, rate limits, guidelines |
