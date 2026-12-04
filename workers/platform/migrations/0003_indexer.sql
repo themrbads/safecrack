@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS pools (
 CREATE TABLE IF NOT EXISTS rounds (
   address TEXT PRIMARY KEY,
   pool TEXT NOT NULL,
-  round_id INTEGER NOT NULL,
+  round_id INTEGER,                 -- NULL only until open_round or the account is read (a settle
+                                    -- without event logs can arrive first during backfill)
   lock_ts INTEGER,
   end_ts INTEGER,
   state INTEGER NOT NULL DEFAULT 0, -- 0 open, 1 settled, 2 void
@@ -41,7 +42,6 @@ CREATE TABLE IF NOT EXISTS rounds (
   share INTEGER,
   carry_after INTEGER,              -- pool carry right after this round settled
   tickets INTEGER NOT NULL DEFAULT 0,       -- derived from `tickets`
-  stakes INTEGER NOT NULL DEFAULT 0,        -- derived from `tickets` x pool stake
   pick_counts TEXT NOT NULL DEFAULT '[]',   -- derived: JSON array of 32 counts
   opened_sig TEXT,
   opened_slot INTEGER,
@@ -114,6 +114,19 @@ CREATE TABLE IF NOT EXISTS indexed_txs (
   ok INTEGER NOT NULL,
   source TEXT NOT NULL              -- backfill / poll / webhook
 );
+
+-- Signatures getTransaction couldn't return. After a few tries and a few minutes the cron
+-- moves past them (skipped = 1) so one bad signature can't block it; reconcile retries them.
+CREATE TABLE IF NOT EXISTS indexer_missing (
+  signature TEXT PRIMARY KEY,
+  slot INTEGER NOT NULL,
+  block_time INTEGER,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  skipped INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS indexer_missing_by_skipped ON indexer_missing (skipped, updated_at);
 
 CREATE TABLE IF NOT EXISTS indexer_cursor (
   name TEXT PRIMARY KEY,

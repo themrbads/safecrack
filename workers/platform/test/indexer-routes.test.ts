@@ -33,9 +33,9 @@ describe("Helius webhook", () => {
   it("applies a delivery once, even when Helius retries it", async () => {
     const batch = TXS.slice(0, 10);
     const first = (await (await post("/internal/helius", batch, HELIUS)).json()) as Json;
-    expect(first).toEqual({ received: 10, applied: 10, skipped: 0 });
+    expect(first).toEqual({ received: 10, applied: 10, skipped: 0, remaining: 0 });
     const retry = (await (await post("/internal/helius", batch, HELIUS)).json()) as Json;
-    expect(retry).toEqual({ received: 10, applied: 0, skipped: 10 });
+    expect(retry).toEqual({ received: 10, applied: 0, skipped: 10, remaining: 0 });
   });
 
   it("ignores transactions that don't touch the program and rejects a non-array body", async () => {
@@ -46,7 +46,7 @@ describe("Helius webhook", () => {
     const res = (await (
       await post("/internal/helius", [other, { junk: true }], HELIUS)
     ).json()) as Json;
-    expect(res).toEqual({ received: 2, applied: 0, skipped: 0 });
+    expect(res).toEqual({ received: 2, applied: 0, skipped: 0, remaining: 0 });
     expect((await post("/internal/helius", { not: "an array" }, HELIUS)).status).toBe(400);
   });
 });
@@ -65,7 +65,9 @@ describe("admin endpoints (scripts/reindex.mjs)", () => {
       expect(res.status).toBe(200);
     }
     const head = TXS[TXS.length - 1]?.transaction.signatures[0];
-    expect((await post("/internal/indexer/cursor", { head }, ADMIN)).status).toBe(200);
+    expect(
+      (await post("/internal/indexer/cursor", { head, backfillDone: true }, ADMIN)).status,
+    ).toBe(200);
     const addrs = (await (
       await exports.default.fetch(`${BASE}/internal/indexer/addresses`, { headers: ADMIN })
     ).json()) as Json;

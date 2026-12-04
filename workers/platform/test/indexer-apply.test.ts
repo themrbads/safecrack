@@ -78,7 +78,9 @@ describe("apply", () => {
       const acct = decodeAccount(data);
       if (acct?.name !== "Round") continue;
       const a = acct.data as Record<string, never>;
-      const row = await env.DB.prepare("SELECT * FROM rounds WHERE address = ?")
+      const row = await env.DB.prepare(
+        "SELECT *, tickets * (SELECT stake FROM pools WHERE address = rounds.pool) AS stakes FROM rounds WHERE address = ?",
+      )
         .bind(address)
         .first<Record<string, number | string>>();
       expect(row, address).toBeTruthy();

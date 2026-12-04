@@ -66,7 +66,8 @@ export async function lockDueRounds(db: D1Database, now: number): Promise<Safecr
   const due = await db
     .prepare(
       `SELECT address, pool, round_id, lock_ts FROM rounds
-       WHERE locked_emitted = 0 AND state = 0 AND lock_ts IS NOT NULL AND lock_ts <= ? LIMIT 50`,
+       WHERE locked_emitted = 0 AND state = 0 AND lock_ts IS NOT NULL AND round_id IS NOT NULL
+         AND lock_ts <= ? LIMIT 50`,
     )
     .bind(now)
     .all<{ address: string; pool: string; round_id: number; lock_ts: number }>();

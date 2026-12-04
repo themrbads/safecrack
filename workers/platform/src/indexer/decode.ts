@@ -44,6 +44,8 @@ export interface ProgramEvent {
 export interface ProgramIx {
   /** Index of the top-level instruction this ran in (part of every chain event id). */
   ixIndex: number;
+  /** Which Safecrack call this is inside its top-level group (0 for the usual single call). */
+  call: number;
   inner: boolean;
   name: string;
   args: { [k: string]: Value };
@@ -94,43 +96,50 @@ function accountKeys(tx: RawTx): string[] {
   return keys;
 }
 
-/** Events per top-level instruction index, read from the program log. */
+/**
+ * Events per Safecrack invocation, read from the program log. Key `<top>:<n>`: the n-th time
+ * the program was invoked inside top-level instruction `top` (at any depth). The log's invoke
+ * lines come in execution order, the same order as the top-level instruction followed by its
+ * `innerInstructions`, so the n-th invoke is the n-th Safecrack instruction of that group.
+ */
 function eventsFromLogs(logs: string[], programId: string) {
-  const byTop = new Map<number, ProgramEvent[]>();
-  const stack: string[] = [];
+  const byCall = new Map<string, ProgramEvent[]>();
+  const stack: { program: string; key: string | null }[] = [];
   let top = -1;
+  let calls = 0;
   let complete = true;
   for (const line of logs) {
     const invoke = INVOKE.exec(line);
     if (invoke) {
-      if (invoke[2] === "1") top++;
-      stack.push(invoke[1] as string);
+      if (invoke[2] === "1") {
+        top++;
+        calls = 0;
+      }
+      const program = invoke[1] as string;
+      stack.push({ program, key: program === programId ? `${top}:${calls++}` : null });
       continue;
     }
     if (EXIT.test(line)) {
       stack.pop();
       continue;
     }
-    if (line.startsWith(DATA) && stack[stack.length - 1] === programId) {
+    const current = stack[stack.length - 1];
+    if (line.startsWith(DATA) && current?.key) {
       const ev = decodeEvent(line.slice(DATA.length));
-      if (ev) {
-        const list = byTop.get(top) ?? [];
-        list.push(ev);
-        byTop.set(top, list);
-      }
+      if (ev) byCall.set(current.key, [...(byCall.get(current.key) ?? []), ev]);
       continue;
     }
     if (line === "Log truncated") complete = false;
   }
-  return { byTop, complete };
+  return { byCall, complete };
 }
 
 export function decodeTransaction(tx: RawTx, programId = PROGRAM_ID): DecodedTx {
   const keys = accountKeys(tx);
   const logs = tx.meta?.logMessages;
-  const { byTop, complete } = logs
+  const { byCall, complete } = logs
     ? eventsFromLogs(logs, programId)
-    : { byTop: new Map<number, ProgramEvent[]>(), complete: false };
+    : { byCall: new Map<string, ProgramEvent[]>(), complete: false };
 
   const inner = new Map<number, CompiledIx[]>();
   for (const group of tx.meta?.innerInstructions ?? []) inner.set(group.index, group.instructions);
@@ -141,22 +150,17 @@ export function decodeTransaction(tx: RawTx, programId = PROGRAM_ID): DecodedTx 
       [top, false],
       ...(inner.get(ixIndex) ?? []).map((ix) => [ix, true] as [CompiledIx, boolean]),
     ];
-    let first = true;
+    let calls = 0;
     for (const [ix, isInner] of candidates) {
       if (keys[ix.programIdIndex] !== programId) continue;
+      const call = calls++; // counted even if it doesn't decode, to stay aligned with the log
+      const key = `${ixIndex}:${call}`;
       const decoded = decodeInstruction(
         ix.data,
         ix.accounts.map((i) => keys[i] as string),
       );
       if (!decoded) continue;
-      // Events are attributed to the first Safecrack instruction of the top-level group.
-      ixs.push({
-        ixIndex,
-        inner: isInner,
-        ...decoded,
-        events: first ? (byTop.get(ixIndex) ?? []) : [],
-      });
-      first = false;
+      ixs.push({ ixIndex, call, inner: isInner, ...decoded, events: byCall.get(key) ?? [] });
     }
   });
 

@@ -5,8 +5,8 @@
 // to get the next page; null means there are no more. Cursors are opaque base64url strings.
 // u64 amounts (base units of play-USDC, 6 decimals) are decimal strings.
 import { type Context, Hono } from "hono";
-import { applyTransactions } from "../indexer/apply";
-import { decodeTransaction, isRawTx, touchesProgram } from "../indexer/decode";
+import { applyTransactions, chunks } from "../indexer/apply";
+import { decodeTransaction, isRawTx, type RawTx, touchesProgram } from "../indexer/decode";
 import { publish } from "../indexer/publish";
 import { reconcile } from "../indexer/reconcile";
 import { accountsRpc, httpRpc } from "../indexer/rpc";
@@ -19,6 +19,7 @@ export const chainRoutes = new Hono<AppBindings>();
 
 const STATES = ["open", "settled", "void"] as const;
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 
 const u64 = (v: number | null) => (v === null ? null : String(v));
 
@@ -49,7 +50,7 @@ function decodeCursor(c: Context<AppBindings>): [number, string] | undefined | n
 interface RoundRow {
   address: string;
   pool: string;
-  round_id: number;
+  round_id: number | null;
   lock_ts: number | null;
   end_ts: number | null;
   state: number;
@@ -60,7 +61,7 @@ interface RoundRow {
   share: number | null;
   carry_after: number | null;
   tickets: number;
-  stakes: number;
+  stakes: number; // computed by ROUND_SELECT
   pick_counts: string;
   opened_sig: string | null;
   opened_at: number | null;
@@ -68,11 +69,14 @@ interface RoundRow {
   closed_at: number | null;
 }
 
+/** Round columns plus `stakes` (tickets x the pool's stake), computed when read. */
+const ROUND_SELECT = `SELECT *, tickets * COALESCE((SELECT stake FROM pools WHERE pools.address = rounds.pool), 0) AS stakes FROM rounds`;
+
 function vault(r: RoundRow) {
   return {
     address: r.address,
     pool: r.pool,
-    roundId: String(r.round_id),
+    roundId: r.round_id === null ? null : String(r.round_id),
     state: STATES[r.state] ?? "open",
     lockTs: r.lock_ts,
     endTs: r.end_ts,
@@ -118,7 +122,7 @@ chainRoutes.get("/vaults", async (c) => {
     params.push(cursor[0], cursor[0], cursor[1]);
   }
   const rows = await c.env.DB.prepare(
-    `SELECT * FROM rounds WHERE ${where.join(" AND ")} ORDER BY lock_ts DESC, address DESC LIMIT ?`,
+    `${ROUND_SELECT} WHERE ${where.join(" AND ")} ORDER BY lock_ts DESC, address DESC LIMIT ?`,
   )
     .bind(...params, limit + 1)
     .all<RoundRow>();
@@ -140,16 +144,12 @@ chainRoutes.get("/vaults/:id", async (c) => {
   let rows: RoundRow[];
   if (/^\d{1,19}$/.test(id)) {
     const q = pool
-      ? c.env.DB.prepare("SELECT * FROM rounds WHERE round_id = ? AND pool = ?").bind(
-          Number(id),
-          pool,
-        )
-      : c.env.DB.prepare("SELECT * FROM rounds WHERE round_id = ? LIMIT 5").bind(Number(id));
+      ? c.env.DB.prepare(`${ROUND_SELECT} WHERE round_id = ? AND pool = ?`).bind(Number(id), pool)
+      : c.env.DB.prepare(`${ROUND_SELECT} WHERE round_id = ? LIMIT 5`).bind(Number(id));
     rows = (await q.all<RoundRow>()).results;
   } else if (WALLET.test(id)) {
-    rows = (
-      await c.env.DB.prepare("SELECT * FROM rounds WHERE address = ?").bind(id).all<RoundRow>()
-    ).results;
+    rows = (await c.env.DB.prepare(`${ROUND_SELECT} WHERE address = ?`).bind(id).all<RoundRow>())
+      .results;
   } else {
     return errorResponse(c, "bad_request", "Use a round address or a numeric round id");
   }
@@ -315,6 +315,33 @@ chainRoutes.get("/indexer/status", async (c) => {
 
 // ---------- internal ----------
 
+/** Webhook: transactions applied per request (CPU: ~0.3 ms each to decode and plan, see the research note). */
+export const WEBHOOK_MAX_TXS = 20;
+const WEBHOOK_MAX_BYTES = 1_000_000;
+const ADMIN_MAX_BYTES = 2_000_000;
+
+/**
+ * Parse a JSON body of at most `max` bytes. Checks Content-Length first, so an oversized body
+ * isn't read at all; then the real size, for bodies sent without one.
+ */
+async function jsonBody(
+  c: Context<AppBindings>,
+  max: number,
+): Promise<{ ok: true; value: unknown } | { ok: false; tooLarge: boolean }> {
+  const declared = Number(c.req.header("content-length") ?? 0);
+  if (declared > max) return { ok: false, tooLarge: true };
+  const text = await c.req.text();
+  if (text.length > max) return { ok: false, tooLarge: true };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, tooLarge: false };
+  }
+}
+
+const tooLarge = (c: Context<AppBindings>, max: number) =>
+  c.json({ error: { code: "payload_too_large", message: `Body over ${max} bytes` } }, 413);
+
 async function sameSecret(
   given: string | undefined,
   expected: string | undefined,
@@ -330,25 +357,51 @@ async function sameSecret(
 
 // POST /internal/helius — Helius raw webhook. Helius sends the webhook's `authHeader` value
 // verbatim in the Authorization header. Body: an array of getTransaction-shaped objects.
+// At most WEBHOOK_MAX_TXS new transactions are applied per request, to stay inside the CPU
+// limit. If a delivery holds more, the rest is left for Helius's retry (503): the applied
+// ones are skipped then, so each retry gets further, and the cron poll catches what's left.
 chainRoutes.post("/internal/helius", async (c) => {
   if (!(await sameSecret(c.req.header("authorization"), c.env.HELIUS_WEBHOOK_SECRET))) {
     return errorResponse(c, "unauthorized", "Bad webhook secret");
   }
-  const body = await c.req.json().catch(() => null);
+  const parsed = await jsonBody(c, WEBHOOK_MAX_BYTES);
+  if (!parsed.ok && parsed.tooLarge) return tooLarge(c, WEBHOOK_MAX_BYTES);
+  const body = parsed.ok ? parsed.value : null;
   if (!Array.isArray(body))
     return errorResponse(c, "bad_request", "Expected an array of transactions");
-  const txs = body
-    .filter((t) => isRawTx(t) && touchesProgram(t, c.env.PROGRAM_ID))
-    .map((t) => decodeTransaction(t, c.env.PROGRAM_ID));
+  const ours = body.filter((t): t is RawTx => isRawTx(t) && touchesProgram(t, c.env.PROGRAM_ID));
+  const known = new Set<string>();
+  for (const part of chunks(ours.map((t) => t.transaction.signatures[0] as string))) {
+    const rows = await c.env.DB.prepare(
+      `SELECT signature FROM indexed_txs WHERE signature IN (${part.map(() => "?").join(",")})`,
+    )
+      .bind(...part)
+      .all<{ signature: string }>();
+    for (const r of rows.results) known.add(r.signature);
+  }
+  const fresh = ours.filter((t) => !known.has(t.transaction.signatures[0] as string));
+  const now = fresh.slice(0, WEBHOOK_MAX_TXS);
   // A failure here returns 500, so Helius retries; the cron poll catches anything still missed.
-  const res = await applyTransactions(c.env.DB, txs, "webhook");
+  const res = await applyTransactions(
+    c.env.DB,
+    now.map((t) => decodeTransaction(t, c.env.PROGRAM_ID)),
+    "webhook",
+  );
   c.executionCtx.waitUntil(publish(c.env, res.newEvents));
+  const remaining = fresh.length - now.length;
   log("info", "indexer.webhook", {
     received: body.length,
     applied: res.applied,
+    remaining,
     events: res.newEvents.length,
   });
-  return c.json({ received: body.length, applied: res.applied, skipped: res.skipped });
+  const out = {
+    received: body.length,
+    applied: res.applied,
+    skipped: known.size + res.skipped,
+    remaining,
+  };
+  return c.json(out, remaining ? 503 : 200);
 });
 
 const admin = new Hono<AppBindings>();
@@ -367,31 +420,65 @@ admin.post("/reset", async (c) => {
   return c.json({ ok: true });
 });
 
-// POST /internal/indexer/ingest { txs: RawTx[] } — apply transactions fetched elsewhere
-// (scripts/reindex.mjs). Recorded as backfill: nothing is published.
+// POST /internal/indexer/ingest { txs: RawTx[], failed?: [{ signature, slot, blockTime }] } —
+// apply transactions fetched elsewhere (scripts/reindex.mjs), and record transactions that
+// failed on chain (ok = 0, nothing else changes), like the cron and the webhook do.
+// Recorded as backfill: nothing is published. At most 2 MB, 100 txs and 1000 failed.
 admin.post("/ingest", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { txs?: unknown[] } | null;
-  if (!Array.isArray(body?.txs) || body.txs.length > 100) {
+  const parsed = await jsonBody(c, ADMIN_MAX_BYTES);
+  if (!parsed.ok && parsed.tooLarge) return tooLarge(c, ADMIN_MAX_BYTES);
+  const body = (parsed.ok ? parsed.value : null) as { txs?: unknown[]; failed?: unknown[] } | null;
+  const failed = body?.failed ?? [];
+  if (
+    !Array.isArray(body?.txs) ||
+    body.txs.length > 100 ||
+    !Array.isArray(failed) ||
+    failed.length > 1000
+  ) {
     return errorResponse(c, "bad_request", "Expected { txs: [...] } with at most 100 items");
+  }
+  const failedOk = failed.filter(
+    (f): f is { signature: string; slot: number; blockTime?: number | null } =>
+      typeof (f as { signature?: unknown })?.signature === "string" &&
+      SIGNATURE.test((f as { signature: string }).signature) &&
+      Number.isInteger((f as { slot?: unknown }).slot),
+  );
+  for (const part of chunks(failedOk, 50)) {
+    await c.env.DB.batch(
+      part.map((f) =>
+        c.env.DB.prepare(
+          `INSERT INTO indexed_txs (signature, slot, block_time, ok, source)
+           VALUES (?, ?, ?, 0, 'backfill') ON CONFLICT(signature) DO NOTHING`,
+        ).bind(f.signature, f.slot, f.blockTime ?? null),
+      ),
+    );
   }
   const txs = body.txs.filter(isRawTx).map((t) => decodeTransaction(t, c.env.PROGRAM_ID));
   const res = await applyTransactions(c.env.DB, txs, "backfill");
   return c.json({
     applied: res.applied,
     skipped: res.skipped,
-    invalid: body.txs.length - txs.length,
+    failed: failedOk.length,
+    invalid: body.txs.length - txs.length + failed.length - failedOk.length,
   });
 });
 
-// POST /internal/indexer/cursor { head, backfillDone } — where the cron's forward poll resumes.
+// POST /internal/indexer/cursor { head, backfillDone? } — where the cron's forward poll resumes.
+// `head` must be a transaction the indexer already holds. The backfill only counts as done
+// when the caller says so (`backfillDone: true`, after a full rebuild); otherwise the cron
+// keeps walking back from `head`.
 admin.post("/cursor", async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     head?: string;
     backfillDone?: boolean;
   } | null;
-  if (!body?.head || !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(body.head)) {
+  if (!body?.head || !SIGNATURE.test(body.head)) {
     return errorResponse(c, "bad_request", "Expected { head: <signature> }");
   }
+  const held = await c.env.DB.prepare("SELECT 1 AS ok FROM indexed_txs WHERE signature = ?")
+    .bind(body.head)
+    .first("ok");
+  if (!held) return errorResponse(c, "bad_request", "head is not an indexed transaction");
   const now = Math.floor(Date.now() / 1000);
   const put = (name: string, value: string) =>
     c.env.DB.prepare(
@@ -401,7 +488,7 @@ admin.post("/cursor", async (c) => {
   await c.env.DB.batch([
     put("head", body.head),
     put("backfill_before", body.head),
-    put("backfill_done", body.backfillDone === false ? "0" : "1"),
+    put("backfill_done", body.backfillDone === true ? "1" : "0"),
   ]);
   return c.json({ cursor: await readCursor(c.env.DB) });
 });
@@ -417,15 +504,21 @@ admin.get("/addresses", async (c) => {
 });
 
 // POST /internal/indexer/verify { accounts: { <address>: <base64 data> | null } } — compare
-// every round and pool with account data read elsewhere (Node), and repair chain-owned fields.
+// the given rounds and pools with account data read elsewhere (Node), and repair chain-owned
+// fields. At most 2 MB: send big sets in chunks (scripts/reindex.mjs sends 300 at a time).
 admin.post("/verify", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as {
+  const parsed = await jsonBody(c, ADMIN_MAX_BYTES);
+  if (!parsed.ok && parsed.tooLarge) return tooLarge(c, ADMIN_MAX_BYTES);
+  const body = (parsed.ok ? parsed.value : null) as {
     accounts?: Record<string, string | null>;
   } | null;
   if (!body?.accounts || typeof body.accounts !== "object") {
     return errorResponse(c, "bad_request", "Expected { accounts: { address: base64 } }");
   }
-  return c.json(await reconcile(c.env.DB, accountsRpc(body.accounts), { all: true }));
+  const accounts = body.accounts;
+  return c.json(
+    await reconcile(c.env.DB, accountsRpc(accounts), { addresses: Object.keys(accounts) }),
+  );
 });
 
 // POST /internal/indexer/step { maxTx?, backfill? } and /reconcile — the cron's work, on demand.

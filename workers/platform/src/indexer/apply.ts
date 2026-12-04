@@ -4,8 +4,11 @@
 // - each instruction upserts only the columns it owns (enter owns entry columns, claim owns
 //   claim columns, settle owns result columns), so two deliveries or a reversed order give the
 //   same rows;
-// - counts (tickets, stakes, pick_counts) and outcomes are recomputed from the rows at the end,
-//   never incremented;
+// - counts (tickets, pick_counts) and outcomes are recomputed from the rows at the end, never
+//   incremented. D1 bills every row an UPDATE matches, so each derived UPDATE only matches rows
+//   whose value really changes, and ticket outcomes are only recomputed for the rows a
+//   settle/void (whole round) or an enter/claim (that ticket) can change. Stakes are
+//   computed when read (tickets x pool stake);
 // - shared events go in with INSERT ... ON CONFLICT DO NOTHING RETURNING, and only rows that
 //   were really inserted are handed to the queue and the VaultRoom.
 // Events need context (a claim's round id comes from the round row). When a transaction
@@ -44,7 +47,8 @@ interface PoolInfo {
 }
 interface RoundInfo {
   pool: string;
-  roundId: number;
+  /** Null for a placeholder row (a settle without logs seen before its open_round). */
+  roundId: number | null;
   state: number;
   paidScore: number | null;
 }
@@ -95,8 +99,11 @@ export async function applyTransactions(
   const writer = new BatchWriter(db);
   const touched = new Set<string>();
   const touchedPools = new Set<string>();
+  const outcome = { rounds: new Set<string>(), tickets: new Set<string>() };
 
   for (const tx of txs) {
+    // Failed transactions are recorded (ok = 0) so no path fetches them again; they changed
+    // nothing on chain, so nothing else is written for them.
     writer.add(
       `INSERT INTO indexed_txs (signature, slot, block_time, ok, source) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(signature) DO NOTHING`,
@@ -104,8 +111,13 @@ export async function applyTransactions(
     );
     if (!tx.ok) continue;
     for (const ix of tx.ixs) {
-      const ctx = { tx, ix, pools, rounds, writer, touched, touchedPools };
+      const ctx = { tx, ix, pools, rounds, writer, touched, touchedPools, outcome };
       HANDLERS[ix.name]?.(ctx);
+      // A truncated log may have lost this instruction's events: read the account instead.
+      const round = ix.accounts.round;
+      if (!tx.logsComplete && round && ix.accounts.pool) {
+        flagRefresh(writer, round, ix.accounts.pool);
+      }
     }
   }
 
@@ -113,9 +125,21 @@ export async function applyTransactions(
   result.newEvents = writer.newEvents(results);
   result.touchedRounds = [...touched];
   result.touchedPools = [...touchedPools];
-  await deriveRounds(db, result.touchedRounds);
+  await deriveRounds(db, result.touchedRounds, {
+    rounds: [...outcome.rounds],
+    tickets: [...outcome.tickets],
+  });
   await derivePools(db, result.touchedPools);
   return result;
+}
+
+/** Ask reconcile to re-read a round's account; creates a placeholder row if it's not known yet. */
+function flagRefresh(writer: BatchWriter, round: string, pool: string) {
+  writer.add(
+    `INSERT INTO rounds (address, pool, needs_refresh) VALUES (?, ?, 1)
+     ON CONFLICT(address) DO UPDATE SET needs_refresh = 1 WHERE rounds.needs_refresh = 0`,
+    [round, pool],
+  );
 }
 
 class BatchWriter {
@@ -165,6 +189,8 @@ interface Ctx {
   writer: BatchWriter;
   touched: Set<string>;
   touchedPools: Set<string>;
+  /** Rounds whose ticket outcomes may change (settle, void), and single tickets (enter, claim). */
+  outcome: { rounds: Set<string>; tickets: Set<string> };
 }
 
 function envelope<T extends EventType>(
@@ -174,8 +200,14 @@ function envelope<T extends EventType>(
 ): void {
   const { tx, ix } = ctx;
   const occurredAt = new Date((tx.blockTime ?? Math.floor(Date.now() / 1000)) * 1000).toISOString();
+  // Two Safecrack calls inside one top-level instruction (a CPI from another program) would
+  // share `signature:ixIndex:type`; the second and later ones get `ixIndex.call`.
+  const id =
+    ix.call === 0
+      ? chainEventId(tx.signature, ix.ixIndex, type)
+      : `${tx.signature}:${ix.ixIndex}.${ix.call}:${type}`;
   const event = {
-    id: chainEventId(tx.signature, ix.ixIndex, type),
+    id,
     type,
     version: 1,
     occurredAt,
@@ -237,8 +269,17 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     if (info.kind === POOL_ORACLE) {
       // Rounds seen before their pool (backfill walks backwards) get their real times now.
       writer.add(
-        `UPDATE rounds SET lock_ts = ? + round_id * ?, end_ts = ? + (round_id + 1) * ? WHERE pool = ?`,
-        [info.firstLockTs, info.roundSecs, info.firstLockTs, info.roundSecs, pool],
+        `UPDATE rounds SET lock_ts = ? + round_id * ?, end_ts = ? + (round_id + 1) * ?
+         WHERE pool = ? AND round_id IS NOT NULL AND lock_ts IS NOT ? + round_id * ?`,
+        [
+          info.firstLockTs,
+          info.roundSecs,
+          info.firstLockTs,
+          info.roundSecs,
+          pool,
+          info.firstLockTs,
+          info.roundSecs,
+        ],
       );
     }
     envelope(ctx, "VaultCreated", {
@@ -273,8 +314,8 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     writer.add(
       `INSERT INTO rounds (address, pool, round_id, lock_ts, end_ts, opened_sig, opened_slot, opened_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(address) DO UPDATE SET lock_ts = excluded.lock_ts, end_ts = excluded.end_ts,
-         opened_sig = excluded.opened_sig, opened_slot = excluded.opened_slot,
+       ON CONFLICT(address) DO UPDATE SET round_id = excluded.round_id,
+         lock_ts = excluded.lock_ts, end_ts = excluded.end_ts, opened_sig = excluded.opened_sig, opened_slot = excluded.opened_slot,
          opened_at = excluded.opened_at`,
       [round, pool, roundId, lockTs, endTs, tx.signature, tx.slot, tx.blockTime],
     );
@@ -293,6 +334,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     const posterArg = str(ix.args.poster);
     const poster = posterArg !== DEFAULT_PUBKEY && posterArg !== owner ? posterArg : null;
     ctx.touched.add(round);
+    ctx.outcome.tickets.add(ticket);
     writer.add(
       `INSERT INTO tickets (address, round, pool, owner, picks, poster, payer, entry_sig, entry_slot, entry_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -315,7 +357,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     );
     const ev = eventOf(ix, "TicketEntered")[0];
     const roundId = ev ? str(ev.data.round_id) : ctx.rounds.get(round)?.roundId?.toString();
-    if (roundId === undefined) return;
+    if (roundId == null) return;
     envelope(ctx, "TicketConfirmed", {
       pool,
       roundId,
@@ -335,7 +377,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     const recorded = eventOf(ix, "PriceRecorded");
     if (!recorded.length) {
       // Price values only live in the log or the account: let reconcile read the account.
-      writer.add(`UPDATE rounds SET needs_refresh = 1 WHERE address = ?`, [round]);
+      flagRefresh(writer, round, pool);
       return;
     }
     for (const e of recorded) {
@@ -355,7 +397,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
       );
     }
     const roundId = ctx.rounds.get(round)?.roundId;
-    if (roundId === undefined) return;
+    if (roundId == null) return;
     envelope(ctx, "PriceSnapshotRecorded", {
       pool,
       roundId: String(roundId),
@@ -371,10 +413,11 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
 
   resolve_manual(ctx) {
     const { ix, writer } = ctx;
-    writer.add(`UPDATE rounds SET has_result = 1, result_mask = ? WHERE address = ?`, [
-      num(ix.args.mask),
-      ix.accounts.round,
-    ]);
+    writer.add(
+      `INSERT INTO rounds (address, pool, has_result, result_mask) VALUES (?, ?, 1, ?)
+       ON CONFLICT(address) DO UPDATE SET has_result = 1, result_mask = excluded.result_mask`,
+      [ix.accounts.round, ix.accounts.pool, num(ix.args.mask)],
+    );
   },
 
   settle(ctx) {
@@ -382,12 +425,18 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     const round = ix.accounts.round as string;
     const pool = ix.accounts.pool as string;
     ctx.touched.add(round);
+    ctx.outcome.rounds.add(round);
     const ev = eventOf(ix, "RoundSettled")[0];
     if (!ev) {
+      // No result in the log: mark it settled and let reconcile copy the result from the
+      // account. An upsert, so the flag sticks even before open_round has been seen.
       writer.add(
-        `UPDATE rounds SET state = 1, needs_refresh = 1, closed_sig = ?, closed_slot = ?, closed_at = ?
-         WHERE address = ?`,
-        [tx.signature, tx.slot, tx.blockTime, round],
+        `INSERT INTO rounds (address, pool, state, needs_refresh, closed_sig, closed_slot, closed_at)
+         VALUES (?, ?, 1, 1, ?, ?, ?)
+         ON CONFLICT(address) DO UPDATE SET state = 1, needs_refresh = 1,
+           closed_sig = excluded.closed_sig, closed_slot = excluded.closed_slot,
+           closed_at = excluded.closed_at`,
+        [round, pool, tx.signature, tx.slot, tx.blockTime],
       );
       const known = ctx.rounds.get(round);
       if (known) known.state = ROUND_SETTLED;
@@ -401,7 +450,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
       `INSERT INTO rounds (address, pool, round_id, state, has_result, result_mask, pot, paid_score,
          winners, share, carry_after, closed_sig, closed_slot, closed_at)
        VALUES (?, ?, ?, 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(address) DO UPDATE SET state = 1, has_result = 1,
+       ON CONFLICT(address) DO UPDATE SET round_id = excluded.round_id, state = 1, has_result = 1,
          result_mask = excluded.result_mask, pot = excluded.pot, paid_score = excluded.paid_score,
          winners = excluded.winners, share = excluded.share, carry_after = excluded.carry_after,
          closed_sig = excluded.closed_sig, closed_slot = excluded.closed_slot,
@@ -440,13 +489,17 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     const round = ix.accounts.round as string;
     const pool = ix.accounts.pool as string;
     ctx.touched.add(round);
+    ctx.outcome.rounds.add(round);
     const ev = eventOf(ix, "RoundVoided")[0];
     const known = ctx.rounds.get(round);
     const roundId = ev ? num(ev.data.round_id) : known?.roundId;
-    if (roundId === undefined) {
+    if (roundId == null) {
       writer.add(
-        `UPDATE rounds SET state = 2, closed_sig = ?, closed_slot = ?, closed_at = ? WHERE address = ?`,
-        [tx.signature, tx.slot, tx.blockTime, round],
+        `INSERT INTO rounds (address, pool, state, needs_refresh, closed_sig, closed_slot, closed_at)
+         VALUES (?, ?, 2, 1, ?, ?, ?)
+         ON CONFLICT(address) DO UPDATE SET state = 2, closed_sig = excluded.closed_sig,
+           closed_slot = excluded.closed_slot, closed_at = excluded.closed_at`,
+        [round, pool, tx.signature, tx.slot, tx.blockTime],
       );
       return;
     }
@@ -459,8 +512,9 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     writer.add(
       `INSERT INTO rounds (address, pool, round_id, state, closed_sig, closed_slot, closed_at)
        VALUES (?, ?, ?, 2, ?, ?, ?)
-       ON CONFLICT(address) DO UPDATE SET state = 2, closed_sig = excluded.closed_sig,
-         closed_slot = excluded.closed_slot, closed_at = excluded.closed_at`,
+       ON CONFLICT(address) DO UPDATE SET round_id = excluded.round_id, state = 2,
+         closed_sig = excluded.closed_sig, closed_slot = excluded.closed_slot,
+         closed_at = excluded.closed_at`,
       [round, pool, roundId, tx.signature, tx.slot, tx.blockTime],
     );
     envelope(ctx, "VaultVoided", { pool, roundId: String(roundId), round });
@@ -478,6 +532,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     const toPoster = ev ? num(ev.data.to_poster) : delta(ix.accounts.poster_token);
     const owner = ev ? str(ev.data.owner) : null;
     ctx.touched.add(round);
+    ctx.outcome.tickets.add(ticket);
     writer.add(
       `INSERT INTO tickets (address, round, pool, owner, claim_sig, claim_slot, claimed_at, payout_owner, payout_poster)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -488,7 +543,7 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
       [ticket, round, pool, owner, tx.signature, tx.slot, tx.blockTime, toOwner, toPoster],
     );
     const known = ctx.rounds.get(round);
-    if (!known || !owner) return;
+    if (!known || known.roundId === null || !owner) return;
     const roundId = String(known.roundId);
     envelope(ctx, "PrizeClaimed", { pool, roundId, ticket, owner, amount: String(toOwner), round });
     if (known.state === ROUND_SETTLED && toOwner + toPoster > 0) {
@@ -550,31 +605,56 @@ async function loadRounds(db: D1Database, txs: DecodedTx[]): Promise<Map<string,
 const XOR = "((t.picks | r.result_mask) - (t.picks & r.result_mask))";
 const SCORE = `(${LEGS} - ((${XOR} & 1) + ((${XOR} >> 1) & 1) + ((${XOR} >> 2) & 1) + ((${XOR} >> 3) & 1) + ((${XOR} >> 4) & 1)))`;
 
-/** Pool carry = carry left by its latest settled round; round stakes need the pool's stake. */
+/**
+ * Pool carry = carry left by its latest settled round (by slot). Only moves forward: a pool
+ * row is written only when a newer settle than the one it holds is known.
+ */
 export async function derivePools(db: D1Database, pools: string[]): Promise<void> {
   for (const part of chunks(pools)) {
-    const latest = `FROM rounds r WHERE r.pool = pools.address AND r.state = 1
-      AND r.carry_after IS NOT NULL ORDER BY r.closed_slot DESC LIMIT 1`;
-    await db.batch([
-      db
-        .prepare(
-          `UPDATE pools SET carry = COALESCE((SELECT r.carry_after ${latest}), 0),
-             carry_slot = COALESCE((SELECT r.closed_slot ${latest}), 0)
-           WHERE address IN (${marks(part.length)})`,
-        )
-        .bind(...part),
-      db
-        .prepare(
-          `UPDATE rounds SET stakes = tickets * COALESCE((SELECT stake FROM pools WHERE pools.address = rounds.pool), 0)
-           WHERE pool IN (${marks(part.length)})`,
-        )
-        .bind(...part),
-    ]);
+    await db
+      .prepare(
+        `UPDATE pools SET carry = x.carry_after, carry_slot = x.closed_slot
+         FROM (SELECT r.pool, r.carry_after, r.closed_slot FROM rounds r
+               WHERE r.pool IN (${marks(part.length)}) AND r.state = 1
+                 AND r.carry_after IS NOT NULL AND r.closed_slot IS NOT NULL
+                 AND r.closed_slot = (SELECT MAX(r2.closed_slot) FROM rounds r2
+                   WHERE r2.pool = r.pool AND r2.state = 1 AND r2.carry_after IS NOT NULL)) AS x
+         WHERE pools.address = x.pool AND pools.carry_slot < x.closed_slot`,
+      )
+      .bind(...part)
+      .run();
   }
 }
 
-/** Recompute everything that is derived from other rows, for the given rounds. */
-export async function deriveRounds(db: D1Database, rounds: string[]): Promise<void> {
+const OUTCOME = `CASE
+    WHEN r.state = 2 THEN 'refunded'
+    WHEN r.state = 1 AND COALESCE(t.payout_owner, 0) + COALESCE(t.payout_poster, 0) > 0 THEN 'won'
+    WHEN r.state = 1 AND t.picks IS NOT NULL AND r.winners > 0 AND ${SCORE} = r.paid_score THEN 'won'
+    WHEN r.state = 1 AND t.picks IS NOT NULL THEN 'lost'
+    ELSE NULL END`;
+
+/** Ticket outcomes for the tickets matched by `where` (on `t`); writes only changed rows. */
+function outcomeUpdate(db: D1Database, where: string, params: string[]) {
+  return db
+    .prepare(
+      `UPDATE tickets SET outcome = x.outcome
+       FROM (SELECT t.address, ${OUTCOME} AS outcome
+             FROM tickets t LEFT JOIN rounds r ON r.address = t.round WHERE ${where}) AS x
+       WHERE tickets.address = x.address AND tickets.outcome IS NOT x.outcome`,
+    )
+    .bind(...params);
+}
+
+/**
+ * Recompute what is derived from other rows: ticket count and pick counts of `rounds`, and the
+ * outcome of every ticket in `outcome.rounds` plus the single tickets in `outcome.tickets`.
+ */
+export async function deriveRounds(
+  db: D1Database,
+  rounds: string[],
+  outcome: { rounds: string[]; tickets: string[] } = { rounds: [], tickets: [] },
+): Promise<void> {
+  const stmts: D1PreparedStatement[] = [];
   for (const part of chunks(rounds)) {
     const counts = await db
       .prepare(
@@ -588,32 +668,25 @@ export async function deriveRounds(db: D1Database, rounds: string[]): Promise<vo
       const arr = byRound.get(c.round);
       if (arr && c.picks >= 0 && c.picks < 32) arr[c.picks] = c.n;
     }
-    const stmts = part.map((r) => {
+    for (const r of part) {
       const pc = byRound.get(r) as number[];
       const total = pc.reduce((s, n) => s + n, 0);
-      return db
-        .prepare(
-          `UPDATE rounds SET tickets = ?, pick_counts = ?,
-             stakes = ? * COALESCE((SELECT stake FROM pools WHERE pools.address = rounds.pool), 0)
-           WHERE address = ?`,
-        )
-        .bind(total, JSON.stringify(pc), total, r);
-    });
-    stmts.push(
-      db
-        .prepare(
-          `UPDATE tickets AS t SET outcome = (
-             SELECT CASE
-               WHEN r.state = 2 THEN 'refunded'
-               WHEN r.state = 1 AND COALESCE(t.payout_owner, 0) + COALESCE(t.payout_poster, 0) > 0 THEN 'won'
-               WHEN r.state = 1 AND t.picks IS NOT NULL AND r.winners > 0 AND ${SCORE} = r.paid_score THEN 'won'
-               WHEN r.state = 1 AND t.picks IS NOT NULL THEN 'lost'
-               ELSE NULL END
-             FROM rounds r WHERE r.address = t.round)
-           WHERE t.round IN (${marks(part.length)})`,
-        )
-        .bind(...part),
-    );
-    await db.batch(stmts);
+      const json = JSON.stringify(pc);
+      stmts.push(
+        db
+          .prepare(
+            `UPDATE rounds SET tickets = ?, pick_counts = ?
+             WHERE address = ? AND (tickets IS NOT ? OR pick_counts IS NOT ?)`,
+          )
+          .bind(total, json, r, total, json),
+      );
+    }
   }
+  for (const part of chunks(outcome.rounds)) {
+    stmts.push(outcomeUpdate(db, `t.round IN (${marks(part.length)})`, part));
+  }
+  for (const part of chunks(outcome.tickets)) {
+    stmts.push(outcomeUpdate(db, `t.address IN (${marks(part.length)})`, part));
+  }
+  for (const part of chunks(stmts, 50)) await db.batch(part);
 }
