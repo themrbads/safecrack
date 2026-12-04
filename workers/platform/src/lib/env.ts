@@ -1,11 +1,27 @@
 // Shared helpers (platform-core owns; any workstream may add small helpers here).
+import type { RateLimiter } from "./rate-limit";
+
 export interface Env {
   DB: D1Database;
   CACHE: KVNamespace;
   VAULT_ROOM: DurableObjectNamespace;
+  RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
   // AI: Ai; // Wave 5
   ASSETS: Fetcher;
   // FILES: R2Bucket; // enable together with r2_buckets in wrangler.jsonc
+  /** "production" | "staging" | "development" (wrangler.jsonc vars). */
+  ENVIRONMENT?: string;
+  /** Secret. Solana RPC (Helius). Required: public devnet RPC blocks Workers (CF-Worker header). */
+  RPC_URL?: string;
+  /** Secret. Platform hot key as a JSON array of 64 bytes: pays fees, funds the faucet. */
+  HOT_KEY?: string;
+  /** Secret. HMAC key for stateless sign-in nonces (32+ random bytes, any string). Required. */
+  NONCE_SECRET?: string;
+  /** Secret. Turnstile secret key. Unset: staging/dev skip the check, production refuses. */
+  TURNSTILE_SECRET?: string;
 }
 
-export type AppBindings = { Bindings: Env; Variables: { requestId: string } };
+export type AppBindings = {
+  Bindings: Env;
+  Variables: { requestId: string; wallet?: string };
+};
