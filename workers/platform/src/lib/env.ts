@@ -38,6 +38,9 @@ export interface Env {
   // Profiles (workstream: profiles-stats)
   /** Var. "off" turns every /api/v1/profiles route into a 404. */
   FEATURE_PROFILES?: string;
+  // Leaderboards (workstream: leaderboards)
+  /** "on" serves /api/v1/leaderboards and runs the board job; anything else hides both. */
+  FEATURE_LEADERBOARDS?: string;
   /** "on" turns on the progression API and its cron job (workstream: progression). */
   FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
