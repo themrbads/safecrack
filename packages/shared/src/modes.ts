@@ -160,3 +160,108 @@ export function modeIndex(rows: Iterable<{ pool: string; mode: string }>): Map<s
 export function modeForPool(pool: string | null | undefined, index?: ModeIndex | null): ModeId {
   return (pool && index?.get(pool)) || DEFAULT_MODE;
 }
+
+// ---- Schedule evaluator ---------------------------------------------------------------------
+// Pure and UTC only. Unix seconds in, unix seconds out. The crank has a JS port
+// (ops/mode-schedule.mjs) that a test keeps in step with this one.
+
+export const DAY_SECS = 86_400;
+export const WEEK_SECS = 7 * DAY_SECS;
+/** 1970-01-01 was a Thursday, so the epoch sits 4 days after a Sunday 00:00 UTC. */
+const EPOCH_WEEKDAY = 4;
+
+/** Seconds since Sunday 00:00 UTC of the week containing `t`. */
+export function weekOffset(t: number): number {
+  return (((t + EPOCH_WEEKDAY * DAY_SECS) % WEEK_SECS) + WEEK_SECS) % WEEK_SECS;
+}
+
+function pointOffset(p: { day: number; time: string }): number {
+  const [h, m] = p.time.split(":").map(Number) as [number, number];
+  return p.day * DAY_SECS + h * 3600 + m * 60;
+}
+
+export interface ModeWindow {
+  /** Rounds may open now. */
+  open: boolean;
+  /** Next time it opens (null when open now, or never again). */
+  opensAt: number | null;
+  /** When the current (or next) open stretch closes; null = no end. */
+  closesAt: number | null;
+  /** Past `endsAt`: it will never open again. */
+  ended: boolean;
+}
+
+type Span = [number, number];
+
+/** Open stretches around `ref` (weeks ref-1 .. ref+2), clipped to the bounds and merged. */
+function spans(
+  schedule: ModeSchedule,
+  startsAt: number | null,
+  endsAt: number | null,
+  ref: number,
+): Span[] {
+  const lo = startsAt ?? Number.NEGATIVE_INFINITY;
+  const hi = endsAt ?? Number.POSITIVE_INFINITY;
+  let raw: Span[];
+  if (schedule.type === "always") {
+    raw = [[lo, hi]];
+  } else {
+    const weekStart = ref - weekOffset(ref);
+    raw = [];
+    for (const w of schedule.windows) {
+      const from = pointOffset(w.from);
+      // `to` names the last open minute: "Sun 23:59" closes at Monday 00:00.
+      let len = (pointOffset(w.to) + 60 - from) % WEEK_SECS;
+      if (len <= 0) len += WEEK_SECS;
+      for (let k = -1; k <= 2; k++) {
+        const s = weekStart + k * WEEK_SECS + from;
+        raw.push([s, s + len]);
+      }
+    }
+  }
+  const clipped = raw
+    .map(([s, e]): Span => [Math.max(s, lo), Math.min(e, hi)])
+    .filter(([s, e]) => e > s)
+    .sort((a, b) => a[0] - b[0]);
+  const merged: Span[] = [];
+  for (const span of clipped) {
+    const last = merged[merged.length - 1];
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+    else merged.push([span[0], span[1]]);
+  }
+  return merged;
+}
+
+const finite = (n: number) => (Number.isFinite(n) ? n : null);
+
+/** Is the mode open at `now`, and when does it next open or close? */
+export function modeWindow(
+  schedule: ModeSchedule,
+  startsAt: number | null,
+  endsAt: number | null,
+  now: number,
+): ModeWindow {
+  if (endsAt != null && now >= endsAt) {
+    return { open: false, opensAt: null, closesAt: null, ended: true };
+  }
+  const ref = startsAt != null && startsAt > now ? startsAt : now;
+  for (const [s, e] of spans(schedule, startsAt, endsAt, ref)) {
+    if (now >= s && now < e)
+      return { open: true, opensAt: null, closesAt: finite(e), ended: false };
+    if (s > now) return { open: false, opensAt: s, closesAt: finite(e), ended: false };
+  }
+  return { open: false, opensAt: null, closesAt: null, ended: endsAt != null };
+}
+
+/**
+ * May the crank open a round that locks at `lockTs`? Only when the mode is open at the lock.
+ * The last round locks before `endsAt` and settles normally after it.
+ */
+export function roundAllowed(
+  schedule: ModeSchedule,
+  startsAt: number | null,
+  endsAt: number | null,
+  lockTs: number,
+): boolean {
+  return modeWindow(schedule, startsAt, endsAt, lockTs).open;
+}
