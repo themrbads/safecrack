@@ -107,7 +107,7 @@ describe("NotificationBell", () => {
 
 describe("InboxPage", () => {
   it("lists items, marks one read and opens it", async () => {
-    handler = (url, init) => {
+    handler = (url) => {
       if (url.pathname.endsWith("/notifications/read")) return { json: { ok: true, count: 0 } };
       return { json: { items: [item(1), item(2, { read: true, title: "Old one" })], nextCursor: null } };
     };
@@ -172,7 +172,7 @@ describe("PrefsPage", () => {
     expect(screen.getByText(/coming when we have our own domain/)).toBeTruthy();
   });
   it("saves one switch as one override", async () => {
-    handler = (url, init) => (init.method === "PUT" ? { json: { ok: true } } : { json: prefsReply() });
+    handler = (_url, init) => (init.method === "PUT" ? { json: { ok: true } } : { json: prefsReply() });
     mount(<PrefsPage />);
     fireEvent.click(await screen.findByLabelText("Alert for New posts in communities"));
     await waitFor(() =>
@@ -180,7 +180,7 @@ describe("PrefsPage", () => {
     );
   });
   it("turns quiet hours on with a default window and this device's offset", async () => {
-    handler = (url, init) => (init.method === "PUT" ? { json: { ok: true } } : { json: prefsReply() });
+    handler = (_url, init) => (init.method === "PUT" ? { json: { ok: true } } : { json: prefsReply() });
     mount(<PrefsPage />);
     fireEvent.click(await screen.findByRole("switch", { name: "Quiet hours" }));
     await waitFor(() => {
@@ -210,7 +210,7 @@ describe("PrefsPage", () => {
     expect(await screen.findByText(/can't show alerts when Safecrack is closed/)).toBeTruthy();
   });
   it("shows an error note when saving fails", async () => {
-    handler = (url, init) => (init.method === "PUT" ? { status: 500, json: {} } : { json: prefsReply() });
+    handler = (_url, init) => (init.method === "PUT" ? { status: 500, json: {} } : { json: prefsReply() });
     mount(<PrefsPage />);
     fireEvent.click(await screen.findByLabelText("Alert for New posts in communities"));
     expect(await screen.findByText(/Couldn't save that change/)).toBeTruthy();
