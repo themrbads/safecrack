@@ -27,6 +27,15 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
+  /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
+  FEATURE_NOTIFICATIONS?: string;
+  /** "on" (with FEATURE_NOTIFICATIONS): Web Push goes out. */
+  FEATURE_PUSH?: string;
+  /** Secrets. VAPID key pair (scripts/gen-vapid.mjs) and an https contact URL for push services. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export type AppBindings = {
