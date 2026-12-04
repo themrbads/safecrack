@@ -82,7 +82,7 @@ async function rankedRows(
     `SELECT ${PCOLS} FROM post_trending t JOIN posts p ON p.id = t.post_id
      WHERE t.kind = ? AND t.scope = ? AND p.deleted_at IS NULL AND p.removed_at IS NULL
        AND p.held = 0
-     ORDER BY t.score DESC, t.post_id DESC LIMIT 100`,
+     ORDER BY t.score DESC, t.post_id DESC LIMIT 30`, // the job keeps the top 30 per scope
   )
     .bind(kind, scope)
     .all<PostRow>();

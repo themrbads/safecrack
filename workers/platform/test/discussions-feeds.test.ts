@@ -268,10 +268,13 @@ describe("search", () => {
   });
 
   it("is rate limited to 30 a minute", async () => {
-    for (let i = 0; i < 30; i++) {
-      expect((await get("/api/v1/search/posts?q=hello")).status).toBe(200);
-    }
-    expect((await get("/api/v1/search/posts?q=hello")).status).toBe(429);
+    // The shared counter (a Durable Object), keyed by IP for signed-out readers.
+    const search = () =>
+      api("/api/v1/search/posts?q=hello", { headers: { "cf-connecting-ip": "203.0.113.77" } });
+    for (let i = 0; i < 30; i++) expect((await search()).status).toBe(200);
+    expect((await search()).status).toBe(429);
+    // Another reader is unaffected.
+    expect((await get("/api/v1/search/posts?q=hello")).status).toBe(200);
   });
 
   it("reads few rows per query (D1 meta)", async () => {

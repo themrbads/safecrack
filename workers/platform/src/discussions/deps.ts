@@ -4,13 +4,14 @@
 // the scope policies behind canRead.
 import { normalizeHandle } from "@safecrack/shared";
 import type { NotifyInput } from "@safecrack/shared/notifications";
-import type {
-  ContentCheckInput,
-  ContentCheckResult,
-  InteractAction,
-  PostKind,
-  ScopeRef,
-  Verdict,
+import {
+  type ContentCheckInput,
+  type ContentCheckResult,
+  type InteractAction,
+  type PostKind,
+  type ScopeRef,
+  scopeKey,
+  type Verdict,
 } from "@safecrack/shared/safety";
 import type { ActivityInput, MuteScope } from "@safecrack/shared/social";
 // Loads the community scope policy (it registers itself).
@@ -29,6 +30,7 @@ import {
   reportHeld,
   scopePolicy,
 } from "../safety";
+import { activeSanctions, sanctionFor } from "../safety/sanctions";
 import { followingIds, mutedSet, recordActivity } from "../social/graph";
 
 export type { NotifyInput };
@@ -51,6 +53,16 @@ const real = {
     scopePolicy(scope.kind).canRead(env, wallet ?? null, scope.id),
   checkContent: (env: Env, input: ContentCheckInput): Promise<ContentCheckResult> =>
     checkContent(env, input),
+  /**
+   * May `wallet` still write in `scope`? The sanction and scope-policy halves of canPostIn,
+   * without its guidelines check and without spending a new-account hit (editing is not posting).
+   */
+  async canEdit(env: Env, wallet: string, scope: ScopeRef, kind: PostKind): Promise<Verdict> {
+    if (sanctionFor(await activeSanctions(env, wallet), scopeKey(scope))) {
+      return { ok: false, reason: "sanctioned" };
+    }
+    return scopePolicy(scope.kind).canPost(env, wallet, scope.id, kind);
+  },
   reportHeld: (env: Env, held: HeldItem): Promise<void> => reportHeld(env, held),
   notify: (env: Env, input: NotifyInput) => notify(env, input),
   recordActivity: (env: Env, input: ActivityInput) => recordActivity(env, input),
@@ -64,7 +76,7 @@ const real = {
   async communityNotifyIds(env: Env, communityId: string): Promise<string[]> {
     const { results } = await env.DB.prepare(
       `SELECT wallet FROM community_members WHERE community_id = ? AND status = 'active'
-       AND notify_pref = 'all' LIMIT 20`,
+       AND notify_pref = 'all' ORDER BY updated_at DESC LIMIT 20`,
     )
       .bind(communityId)
       .all<{ wallet: string }>();

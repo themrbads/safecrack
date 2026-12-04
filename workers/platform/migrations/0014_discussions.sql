@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS bookmarks (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_bookmarks_recent ON bookmarks (wallet, created_at DESC, post_id);
 
--- Trending (48 h, every 5 min) and popular (7 days, hourly): top 100 per scope, rewritten whole.
+-- Trending (48 h, every 15 min) and popular (7 days, hourly): top 30 per scope. The job deletes
+-- dropped rows, inserts new ones and rewrites a kept row only when its score moved by 10% or more.
 CREATE TABLE IF NOT EXISTS post_trending (
   kind TEXT NOT NULL,                     -- trending | popular
   scope TEXT NOT NULL,                    -- public | community:<id>

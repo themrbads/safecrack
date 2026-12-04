@@ -120,7 +120,7 @@ export async function serveMedia(
 ): Promise<Response> {
   if (!env.FILES) unavailable();
   const row = await env.DB.prepare(
-    `SELECT m.mime, m.status, m.owner, p.scope_kind, p.scope_id FROM media m LEFT JOIN posts p ON p.id = m.post_id
+    `SELECT m.mime, m.status, m.owner, p.scope_kind, p.scope_id, p.held FROM media m LEFT JOIN posts p ON p.id = m.post_id
      WHERE m.id = ?`,
   )
     .bind(id)
@@ -130,11 +130,15 @@ export async function serveMedia(
       owner: string;
       scope_kind: string | null;
       scope_id: string | null;
+      held: number | null;
     }>();
   if (row?.status !== "live") throw new ApiException("not_found", "Image not found");
   // Not attached yet: the uploader only. Community posts: whoever may read the community.
   if (row.scope_kind === null) {
     if (viewer !== row.owner) throw new ApiException("not_found", "Image not found");
+  } else if (row.held === 1 && viewer !== row.owner) {
+    // Waiting for a moderator: only the author sees it, images included.
+    throw new ApiException("not_found", "Image not found");
   } else if (row.scope_kind !== "public") {
     const scope = { kind: row.scope_kind as "community", id: row.scope_id ?? undefined };
     if (!(await deps.canRead(env, viewer, scope))) {
@@ -148,7 +152,10 @@ export async function serveMedia(
       "content-type": row.mime,
       // An hour at most, so a takedown reaches browsers soon. Images of community posts (or not
       // yet attached) are never stored by shared caches.
-      "cache-control": row.scope_kind === "public" ? "public, max-age=3600" : "private, no-store",
+      "cache-control":
+        row.scope_kind === "public" && row.held !== 1
+          ? "public, max-age=3600"
+          : "private, no-store",
       "content-disposition": "inline",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",

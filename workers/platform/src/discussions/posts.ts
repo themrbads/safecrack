@@ -25,6 +25,7 @@ import {
   registerContentAdapter,
   type ScopeRef,
 } from "./deps";
+import { clearFeedCache } from "./feed";
 import {
   COLS,
   type DiscussionEnv,
@@ -80,8 +81,11 @@ export async function hourlyLimit(
   );
 }
 
-/** Members told about a new community post, per post (see afterPost). */
-const COMMUNITY_NOTIFY_CAP = 5;
+/**
+ * notify() calls per new post, shared by replies, mentions and community members (see afterPost):
+ * a Worker invocation gets 50 subrequests and every notify() spends about 4.
+ */
+const NOTIFY_BUDGET = 6;
 
 /** Taking things back (unreact, unrepost, bookmarks): 60 an hour, so a script can't spin the counters. */
 export const toggleLimit = (env: DiscussionEnv, wallet: string) =>
@@ -208,11 +212,12 @@ export async function createPost(
     const s = parseScope(input.scope);
     scope = { kind: s.kind, id: s.id || undefined };
   }
-  const posted = await deps.canPostIn(env, author, scope, isReply ? "reply" : "post");
-  if (!posted.ok) refuse(posted.reason);
-
   let quote: PostRow | null = null;
   if (input.quoteId) {
+    // A quote counts on the public original, so it can only come from a public post.
+    if (scope.kind !== "public") {
+      throw new ApiException("bad_request", "Only public posts can quote");
+    }
     quote = await visibleRow(env, input.quoteId, author);
     if (quote.scope_kind !== "public" || quote.held || isGone(quote)) {
       throw new ApiException("bad_request", "Only public posts can be quoted");
@@ -221,9 +226,8 @@ export async function createPost(
     if (!v.ok) refuse(v.reason);
   }
 
-  const age = await accountAgeSecs(env, author);
-  await hourlyLimit(env, author, isReply ? "reply" : "post", age);
-
+  // Cheap refusals first (duplicate, bad ticket, bad image, hourly limit): canPostIn spends one of
+  // a new account's 3 daily hits, so none of those may reach it.
   if (body) {
     const dup = await env.DB.prepare(
       "SELECT 1 AS x FROM posts WHERE author = ? AND id > ? AND body = ? LIMIT 1",
@@ -234,6 +238,12 @@ export async function createPost(
   }
   await verifyRefs(env, author, input.ticket, input.round);
   await checkMedia(env, author, media);
+
+  const age = await accountAgeSecs(env, author);
+  await hourlyLimit(env, author, isReply ? "reply" : "post", age);
+
+  const posted = await deps.canPostIn(env, author, scope, isReply ? "reply" : "post");
+  if (!posted.ok) refuse(posted.reason);
 
   // No `links`: checkContent finds the links in the text itself, and passing them again counts twice.
   const content = await deps.checkContent(env, {
@@ -361,15 +371,18 @@ export async function afterPost(
     const isPublic = post.scope_kind === "public";
     const ref = { type: "post", id: post.id };
     const told = new Set<string>([post.author]);
-    // Private scopes: notification text never carries the body (only who and where).
+    // No post text in a notification, public or private: inbox rows and push payloads outlive a
+    // removal, and nothing here could clear them. They say who and where; the link has the text.
     const url = `/discuss/${post.id}`;
     const data: Record<string, unknown> = isPublic
-      ? { url, snippet: post.body.slice(0, 120), title: post.body.slice(0, 60) }
+      ? { url }
       : { url, community: post.scope_id, communityId: post.scope_id };
     const jobs: Promise<void>[] = [];
+    let budget = NOTIFY_BUDGET;
     if (parent) {
       const to = post.reply_to ?? parent.author;
       told.add(to);
+      budget--;
       jobs.push(
         notifySafe(env, {
           kind: "reply",
@@ -384,6 +397,7 @@ export async function afterPost(
         const root = await getRow(env, post.root_id);
         if (root && !told.has(root.author)) {
           told.add(root.author);
+          budget--;
           jobs.push(
             notifySafe(env, {
               kind: "comment",
@@ -392,22 +406,22 @@ export async function afterPost(
               ref: { type: "post", id: root.id },
               dedupeKey: `comment:${post.id}`,
               groupKey: `comment:${root.id}`,
-              data: isPublic
-                ? { url: `/discuss/${root.id}`, title: root.body.slice(0, 60) }
-                : { ...data, url: `/discuss/${root.id}` },
+              data: { ...data, url: `/discuss/${root.id}` },
             }),
           );
         }
       }
     }
-    if (mentions.length) {
+    if (mentions.length && budget > 0) {
       const wallets = await deps.walletsByHandles(env, mentions);
       for (const to of wallets.values()) {
+        if (budget <= 0) break;
         if (told.has(to)) continue;
         told.add(to);
         const v = await deps.canInteract(env, post.author, to, "mention");
         if (!v.ok) continue;
         if (!isPublic && !(await deps.canRead(env, to, scopeRef(post)))) continue;
+        budget--;
         jobs.push(
           notifySafe(env, {
             kind: "mention",
@@ -420,13 +434,13 @@ export async function afterPost(
         );
       }
     }
-    if (!parent && post.scope_kind === "community") {
-      // At most 5: a Worker invocation gets 50 subrequests and every notify() spends about 4.
-      for (const to of (await deps.communityNotifyIds(env, post.scope_id)).slice(
-        0,
-        COMMUNITY_NOTIFY_CAP,
-      )) {
+    if (!parent && post.scope_kind === "community" && budget > 0) {
+      // Whatever the budget has left after replies and mentions.
+      for (const to of await deps.communityNotifyIds(env, post.scope_id)) {
+        if (budget <= 0) break;
         if (told.has(to)) continue;
+        told.add(to);
+        budget--;
         jobs.push(
           notifySafe(env, {
             kind: "community_post",
@@ -435,7 +449,7 @@ export async function afterPost(
             ref,
             dedupeKey: `community_post:${post.id}:${to}`,
             groupKey: `community_post:${post.scope_id}`,
-            data: { ...data, title: post.body.slice(0, 60) },
+            data,
           }),
         );
       }
@@ -446,7 +460,7 @@ export async function afterPost(
           actor: post.author,
           kind: "post",
           ref: { type: "post", id: post.id },
-          payload: { title: post.body.slice(0, 80), scope: "public" },
+          payload: { scope: "public" },
           dedupeKey: `post:${post.id}`,
         }),
       );
@@ -475,6 +489,9 @@ export async function editPost(
   if (nowSecs() - row.created_at > L.editWindowSecs) {
     throw new ApiException("forbidden", "Posts can be edited for 15 minutes");
   }
+  // A muted, banned or removed member can't edit either (no new-account hit is spent).
+  const may = await deps.canEdit(env, wallet, scopeRef(row), row.parent_id ? "reply" : "post");
+  if (!may.ok) refuse(may.reason);
   // Each edit rewrites the search row, so it is limited on its own: 10 an hour.
   await rateLimit(env, `disc:edit:${wallet}`, 10, 3600, "Too many edits. Try again later");
   const body = cleanBody(rawBody);
@@ -506,6 +523,17 @@ export async function editPost(
       id,
     ),
   ]);
+  if (held && !row.held) {
+    clearFeedCache(); // the feed caches in this isolate must stop showing it
+    await deps.reportHeld(env, {
+      kind: "post", // a reply is a post to moderators
+      id,
+      scope: scopeRef(row),
+      author: wallet,
+      text: body,
+      labels: rules.hold ? [...content.labels, "link_hold"] : content.labels,
+    });
+  }
   return (await toViews(env, [(await getRow(env, id)) as PostRow], wallet))[0] as PostView;
 }
 
@@ -524,6 +552,7 @@ export async function deletePost(env: DiscussionEnv, wallet: string, id: string)
       "UPDATE media SET status = 'removed', removed_at = ? WHERE post_id = ? AND status = 'live'",
     ).bind(now - MEDIA_LIMITS.removedRetentionSecs, id),
   ]);
+  clearFeedCache();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -646,6 +675,7 @@ export const postAdapter = {
         "UPDATE media SET status = 'removed', removed_at = ? WHERE post_id = ? AND status = 'live'",
       ).bind(now, id),
     ]);
+    clearFeedCache(); // this isolate stops serving the text at once; others within 15 s
     log("info", "discussions.removed", { post: id, reason });
   },
   /** Undo a remove or a hold. A post that comes out of hold counts and notifies now. */
@@ -676,6 +706,7 @@ export const postAdapter = {
       ...counterStatements(env, row, -1),
       env.DB.prepare("UPDATE posts SET held = 1 WHERE id = ?").bind(id),
     ]);
+    clearFeedCache();
   },
   /** Retention: drop kept text of posts removed or held (unreviewed) before the cutoffs. */
   async prune(

@@ -279,7 +279,10 @@ export function cleanBody(s: string): string {
   return (
     s
       // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point
-      .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+      .replace(
+        /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,
+        "",
+      )
       .replace(/\n{3,}/g, "\n\n")
       .trim()
   );

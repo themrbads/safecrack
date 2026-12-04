@@ -41,7 +41,7 @@ import { type DiscussionEnv, visibleRow, toViews } from "../discussions/rows";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { localLimit } from "../lib/rate-limit";
+import { rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams } from "../lib/validate";
 
 export const discussions = new Hono<AppBindings>();
@@ -83,6 +83,12 @@ const doc = (
   extra = {},
 ) => describeRoute({ method, path: `/api/v1${path}`, summary, tags: T, ...extra });
 
+/** First 16 hex digits of the SHA-256 of `text`. */
+async function digest(text: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(hash).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // --- feeds ---------------------------------------------------------------------------------
 
 doc("get", "/feed/public", "Public discussion feed (recent, trending, popular, following)", {
@@ -93,12 +99,18 @@ discussions.get("/feed/public", queryParams(feedQuerySchema), async (c) => {
   const viewer = await optionalWallet(c);
   const body = await feed(env(c), "public", q.tab, viewer, q.cursor);
   // Signed-out readers share the first page: let the browser revalidate it cheaply.
+  // The tag is a hash of the whole body, so a removed or edited post can never hide behind a 304.
+  c.header("vary", "Cookie");
   if (!viewer) {
-    const etag = `W/"${body.items[0]?.id ?? "empty"}-${body.items.length}-${body.items.reduce((s, p) => s + p.reactionCount + p.commentCount, 0)}"`;
+    const text = JSON.stringify(body);
+    const etag = `W/"${await digest(text)}"`;
     if (c.req.header("if-none-match") === etag) return c.body(null, 304);
     c.header("etag", etag);
     c.header("cache-control", "public, max-age=15");
-  } else c.header("cache-control", "private, no-store");
+    c.header("content-type", "application/json");
+    return c.body(text);
+  }
+  c.header("cache-control", "private, no-store");
   return c.json(body);
 });
 
@@ -233,7 +245,14 @@ doc("get", "/search/posts", "Search public posts (words, or @handle for one auth
 discussions.get("/search/posts", queryParams(searchQuerySchema), async (c) => {
   const q = c.req.valid("query");
   const viewer = await optionalWallet(c);
-  localLimit(`search:${viewer ?? c.req.header("cf-connecting-ip") ?? "local"}`, SEARCH_LIMIT, 60);
+  // The shared counter (a Durable Object), not one per isolate: a script can't dodge it by
+  // landing on another isolate. Signed-out readers are counted by IP.
+  await rateLimit(
+    env(c),
+    `disc:search:${viewer ?? c.req.header("cf-connecting-ip") ?? "local"}`,
+    SEARCH_LIMIT,
+    60,
+  );
   // Only public posts are ever indexed; private scopes are not searchable.
   if (q.scope !== "public") return c.json({ items: [], nextCursor: null });
   return c.json(await searchPosts(env(c), q.q, viewer, q.cursor));

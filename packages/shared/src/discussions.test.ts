@@ -58,6 +58,8 @@ describe("links", () => {
 
   it("cleans control and direction characters", () => {
     expect(cleanBody("  hi‮ there\u0007\n\n\n\nok ")).toBe("hi there\n\nok");
+    // Invisible joiners and byte-order marks can't hide a duplicate or a link.
+    expect(cleanBody("a\u2060b\ufeffc\u00add")).toBe("abcd");
   });
 });
 
