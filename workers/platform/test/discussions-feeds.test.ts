@@ -143,7 +143,7 @@ describe("trending", () => {
     expect(
       (await computeTrending(env, "trending", Date.now() + 1000)).map((r) => r.post_id),
     ).toContain(p);
-    await post(author, { body: "airdrop https://bit.ly/x" });
+    await post(author, { body: "my notes https://bit.ly/x" });
     expect(
       (await computeTrending(env, "trending", Date.now() + 1000)).map((r) => r.post_id),
     ).not.toContain(p);

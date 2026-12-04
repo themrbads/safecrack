@@ -235,12 +235,12 @@ export async function createPost(
   await verifyRefs(env, author, input.ticket, input.round);
   await checkMedia(env, author, media);
 
+  // No `links`: checkContent finds the links in the text itself, and passing them again counts twice.
   const content = await deps.checkContent(env, {
     wallet: author,
     scope,
     kind: isReply ? "reply" : "post",
     text: body,
-    links: rules.links,
   });
   if (content.verdict === "block") {
     throw new ApiException("bad_request", "This can't be posted. Check the community guidelines");
@@ -338,7 +338,7 @@ export async function createPost(
   else {
     ctx.waitUntil(
       deps.reportHeld(env, {
-        kind: isReply ? "reply" : "post",
+        kind: "post", // a reply is a post to moderators
         id,
         scope,
         author,
@@ -484,12 +484,12 @@ export async function editPost(
   if (body.length > max) throw new ApiException("bad_request", `At most ${max} characters`);
   const rules = checkBody(body);
   if (!rules.ok) throw new ApiException("bad_request", rules.message as string);
+  // No `links`: checkContent finds the links in the text itself, and passing them again counts twice.
   const content = await deps.checkContent(env, {
     wallet,
     scope: scopeRef(row),
     kind: row.parent_id ? "reply" : "post",
     text: body,
-    links: rules.links,
   });
   if (content.verdict === "block") {
     throw new ApiException("bad_request", "This can't be posted. Check the community guidelines");

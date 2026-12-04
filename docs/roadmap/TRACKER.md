@@ -234,10 +234,10 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
-| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
-| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
-| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
-| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
+| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
 | F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
 | F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
 | F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |

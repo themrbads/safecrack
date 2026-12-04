@@ -2,6 +2,7 @@
 import { env } from "cloudflare:test";
 import type { PostView } from "@safecrack/shared/discussions";
 import { hashToken, SESSION_COOKIE } from "../src/auth/session";
+import { acceptGuidelines } from "../src/safety";
 import { api, randomAddress } from "./helpers";
 
 export interface Player {
@@ -9,7 +10,7 @@ export interface Player {
   cookie: string;
 }
 
-/** A player with a session; `ageSecs` backdates the account (new accounts get lower limits). */
+/** A player with a session who has accepted the guidelines; `ageSecs` backdates the account (new accounts get lower limits). */
 export async function player(ageSecs = 86_400): Promise<Player> {
   const wallet = randomAddress();
   const token = crypto.randomUUID();
@@ -24,6 +25,7 @@ export async function player(ageSecs = 86_400): Promise<Player> {
       "INSERT INTO sessions (id, wallet, created_at, expires_at, last_seen) VALUES (?, ?, ?, ?, ?)",
     ).bind(await hashToken(token), wallet, now, now + 3600, now),
   ]);
+  await acceptGuidelines(env, wallet); // canPostIn refuses until the guidelines are accepted
   return { wallet, cookie: `${SESSION_COOKIE}=${token}` };
 }
 

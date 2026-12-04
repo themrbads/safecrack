@@ -4,6 +4,10 @@ import type { PostView } from "@safecrack/shared/discussions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type NotifyInput, resetDeps, setDeps } from "../src/discussions/deps";
 import { postAdapter } from "../src/discussions/posts";
+import { acceptGuidelines } from "../src/safety";
+import { clearAccountCaches } from "../src/safety/accounts";
+import { clearBlockCache } from "../src/safety/blocks";
+import { clearSanctionCaches } from "../src/safety/sanctions";
 import { api } from "./helpers";
 import { call, cid, community, get, player, post, recount } from "./discussions-helpers";
 
@@ -56,7 +60,7 @@ describe("posting", () => {
   it("holds posts with shortener links: visible to the author only, not in the feed", async () => {
     const a = await player();
     const other = await player();
-    const held = await post(a, { body: "free sol https://bit.ly/xyz" });
+    const held = await post(a, { body: "my notes https://bit.ly/xyz" });
     expect(held.status).toBe(201);
     expect(held.post.state).toBe("held");
     expect((await get(`/api/v1/posts/${held.post.id}`, a)).status).toBe(200);
@@ -82,6 +86,38 @@ describe("posting", () => {
     const a = await player();
     setDeps({ canPostIn: async () => ({ ok: false, reason: "sanctioned" }) });
     expect((await post(a)).status).toBe(403);
+  });
+
+  it("the real safety module: guidelines first, a real mute refuses, a real block hides the reply", async () => {
+    const fresh = await player();
+    await env.DB.prepare("DELETE FROM safety_acceptances WHERE wallet = ?")
+      .bind(fresh.wallet)
+      .run();
+    clearAccountCaches();
+    const refused = await post(fresh);
+    expect(refused.status).toBe(403);
+    expect(refused.error?.message).toMatch(/guidelines/);
+    await acceptGuidelines(env, fresh.wallet);
+    expect((await post(fresh)).status).toBe(201);
+
+    const muted = await player();
+    await env.DB.prepare(
+      `INSERT INTO sanctions (wallet, scope, kind, reason, issued_by, created_at)
+       VALUES (?, 'global', 'mute', 'spam', 'mod', ?)`,
+    )
+      .bind(muted.wallet, Math.floor(Date.now() / 1000))
+      .run();
+    clearSanctionCaches();
+    expect((await post(muted)).status).toBe(403);
+
+    const a = await player();
+    const b = await player();
+    const root = (await post(a)).post;
+    await env.DB.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, 0)")
+      .bind(a.wallet, b.wallet)
+      .run();
+    clearBlockCache();
+    expect((await post(b, { parentId: root.id })).status).toBe(404); // "Not available", no hint who blocked
   });
 
   it("community posts: members only, and a private community is invisible to others", async () => {
@@ -288,8 +324,11 @@ describe("notifications", () => {
     ]);
     setDeps({
       notify: async (_e, n) => void sent.push(n),
-      blockedSet: async (_e, w) => new Set(w === c.wallet ? [e.wallet] : []),
     });
+    // A real block (moderation's table): c blocked e, so c's reply must not mention e.
+    await env.DB.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, 0)")
+      .bind(c.wallet, e.wallet)
+      .run();
     const root = (await post(a)).post;
     const r1 = (await post(b, { parentId: root.id })).post;
     const r2 = (await post(c, { parentId: r1.id, body: `hey @${dh} and @${eh}` })).post;

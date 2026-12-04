@@ -9,7 +9,7 @@ import {
   memberIds,
   resetAccessCache,
 } from "../src/communities/policy";
-import { scopePolicies } from "../src/communities/safety-shim";
+import { scopePolicy } from "../src/safety";
 import { randomAddress } from "./helpers";
 
 const now = Math.floor(Date.now() / 1000);
@@ -118,7 +118,7 @@ describe("communityIdsOf", () => {
 
 describe("community scope policy", () => {
   it("is registered for the community scope kind", () => {
-    expect(scopePolicies.get("community")).toBe(communityPolicy);
+    expect(scopePolicy("community")).toBe(communityPolicy);
   });
 
   // [wallet, public read, private read, post (both), moderate: remove_content, ban, manage_roles]
