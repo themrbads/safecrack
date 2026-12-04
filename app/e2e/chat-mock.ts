@@ -123,16 +123,19 @@ export class ChatMock {
         ).length;
         return json(route, { total: 0, rooms: [], requests });
       }
-      if ((m = path.match(/^\/rooms\/([^/]+)\/history$/))) {
+      m = path.match(/^\/rooms\/([^/]+)\/history$/);
+      if (m) {
         const r = this.rooms.get(dec(m[1] as string));
         return r ? json(route, { head_seq: r.msgs.length, messages: r.msgs.slice(-50) }) : gone(route);
       }
-      if ((m = path.match(/^\/rooms\/([^/]+)$/))) {
+      m = path.match(/^\/rooms\/([^/]+)$/);
+      if (m) {
         const r = this.rooms.get(dec(m[1] as string));
         if (!r || (r.kind === "dm" && !r.members?.has(me ?? ""))) return gone(route);
         return json(route, { room: this.summary(r, me), can_write: !!me, refusal: null, staff: false });
       }
-      if ((m = path.match(/^\/dm\/([^/]+)\/request$/))) {
+      m = path.match(/^\/dm\/([^/]+)\/request$/);
+      if (m) {
         const to = dec(m[1] as string);
         if (!me) return gone(route);
         const id = this.dmId(me, to);
@@ -145,7 +148,8 @@ export class ChatMock {
         this.post(r, me, String(body.text));
         return json(route, { room: id, state: "request_sent" });
       }
-      if ((m = path.match(/^\/dm\/([^/]+)$/))) {
+      m = path.match(/^\/dm\/([^/]+)$/);
+      if (m) {
         const to = dec(m[1] as string);
         if (!me || to === me) return gone(route);
         const r = this.rooms.get(this.dmId(me, to));
@@ -159,7 +163,8 @@ export class ChatMock {
         const open = this.requestsSent.filter((r) => r.to === me && this.rooms.get(r.room)?.members?.get(me ?? "") === "request");
         return json(route, { requests: open.map((r) => ({ from: r.from, room: r.room, at: Date.now() })) });
       }
-      if ((m = path.match(/^\/requests\/([^/]+)\/(accept|decline)$/))) {
+      m = path.match(/^\/requests\/([^/]+)\/(accept|decline)$/);
+      if (m) {
         const r = this.rooms.get(dec(m[1] as string));
         if (!r || !me || r.members?.get(me) !== "request") return gone(route);
         if (m[2] === "accept") r.members.set(me, "active");

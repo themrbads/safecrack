@@ -244,17 +244,17 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.6.08 | Real-Time Systems | Heartbeats | [ordering note](../research/realtime-ordering.md) (auto-response ping/pong, 50 s silence) |
 | L13.6.09 | Real-Time Systems | Reconnection | [ordering note](../research/realtime-ordering.md) (jittered backoff, polling fallback, offline); [realtime-client.ts](../../packages/shared/src/realtime-client.ts) |
 | L13.6.10 | Real-Time Systems | Message ordering | [ordering note](../research/realtime-ordering.md) (seq, ring buffer replay, epoch) |
-| L13.6.11 | Real-Time Systems | Event delivery |  |
-| L13.6.12 | Real-Time Systems | State synchronization |  |
-| L13.6.13 | Real-Time Systems | Connection scaling |  |
-| L13.6.14 | Real-Time Systems | Backpressure |  |
-| L13.6.15 | Real-Time Systems | Rate limiting |  |
-| L13.6.16 | Real-Time Systems | Room-based communication |  |
+| L13.6.11 | Real-Time Systems | Event delivery | [delivery note](../research/message-delivery-ordering-unread.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.12 | Real-Time Systems | State synchronization | [delivery note](../research/message-delivery-ordering-unread.md) (snapshot vs replay); [chat-client.ts](../../packages/shared/src/chat-client.ts) |
+| L13.6.13 | Real-Time Systems | Connection scaling | [chat DO note](../research/chat-on-durable-objects.md) (one object per room, 2,000 sockets); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.14 | Real-Time Systems | Backpressure | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (frame cap 1009, strikes and cooldown); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.15 | Real-Time Systems | Rate limiting | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (5 per 10 s, slow mode, 30/min typing); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.16 | Real-Time Systems | Room-based communication | [chat DO note](../research/chat-on-durable-objects.md); [rooms.ts](../../workers/platform/src/chat/rooms.ts) (`roomIdFor`) |
 | L13.6.17 | Real-Time Systems | Multiplayer architecture |  |
 | L13.6.18 | Real-Time Systems | Shared state |  |
 | L13.6.19 | Real-Time Systems | Spectator systems |  |
 | L13.6.20 | Real-Time Systems | Live leaderboards |  |
-| L13.6.21 | Real-Time Systems | Real-time chat |  |
+| L13.6.21 | Real-Time Systems | Real-time chat | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts); [chat-client.ts](../../packages/shared/src/chat-client.ts); [RoomView.tsx](../../app/src/features/chat/RoomView.tsx) |
 | L13.6.22 | Real-Time Systems | Concurrent actions |  |
 | L13.6.23 | Real-Time Systems / Technologies | Cloudflare Durable Objects |  |
 | L13.6.24 | Real-Time Systems / Technologies | Supabase Realtime |  |
@@ -283,7 +283,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.21 | Cloudflare Engineering / Durable Objects | Stateful serverless computing | [DO note](../research/durable-objects-realtime.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
 | L13.7.22 | Cloudflare Engineering / Durable Objects | Durable state | [DO note](../research/durable-objects-realtime.md) (SQLite storage, output gates); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
 | L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency | [DO note](../research/durable-objects-realtime.md) (single-threaded object, re-read state after network awaits) |
-| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (tags, `serializeAttachment`, alarm) |
 | L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination | [ADR 0005](../adr/0005-realtime-vault-protocol.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
 | L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms) |
 | L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control | [DO note](../research/durable-objects-realtime.md) (input/output gates, shared in-flight poll) |
@@ -353,17 +353,17 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.09 | Social And Community Engineering | Likes and reactions |  |
 | L13.9.10 | Social And Community Engineering | Reposts |  |
 | L13.9.11 | Social And Community Engineering | Bookmarks |  |
-| L13.9.12 | Social And Community Engineering | Direct messaging |  |
-| L13.9.13 | Social And Community Engineering | Group messaging |  |
-| L13.9.14 | Social And Community Engineering | Community chat |  |
-| L13.9.15 | Social And Community Engineering | Chat rooms |  |
-| L13.9.16 | Social And Community Engineering | Presence systems |  |
-| L13.9.17 | Social And Community Engineering | Message delivery |  |
-| L13.9.18 | Social And Community Engineering | Message ordering |  |
-| L13.9.19 | Social And Community Engineering | Message persistence |  |
-| L13.9.20 | Social And Community Engineering | Unread counts |  |
-| L13.9.21 | Social And Community Engineering | Typing indicators |  |
-| L13.9.22 | Social And Community Engineering | Read receipts |  |
+| L13.9.12 | Social And Community Engineering | Direct messaging | [DM rules note](../research/dm-requests-and-harassment.md); [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [dm.ts](../../workers/platform/src/chat/dm.ts) |
+| L13.9.13 | Social And Community Engineering | Group messaging | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [groups.ts](../../workers/platform/src/chat/groups.ts); [Groups.tsx](../../app/src/features/chat/Groups.tsx) |
+| L13.9.14 | Social And Community Engineering | Community chat | [chat DO note](../research/chat-on-durable-objects.md); [access.ts](../../workers/platform/src/chat/access.ts) (community rooms use the community policy) |
+| L13.9.15 | Social And Community Engineering | Chat rooms | [chat DO note](../research/chat-on-durable-objects.md); [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.16 | Social And Community Engineering | Presence systems | [delivery note](../research/message-delivery-ordering-unread.md) (presence count, typing in memory); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.17 | Social And Community Engineering | Message delivery | [delivery note](../research/message-delivery-ordering-unread.md) (cid dedupe, resume); [chat-client.ts](../../packages/shared/src/chat-client.ts) |
+| L13.9.18 | Social And Community Engineering | Message ordering | [delivery note](../research/message-delivery-ordering-unread.md) (per-room seq, gap resume); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.19 | Social And Community Engineering | Message persistence | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (one row write per message, ring); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.20 | Social And Community Engineering | Unread counts | [delivery note](../research/message-delivery-ordering-unread.md) (head minus read marker, batched D1 writes); [chat.ts routes](../../workers/platform/src/routes/chat.ts) |
+| L13.9.21 | Social And Community Engineering | Typing indicators | [delivery note](../research/message-delivery-ordering-unread.md); [chat-client.ts](../../packages/shared/src/chat-client.ts) (`typing`, 5 s expiry) |
+| L13.9.22 | Social And Community Engineering | Read receipts | [DM rules note](../research/dm-requests-and-harassment.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (`read` frames, off in groups over 20) |
 | L13.9.23 | Social And Community Engineering | Community memberships |  |
 | L13.9.24 | Social And Community Engineering | Community roles |  |
 | L13.9.25 | Social And Community Engineering | Permissions |  |

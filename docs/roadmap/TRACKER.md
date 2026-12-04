@@ -238,36 +238,36 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | todo |  |  |
 | F5.1.17 | Community Discussion System | User blocking | W3 | discussions | todo |  |  |
 | F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | todo |  |  |
-| F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
-| F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
-| F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |
-| F5.2.04 | Real-Time Community Chat / Global Chat | General announcements | W3 | chat | todo |  |  |
-| F5.2.05 | Real-Time Community Chat / Vault-Specific Chat | Each active vault can have its own discussion room | W3 | chat | todo |  |  |
-| F5.2.06 | Real-Time Community Chat / Vault-Specific Chat | Players discuss predictions before lock | W3 | chat | todo |  |  |
-| F5.2.07 | Real-Time Community Chat / Vault-Specific Chat | Players share opinions | W3 | chat | todo |  |  |
-| F5.2.08 | Real-Time Community Chat / Vault-Specific Chat | Players react to incoming results | W3 | chat | todo |  |  |
-| F5.2.09 | Real-Time Community Chat / Vault-Specific Chat | Chat closes or transitions after settlement according to the room rules | W3 | chat | todo |  |  |
-| F5.2.10 | Real-Time Community Chat / Asset-Specific Chat | SOL discussion room | W3 | chat | todo |  |  |
-| F5.2.11 | Real-Time Community Chat / Asset-Specific Chat | BTC discussion room | W3 | chat | todo |  |  |
-| F5.2.12 | Real-Time Community Chat / Asset-Specific Chat | Additional supported asset rooms | W3 | chat | todo |  |  |
-| F5.2.13 | Real-Time Community Chat / Tournament Chat | Tournament-specific discussions | W3 | chat | todo |  |  |
-| F5.2.14 | Real-Time Community Chat / Tournament Chat | Player interaction | W3 | chat | todo |  |  |
-| F5.2.15 | Real-Time Community Chat / Tournament Chat | Live spectator conversations | W3 | chat | todo |  |  |
-| F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | todo |  |  |
-| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | todo |  |  |
-| F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | todo |  |  |
-| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | todo |  |  |
-| F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | todo |  |  |
-| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | todo |  |  |
-| F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | todo |  |  |
-| F5.2.23 | Real-Time Community Chat / Group Chat | Create private groups | W3 | chat | todo |  |  |
-| F5.2.24 | Real-Time Community Chat / Group Chat | Invite players | W3 | chat | todo |  |  |
-| F5.2.25 | Real-Time Community Chat / Group Chat | Group membership management | W3 | chat | todo |  |  |
-| F5.2.26 | Real-Time Community Chat / Group Chat | Group messages | W3 | chat | todo |  |  |
-| F5.2.27 | Real-Time Community Chat / Group Chat | Group announcements | W3 | chat | todo |  |  |
-| F5.2.28 | Real-Time Community Chat / Group Chat | Group administrators | W3 | chat | todo |  |  |
-| F5.2.29 | Real-Time Community Chat / Group Chat | Group moderation | W3 | chat | todo |  |  |
-| F5.2.30 | Real-Time Community Chat / Group Chat | Group-specific competitions | W3 | chat | todo |  |  |
+| F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | review | #37 | global room; `ChatRoom` DO, ring of 500 ([ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md)); /chat/global |
+| F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | review | #37 | public rooms readable signed out, write needs a session |
+| F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | review | #37 | presence count and typing in every room |
+| F5.2.04 | Real-Time Community Chat / Global Chat | General announcements | W3 | chat | review | #37 | pinned announcements: POST /chat/rooms/:id/announce |
+| F5.2.05 | Real-Time Community Chat / Vault-Specific Chat | Each active vault can have its own discussion room | W3 | chat | review | #37 | one room per round (`vault:<roundAddress>`), made by the `chat-vault-rooms` job |
+| F5.2.06 | Real-Time Community Chat / Vault-Specific Chat | Players discuss predictions before lock | W3 | chat | review | #37 | open until lock; dock on the vault page |
+| F5.2.07 | Real-Time Community Chat / Vault-Specific Chat | Players share opinions | W3 | chat | review | #37 | dock on the vault page |
+| F5.2.08 | Real-Time Community Chat / Vault-Specific Chat | Players react to incoming results | W3 | chat | review | #37 | read-only at lock, open 10 min after settle or void |
+| F5.2.09 | Real-Time Community Chat / Vault-Specific Chat | Chat closes or transitions after settlement according to the room rules | W3 | chat | review | #37 | cleared and closed after the cooldown (`vault.ts`) |
+| F5.2.10 | Real-Time Community Chat / Asset-Specific Chat | SOL discussion room | W3 | chat | review | #37 | asset:SOL room |
+| F5.2.11 | Real-Time Community Chat / Asset-Specific Chat | BTC discussion room | W3 | chat | review | #37 | asset:BTC room |
+| F5.2.12 | Real-Time Community Chat / Asset-Specific Chat | Additional supported asset rooms | W3 | chat | review | #37 | `ASSET_ROOMS` list; adding an asset is one entry |
+| F5.2.13 | Real-Time Community Chat / Tournament Chat | Tournament-specific discussions | W3 | chat | review | #37 | tournament rooms work (policy via moderation scope); room creation comes with tournaments |
+| F5.2.14 | Real-Time Community Chat / Tournament Chat | Player interaction | W3 | chat | review | #37 | same room code as the rest |
+| F5.2.15 | Real-Time Community Chat / Tournament Chat | Live spectator conversations | W3 | chat | review | #37 | spectators read signed out |
+| F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | review | #37 | announce route works for any room kind with a staff check |
+| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | review | #37 | DM rooms, /messages; flag `chat_dms` |
+| F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | review | #37 | members-only history, never indexed |
+| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests |
+| F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | review | #37 | `dm_request` and `dm` notifications carry no text |
+| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | review | #37 | block removes the room and closes sockets; report is a shim until moderation's `ReportButton` (PR #31) |
+| F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | review | #37 | recipient's `dm` privacy and read-receipt setting decide |
+| F5.2.23 | Real-Time Community Chat / Group Chat | Create private groups | W3 | chat | review | #37 | POST /chat/groups, 5 owned per player; flag `chat_groups` |
+| F5.2.24 | Real-Time Community Chat / Group Chat | Invite players | W3 | chat | review | #37 | invite by wallet or handle, 20 a day |
+| F5.2.25 | Real-Time Community Chat / Group Chat | Group membership management | W3 | chat | review | #37 | members sheet: remove, roles, transfer, leave |
+| F5.2.26 | Real-Time Community Chat / Group Chat | Group messages | W3 | chat | review | #37 | /groups/:id room view |
+| F5.2.27 | Real-Time Community Chat / Group Chat | Group announcements | W3 | chat | review | #37 | group announce route |
+| F5.2.28 | Real-Time Community Chat / Group Chat | Group administrators | W3 | chat | review | #37 | owner, admin, member roles |
+| F5.2.29 | Real-Time Community Chat / Group Chat | Group moderation | W3 | chat | review | #37 | group scope policy registered with moderation (shim until PR #31 merges) |
+| F5.2.30 | Real-Time Community Chat / Group Chat | Group-specific competitions | W3 | chat | review | #37 | partial: group rooms are ready, competitions come with tournaments |
 | F5.3.01 | Community Groups | SOL Community | W3 | communities | todo |  |  |
 | F5.3.02 | Community Groups | BTC Community | W3 | communities | todo |  |  |
 | F5.3.03 | Community Groups | Safecrack Beginners | W3 | communities | todo |  |  |
@@ -852,7 +852,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P09.02 | Social System | Activity feeds | W3 | social-graph | todo |  |  |
 | P09.03 | Social System | Comments | W3 | social-graph | todo |  |  |
 | P09.04 | Social System | Reactions | W3 | social-graph | todo |  |  |
-| P09.05 | Social System | Direct messages | W3 | social-graph | todo |  |  |
+| P09.05 | Social System | Direct messages | W3 | social-graph | review | #37 | built by chat: DMs and requests (see F5.2.17 to 22) |
 | P09.06 | Social System | Notifications | W3 | social-graph | todo |  |  |
 | P09.07 | Social System | Shareable prediction cards | W3 | social-graph | todo |  |  |
 | P10.01 | Community Platform | Community creation | W3 | communities | todo |  |  |
