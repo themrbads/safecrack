@@ -16,7 +16,7 @@ import { requireSession, SESSION_COOKIE } from "../auth/session";
 import type { AppBindings } from "../lib/env";
 import { ApiException, errorResponse } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { rateLimit } from "../lib/rate-limit";
+import { localLimit, rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams } from "../lib/validate";
 import { cardFor, getProfileCards } from "../profiles/cards";
 import { loadSections } from "../profiles/sections";
@@ -92,11 +92,25 @@ async function self(c: Context<AppBindings>): Promise<Target> {
 }
 
 async function profileJson(c: Context<AppBindings>, t: Target) {
+  const viewer = c.get("wallet");
   return {
-    profile: publicProfile(t, c.get("wallet")),
-    sections: await loadSections(c.env, t.wallet),
+    profile: publicProfile(t, viewer),
+    sections: await loadSections(c.env, t.wallet, undefined, {
+      hideSignatures: walletHidden(t) && t.wallet !== viewer,
+    }),
   };
 }
+
+/** Public reads: a per-isolate speed bump per IP (no Durable Object hit per read). */
+const PUBLIC_READS_PER_MINUTE = 120;
+const readLimit: MiddlewareHandler<AppBindings> = async (c, next) => {
+  localLimit(
+    `profiles:ip:${c.req.header("cf-connecting-ip") ?? "local"}`,
+    PUBLIC_READS_PER_MINUTE,
+    60,
+  );
+  await next();
+};
 
 describeRoute({
   method: "get",
@@ -148,16 +162,22 @@ describeRoute({
   query: CardsQuery,
 });
 // Registered before /profiles/:handle so "cards" isn't read as a handle (it's reserved anyway).
-profileRoutes.get("/profiles/cards", optionalSession, queryParams(CardsQuery), async (c) => {
-  const viewer = c.get("wallet");
-  const found = await getProfileCards(c.env, c.req.valid("query").wallets, viewer);
-  const cards: Record<string, ProfileCard> = {};
-  for (const [wallet, card] of found) {
-    // The caller named the wallet, so a card with a handle would tie a hidden wallet to it.
-    cards[wallet] = card.walletHidden && wallet !== viewer ? cardFor(wallet, null) : card;
-  }
-  return c.json({ cards });
-});
+profileRoutes.get(
+  "/profiles/cards",
+  readLimit,
+  optionalSession,
+  queryParams(CardsQuery),
+  async (c) => {
+    const viewer = c.get("wallet");
+    const found = await getProfileCards(c.env, c.req.valid("query").wallets, viewer);
+    const cards: Record<string, ProfileCard> = {};
+    for (const [wallet, card] of found) {
+      // The caller named the wallet, so a card with a handle would tie a hidden wallet to it.
+      cards[wallet] = card.walletHidden && wallet !== viewer ? cardFor(wallet, null) : card;
+    }
+    return c.json({ cards });
+  },
+);
 
 for (const base of ["/profiles/by-wallet/:wallet", "/profiles/:handle"]) {
   describeRoute({
@@ -166,7 +186,7 @@ for (const base of ["/profiles/by-wallet/:wallet", "/profiles/:handle"]) {
     summary: "Public profile",
     tags: ["profiles"],
   });
-  profileRoutes.get(base, optionalSession, async (c) =>
+  profileRoutes.get(base, readLimit, optionalSession, async (c) =>
     c.json(await profileJson(c, await resolve(c))),
   );
 }

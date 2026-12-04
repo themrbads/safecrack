@@ -52,15 +52,28 @@ Registers the `community` scope policy with contract 1 at load, and exports `com
 
 ## 6. Profile cards (profiles-stats owns `src/profiles/cards.ts`, `packages/shared/src/handles.ts`)
 ```ts
-interface ProfileCard { wallet: string | null; handle: string | null; displayName: string | null; avatar: string;   // "ring-0".."ring-11"
-                        walletHidden: boolean; hideFromBoards: boolean; href: string | null }                   // href: "/u/<handle>" or null
+interface ProfileCard {
+  wallet: string | null;      // null when the owner hid it and the viewer isn't them
+  handle: string | null;
+  displayName: string | null;
+  avatar: string;             // preset id "ring-0".."ring-11"
+  walletHidden: boolean;
+  private: boolean;           // profile page is private: don't link to it
+  hideFromBoards: boolean;    // leaderboards and "top members" lists skip it
+  href: string | null;        // "/u/<handle>", "/u/<wallet>" (no handle, wallet public), or null (private, or hidden with no handle)
+}
 getProfileCard(env, wallet, viewer?): Promise<ProfileCard>
-getProfileCards(env, wallets, viewer?): Promise<Map<string, ProfileCard>>   // one D1 round trip, 30 s isolate cache
+getProfileCards(env, wallets, viewer?): Promise<Map<string, ProfileCard>>   // one D1 round trip per 90 wallets
 cardName(card): string                                                      // display name, @handle, short wallet, or "Hidden player"
+PRIVACY_LAG_MS = 5000                                                       // max time another isolate serves an old privacy setting
 GET /api/v1/profiles/cards?wallets=a,b   (up to 50)   -> { cards: Record<wallet, ProfileCard> }
 GET /api/v1/profiles/:handle, /api/v1/profiles/by-wallet/:wallet, GET/PUT /api/v1/profiles/me
 ```
-`wallet` is null when the owner hid it and the viewer isn't them. Keep wallets server-side and send clients the card: a response that carries both the author's wallet and their card undoes a hidden wallet. `href` is null for a private profile (its page is a 404 to others), but its handle and avatar still show where the person posted. `hideFromBoards` is for leaderboards and any "top members" list. The app draws avatars from the id with `Avatar` in `app/src/features/profiles/` (lands with the profile pages; until then show the handle).
+- **Never serialise the Map keys** of `getProfileCards`. They are the wallets you passed in, for server-side joins. A response that carries the author's wallet next to their card undoes a hidden wallet. Send the card alone.
+- A private profile still shows its handle, display name and avatar where the person posted. Only its page and stats are hidden (`private: true`, `href: null`).
+- Privacy changes reach every isolate within `PRIVACY_LAG_MS` (5 s isolate cache; the editing isolate forgets at once).
+- `GET /profiles/cards` fetched by address comes back blank (no handle) for a hidden wallet, so the address and the handle are never tied together.
+- The app draws avatars from the id with `Avatar` in `app/src/features/profiles/` (lands with the profile pages; until then show `cardName`).
 
 ## Rules that apply to everyone
 - Every write path calls `canPostIn` or `canInteract` first. Every list path that shows other people's content removes `blockedSet` members.

@@ -3,8 +3,9 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { clearCardCache, getProfileCards } from "../src/profiles/cards";
-import { clearProfileCache } from "../src/profiles/store";
+import { clearCardCache, getProfileCards, PRIVACY_LAG_MS } from "../src/profiles/cards";
+import { clearProfileCache, targetByHandle } from "../src/profiles/store";
+import { resetLocalLimits } from "../src/lib/rate-limit";
 import { api, BASE, errorOf, newWallet, signText } from "./helpers";
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies in tests
@@ -40,7 +41,11 @@ async function withEnv(path: string, overrides: Record<string, string>) {
 }
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM profiles").run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM profiles"),
+    env.DB.prepare("DELETE FROM handle_history"),
+  ]);
+  resetLocalLimits();
   clearProfileCache();
   clearCardCache();
 });
@@ -139,6 +144,70 @@ describe("handle rules", () => {
   });
 });
 
+describe("impersonation", () => {
+  it("refuses look-alike handles and display names that pose as staff or another player", async () => {
+    const a = await signIn();
+    const b = await signIn();
+    for (const [handle, problem] of [
+      ["safe_crack", "reserved"],
+      ["s4fecrack_fan", "looks_official"],
+      ["adm1n", "reserved"],
+    ]) {
+      const res = await put(a.cookie, { handle });
+      expect(((await res.json()) as Json).error.details.problem).toBe(problem);
+    }
+    expect((await put(a.cookie, { handle: "heris" })).status).toBe(200);
+    // her1s reads the same as heris, so it counts as taken.
+    expect(
+      ((await (await put(b.cookie, { handle: "her1s" })).json()) as Json).error.details.problem,
+    ).toBe("taken");
+    for (const [displayName, problem] of [
+      ["Safecrack Support", "looks_official"],
+      ["@heris", "at_sign"],
+      ["Her1s", "looks_like_handle"],
+      ["\u200b\u2066\ufeff", "empty"],
+    ]) {
+      const res = await put(b.cookie, { displayName });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Json).error.details).toMatchObject({
+        problem,
+        field: "displayName",
+      });
+    }
+    // Your own handle as a display name is fine.
+    expect((await put(a.cookie, { displayName: "Heris" })).status).toBe(200);
+  });
+
+  it("holds a released handle for its previous owner for 30 days", async () => {
+    const a = await signIn();
+    const b = await signIn();
+    await put(a.cookie, { handle: "old_name" });
+    await env.DB.prepare(
+      "UPDATE profiles SET handle_changed_at = handle_changed_at - 604800",
+    ).run();
+    expect((await put(a.cookie, { handle: "new_name" })).status).toBe(200);
+    const taken = await put(b.cookie, { handle: "old_name" });
+    expect(taken.status).toBe(409);
+    expect(((await taken.json()) as Json).error.details.problem).toBe("recently_used");
+    expect(
+      ((await (await put(b.cookie, { displayName: "old name" })).json()) as Json).error.details
+        .problem,
+    ).toBe("looks_like_handle");
+    // The previous owner can take it back (after the weekly limit).
+    await env.DB.prepare(
+      "UPDATE profiles SET handle_changed_at = handle_changed_at - 604800",
+    ).run();
+    expect((await put(a.cookie, { handle: "old_name" })).status).toBe(200);
+    // After 30 days anyone can have a released handle.
+    await env.DB.prepare(
+      "UPDATE profiles SET handle_changed_at = handle_changed_at - 604800",
+    ).run();
+    expect((await put(a.cookie, { handle: "third_name" })).status).toBe(200);
+    await env.DB.prepare("UPDATE handle_history SET released_at = released_at - 2592000").run();
+    expect((await put(b.cookie, { handle: "old_name" })).status).toBe(200);
+  });
+});
+
 describe("privacy", () => {
   it("a private profile is a 404 to others, everywhere, and visible to its owner", async () => {
     const a = await signIn();
@@ -169,6 +238,34 @@ describe("privacy", () => {
     expect(own.profile.wallet).toBe(a.wallet);
   });
 
+  it("serves a privacy change from other isolates within PRIVACY_LAG_MS", async () => {
+    const a = await signIn();
+    await put(a.cookie, { handle: "laggy" });
+    const t0 = Date.now();
+    expect((await targetByHandle(env.DB, "laggy", t0))?.profile?.wallet_visibility).toBe("public");
+    // Another isolate's edit: the row changes but this isolate's cache wasn't told.
+    await env.DB.prepare("UPDATE profiles SET wallet_visibility = 'hidden'").run();
+    expect((await targetByHandle(env.DB, "laggy", t0 + 1000))?.profile?.wallet_visibility).toBe(
+      "public",
+    );
+    expect(
+      (await targetByHandle(env.DB, "laggy", t0 + PRIVACY_LAG_MS + 1))?.profile?.wallet_visibility,
+    ).toBe("hidden");
+  });
+
+  it("answers junk handles with a 404 without a lookup, and limits public reads per IP", async () => {
+    expect((await get("/profiles/x")).status).toBe(404);
+    expect((await get("/profiles/has%20space")).status).toBe(404);
+    let last = 0;
+    for (let i = 0; i < 121; i++) {
+      last = (
+        await api("/api/v1/profiles/nobody_x", { headers: { "cf-connecting-ip": "10.9.9.9" } })
+      ).status;
+    }
+    expect(last).toBe(429);
+    expect((await get("/profiles/nobody_x")).status).toBe(404);
+  });
+
   it("FEATURE_PROFILES=off turns the routes into 404s", async () => {
     const res = await withEnv("/api/v1/profiles/someone", { FEATURE_PROFILES: "off" });
     expect(res.status).toBe(404);
@@ -195,6 +292,7 @@ describe("profile cards", () => {
       displayName: "Open Book",
       avatar: "ring-3",
       walletHidden: false,
+      private: false,
       hideFromBoards: false,
       href: "/u/open_book",
     });
@@ -206,6 +304,7 @@ describe("profile cards", () => {
     expect(cards.get(c.wallet)).toMatchObject({
       handle: "quiet_c",
       href: null,
+      private: true,
       hideFromBoards: true,
     });
     expect(cards.get(stranger)).toMatchObject({ wallet: stranger, handle: null, avatar: "ring-0" });

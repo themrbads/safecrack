@@ -6,6 +6,7 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 export const profiles = sqliteTable("profiles", {
   wallet: text("wallet").primaryKey(),
   handle: text("handle").unique(),
+  handleKey: text("handle_key").unique(),
   displayName: text("display_name"),
   bio: text("bio"),
   avatar: text("avatar").notNull(),
@@ -15,4 +16,11 @@ export const profiles = sqliteTable("profiles", {
   handleChangedAt: integer("handle_changed_at"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
+});
+
+export const handleHistory = sqliteTable("handle_history", {
+  handleKey: text("handle_key").primaryKey(),
+  handle: text("handle").notNull(),
+  wallet: text("wallet").notNull(),
+  releasedAt: integer("released_at").notNull(),
 });

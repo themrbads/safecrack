@@ -54,11 +54,16 @@ export type ServedSections = Omit<ProfileSections, "achievements"> & {
   achievements: (Achievement & { verified: boolean })[];
 };
 
-/** Sections as served: achievements get `verified` only when they carry a signature. */
+/**
+ * Sections as served: achievements get `verified` only when they carry a signature. With
+ * `hideSignatures` (a hidden wallet seen by someone else) the evidence is left out, because a
+ * transaction signature leads straight to the wallet on chain; `verified` still says it exists.
+ */
 export async function loadSections(
   env: Env,
   wallet: string,
   providers = sectionProviders,
+  opts: { hideSignatures?: boolean } = {},
 ): Promise<ServedSections> {
   const out = emptySections();
   for (const p of providers) {
@@ -70,10 +75,11 @@ export async function loadSections(
   }
   return {
     ...out,
-    achievements: out.achievements.map((a) => ({
-      ...a,
-      evidence: a.evidence.filter((e) => typeof e.signature === "string" && e.signature.length > 0),
-      verified: a.evidence.some((e) => typeof e.signature === "string" && e.signature.length > 0),
-    })),
+    achievements: out.achievements.map((a) => {
+      const evidence = a.evidence.filter(
+        (e) => typeof e.signature === "string" && e.signature.length > 0,
+      );
+      return { ...a, evidence: opts.hideSignatures ? [] : evidence, verified: evidence.length > 0 };
+    }),
   };
 }

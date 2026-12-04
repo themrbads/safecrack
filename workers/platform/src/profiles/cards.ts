@@ -2,9 +2,11 @@
 // notifications and boards show a person (wave3-contracts.md, contract 6).
 //
 // A card applies the owner's privacy choices for the viewer: a hidden wallet is never in it, and
-// a private profile has no link. The Map returned by getProfileCards is keyed by the wallets the
-// caller passed in, for the caller's own use; send clients the card, not the key, or a hidden
-// wallet leaks next to its handle.
+// a private profile has no link.
+//
+// NEVER serialise the Map keys of getProfileCards. They are the wallets the caller passed in, for
+// the caller's own joins; a response that carries the key next to the card ties a hidden wallet
+// to its handle. Send the card alone (its `wallet` is already null when hidden).
 import { DEFAULT_AVATAR, type ProfileCard } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 
@@ -22,8 +24,13 @@ const CARD_COLUMNS =
 /** D1 binds at most 100 parameters per statement. */
 const CHUNK = 90;
 
-// Isolate cache, 30 s, like store.ts. Cards are read on hot paths (every chat message list).
-const TTL_MS = 30_000;
+/**
+ * How long another isolate may keep serving a privacy setting after the owner changes it. The
+ * editing isolate forgets at once; the rest re-read within this bound. Cards are read on hot
+ * paths (every chat message list), so a short cache still saves most D1 reads.
+ */
+export const PRIVACY_LAG_MS = 5_000;
+const TTL_MS = PRIVACY_LAG_MS;
 const MAX_ENTRIES = 2000;
 const cache = new Map<string, { at: number; row: CardRow | null }>();
 
@@ -44,6 +51,7 @@ export function cardFor(wallet: string, row: CardRow | null, viewer?: string): P
     displayName: row?.display_name ?? null,
     avatar: row?.avatar ?? DEFAULT_AVATAR,
     walletHidden: hidden,
+    private: row?.profile_visibility === "private",
     hideFromBoards: row?.hide_from_boards === 1,
     href: isPrivate
       ? null
@@ -55,7 +63,10 @@ export function cardFor(wallet: string, row: CardRow | null, viewer?: string): P
   };
 }
 
-/** Cards for many wallets in one D1 round trip (cached ones cost nothing). */
+/**
+ * Cards for many wallets in one D1 round trip (cached ones cost nothing). Keyed by the wallets
+ * passed in: use the keys for server-side joins only, never in a response.
+ */
 export async function getProfileCards(
   env: Pick<Env, "DB">,
   wallets: readonly string[],

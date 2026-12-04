@@ -7,6 +7,7 @@
 CREATE TABLE IF NOT EXISTS profiles (
   wallet TEXT PRIMARY KEY,
   handle TEXT UNIQUE,                         -- lowercase a-z 0-9 _, 3..20; NULL until claimed
+  handle_key TEXT UNIQUE,                     -- handleKey(handle): her1s and heris can't both exist
   display_name TEXT,                          -- plain text, up to 32 chars
   bio TEXT,                                   -- plain text, up to 160 chars
   avatar TEXT NOT NULL DEFAULT 'ring-0',      -- preset id (ADR 0010: no uploads yet)
@@ -16,4 +17,13 @@ CREATE TABLE IF NOT EXISTS profiles (
   handle_changed_at INTEGER,                  -- last handle claim or change (once a week)
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
+);
+
+-- A released handle is held for its previous owner for 30 days (HANDLE_RELEASE_SECS), so old
+-- /u/<handle> links and @mentions can't be taken over. Keyed by handleKey, like the handles.
+CREATE TABLE IF NOT EXISTS handle_history (
+  handle_key TEXT PRIMARY KEY,
+  handle TEXT NOT NULL,
+  wallet TEXT NOT NULL,
+  released_at INTEGER NOT NULL
 );
