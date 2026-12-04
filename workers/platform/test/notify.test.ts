@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { channels } from "../src/notifications/channels";
 import { deliverNotification, notify } from "../src/notifications/notify";
 import * as sender from "../src/notifications/sender";
-import * as shims from "../src/notifications/shims";
+import { clearBlockCache } from "../src/safety/blocks";
 import { randomAddress } from "./helpers";
 
 const NOW = 1_780_000_000; // a fixed unix time
@@ -90,7 +90,11 @@ describe("notify()", () => {
     expect(
       await deliverNotification(env, { kind: "mention", to, actor: to, dedupeKey: "s" }, NOW),
     ).toBe("self");
-    vi.spyOn(shims, "blockedSet").mockResolvedValue(new Set([actor]));
+    // A real block row, from either direction, through moderation's blockedSet().
+    clearBlockCache();
+    await env.DB.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, ?)")
+      .bind(actor, to, NOW)
+      .run();
     expect(await deliverNotification(env, { kind: "dm", to, actor, dedupeKey: "b" }, NOW)).toBe(
       "blocked",
     );

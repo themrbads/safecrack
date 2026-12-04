@@ -1,15 +1,7 @@
 // Reads from other workstreams' contracts, kept in one file so tests can stub them.
-// blockedSet is a stand-in with the documented signature until moderation merges.
+// (Blocks come straight from ../safety now that moderation has merged.)
 import type { Env } from "../lib/env";
 import { getProfileCards } from "../profiles/cards";
-
-/**
- * Both-direction block list of `wallet` (moderation's `blockedSet`).
- * TODO(safety-stub): switch to `import { blockedSet } from "../safety"` after moderation merges.
- */
-export async function blockedSet(_env: Env, _wallet: string): Promise<Set<string>> {
-  return new Set();
-}
 
 const short = (w: string) => `${w.slice(0, 4)}…${w.slice(-4)}`;
 

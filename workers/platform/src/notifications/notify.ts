@@ -26,7 +26,8 @@ import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { channels, type Delivery, type DeliveryPrefs } from "./channels";
 import { unixDay } from "./push";
-import { actorNames, blockedSet } from "./shims";
+import { blockedSet } from "../safety";
+import { actorNames } from "./shims";
 
 export type NotifyOutcome =
   | "stored" // new inbox row
