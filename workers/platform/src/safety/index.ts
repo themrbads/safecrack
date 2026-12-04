@@ -37,6 +37,7 @@ export {
   type ContentInfo,
   contentAdapter,
   registerContentAdapter,
+  type RetentionCutoffs,
   registerScopePolicy,
   type ScopePolicy,
   scopePolicy,
