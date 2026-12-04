@@ -1,7 +1,7 @@
 import "./lib/solana/secure-context";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { scheduled } from "./indexer/scheduled";
+import { handleQueue, scheduled } from "./indexer";
 import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { requestLog } from "./lib/log";
@@ -13,14 +13,16 @@ export { VaultRoom } from "./realtime";
 const app = new Hono<AppBindings>();
 
 app.use("*", requestLog);
-app.use(
-  "/api/*",
-  bodyLimit({
-    maxSize: 16 * 1024,
-    onError: () => {
-      throw new ApiException("bad_request", "Request body too large");
-    },
-  }),
+const smallBodies = bodyLimit({
+  maxSize: 16 * 1024,
+  onError: () => {
+    throw new ApiException("bad_request", "Request body too large");
+  },
+});
+// /api/v1/internal/* (Helius webhook, indexer admin) carry whole transactions; those routes
+// authenticate first and enforce their own byte caps (src/routes/chain.ts).
+app.use("/api/*", (c, next) =>
+  c.req.path.startsWith("/api/v1/internal/") ? next() : smallBodies(c, next),
 );
 app.route("/api/v1", routes);
 
@@ -44,6 +46,6 @@ export default {
     return env.ASSETS.fetch(request);
   },
   scheduled,
-  // Queue consumer stub. Owned by indexer.
-  queue: async (_batch, _env, _ctx) => {},
+  // Events queue consumer. Owned by indexer; consumers register in src/indexer/publish.ts.
+  queue: (batch, env) => handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
 } satisfies ExportedHandler<Env>;

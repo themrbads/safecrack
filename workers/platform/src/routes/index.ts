@@ -5,6 +5,7 @@ import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { game } from "./game";
+import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
 
 export const VERSION = "0.1.0";
@@ -18,3 +19,5 @@ routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 routes.route("/", auth);
 routes.route("/", game);
 routes.route("/", realtimeRoutes);
+// Indexer read model + internal endpoints (workstream: indexer).
+routes.route("/", chainRoutes);
