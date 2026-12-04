@@ -9,6 +9,9 @@ edition = "2021"
 rust-version = "1.89.0"
 
 [profile.release]
+# Smallest code: devnet upgrades pay rent per byte of program (see
+# docs/research/anchor-accounts-and-upgrades.md).
+opt-level = "z"
 overflow-checks = true
 lto = "fat"
 codegen-units = 1

@@ -5,6 +5,7 @@
 // the sponsor proofs for 60 s, so a busy minute costs three D1 reads per isolate. No KV writes.
 // Writes (admin only) drop this isolate's cache; other isolates catch up within a minute.
 import {
+  LEG_OFF,
   LEGS,
   MODE_INFO,
   type ModeId,
@@ -14,7 +15,6 @@ import {
   modeIdSchema,
   modeIndex,
   modeWindow,
-  OFF_LEG,
   scheduleSchema,
   themeSchema,
 } from "@safecrack/shared";
@@ -214,7 +214,7 @@ export function view(snap: Snapshot, row: ModeRow, nowSecs: number): ModeView | 
       address: pool.address,
       stake: String(pool.stake),
       roundSecs: pool.round_secs,
-      liveCalls: LEGS - legs.filter((l) => l.kind === OFF_LEG).length,
+      liveCalls: LEGS - legs.filter((l) => l.kind === LEG_OFF).length,
       pot: String(Number(pool.carry) + Number(pool.open_stakes)),
     },
   };
