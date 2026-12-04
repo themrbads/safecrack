@@ -1,0 +1,67 @@
+# Waves and workstreams
+
+Approved by Heris on 2026-12-04. Every roadmap row in `TRACKER.md` belongs to exactly one workstream below.
+A workstream is one `wt` task folder plus one background Claude session (`claude --bg -n sc-<workstream>`), briefed by `briefs/<workstream>.md`.
+At most **5 sessions run at once** (Heris's data is limited). The orchestrator session launches them, reviews PRs, merges and deploys.
+
+## Target architecture (free tier)
+
+```
+Browser (React + TS PWA) ──HTTPS / WebSocket──> Worker "safecrack" on <account>.workers.dev
+                                                 ├─ static assets: app + landing (same origin → cookies, OG tags)
+                                                 ├─ /api/v1 (Hono, zod, OpenAPI): auth (SIWS), game, profiles, social, comps, dev API
+                                                 ├─ Durable Objects: VaultRoom, ChatRoom, TournamentRoom (WebSocket hibernation)
+                                                 ├─ D1 (read model + app data) · KV (config cache) · R2 (images, cards, exports; if free without a card)
+                                                 ├─ cron · DO alarms · Queues · Workflows (indexing, stats, notifications, webhooks)
+                                                 └─ Workers AI + Vectorize (assistant, summaries, search, moderation)
+Worker "safecrack-crank" (only place the ops key lives) ── open / record_price / settle / claim (Wave 7; Railway until then)
+Solana devnet: Safecrack program (rules, money, settlement) ← Pyth push feeds (SOL, BTC)
+Helius free RPC (+ webhooks) → indexer → D1
+```
+
+## Wave 0: memory and scaffolding (orchestrator)
+Roadmap saved verbatim, tracker, curriculum map, agent rules, briefs, ADR 0001 (free platform choices), npm workspaces (`workers/*`, `packages/*`), `packages/shared`, `workers/platform` skeleton, JS CI.
+
+## Wave 1: foundations (5 sessions)
+| Workstream | Scope | Depends on |
+|---|---|---|
+| `platform-core` | Hono API, D1 schema conventions + Drizzle, zod validation, errors, logs, OpenAPI; Sign-In With Solana (nonce, replay protection, cookie sessions); Turnstile; rate limits; port `/state` `/faucet` `/prepare` `/relay` `/feedback` from `ops/server.mjs`; serve the app from the Worker; staging + prod deploy on workers.dev | Wave 0 |
+| `indexer` | chain → D1 read model (pools, rounds, tickets, prices, claims), backfill + live, idempotent; ticket history API; emits shared events | Wave 0 |
+| `realtime` | VaultRoom DO: live pot, ticket stream, crowd, presence, heartbeats, reconnect; app stops polling every 4 s | Wave 0 |
+| `chain-v2` | program: `emit!` events, `fund_pot`, beginner-leg support if layout-safe, `Duel` escrow, `Tournament` prize escrow (merkle claims); LiteSVM tests; canary pool deploy | Wave 0 |
+| `app-foundation` | JS → TS, split `App.jsx` into feature modules, router, TanStack Query, Zustand, Wallet Standard (Phantom, Solflare) + burner linking, PostHog events for every Part 10.5 metric + feature flags, error tracking, Playwright e2e, Part 2 partial fixes | Wave 0 |
+
+**Gate:** all five merged; staging deploy; ported smoke test buys and tails tickets with fresh wallets; WebSocket reconnect test; indexer rebuild equals live counts → **hackathon candidate**.
+
+## Wave 2: player and game layer (6)
+`profiles-stats` · `progression` · `leaderboards` · `vault-modes` · `insights` · `sharing-growth`
+
+## Wave 3: social and community (6)
+`social-graph` · `discussions` · `chat` · `communities` · `moderation` · `notifications` (can start right after `platform-core` merges)
+
+## Wave 4: competition (4)
+`tournaments` · `head-to-head` · `teams` · `spectator-events`
+
+## Wave 5: intelligence (3)
+`ai-assistant` · `ai-market-community` · `analytics-data`
+
+## Wave 6: ecosystem and developers (5)
+`public-api` · `sdk-webhooks` · `embed-portal` · `partners` · `solana-extras`
+
+## Wave 7: production (3)
+`crank-cloudflare` (retire Railway before its credit ends ~3 Jan 2027) · `observability-reliability` · `security-compliance`
+
+Waves overlap when dependencies allow. The orchestrator writes each brief just before launch, using what earlier waves actually built.
+
+## Hackathon freeze
+- Submissions close **Tue 8 Dec 2026, 10:00 pm Lagos**. Heris is away Mon 7 Dec.
+- The demo is whatever has passed e2e on staging. Unfinished features stay behind flags.
+- Tag `hackathon-submission` by **Tue 8 Dec, 6:00 pm Lagos**. Production stays on that tag through judging (until 15 Dec); later waves deploy to staging until then.
+- Agents draft the write-up, the 3-minute video script and screen captures. Heris records the voice-over and submits.
+
+## Review and merge
+1. The session opens a PR with `wt pr`.
+2. The orchestrator runs an independent review agent on the diff, without the author's notes.
+3. The author fixes the findings.
+4. The PR merges when CI (cargo test, Vitest, Workers tests, Playwright, typecheck, lint, gitleaks) is green.
+5. Before every merge, `wt ls` is checked for overlapping files.

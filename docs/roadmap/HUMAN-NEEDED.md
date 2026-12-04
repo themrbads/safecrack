@@ -1,0 +1,35 @@
+# Things only Heris can do
+
+This is the only list Heris needs to check. Agents add entries here instead of stopping. Each entry says what to do, how long it takes, and what the agents use until then.
+Mark an item done with `[x]` and paste any key into the place it says (never into this file).
+
+## Open
+
+- [ ] **H0. Which Cloudflare account? (blocks every deploy).** Wrangler on this machine is logged into **"Info@isaacthecreator.com's Account"**, which is Isaac's. Nothing has been created or deployed there. Pick one:
+  - (a) Use your own free Cloudflare account: run `npx wrangler logout`, then `npx wrangler login` with your own account. About 5 minutes.
+  - (b) Isaac says Safecrack can live on his account. Tell the orchestrator so.
+  Fallback until then: agents build and test locally with `wrangler dev`, and nothing is deployed.
+- [ ] **H1. Free sign-ups and tokens (one sitting, about 30 min).** Skip any service that asks for a card.
+  | Service | Why | Where the key goes | Fallback until done |
+  |---|---|---|---|
+  | Cloudflare (`npx wrangler login`) | deploy the Worker, D1, Durable Objects | browser login | nothing deploys to workers.dev |
+  | Helius API key (already in Railway's `RPC_URL`) | RPC + webhooks for the indexer | `wrangler secret put RPC_URL` | public devnet RPC (slow, rate-limited) |
+  | PostHog project API key | analytics, feature flags, error tracking | `VITE_POSTHOG_KEY` in GitHub repo variables | events are not sent |
+  | Sentry (Developer plan) | frontend + Worker error tracking | `SENTRY_DSN` secret | PostHog error tracking |
+  | Grafana Cloud free | OpenTelemetry traces and dashboards (Wave 7) | `OTLP_*` secrets | Workers logs only |
+  | Discord bot token + app id | Discord bot (Wave 6) | `DISCORD_*` secrets | share links only |
+  | Telegram bot token (@BotFather) | Telegram bot (Wave 6) | `TELEGRAM_BOT_TOKEN` secret | share links only |
+  | npm account (`npm login`) | publish `@safecrack/sdk` (Wave 6) | local npm login | install from GitHub |
+  | Privy (optional, free under 500 MAU) | email / Google sign-in with an embedded wallet | `PRIVY_APP_ID` | burner wallet + Phantom/Solflare |
+- [ ] **H2. Devnet SOL top-ups** if `faucet.solana.com` needs a GitHub login or captcha: deployer `23qj8pTtJ3uq7N3P9mV4eLLnUD5adrb9od6GYTzadHgv` and the ops/relayer key. Agents say how much is needed when it comes up.
+- [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
+
+## Not possible at $0 (decided, fallbacks in place)
+
+- **Email to players** (welcome, weekly summaries): Resend and similar need a verified domain we own, and `workers.dev` can't be verified. Fallback: in-app + Web Push. Unblocks the moment a domain exists (about $10 a year).
+- **Posting through the X API**: no free tier. Fallback: share-intent links (free, already the plan).
+- **Blinks unfurling on X**: needs Dialect's registry, which you join by emailing them. An agent will draft the email; sending it is H-item work when that workstream reaches it. Blinks work on dial.to without it.
+
+## Done
+
+_(nothing yet)_

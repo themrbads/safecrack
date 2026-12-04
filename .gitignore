@@ -19,3 +19,12 @@ ops/logs/
 !app/package-lock.json
 dist/
 !ops/slates/*.json
+
+# JS workspaces (wave 0)
+!package-lock.json
+!**/package-lock.json
+!**/tsconfig*.json
+!biome.json
+.dev.vars*
+.wrangler/
+workers/**/node_modules

@@ -1,0 +1,625 @@
+# Curriculum map (Part 13)
+
+Each Part 13 item points to the research notes (`docs/research/`), ADRs (`docs/adr/`) and code that teach it, so Heris can study what agents researched and built.
+Agents fill **Where to learn it** when their research note or code covers an item.
+
+| ID | Area | Topic | Where to learn it |
+|---|---|---|---|
+| L13.1.01 | Advanced Frontend Engineering | Advanced React |  |
+| L13.1.02 | Advanced Frontend Engineering | TypeScript |  |
+| L13.1.03 | Advanced Frontend Engineering | Component architecture |  |
+| L13.1.04 | Advanced Frontend Engineering | Component composition |  |
+| L13.1.05 | Advanced Frontend Engineering | State management |  |
+| L13.1.06 | Advanced Frontend Engineering | Zustand |  |
+| L13.1.07 | Advanced Frontend Engineering | Redux Toolkit |  |
+| L13.1.08 | Advanced Frontend Engineering | React Context |  |
+| L13.1.09 | Advanced Frontend Engineering | Custom hooks |  |
+| L13.1.10 | Advanced Frontend Engineering | Server state management |  |
+| L13.1.11 | Advanced Frontend Engineering | React Query / TanStack Query |  |
+| L13.1.12 | Advanced Frontend Engineering | Rendering lifecycle |  |
+| L13.1.13 | Advanced Frontend Engineering | Memoization |  |
+| L13.1.14 | Advanced Frontend Engineering | Performance optimization |  |
+| L13.1.15 | Advanced Frontend Engineering | Lazy loading |  |
+| L13.1.16 | Advanced Frontend Engineering | Code splitting |  |
+| L13.1.17 | Advanced Frontend Engineering | Error boundaries |  |
+| L13.1.18 | Advanced Frontend Engineering | Frontend architecture |  |
+| L13.1.19 | Advanced Frontend Engineering | Design patterns |  |
+| L13.1.20 | Advanced Frontend Engineering | API integration |  |
+| L13.1.21 | Advanced Frontend Engineering | Responsive design |  |
+| L13.1.22 | Advanced Frontend Engineering | Design systems |  |
+| L13.1.23 | Advanced Frontend Engineering | Design tokens |  |
+| L13.1.24 | Advanced Frontend Engineering | Interaction design |  |
+| L13.1.25 | Advanced Frontend Engineering | Micro-interactions |  |
+| L13.1.26 | Advanced Frontend Engineering | Motion design |  |
+| L13.1.27 | Advanced Frontend Engineering | Accessibility |  |
+| L13.1.28 | Advanced Frontend Engineering | WCAG |  |
+| L13.1.29 | Advanced Frontend Engineering | Keyboard navigation |  |
+| L13.1.30 | Advanced Frontend Engineering | Screen reader support |  |
+| L13.1.31 | Advanced Frontend Engineering | PWA architecture |  |
+| L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
+| L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
+| L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
+| L13.1.35 | Advanced Frontend Engineering | Optimistic UI |  |
+| L13.1.36 | Advanced Frontend Engineering | Loading states |  |
+| L13.1.37 | Advanced Frontend Engineering | Error states |  |
+| L13.1.38 | Advanced Frontend Engineering | Empty states |  |
+| L13.1.39 | Advanced Frontend Engineering / Frontend Testing | Vitest |  |
+| L13.1.40 | Advanced Frontend Engineering / Frontend Testing | React Testing Library |  |
+| L13.1.41 | Advanced Frontend Engineering / Frontend Testing | Playwright |  |
+| L13.1.42 | Advanced Frontend Engineering / Frontend Testing | Component testing |  |
+| L13.1.43 | Advanced Frontend Engineering / Frontend Testing | Integration testing |  |
+| L13.1.44 | Advanced Frontend Engineering / Frontend Testing | End-to-end testing |  |
+| L13.1.45 | Advanced Frontend Engineering / Frontend Testing | Visual regression testing |  |
+| L13.1.46 | Advanced Frontend Engineering / Frontend Testing | Accessibility testing |  |
+| L13.2.01 | Backend Engineering / Backend Fundamentals | Client-server architecture |  |
+| L13.2.02 | Backend Engineering / Backend Fundamentals | HTTP |  |
+| L13.2.03 | Backend Engineering / Backend Fundamentals | HTTPS |  |
+| L13.2.04 | Backend Engineering / Backend Fundamentals | Request-response lifecycle |  |
+| L13.2.05 | Backend Engineering / Backend Fundamentals | REST APIs |  |
+| L13.2.06 | Backend Engineering / Backend Fundamentals | Routing |  |
+| L13.2.07 | Backend Engineering / Backend Fundamentals | Controllers |  |
+| L13.2.08 | Backend Engineering / Backend Fundamentals | Services |  |
+| L13.2.09 | Backend Engineering / Backend Fundamentals | Middleware |  |
+| L13.2.10 | Backend Engineering / Backend Fundamentals | Business logic separation |  |
+| L13.2.11 | Backend Engineering / Backend Fundamentals | Authentication |  |
+| L13.2.12 | Backend Engineering / Backend Fundamentals | Authorization |  |
+| L13.2.13 | Backend Engineering / Backend Fundamentals | Sessions |  |
+| L13.2.14 | Backend Engineering / Backend Fundamentals | JWT |  |
+| L13.2.15 | Backend Engineering / Backend Fundamentals | API validation |  |
+| L13.2.16 | Backend Engineering / Backend Fundamentals | Error handling |  |
+| L13.2.17 | Backend Engineering / Backend Fundamentals | Logging |  |
+| L13.2.18 | Backend Engineering / Backend Fundamentals | Environment variables |  |
+| L13.2.19 | Backend Engineering / Backend Fundamentals | Secrets management |  |
+| L13.2.20 | Backend Engineering / Backend Fundamentals | API versioning |  |
+| L13.2.21 | Backend Engineering / Advanced Backend | Asynchronous programming |  |
+| L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture |  |
+| L13.2.23 | Backend Engineering / Advanced Backend | Message queues |  |
+| L13.2.24 | Backend Engineering / Advanced Backend | Background jobs |  |
+| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs |  |
+| L13.2.26 | Backend Engineering / Advanced Backend | Job scheduling |  |
+| L13.2.27 | Backend Engineering / Advanced Backend | Event processing |  |
+| L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals |  |
+| L13.2.29 | Backend Engineering / Advanced Backend | Idempotency |  |
+| L13.2.30 | Backend Engineering / Advanced Backend | Retry mechanisms |  |
+| L13.2.31 | Backend Engineering / Advanced Backend | Dead-letter queues |  |
+| L13.2.32 | Backend Engineering / Advanced Backend | Distributed transactions |  |
+| L13.2.33 | Backend Engineering / Advanced Backend | Concurrency |  |
+| L13.2.34 | Backend Engineering / Advanced Backend | Race conditions |  |
+| L13.2.35 | Backend Engineering / Advanced Backend | Distributed locking |  |
+| L13.2.36 | Backend Engineering / Advanced Backend | Rate limiting |  |
+| L13.2.37 | Backend Engineering / Advanced Backend | Caching |  |
+| L13.2.38 | Backend Engineering / Advanced Backend | Circuit breakers |  |
+| L13.2.39 | Backend Engineering / Advanced Backend | Fault tolerance |  |
+| L13.2.40 | Backend Engineering / Advanced Backend | Graceful degradation |  |
+| L13.2.41 | Backend Engineering / Advanced Backend | Horizontal scaling |  |
+| L13.3.01 | Database Engineering | Relational databases |  |
+| L13.3.02 | Database Engineering | SQL |  |
+| L13.3.03 | Database Engineering | PostgreSQL |  |
+| L13.3.04 | Database Engineering | SQLite |  |
+| L13.3.05 | Database Engineering | Database normalization |  |
+| L13.3.06 | Database Engineering | Database relationships |  |
+| L13.3.07 | Database Engineering | Primary keys |  |
+| L13.3.08 | Database Engineering | Foreign keys |  |
+| L13.3.09 | Database Engineering | Constraints |  |
+| L13.3.10 | Database Engineering | Indexes |  |
+| L13.3.11 | Database Engineering | Composite indexes |  |
+| L13.3.12 | Database Engineering | Database migrations |  |
+| L13.3.13 | Database Engineering | Transactions |  |
+| L13.3.14 | Database Engineering | ACID properties |  |
+| L13.3.15 | Database Engineering | Joins |  |
+| L13.3.16 | Database Engineering | Aggregations |  |
+| L13.3.17 | Database Engineering | Query optimization |  |
+| L13.3.18 | Database Engineering | Query execution plans |  |
+| L13.3.19 | Database Engineering | Connection pooling |  |
+| L13.3.20 | Database Engineering | Isolation levels |  |
+| L13.3.21 | Database Engineering | Row-level locking |  |
+| L13.3.22 | Database Engineering | Optimistic concurrency |  |
+| L13.3.23 | Database Engineering | Database replication |  |
+| L13.3.24 | Database Engineering | Read replicas |  |
+| L13.3.25 | Database Engineering | Database partitioning |  |
+| L13.3.26 | Database Engineering | Backups |  |
+| L13.3.27 | Database Engineering | Disaster recovery |  |
+| L13.3.28 | Database Engineering | Data retention |  |
+| L13.3.29 | Database Engineering | Audit logs |  |
+| L13.3.30 | Database Engineering | Data modeling |  |
+| L13.3.31 | Database Engineering | Multi-tenant architecture |  |
+| L13.3.32 | Database Engineering | SQL versus NoSQL |  |
+| L13.3.33 | Database Engineering | Caching layers |  |
+| L13.3.34 | Database Engineering | Materialized views |  |
+| L13.3.35 | Database Engineering / Technologies | PostgreSQL |  |
+| L13.3.36 | Database Engineering / Technologies | Supabase |  |
+| L13.3.37 | Database Engineering / Technologies | Cloudflare D1 |  |
+| L13.3.38 | Database Engineering / Technologies | Redis |  |
+| L13.3.39 | Database Engineering / Technologies | Drizzle ORM |  |
+| L13.3.40 | Database Engineering / Technologies | Prisma ORM |  |
+| L13.4.01 | Solana Blockchain Development / Solana Fundamentals | Blockchain architecture |  |
+| L13.4.02 | Solana Blockchain Development / Solana Fundamentals | Solana architecture |  |
+| L13.4.03 | Solana Blockchain Development / Solana Fundamentals | Accounts model |  |
+| L13.4.04 | Solana Blockchain Development / Solana Fundamentals | Account ownership |  |
+| L13.4.05 | Solana Blockchain Development / Solana Fundamentals | Programs |  |
+| L13.4.06 | Solana Blockchain Development / Solana Fundamentals | Instructions |  |
+| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions |  |
+| L13.4.08 | Solana Blockchain Development / Solana Fundamentals | Transaction signatures |  |
+| L13.4.09 | Solana Blockchain Development / Solana Fundamentals | Transaction confirmation |  |
+| L13.4.10 | Solana Blockchain Development / Solana Fundamentals | Transaction finality |  |
+| L13.4.11 | Solana Blockchain Development / Solana Fundamentals | Validators |  |
+| L13.4.12 | Solana Blockchain Development / Solana Fundamentals | RPC architecture |  |
+| L13.4.13 | Solana Blockchain Development / Solana Fundamentals | WebSocket subscriptions |  |
+| L13.4.14 | Solana Blockchain Development / Solana Fundamentals | Clusters |  |
+| L13.4.15 | Solana Blockchain Development / Solana Fundamentals | Devnet |  |
+| L13.4.16 | Solana Blockchain Development / Solana Fundamentals | Testnet |  |
+| L13.4.17 | Solana Blockchain Development / Solana Fundamentals | Mainnet |  |
+| L13.4.18 | Solana Blockchain Development / Solana Fundamentals | Transaction fees |  |
+| L13.4.19 | Solana Blockchain Development / Solana Fundamentals | Compute units |  |
+| L13.4.20 | Solana Blockchain Development / Solana Fundamentals | SPL tokens |  |
+| L13.4.21 | Solana Blockchain Development / Solana Fundamentals | Associated token accounts |  |
+| L13.4.22 | Solana Blockchain Development / Solana Fundamentals | USDC |  |
+| L13.4.23 | Solana Blockchain Development / Solana Fundamentals | Token decimals |  |
+| L13.4.24 | Solana Blockchain Development / Rust | Rust syntax |  |
+| L13.4.25 | Solana Blockchain Development / Rust | Ownership |  |
+| L13.4.26 | Solana Blockchain Development / Rust | Borrowing |  |
+| L13.4.27 | Solana Blockchain Development / Rust | Lifetimes |  |
+| L13.4.28 | Solana Blockchain Development / Rust | Structs |  |
+| L13.4.29 | Solana Blockchain Development / Rust | Enums |  |
+| L13.4.30 | Solana Blockchain Development / Rust | Traits |  |
+| L13.4.31 | Solana Blockchain Development / Rust | Error handling |  |
+| L13.4.32 | Solana Blockchain Development / Rust | Memory management |  |
+| L13.4.33 | Solana Blockchain Development / Rust | Async fundamentals |  |
+| L13.4.34 | Solana Blockchain Development / Anchor And Program Development | Anchor framework |  |
+| L13.4.35 | Solana Blockchain Development / Anchor And Program Development | Program architecture |  |
+| L13.4.36 | Solana Blockchain Development / Anchor And Program Development | PDAs |  |
+| L13.4.37 | Solana Blockchain Development / Anchor And Program Development | CPIs |  |
+| L13.4.38 | Solana Blockchain Development / Anchor And Program Development | Account validation |  |
+| L13.4.39 | Solana Blockchain Development / Anchor And Program Development | Instruction design |  |
+| L13.4.40 | Solana Blockchain Development / Anchor And Program Development | Account constraints |  |
+| L13.4.41 | Solana Blockchain Development / Anchor And Program Development | Program state |  |
+| L13.4.42 | Solana Blockchain Development / Anchor And Program Development | Program deployment |  |
+| L13.4.43 | Solana Blockchain Development / Anchor And Program Development | Program upgrades |  |
+| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation |  |
+| L13.4.45 | Solana Blockchain Development / Anchor And Program Development | TypeScript clients |  |
+| L13.4.46 | Solana Blockchain Development / Anchor And Program Development | Smart contract testing |  |
+| L13.4.47 | Solana Blockchain Development / Transaction Engineering | Transaction construction |  |
+| L13.4.48 | Solana Blockchain Development / Transaction Engineering | Transaction signing |  |
+| L13.4.49 | Solana Blockchain Development / Transaction Engineering | Transaction simulation |  |
+| L13.4.50 | Solana Blockchain Development / Transaction Engineering | Transaction submission |  |
+| L13.4.51 | Solana Blockchain Development / Transaction Engineering | Transaction confirmation |  |
+| L13.4.52 | Solana Blockchain Development / Transaction Engineering | Blockhash management |  |
+| L13.4.53 | Solana Blockchain Development / Transaction Engineering | Transaction retries |  |
+| L13.4.54 | Solana Blockchain Development / Transaction Engineering | Priority fees |  |
+| L13.4.55 | Solana Blockchain Development / Transaction Engineering | Compute budget |  |
+| L13.4.56 | Solana Blockchain Development / Transaction Engineering | Versioned transactions |  |
+| L13.4.57 | Solana Blockchain Development / Transaction Engineering | Address Lookup Tables |  |
+| L13.4.58 | Solana Blockchain Development / Transaction Engineering | Transaction status monitoring |  |
+| L13.4.59 | Solana Blockchain Development / Blockchain Security | Signer validation |  |
+| L13.4.60 | Solana Blockchain Development / Blockchain Security | Account ownership validation |  |
+| L13.4.61 | Solana Blockchain Development / Blockchain Security | PDA validation |  |
+| L13.4.62 | Solana Blockchain Development / Blockchain Security | Access control |  |
+| L13.4.63 | Solana Blockchain Development / Blockchain Security | Arithmetic overflow |  |
+| L13.4.64 | Solana Blockchain Development / Blockchain Security | Integer precision |  |
+| L13.4.65 | Solana Blockchain Development / Blockchain Security | CPI security |  |
+| L13.4.66 | Solana Blockchain Development / Blockchain Security | Account substitution attacks |  |
+| L13.4.67 | Solana Blockchain Development / Blockchain Security | Token authority validation |  |
+| L13.4.68 | Solana Blockchain Development / Blockchain Security | Treasury security |  |
+| L13.4.69 | Solana Blockchain Development / Blockchain Security | Program upgrade authority |  |
+| L13.4.70 | Solana Blockchain Development / Blockchain Security | Smart contract audits |  |
+| L13.4.71 | Solana Blockchain Development / Blockchain Security | Fuzz testing |  |
+| L13.4.72 | Solana Blockchain Development / Blockchain Security | Invariant testing |  |
+| L13.5.01 | Oracles And Market Data | Oracle fundamentals |  |
+| L13.5.02 | Oracles And Market Data | On-chain versus off-chain data |  |
+| L13.5.03 | Oracles And Market Data | Price feeds |  |
+| L13.5.04 | Oracles And Market Data | Oracle updates |  |
+| L13.5.05 | Oracles And Market Data | Price confidence intervals |  |
+| L13.5.06 | Oracles And Market Data | Price freshness |  |
+| L13.5.07 | Oracles And Market Data | Stale price detection |  |
+| L13.5.08 | Oracles And Market Data | Timestamps |  |
+| L13.5.09 | Oracles And Market Data | Oracle manipulation |  |
+| L13.5.10 | Oracles And Market Data | Data availability |  |
+| L13.5.11 | Oracles And Market Data | Multiple data sources |  |
+| L13.5.12 | Oracles And Market Data | Historical market data |  |
+| L13.5.13 | Oracles And Market Data | SOL/USD |  |
+| L13.5.14 | Oracles And Market Data | BTC/USD |  |
+| L13.5.15 | Oracles And Market Data | OHLCV |  |
+| L13.5.16 | Oracles And Market Data | Market volatility |  |
+| L13.5.17 | Oracles And Market Data | Price snapshots |  |
+| L13.5.18 | Oracles And Market Data | Price comparisons |  |
+| L13.5.19 | Oracles And Market Data | Market data normalization |  |
+| L13.5.20 | Oracles And Market Data | WebSocket market feeds |  |
+| L13.5.21 | Oracles And Market Data | Data validation |  |
+| L13.5.22 | Oracles And Market Data | Settlement methodology |  |
+| L13.5.23 | Oracles And Market Data | Deterministic settlement |  |
+| L13.5.24 | Oracles And Market Data | Missing oracle update handling |  |
+| L13.5.25 | Oracles And Market Data | Disputed outcome handling |  |
+| L13.5.26 | Oracles And Market Data / Technologies | Pyth |  |
+| L13.5.27 | Oracles And Market Data / Technologies | Switchboard |  |
+| L13.5.28 | Oracles And Market Data / Technologies | Helius |  |
+| L13.5.29 | Oracles And Market Data / Technologies | QuickNode |  |
+| L13.5.30 | Oracles And Market Data / Technologies | CoinGecko API |  |
+| L13.6.01 | Real-Time Systems | WebSockets |  |
+| L13.6.02 | Real-Time Systems | Server-Sent Events |  |
+| L13.6.03 | Real-Time Systems | Persistent connections |  |
+| L13.6.04 | Real-Time Systems | Pub/Sub |  |
+| L13.6.05 | Real-Time Systems | Broadcasting |  |
+| L13.6.06 | Real-Time Systems | Presence systems |  |
+| L13.6.07 | Real-Time Systems | Connection lifecycle |  |
+| L13.6.08 | Real-Time Systems | Heartbeats |  |
+| L13.6.09 | Real-Time Systems | Reconnection |  |
+| L13.6.10 | Real-Time Systems | Message ordering |  |
+| L13.6.11 | Real-Time Systems | Event delivery |  |
+| L13.6.12 | Real-Time Systems | State synchronization |  |
+| L13.6.13 | Real-Time Systems | Connection scaling |  |
+| L13.6.14 | Real-Time Systems | Backpressure |  |
+| L13.6.15 | Real-Time Systems | Rate limiting |  |
+| L13.6.16 | Real-Time Systems | Room-based communication |  |
+| L13.6.17 | Real-Time Systems | Multiplayer architecture |  |
+| L13.6.18 | Real-Time Systems | Shared state |  |
+| L13.6.19 | Real-Time Systems | Spectator systems |  |
+| L13.6.20 | Real-Time Systems | Live leaderboards |  |
+| L13.6.21 | Real-Time Systems | Real-time chat |  |
+| L13.6.22 | Real-Time Systems | Concurrent actions |  |
+| L13.6.23 | Real-Time Systems / Technologies | Cloudflare Durable Objects |  |
+| L13.6.24 | Real-Time Systems / Technologies | Supabase Realtime |  |
+| L13.6.25 | Real-Time Systems / Technologies | Redis Pub/Sub |  |
+| L13.6.26 | Real-Time Systems / Technologies | WebSockets |  |
+| L13.7.01 | Cloudflare Engineering / Cloudflare Fundamentals | Edge computing |  |
+| L13.7.02 | Cloudflare Engineering / Cloudflare Fundamentals | Serverless architecture |  |
+| L13.7.03 | Cloudflare Engineering / Cloudflare Fundamentals | CDN |  |
+| L13.7.04 | Cloudflare Engineering / Cloudflare Fundamentals | DNS |  |
+| L13.7.05 | Cloudflare Engineering / Cloudflare Fundamentals | Caching |  |
+| L13.7.06 | Cloudflare Engineering / Cloudflare Fundamentals | Cache invalidation |  |
+| L13.7.07 | Cloudflare Engineering / Cloudflare Fundamentals | TLS |  |
+| L13.7.08 | Cloudflare Engineering / Cloudflare Fundamentals | Reverse proxies |  |
+| L13.7.09 | Cloudflare Engineering / Cloudflare Fundamentals | Global networking |  |
+| L13.7.10 | Cloudflare Engineering / Cloudflare Fundamentals | Edge security |  |
+| L13.7.11 | Cloudflare Engineering / Workers | Worker architecture |  |
+| L13.7.12 | Cloudflare Engineering / Workers | Request handlers |  |
+| L13.7.13 | Cloudflare Engineering / Workers | Routing |  |
+| L13.7.14 | Cloudflare Engineering / Workers | Middleware |  |
+| L13.7.15 | Cloudflare Engineering / Workers | Environment bindings |  |
+| L13.7.16 | Cloudflare Engineering / Workers | Secrets |  |
+| L13.7.17 | Cloudflare Engineering / Workers | API development |  |
+| L13.7.18 | Cloudflare Engineering / Workers | Scheduled jobs |  |
+| L13.7.19 | Cloudflare Engineering / Workers | Deployment |  |
+| L13.7.20 | Cloudflare Engineering / Workers | Service bindings |  |
+| L13.7.21 | Cloudflare Engineering / Durable Objects | Stateful serverless computing |  |
+| L13.7.22 | Cloudflare Engineering / Durable Objects | Durable state |  |
+| L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency |  |
+| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation |  |
+| L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination |  |
+| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle |  |
+| L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control |  |
+| L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture |  |
+| L13.7.29 | Cloudflare Engineering / Queues | Message producers |  |
+| L13.7.30 | Cloudflare Engineering / Queues | Message consumers |  |
+| L13.7.31 | Cloudflare Engineering / Queues | Message batching |  |
+| L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees |  |
+| L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
+| L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
+| L13.7.35 | Cloudflare Engineering / Queues | Background processing |  |
+| L13.7.36 | Cloudflare Engineering / Workflows | Durable execution |  |
+| L13.7.37 | Cloudflare Engineering / Workflows | Multi-step workflows |  |
+| L13.7.38 | Cloudflare Engineering / Workflows | Workflow persistence |  |
+| L13.7.39 | Cloudflare Engineering / Workflows | Retry handling |  |
+| L13.7.40 | Cloudflare Engineering / Workflows | Scheduled execution |  |
+| L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery |  |
+| L13.7.42 | Cloudflare Engineering / Storage And Ai | D1 |  |
+| L13.7.43 | Cloudflare Engineering / Storage And Ai | KV |  |
+| L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 |  |
+| L13.7.45 | Cloudflare Engineering / Storage And Ai | Hyperdrive |  |
+| L13.7.46 | Cloudflare Engineering / Storage And Ai | Workers AI |  |
+| L13.7.47 | Cloudflare Engineering / Storage And Ai | Vectorize |  |
+| L13.7.48 | Cloudflare Engineering / Storage And Ai | Browser Rendering |  |
+| L13.7.49 | Cloudflare Engineering / Storage And Ai | Turnstile |  |
+| L13.7.50 | Cloudflare Engineering / Storage And Ai | Cloudflare Access |  |
+| L13.7.51 | Cloudflare Engineering / Development | Wrangler CLI |  |
+| L13.7.52 | Cloudflare Engineering / Development | Bindings |  |
+| L13.7.53 | Cloudflare Engineering / Development | Local development |  |
+| L13.7.54 | Cloudflare Engineering / Development | Environment configuration |  |
+| L13.7.55 | Cloudflare Engineering / Development | Staging |  |
+| L13.7.56 | Cloudflare Engineering / Development | Production deployments |  |
+| L13.7.57 | Cloudflare Engineering / Development | Monitoring |  |
+| L13.7.58 | Cloudflare Engineering / Development | Logging |  |
+| L13.8.01 | Authentication And Wallet Engineering | Authentication versus authorization |  |
+| L13.8.02 | Authentication And Wallet Engineering | Identity management |  |
+| L13.8.03 | Authentication And Wallet Engineering | Session-based authentication |  |
+| L13.8.04 | Authentication And Wallet Engineering | Token-based authentication |  |
+| L13.8.05 | Authentication And Wallet Engineering | JWT |  |
+| L13.8.06 | Authentication And Wallet Engineering | OAuth 2.0 |  |
+| L13.8.07 | Authentication And Wallet Engineering | Passwordless authentication |  |
+| L13.8.08 | Authentication And Wallet Engineering | Social login |  |
+| L13.8.09 | Authentication And Wallet Engineering | Account recovery |  |
+| L13.8.10 | Authentication And Wallet Engineering | Multi-factor authentication |  |
+| L13.8.11 | Authentication And Wallet Engineering | Wallet authentication |  |
+| L13.8.12 | Authentication And Wallet Engineering | Message signing |  |
+| L13.8.13 | Authentication And Wallet Engineering | Sign-In with Solana |  |
+| L13.8.14 | Authentication And Wallet Engineering | Signature verification |  |
+| L13.8.15 | Authentication And Wallet Engineering | Nonce generation |  |
+| L13.8.16 | Authentication And Wallet Engineering | Replay attack prevention |  |
+| L13.8.17 | Authentication And Wallet Engineering | Wallet ownership verification |  |
+| L13.8.18 | Authentication And Wallet Engineering | Wallet linking |  |
+| L13.8.19 | Authentication And Wallet Engineering | Embedded wallets |  |
+| L13.8.20 | Authentication And Wallet Engineering | Wallet session management |  |
+| L13.8.21 | Authentication And Wallet Engineering / Technologies | Privy |  |
+| L13.8.22 | Authentication And Wallet Engineering / Technologies | Dynamic |  |
+| L13.8.23 | Authentication And Wallet Engineering / Technologies | Solana Wallet Standard |  |
+| L13.8.24 | Authentication And Wallet Engineering / Technologies | Solana Wallet Adapter |  |
+| L13.9.01 | Social And Community Engineering | Social graph architecture |  |
+| L13.9.02 | Social And Community Engineering | User profiles |  |
+| L13.9.03 | Social And Community Engineering | Follow systems |  |
+| L13.9.04 | Social And Community Engineering | Followers and following |  |
+| L13.9.05 | Social And Community Engineering | Activity feeds |  |
+| L13.9.06 | Social And Community Engineering | Content creation |  |
+| L13.9.07 | Social And Community Engineering | Comments |  |
+| L13.9.08 | Social And Community Engineering | Nested replies |  |
+| L13.9.09 | Social And Community Engineering | Likes and reactions |  |
+| L13.9.10 | Social And Community Engineering | Reposts |  |
+| L13.9.11 | Social And Community Engineering | Bookmarks |  |
+| L13.9.12 | Social And Community Engineering | Direct messaging |  |
+| L13.9.13 | Social And Community Engineering | Group messaging |  |
+| L13.9.14 | Social And Community Engineering | Community chat |  |
+| L13.9.15 | Social And Community Engineering | Chat rooms |  |
+| L13.9.16 | Social And Community Engineering | Presence systems |  |
+| L13.9.17 | Social And Community Engineering | Message delivery |  |
+| L13.9.18 | Social And Community Engineering | Message ordering |  |
+| L13.9.19 | Social And Community Engineering | Message persistence |  |
+| L13.9.20 | Social And Community Engineering | Unread counts |  |
+| L13.9.21 | Social And Community Engineering | Typing indicators |  |
+| L13.9.22 | Social And Community Engineering | Read receipts |  |
+| L13.9.23 | Social And Community Engineering | Community memberships |  |
+| L13.9.24 | Social And Community Engineering | Community roles |  |
+| L13.9.25 | Social And Community Engineering | Permissions |  |
+| L13.9.26 | Social And Community Engineering | Group administration |  |
+| L13.9.27 | Social And Community Engineering | Community moderation |  |
+| L13.9.28 | Social And Community Engineering | Reporting systems |  |
+| L13.9.29 | Social And Community Engineering | Content moderation |  |
+| L13.9.30 | Social And Community Engineering | Spam detection |  |
+| L13.9.31 | Social And Community Engineering | Notification systems |  |
+| L13.9.32 | Social And Community Engineering | Social sharing |  |
+| L13.9.33 | Social And Community Engineering | Deep linking |  |
+| L13.10.01 | Gamification And Competitive Systems | Game loops |  |
+| L13.10.02 | Gamification And Competitive Systems | Progression systems |  |
+| L13.10.03 | Gamification And Competitive Systems | Experience points |  |
+| L13.10.04 | Gamification And Competitive Systems | Achievement systems |  |
+| L13.10.05 | Gamification And Competitive Systems | Streak mechanics |  |
+| L13.10.06 | Gamification And Competitive Systems | Challenge systems |  |
+| L13.10.07 | Gamification And Competitive Systems | Player levels |  |
+| L13.10.08 | Gamification And Competitive Systems | Reward systems |  |
+| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture |  |
+| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms |  |
+| L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
+| L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
+| L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
+| L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
+| L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
+| L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
+| L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
+| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems |  |
+| L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
+| L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
+| L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
+| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking |  |
+| L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas |  |
+| L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification |  |
+| L13.11.04 | Analytics And Data Engineering / Product Analytics | User segmentation |  |
+| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels |  |
+| L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis |  |
+| L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis |  |
+| L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis |  |
+| L13.11.09 | Analytics And Data Engineering / Product Analytics | Feature adoption |  |
+| L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys |  |
+| L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay |  |
+| L13.11.12 | Analytics And Data Engineering / Product Analytics | Heatmaps |  |
+| L13.11.13 | Analytics And Data Engineering / Product Analytics | A/B testing |  |
+| L13.11.14 | Analytics And Data Engineering / Product Analytics | Feature flags |  |
+| L13.11.15 | Analytics And Data Engineering / Product Analytics | Experimentation |  |
+| L13.11.16 | Analytics And Data Engineering / Data Engineering | Data collection |  |
+| L13.11.17 | Analytics And Data Engineering / Data Engineering | Data ingestion |  |
+| L13.11.18 | Analytics And Data Engineering / Data Engineering | ETL |  |
+| L13.11.19 | Analytics And Data Engineering / Data Engineering | Data transformation |  |
+| L13.11.20 | Analytics And Data Engineering / Data Engineering | Data pipelines |  |
+| L13.11.21 | Analytics And Data Engineering / Data Engineering | Data validation |  |
+| L13.11.22 | Analytics And Data Engineering / Data Engineering | Data quality |  |
+| L13.11.23 | Analytics And Data Engineering / Data Engineering | Data warehousing |  |
+| L13.11.24 | Analytics And Data Engineering / Data Engineering | Data aggregation |  |
+| L13.11.25 | Analytics And Data Engineering / Data Engineering | Batch processing |  |
+| L13.11.26 | Analytics And Data Engineering / Data Engineering | Stream processing |  |
+| L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets |  |
+| L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries |  |
+| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics |  |
+| L13.11.30 | Analytics And Data Engineering / Statistics | Probability |  |
+| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation |  |
+| L13.11.32 | Analytics And Data Engineering / Statistics | Regression |  |
+| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution |  |
+| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value |  |
+| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance |  |
+| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling |  |
+| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis |  |
+| L13.11.38 | Analytics And Data Engineering / Statistics | Model evaluation |  |
+| L13.11.39 | Analytics And Data Engineering / Technologies | PostHog |  |
+| L13.11.40 | Analytics And Data Engineering / Technologies | PostgreSQL |  |
+| L13.11.41 | Analytics And Data Engineering / Technologies | Python |  |
+| L13.11.42 | Analytics And Data Engineering / Technologies | Pandas |  |
+| L13.11.43 | Analytics And Data Engineering / Technologies | Grafana |  |
+| L13.11.44 | Analytics And Data Engineering / Technologies | OpenTelemetry |  |
+| L13.11.45 | Analytics And Data Engineering / Technologies | Metabase |  |
+| L13.11.46 | Analytics And Data Engineering / Technologies | Apache Superset |  |
+| L13.12.01 | Ai Engineering | Large language models |  |
+| L13.12.02 | Ai Engineering | Model inference |  |
+| L13.12.03 | Ai Engineering | Prompt engineering |  |
+| L13.12.04 | Ai Engineering | Structured outputs |  |
+| L13.12.05 | Ai Engineering | Function calling |  |
+| L13.12.06 | Ai Engineering | Tool calling |  |
+| L13.12.07 | Ai Engineering | Embeddings |  |
+| L13.12.08 | Ai Engineering | Vector databases |  |
+| L13.12.09 | Ai Engineering | RAG |  |
+| L13.12.10 | Ai Engineering | AI evaluation |  |
+| L13.12.11 | Ai Engineering | Hallucination prevention |  |
+| L13.12.12 | Ai Engineering | Context management |  |
+| L13.12.13 | Ai Engineering | Model selection |  |
+| L13.12.14 | Ai Engineering | AI security |  |
+| L13.12.15 | Ai Engineering | Data privacy |  |
+| L13.12.16 | Ai Engineering | Machine learning fundamentals |  |
+| L13.12.17 | Ai Engineering | Classification |  |
+| L13.12.18 | Ai Engineering | Regression |  |
+| L13.12.19 | Ai Engineering | Feature engineering |  |
+| L13.12.20 | Ai Engineering | Training versus inference |  |
+| L13.12.21 | Ai Engineering | Overfitting |  |
+| L13.12.22 | Ai Engineering | Data leakage |  |
+| L13.12.23 | Ai Engineering | Model drift |  |
+| L13.12.24 | Ai Engineering / Technologies | OpenAI API |  |
+| L13.12.25 | Ai Engineering / Technologies | Workers AI |  |
+| L13.12.26 | Ai Engineering / Technologies | Vectorize |  |
+| L13.12.27 | Ai Engineering / Technologies | pgvector |  |
+| L13.12.28 | Ai Engineering / Technologies | Python |  |
+| L13.12.29 | Ai Engineering / Technologies | Scikit-learn |  |
+| L13.13.01 | Api And Developer Platform Engineering | API-first architecture |  |
+| L13.13.02 | Api And Developer Platform Engineering | REST API design |  |
+| L13.13.03 | Api And Developer Platform Engineering | OpenAPI |  |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation |  |
+| L13.13.05 | Api And Developer Platform Engineering | API versioning |  |
+| L13.13.06 | Api And Developer Platform Engineering | API authentication |  |
+| L13.13.07 | Api And Developer Platform Engineering | API keys |  |
+| L13.13.08 | Api And Developer Platform Engineering | OAuth |  |
+| L13.13.09 | Api And Developer Platform Engineering | Rate limiting |  |
+| L13.13.10 | Api And Developer Platform Engineering | API metering |  |
+| L13.13.11 | Api And Developer Platform Engineering | Usage tracking |  |
+| L13.13.12 | Api And Developer Platform Engineering | SDK development |  |
+| L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs |  |
+| L13.13.14 | Api And Developer Platform Engineering | npm publishing |  |
+| L13.13.15 | Api And Developer Platform Engineering | Semantic versioning |  |
+| L13.13.16 | Api And Developer Platform Engineering | Type definitions |  |
+| L13.13.17 | Api And Developer Platform Engineering | API client generation |  |
+| L13.13.18 | Api And Developer Platform Engineering | Webhook architecture |  |
+| L13.13.19 | Api And Developer Platform Engineering | Webhook signatures |  |
+| L13.13.20 | Api And Developer Platform Engineering | Webhook retries |  |
+| L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees |  |
+| L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets |  |
+| L13.13.23 | Api And Developer Platform Engineering | Iframes |  |
+| L13.13.24 | Api And Developer Platform Engineering | Cross-origin communication |  |
+| L13.13.25 | Api And Developer Platform Engineering | Developer portals |  |
+| L13.13.26 | Api And Developer Platform Engineering | API playgrounds |  |
+| L13.13.27 | Api And Developer Platform Engineering | Sandbox environments |  |
+| L13.13.28 | Api And Developer Platform Engineering | Developer onboarding |  |
+| L13.14.01 | Security And Reliability Engineering / Web Security | OWASP Top 10 |  |
+| L13.14.02 | Security And Reliability Engineering / Web Security | XSS |  |
+| L13.14.03 | Security And Reliability Engineering / Web Security | CSRF |  |
+| L13.14.04 | Security And Reliability Engineering / Web Security | SQL injection |  |
+| L13.14.05 | Security And Reliability Engineering / Web Security | SSRF |  |
+| L13.14.06 | Security And Reliability Engineering / Web Security | Broken access control |  |
+| L13.14.07 | Security And Reliability Engineering / Web Security | Session hijacking |  |
+| L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies |  |
+| L13.14.09 | Security And Reliability Engineering / Web Security | CSP |  |
+| L13.14.10 | Security And Reliability Engineering / Web Security | CORS |  |
+| L13.14.11 | Security And Reliability Engineering / Web Security | Input validation |  |
+| L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding |  |
+| L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities |  |
+| L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security |  |
+| L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security |  |
+| L13.14.16 | Security And Reliability Engineering / Blockchain Security | Smart contract vulnerabilities |  |
+| L13.14.17 | Security And Reliability Engineering / Blockchain Security | Oracle manipulation |  |
+| L13.14.18 | Security And Reliability Engineering / Blockchain Security | Replay attacks |  |
+| L13.14.19 | Security And Reliability Engineering / Blockchain Security | Treasury security |  |
+| L13.14.20 | Security And Reliability Engineering / Blockchain Security | Access control |  |
+| L13.14.21 | Security And Reliability Engineering / Blockchain Security | Economic exploits |  |
+| L13.14.22 | Security And Reliability Engineering / Blockchain Security | Sybil attacks |  |
+| L13.14.23 | Security And Reliability Engineering / Blockchain Security | Front-running |  |
+| L13.14.24 | Security And Reliability Engineering / Blockchain Security | MEV fundamentals |  |
+| L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
+| L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
+| L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
+| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance |  |
+| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse |  |
+| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
+| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming |  |
+| L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |
+| L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse |  |
+| L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
+| L13.14.35 | Security And Reliability Engineering / Reliability | Observability |  |
+| L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging |  |
+| L13.14.37 | Security And Reliability Engineering / Reliability | Metrics |  |
+| L13.14.38 | Security And Reliability Engineering / Reliability | Distributed tracing |  |
+| L13.14.39 | Security And Reliability Engineering / Reliability | Health checks |  |
+| L13.14.40 | Security And Reliability Engineering / Reliability | Uptime monitoring |  |
+| L13.14.41 | Security And Reliability Engineering / Reliability | Incident response |  |
+| L13.14.42 | Security And Reliability Engineering / Reliability | Disaster recovery |  |
+| L13.14.43 | Security And Reliability Engineering / Reliability | Backups |  |
+| L13.14.44 | Security And Reliability Engineering / Reliability | Fault tolerance |  |
+| L13.14.45 | Security And Reliability Engineering / Reliability | Load testing |  |
+| L13.14.46 | Security And Reliability Engineering / Reliability | Stress testing |  |
+| L13.14.47 | Security And Reliability Engineering / Reliability | Performance testing |  |
+| L13.14.48 | Security And Reliability Engineering / Reliability | Service-level indicators |  |
+| L13.14.49 | Security And Reliability Engineering / Reliability | Service-level objectives |  |
+| L13.15.01 | Devops And Production Engineering | Git |  |
+| L13.15.02 | Devops And Production Engineering | Branching |  |
+| L13.15.03 | Devops And Production Engineering | Pull requests |  |
+| L13.15.04 | Devops And Production Engineering | Code reviews |  |
+| L13.15.05 | Devops And Production Engineering | CI/CD |  |
+| L13.15.06 | Devops And Production Engineering | Build pipelines |  |
+| L13.15.07 | Devops And Production Engineering | Automated deployments |  |
+| L13.15.08 | Devops And Production Engineering | Environment management |  |
+| L13.15.09 | Devops And Production Engineering | Development environments |  |
+| L13.15.10 | Devops And Production Engineering | Staging environments |  |
+| L13.15.11 | Devops And Production Engineering | Production environments |  |
+| L13.15.12 | Devops And Production Engineering | Rollbacks |  |
+| L13.15.13 | Devops And Production Engineering | Release management |  |
+| L13.15.14 | Devops And Production Engineering | Docker |  |
+| L13.15.15 | Devops And Production Engineering | Containerization |  |
+| L13.15.16 | Devops And Production Engineering | Networking |  |
+| L13.15.17 | Devops And Production Engineering | DNS |  |
+| L13.15.18 | Devops And Production Engineering | TLS |  |
+| L13.15.19 | Devops And Production Engineering | Reverse proxies |  |
+| L13.15.20 | Devops And Production Engineering | Load balancing |  |
+| L13.15.21 | Devops And Production Engineering | Horizontal scaling |  |
+| L13.15.22 | Devops And Production Engineering | Infrastructure as Code |  |
+| L13.15.23 | Devops And Production Engineering | Terraform |  |
+| L13.15.24 | Devops And Production Engineering | Automated testing |  |
+| L13.15.25 | Devops And Production Engineering | Security testing |  |
+| L13.15.26 | Devops And Production Engineering | Performance monitoring |  |
+| L13.15.27 | Devops And Production Engineering / Technologies | GitHub Actions |  |
+| L13.15.28 | Devops And Production Engineering / Technologies | Docker |  |
+| L13.15.29 | Devops And Production Engineering / Technologies | Terraform |  |
+| L13.15.30 | Devops And Production Engineering / Technologies | Cloudflare |  |
+| L13.15.31 | Devops And Production Engineering / Technologies | Sentry |  |
+| L13.15.32 | Devops And Production Engineering / Technologies | Grafana |  |
+| L13.15.33 | Devops And Production Engineering / Technologies | OpenTelemetry |  |
+| L13.15.34 | Devops And Production Engineering / Technologies | Playwright |  |
+| L13.15.35 | Devops And Production Engineering / Technologies | Vitest |  |
+| L13.16.01 | Product Management And Game Economics / Product Management | Product discovery |  |
+| L13.16.02 | Product Management And Game Economics / Product Management | User research |  |
+| L13.16.03 | Product Management And Game Economics / Product Management | Problem validation |  |
+| L13.16.04 | Product Management And Game Economics / Product Management | User personas |  |
+| L13.16.05 | Product Management And Game Economics / Product Management | Jobs To Be Done |  |
+| L13.16.06 | Product Management And Game Economics / Product Management | User journeys |  |
+| L13.16.07 | Product Management And Game Economics / Product Management | Feature prioritization |  |
+| L13.16.08 | Product Management And Game Economics / Product Management | MVP development |  |
+| L13.16.09 | Product Management And Game Economics / Product Management | Product roadmaps |  |
+| L13.16.10 | Product Management And Game Economics / Product Management | Product-market fit |  |
+| L13.16.11 | Product Management And Game Economics / Product Management | Competitive analysis |  |
+| L13.16.12 | Product Management And Game Economics / Product Management | Product positioning |  |
+| L13.16.13 | Product Management And Game Economics / Product Management | Product differentiation |  |
+| L13.16.14 | Product Management And Game Economics / Product Management | Product metrics |  |
+| L13.16.15 | Product Management And Game Economics / Game Economics | Prize pool mechanics |  |
+| L13.16.16 | Product Management And Game Economics / Game Economics | Shared reward calculations |  |
+| L13.16.17 | Product Management And Game Economics / Game Economics | Rollover mechanics |  |
+| L13.16.18 | Product Management And Game Economics / Game Economics | Economic incentives |  |
+| L13.16.19 | Product Management And Game Economics / Game Economics | Reward sustainability |  |
+| L13.16.20 | Product Management And Game Economics / Game Economics | Treasury accounting |  |
+| L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures |  |
+| L13.16.22 | Product Management And Game Economics / Game Economics | Revenue models |  |
+| L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions |  |
+| L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics |  |
+| L13.16.25 | Product Management And Game Economics / Game Economics | Game theory |  |
+| L13.16.26 | Product Management And Game Economics / Game Economics | Probability |  |
+| L13.16.27 | Product Management And Game Economics / Game Economics | Expected value |  |
+| L13.16.28 | Product Management And Game Economics / Game Economics | Risk management |  |
+| L13.16.29 | Product Management And Game Economics / Game Economics | Token economics fundamentals |  |
+| L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation |  |
+| L13.16.31 | Product Management And Game Economics / Legal And Compliance | Prediction market regulation |  |
+| L13.16.32 | Product Management And Game Economics / Legal And Compliance | Jurisdictional restrictions |  |
+| L13.16.33 | Product Management And Game Economics / Legal And Compliance | Consumer protection |  |
+| L13.16.34 | Product Management And Game Economics / Legal And Compliance | AML/KYC considerations |  |
+| L13.16.35 | Product Management And Game Economics / Legal And Compliance | Privacy regulations |  |
+| L13.16.36 | Product Management And Game Economics / Legal And Compliance | Data protection |  |
+| L13.16.37 | Product Management And Game Economics / Legal And Compliance | Digital asset regulation |  |
+| L13.16.38 | Product Management And Game Economics / Legal And Compliance | Advertising restrictions |  |
+| L13.16.39 | Product Management And Game Economics / Legal And Compliance | Terms of service |  |
+| L13.16.40 | Product Management And Game Economics / Legal And Compliance | Responsible gaming |  |

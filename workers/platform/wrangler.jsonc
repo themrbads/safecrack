@@ -1,0 +1,55 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "safecrack",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../../app/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "safecrack",
+      "database_id": "TBD-create-with-wrangler",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "TBD-create-with-wrangler" }],
+  "durable_objects": { "bindings": [{ "name": "VAULT_ROOM", "class_name": "VaultRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VaultRoom"] }],
+  // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+  "triggers": { "crons": ["*/1 * * * *"] },
+  "observability": { "enabled": true },
+  // R2 may require a card on file, so it stays off until someone adds one.
+  // "r2_buckets": [{ "binding": "FILES", "bucket_name": "safecrack-files" }],
+  "env": {
+    "staging": {
+      "name": "safecrack-staging",
+      "assets": {
+        "directory": "../../app/dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "safecrack-staging",
+          "database_id": "TBD-create-with-wrangler",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [{ "binding": "CACHE", "id": "TBD-create-with-wrangler" }],
+      "durable_objects": { "bindings": [{ "name": "VAULT_ROOM", "class_name": "VaultRoom" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VaultRoom"] }],
+      // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+      "triggers": { "crons": ["*/1 * * * *"] },
+      "observability": { "enabled": true }
+      // "r2_buckets": [{ "binding": "FILES", "bucket_name": "safecrack-files-staging" }]
+    }
+  }
+}
