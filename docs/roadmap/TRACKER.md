@@ -479,15 +479,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
 | F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
 | F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
-| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | todo |  |  |
-| F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | todo |  |  |
-| F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | todo |  |  |
-| F8.4.04 | Blockchain Infrastructure | WebSocket subscriptions | W1 | indexer | todo |  |  |
-| F8.4.05 | Blockchain Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
-| F8.4.06 | Blockchain Infrastructure | Transaction indexing | W1 | indexer | todo |  |  |
-| F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | todo |  |  |
-| F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | todo |  |  |
-| F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | todo |  |  |
+| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H4). ADR 0003 |
+| F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | partial | #13 | Not used: ADR 0001 picked Helius free; the Rpc interface takes any URL |
+| F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | review | #13 | rpc.ts: getSignaturesForAddress, getTransaction, getMultipleAccounts, 429 backoff |
+| F8.4.04 | Blockchain Infrastructure | WebSocket subscriptions | W1 | indexer | review | #13 | Webhook + 1-min poll instead of logsSubscribe (Workers can't hold sockets); see research note |
+| F8.4.05 | Blockchain Infrastructure | Transaction monitoring | W1 | indexer | review | #13 | Forward poll + webhook; reconcile every 10 min logs drift; /indexer/status per source |
+| F8.4.06 | Blockchain Infrastructure | Transaction indexing | W1 | indexer | review | #13 | D1 read model (migration 0003); live devnet rebuild matched chain: 247 txs, 34 rounds, 35 tickets |
+| F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | review | #13 | IDL-driven decoder + order-free apply; events → safecrack-events queue + VaultRoom |
+| F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | review | #13 | Cursor backfill in the cron + scripts/reindex.mjs (full rebuild + verify) |
+| F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | review | #13 | POST /api/v1/internal/helius, constant-time secret check, dedupe by signature |
 | F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
 | F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | todo |  |  |
 | F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | todo |  |  |
@@ -810,14 +810,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P03.05 | Real-Time Vault Infrastructure | Crowd updates | W1 | realtime | todo |  |  |
 | P03.06 | Real-Time Vault Infrastructure | Live pot updates | W1 | realtime | todo |  |  |
 | P03.07 | Real-Time Vault Infrastructure | Reconnection handling | W1 | realtime | todo |  |  |
-| P04.01 | Solana Transaction Infrastructure | Solana wallet integration | W1 | indexer | todo |  |  |
-| P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | todo |  |  |
-| P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | todo |  |  |
-| P04.04 | Solana Transaction Infrastructure | Transaction submission | W1 | indexer | todo |  |  |
-| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | todo |  |  |
-| P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | todo |  |  |
-| P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
-| P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | todo |  |  |
+| P04.01 | Solana Transaction Infrastructure | Solana wallet integration | W1 | indexer | review | #13 | Indexer side only: reads wallets' tickets (/players/:wallet/*). Wallet connect is in the app |
+| P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | partial | #13 | Not indexer work: construction is the relay/app's job; the indexer reads what lands |
+| P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | partial | #13 | Not indexer work: simulation belongs to the relay |
+| P04.04 | Solana Transaction Infrastructure | Transaction submission | W1 | indexer | partial | #13 | Not indexer work: submission belongs to the relay |
+| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | review | #13 | Reads at confirmed; reconcile checks against live accounts (ADR 0003) |
+| P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | review | #13 | Helius RPC + webhook, within free credits (~50k/month) |
+| P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | review | #13 | Webhook + poll + reconcile; drift report in /indexer/status |
+| P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | review | #13 | Signature dedupe, column-owned upserts, recomputed counts; duplicate/out-of-order tests |
 | P05.01 | Price Oracle Infrastructure | Pyth integration | W1 | chain-v2 | todo |  |  |
 | P05.02 | Price Oracle Infrastructure | SOL price feed | W1 | chain-v2 | todo |  |  |
 | P05.03 | Price Oracle Infrastructure | BTC price feed | W1 | chain-v2 | todo |  |  |
@@ -931,21 +931,21 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | todo |  |  |
 | F17.1.04 | Source Of Truth | Analytics data | W1 | platform-core | todo |  |  |
 | F17.1.05 | Source Of Truth | Temporary real-time state | W1 | platform-core | todo |  |  |
-| F17.2.01 | Event-Driven Architecture | TicketSubmitted | W1 | indexer | todo |  |  |
-| F17.2.02 | Event-Driven Architecture | TicketConfirmed | W1 | indexer | todo |  |  |
-| F17.2.03 | Event-Driven Architecture | VaultOpened | W1 | indexer | todo |  |  |
-| F17.2.04 | Event-Driven Architecture | VaultLocked | W1 | indexer | todo |  |  |
-| F17.2.05 | Event-Driven Architecture | PriceSnapshotRecorded | W1 | indexer | todo |  |  |
-| F17.2.06 | Event-Driven Architecture | VaultSettled | W1 | indexer | todo |  |  |
-| F17.2.07 | Event-Driven Architecture | WinnerIdentified | W1 | indexer | todo |  |  |
-| F17.2.08 | Event-Driven Architecture | AchievementUnlocked | W1 | indexer | todo |  |  |
-| F17.2.09 | Event-Driven Architecture | TournamentCompleted | W1 | indexer | todo |  |  |
-| F17.3.01 | Idempotency | Ticket registration | W1 | indexer | todo |  |  |
-| F17.3.02 | Idempotency | Prize distribution | W1 | indexer | todo |  |  |
-| F17.3.03 | Idempotency | Statistics | W1 | indexer | todo |  |  |
-| F17.3.04 | Idempotency | Notifications | W1 | indexer | todo |  |  |
-| F17.3.05 | Idempotency | Webhooks | W1 | indexer | todo |  |  |
-| F17.3.06 | Idempotency | Settlement | W1 | indexer | todo |  |  |
+| F17.2.01 | Event-Driven Architecture | TicketSubmitted | W1 | indexer | partial | #13 | Not chain-derived: a submit is a client/relay event. Envelope ready in shared |
+| F17.2.02 | Event-Driven Architecture | TicketConfirmed | W1 | indexer | review | #13 | Emitted on enter, with picks and poster (optional fields added to shared) |
+| F17.2.03 | Event-Driven Architecture | VaultOpened | W1 | indexer | review | #13 | Emitted on open_round |
+| F17.2.04 | Event-Driven Architecture | VaultLocked | W1 | indexer | review | #13 | Emitted by the cron when lock time passes; id <round>:lock:VaultLocked |
+| F17.2.05 | Event-Driven Architecture | PriceSnapshotRecorded | W1 | indexer | review | #13 | Emitted on record_price per feed |
+| F17.2.06 | Event-Driven Architecture | VaultSettled | W1 | indexer | review | #13 | Emitted on settle (+ PrizePoolUpdated); VaultVoided on void_round |
+| F17.2.07 | Event-Driven Architecture | WinnerIdentified | W1 | indexer | review | #13 | Emitted on claim of a settled ticket with payout > 0 (none on devnet yet) |
+| F17.2.08 | Event-Driven Architecture | AchievementUnlocked | W1 | indexer | partial | #13 | Envelope + queue path ready; achievements workstream produces it |
+| F17.2.09 | Event-Driven Architecture | TournamentCompleted | W1 | indexer | partial | #13 | Envelope + queue path ready; tournaments workstream produces it |
+| F17.3.01 | Idempotency | Ticket registration | W1 | indexer | review | #13 | Ticket rows keyed by PDA; enter and claim own separate columns |
+| F17.3.02 | Idempotency | Prize distribution | W1 | indexer | review | #13 | Claim payout from event or token deltas; COALESCE, never double counted |
+| F17.3.03 | Idempotency | Statistics | W1 | indexer | review | #13 | Counts, stakes, outcomes recomputed from rows, never incremented |
+| F17.3.04 | Idempotency | Notifications | W1 | indexer | review | #13 | chain_events ON CONFLICT DO NOTHING RETURNING: only new events published; consumers dedupe on id |
+| F17.3.05 | Idempotency | Webhooks | W1 | indexer | review | #13 | Helius retries are no-ops (indexed_txs); tested |
+| F17.3.06 | Idempotency | Settlement | W1 | indexer | review | #13 | Settle upsert + derived outcome; reconcile repairs from the Round account |
 | F17.4.01 | Security | Private keys | W7 | security-compliance | todo |  |  |
 | F17.4.02 | Security | Signing secrets | W7 | security-compliance | todo |  |  |
 | F17.4.03 | Security | API secrets | W7 | security-compliance | todo |  |  |
@@ -963,14 +963,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | todo |  |  |
 | F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | todo |  |  |
 | F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | todo |  |  |
-| F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | todo |  |  |
-| F17.6.02 | Data Integrity | Ticket records | W1 | indexer | todo |  |  |
-| F17.6.03 | Data Integrity | Player records | W1 | indexer | todo |  |  |
-| F17.6.04 | Data Integrity | Vault records | W1 | indexer | todo |  |  |
-| F17.6.05 | Data Integrity | Settlement records | W1 | indexer | todo |  |  |
-| F17.6.06 | Data Integrity | Tournament records | W1 | indexer | todo |  |  |
-| F17.6.07 | Data Integrity | Community records | W1 | indexer | todo |  |  |
-| F17.6.08 | Data Integrity | Analytics records | W1 | indexer | todo |  |  |
+| F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | review | #13 | indexed_txs + chain_events with deterministic ids; full rebuild from chain |
+| F17.6.02 | Data Integrity | Ticket records | W1 | indexer | review | #13 | Tickets survive account close (claim closes them); verify vs chain counts |
+| F17.6.03 | Data Integrity | Player records | W1 | indexer | review | #13 | /players/:wallet/tickets and /summary from tickets; profiles workstream adds the rest |
+| F17.6.04 | Data Integrity | Vault records | W1 | indexer | review | #13 | pools + rounds checked against live accounts by reconcile |
+| F17.6.05 | Data Integrity | Settlement records | W1 | indexer | review | #13 | result_mask, pot, winners, carry checked by reconcile; drift repaired and logged |
+| F17.6.06 | Data Integrity | Tournament records | W1 | indexer | partial | #13 | Not built: no tournament accounts yet (Wave 3+) |
+| F17.6.07 | Data Integrity | Community records | W1 | indexer | partial | #13 | Not built: communities are off-chain app data (Wave 3+) |
+| F17.6.08 | Data Integrity | Analytics records | W1 | indexer | partial | #13 | Not built: PostHog is analytics only; stats read model is a later workstream |
 | F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | todo |  |  |
 | F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | todo |  |  |
 | F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | todo |  |  |

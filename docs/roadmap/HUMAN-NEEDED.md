@@ -13,7 +13,7 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
   | Service | Why | Where the key goes | Fallback until done |
   |---|---|---|---|
   | Cloudflare (`npx wrangler login`) | deploy the Worker, D1, Durable Objects | browser login | nothing deploys to workers.dev |
-  | Helius API key (already in Railway's `RPC_URL`) | RPC + webhooks for the indexer | `wrangler secret put RPC_URL` | public devnet RPC (slow, rate-limited) |
+  | Helius API key (already in Railway's `RPC_URL`) | RPC + webhooks for the indexer | `wrangler secret put RPC_URL` | public devnet RPC (slow, rate-limited). The indexer's cron can't use it (public devnet blocks Workers), so until then the read model is rebuilt from a laptop with `scripts/reindex.mjs` |
   | PostHog project API key | analytics, feature flags, error tracking | `VITE_POSTHOG_KEY` in GitHub repo variables | events are not sent |
   | Sentry (Developer plan) | frontend + Worker error tracking | `SENTRY_DSN` secret | PostHog error tracking |
   | Grafana Cloud free | OpenTelemetry traces and dashboards (Wave 7) | `OTLP_*` secrets | Workers logs only |
@@ -22,6 +22,8 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
   | npm account (`npm login`) | publish `@safecrack/sdk` (Wave 6) | local npm login | install from GitHub |
   | Privy (optional, free under 500 MAU) | email / Google sign-in with an embedded wallet | `PRIVY_APP_ID` | burner wallet + Phantom/Solflare |
 - [ ] **H2. Devnet SOL top-ups** if `faucet.solana.com` needs a GitHub login or captcha: deployer `23qj8pTtJ3uq7N3P9mV4eLLnUD5adrb9od6GYTzadHgv` and the ops/relayer key. Agents say how much is needed when it comes up.
+- [ ] **H4. Helius webhook for the indexer (about 5 min, after H0 and H1).** So vault pages and tickets update within seconds instead of within a minute. In the Helius dashboard: Webhooks → New webhook → type **Raw**, network **Devnet**, transaction type **Any**, account address `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`, webhook URL `https://<your worker>.workers.dev/api/v1/internal/helius`, auth header = a long random string. Put the same string in the Worker with `npx wrangler secret put HELIUS_WEBHOOK_SECRET` (from `workers/platform`). Details: `docs/research/helius-webhooks.md`.
+  Fallback until then: the Worker's cron polls the chain every minute (needs `RPC_URL` from H1).
 - [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
 
 ## Not possible at $0 (decided, fallbacks in place)

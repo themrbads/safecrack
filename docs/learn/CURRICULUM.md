@@ -72,19 +72,19 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.2.19 | Backend Engineering / Backend Fundamentals | Secrets management |  |
 | L13.2.20 | Backend Engineering / Backend Fundamentals | API versioning |  |
 | L13.2.21 | Backend Engineering / Advanced Backend | Asynchronous programming |  |
-| L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture |  |
-| L13.2.23 | Backend Engineering / Advanced Backend | Message queues |  |
-| L13.2.24 | Backend Engineering / Advanced Backend | Background jobs |  |
-| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs |  |
+| L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture | [ADR 0003](../adr/0003-indexing-strategy.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) (events → queue → consumers, VaultRoom) |
+| L13.2.23 | Backend Engineering / Advanced Backend | Message queues | [note](../research/idempotent-event-processing.md) (Cloudflare Queues, at-least-once, free limits) · [wrangler.jsonc](../../workers/platform/wrangler.jsonc) `safecrack-events` |
+| L13.2.24 | Backend Engineering / Advanced Backend | Background jobs | [note](../research/idempotent-event-processing.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) `handleQueue` |
+| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs | [ADR 0003](../adr/0003-indexing-strategy.md) · [scheduled.ts](../../workers/platform/src/indexer/scheduled.ts) (poll every minute, reconcile every 10) |
 | L13.2.26 | Backend Engineering / Advanced Backend | Job scheduling |  |
-| L13.2.27 | Backend Engineering / Advanced Backend | Event processing |  |
-| L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals |  |
-| L13.2.29 | Backend Engineering / Advanced Backend | Idempotency |  |
-| L13.2.30 | Backend Engineering / Advanced Backend | Retry mechanisms |  |
-| L13.2.31 | Backend Engineering / Advanced Backend | Dead-letter queues |  |
+| L13.2.27 | Backend Engineering / Advanced Backend | Event processing | [note](../research/idempotent-event-processing.md) · [apply.ts](../../workers/platform/src/indexer/apply.ts) |
+| L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals | [note](../research/idempotent-event-processing.md) (the read model as a rebuildable view of the chain log) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
+| L13.2.29 | Backend Engineering / Advanced Backend | Idempotency | [note](../research/idempotent-event-processing.md) · [apply.ts](../../workers/platform/src/indexer/apply.ts) · tests in [indexer-apply.test.ts](../../workers/platform/test/indexer-apply.test.ts) |
+| L13.2.30 | Backend Engineering / Advanced Backend | Retry mechanisms | [note](../research/helius-webhooks.md) (Helius retries) · [note](../research/idempotent-event-processing.md) (queue retries) · [sync.ts](../../workers/platform/src/indexer/sync.ts) (cursor only moves after success) |
+| L13.2.31 | Backend Engineering / Advanced Backend | Dead-letter queues | [note](../research/idempotent-event-processing.md) (what happens after `max_retries`; a DLQ isn't configured yet) |
 | L13.2.32 | Backend Engineering / Advanced Backend | Distributed transactions |  |
 | L13.2.33 | Backend Engineering / Advanced Backend | Concurrency |  |
-| L13.2.34 | Backend Engineering / Advanced Backend | Race conditions |  |
+| L13.2.34 | Backend Engineering / Advanced Backend | Race conditions | [note](../research/idempotent-event-processing.md) (webhook vs poll, overlapping crons, chain moving during a rebuild) |
 | L13.2.35 | Backend Engineering / Advanced Backend | Distributed locking |  |
 | L13.2.36 | Backend Engineering / Advanced Backend | Rate limiting |  |
 | L13.2.37 | Backend Engineering / Advanced Backend | Caching |  |
@@ -137,14 +137,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.03 | Solana Blockchain Development / Solana Fundamentals | Accounts model |  |
 | L13.4.04 | Solana Blockchain Development / Solana Fundamentals | Account ownership |  |
 | L13.4.05 | Solana Blockchain Development / Solana Fundamentals | Programs |  |
-| L13.4.06 | Solana Blockchain Development / Solana Fundamentals | Instructions |  |
-| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions |  |
-| L13.4.08 | Solana Blockchain Development / Solana Fundamentals | Transaction signatures |  |
-| L13.4.09 | Solana Blockchain Development / Solana Fundamentals | Transaction confirmation |  |
-| L13.4.10 | Solana Blockchain Development / Solana Fundamentals | Transaction finality |  |
+| L13.4.06 | Solana Blockchain Development / Solana Fundamentals | Instructions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts), [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) (instruction data + accounts) |
+| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts) · recorded devnet txs in [fixtures](../../workers/platform/test/fixtures/devnet-transactions.json) |
+| L13.4.08 | Solana Blockchain Development / Solana Fundamentals | Transaction signatures | [note](../research/solana-transactions-and-rpc-history.md) (signatures as tx ids, `getSignaturesForAddress` paging) · [sync.ts](../../workers/platform/src/indexer/sync.ts) |
+| L13.4.09 | Solana Blockchain Development / Solana Fundamentals | Transaction confirmation | [note](../research/solana-transactions-and-rpc-history.md) (commitment levels) · [ADR 0003](../adr/0003-indexing-strategy.md) (why `confirmed`) |
+| L13.4.10 | Solana Blockchain Development / Solana Fundamentals | Transaction finality | [note](../research/solana-transactions-and-rpc-history.md) (`confirmed` vs `finalized`) · [ADR 0003](../adr/0003-indexing-strategy.md) · [reconcile.ts](../../workers/platform/src/indexer/reconcile.ts) as the safety net |
 | L13.4.11 | Solana Blockchain Development / Solana Fundamentals | Validators |  |
-| L13.4.12 | Solana Blockchain Development / Solana Fundamentals | RPC architecture |  |
-| L13.4.13 | Solana Blockchain Development / Solana Fundamentals | WebSocket subscriptions |  |
+| L13.4.12 | Solana Blockchain Development / Solana Fundamentals | RPC architecture | [note](../research/solana-transactions-and-rpc-history.md) (history methods, credits, Workers get 403 on public devnet) · [rpc.ts](../../workers/platform/src/indexer/rpc.ts) |
+| L13.4.13 | Solana Blockchain Development / Solana Fundamentals | WebSocket subscriptions | [note](../research/solana-transactions-and-rpc-history.md) and [note](../research/helius-webhooks.md) (why the indexer uses a Helius webhook instead of `logsSubscribe`) |
 | L13.4.14 | Solana Blockchain Development / Solana Fundamentals | Clusters |  |
 | L13.4.15 | Solana Blockchain Development / Solana Fundamentals | Devnet |  |
 | L13.4.16 | Solana Blockchain Development / Solana Fundamentals | Testnet |  |
@@ -175,21 +175,21 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.41 | Solana Blockchain Development / Anchor And Program Development | Program state |  |
 | L13.4.42 | Solana Blockchain Development / Anchor And Program Development | Program deployment |  |
 | L13.4.43 | Solana Blockchain Development / Anchor And Program Development | Program upgrades |  |
-| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation |  |
+| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation | [note](../research/solana-transactions-and-rpc-history.md) (Anchor discriminators, events in `Program data:` logs) · [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) decodes straight from `idl/safecrack.json` |
 | L13.4.45 | Solana Blockchain Development / Anchor And Program Development | TypeScript clients |  |
 | L13.4.46 | Solana Blockchain Development / Anchor And Program Development | Smart contract testing |  |
 | L13.4.47 | Solana Blockchain Development / Transaction Engineering | Transaction construction |  |
 | L13.4.48 | Solana Blockchain Development / Transaction Engineering | Transaction signing |  |
 | L13.4.49 | Solana Blockchain Development / Transaction Engineering | Transaction simulation |  |
 | L13.4.50 | Solana Blockchain Development / Transaction Engineering | Transaction submission |  |
-| L13.4.51 | Solana Blockchain Development / Transaction Engineering | Transaction confirmation |  |
+| L13.4.51 | Solana Blockchain Development / Transaction Engineering | Transaction confirmation | [note](../research/solana-transactions-and-rpc-history.md) · [ADR 0003](../adr/0003-indexing-strategy.md) |
 | L13.4.52 | Solana Blockchain Development / Transaction Engineering | Blockhash management |  |
 | L13.4.53 | Solana Blockchain Development / Transaction Engineering | Transaction retries |  |
 | L13.4.54 | Solana Blockchain Development / Transaction Engineering | Priority fees |  |
 | L13.4.55 | Solana Blockchain Development / Transaction Engineering | Compute budget |  |
 | L13.4.56 | Solana Blockchain Development / Transaction Engineering | Versioned transactions |  |
 | L13.4.57 | Solana Blockchain Development / Transaction Engineering | Address Lookup Tables |  |
-| L13.4.58 | Solana Blockchain Development / Transaction Engineering | Transaction status monitoring |  |
+| L13.4.58 | Solana Blockchain Development / Transaction Engineering | Transaction status monitoring | [note](../research/helius-webhooks.md) · [ADR 0003](../adr/0003-indexing-strategy.md) · [sync.ts](../../workers/platform/src/indexer/sync.ts) (forward poll) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
 | L13.4.59 | Solana Blockchain Development / Blockchain Security | Signer validation |  |
 | L13.4.60 | Solana Blockchain Development / Blockchain Security | Account ownership validation |  |
 | L13.4.61 | Solana Blockchain Development / Blockchain Security | PDA validation |  |
