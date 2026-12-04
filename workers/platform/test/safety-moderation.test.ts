@@ -641,6 +641,45 @@ describe("export and sessions", () => {
   });
 });
 
+describe("site moderators", () => {
+  it("only a site admin can add or remove one, and it is logged", async () => {
+    const admin = await staff("admin");
+    const plain = await player();
+    const target = await player();
+    const put = (cookie: string) =>
+      api(`/api/v1/admin/moderation/moderators/${target.wallet}`, {
+        method: "PUT",
+        body: { role: "mod" },
+        cookie,
+      });
+    expect((await put(plain.cookie)).status).toBe(403);
+    expect((await put(admin.cookie)).status).toBe(200);
+    clearSanctionCaches();
+    const me = (await (
+      await api("/api/v1/admin/moderation/me", { cookie: target.cookie })
+    ).json()) as {
+      role: string;
+    };
+    expect(me.role).toBe("global_mod");
+    const del = await api(`/api/v1/admin/moderation/moderators/${target.wallet}`, {
+      method: "DELETE",
+      cookie: admin.cookie,
+    });
+    expect(del.status).toBe(200);
+    clearSanctionCaches();
+    const after = (await (
+      await api("/api/v1/admin/moderation/me", { cookie: target.cookie })
+    ).json()) as {
+      role: string | null;
+    };
+    expect(after.role).toBeNull();
+    const log = await env.DB.prepare("SELECT action FROM mod_log WHERE target_id = ?1 ORDER BY id")
+      .bind(target.wallet)
+      .all<{ action: string }>();
+    expect(log.results.map((r) => r.action)).toEqual(["moderator_add", "moderator_remove"]);
+  });
+});
+
 it("sanction helper is wired", async () => {
   const w = randomAddress();
   expect(await sanction(w, "global", "warn")).toBeGreaterThan(0);

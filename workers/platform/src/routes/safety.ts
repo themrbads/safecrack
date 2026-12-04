@@ -37,7 +37,13 @@ import { describeRoute } from "../lib/openapi";
 import { rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams, zAddress } from "../lib/validate";
 import { acceptGuidelines, hasAcceptedGuidelines } from "../safety/accounts";
-import { issueSanction, liftSanction, removeContent, undoAction } from "../safety/actions";
+import {
+  issueSanction,
+  liftSanction,
+  logStatement,
+  removeContent,
+  undoAction,
+} from "../safety/actions";
 import { appealsOf, createAppeal, decideAppeal, listAppeals, listModLog } from "../safety/appeals";
 import { exportPage } from "../safety/export";
 import {
@@ -47,7 +53,7 @@ import {
   resolveTarget,
   viewableScope,
 } from "../safety/reports";
-import { globalRole } from "../safety/sanctions";
+import { clearSanctionCaches, globalRole } from "../safety/sanctions";
 import { endAllSessions, endOneSession, listSessions } from "../safety/sessions";
 import {
   addBlock,
@@ -506,3 +512,77 @@ safety.post(
     return c.json({ ok: true });
   },
 );
+
+const zModeratorBody = z.object({ role: z.enum(["mod", "admin"]) });
+
+async function requireGlobalAdmin(c: Context<AppBindings>): Promise<string> {
+  const me = c.get("wallet") as string;
+  if ((await globalRole(c.env, me)) !== "global_admin") {
+    throw new ApiException("forbidden", "Only a site admin can do that");
+  }
+  return me;
+}
+
+describeRoute({
+  method: "put",
+  path: "/api/v1/admin/moderation/moderators/{wallet}",
+  summary: "Make a wallet a site moderator or admin (site admins only; logged).",
+  tags: ["moderation"],
+  auth: true,
+  body: zModeratorBody,
+});
+safety.put(
+  "/admin/moderation/moderators/:wallet",
+  requireSession,
+  jsonBody(zModeratorBody),
+  async (c) => {
+    const me = await requireGlobalAdmin(c);
+    const wallet = walletParam(c.req.param("wallet"));
+    const { role } = c.req.valid("json");
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO moderators (wallet, role, added_by, created_at) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (wallet) DO UPDATE SET role = excluded.role, added_by = excluded.added_by`,
+      ).bind(wallet, role, me, nowSecs()),
+      logStatement(c.env, {
+        actor: me,
+        action: "moderator_add",
+        targetKind: "moderator",
+        targetId: wallet,
+        targetWallet: wallet,
+        scope: "global",
+        reason: "other",
+        note: role,
+      }),
+    ]);
+    clearSanctionCaches();
+    return c.json({ wallet, role });
+  },
+);
+
+describeRoute({
+  method: "delete",
+  path: "/api/v1/admin/moderation/moderators/{wallet}",
+  summary:
+    "Remove a site moderator (site admins only; logged). ADMIN_WALLETS can't be removed here.",
+  tags: ["moderation"],
+  auth: true,
+});
+safety.delete("/admin/moderation/moderators/:wallet", requireSession, async (c) => {
+  const me = await requireGlobalAdmin(c);
+  const wallet = walletParam(c.req.param("wallet"));
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM moderators WHERE wallet = ?1").bind(wallet),
+    logStatement(c.env, {
+      actor: me,
+      action: "moderator_remove",
+      targetKind: "moderator",
+      targetId: wallet,
+      targetWallet: wallet,
+      scope: "global",
+      reason: "other",
+    }),
+  ]);
+  clearSanctionCaches();
+  return c.json({ wallet, removed: true });
+});
