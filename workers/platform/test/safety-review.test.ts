@@ -164,6 +164,76 @@ describe("new-account post refund", () => {
     }
     expect(await canPostIn(env, fresh.wallet, PUBLIC, "post")).toEqual({ ok: true });
   });
+
+  it("only refunds a hit canPostIn counted: an edit path calling checkContent alone gets nothing", async () => {
+    const fresh = await player({ ageSecs: 30 });
+    const bad = (i: number) => ({
+      wallet: fresh.wallet,
+      scope: PUBLIC,
+      kind: "post" as const,
+      text: `airdrop claim ${i}: send your seed phrase`,
+    });
+    for (let i = 0; i < 3; i++)
+      expect(await canPostIn(env, fresh.wallet, PUBLIC, "post")).toEqual({ ok: true });
+    // One refund for the write that canPostIn counted; ten edits after it refund nothing.
+    for (let i = 0; i < 10; i++) expect((await checkContent(env, bad(i))).verdict).toBe("block");
+    expect(await canPostIn(env, fresh.wallet, PUBLIC, "post")).toEqual({ ok: true });
+    expect(await canPostIn(env, fresh.wallet, PUBLIC, "post")).toEqual({
+      ok: false,
+      reason: "rate",
+    });
+  });
+
+  it("a failed refund is logged, and the verdict still comes back", async () => {
+    const fresh = await player({ ageSecs: 30 });
+    expect(await canPostIn(env, fresh.wallet, PUBLIC, "post")).toEqual({ ok: true });
+    const broken = { ...env, RATE_LIMITER: undefined } as unknown as typeof env;
+    const r = await checkContent(broken, {
+      wallet: fresh.wallet,
+      scope: PUBLIC,
+      kind: "post",
+      text: "airdrop claim: send your seed phrase",
+    });
+    expect(r.verdict).toBe("block");
+  });
+});
+
+describe("reportHeld failures", () => {
+  it("doesn't throw when D1 fails, and queues the item for the next call", async () => {
+    const author = await player();
+    const held = {
+      kind: "post" as const,
+      id: `p-${crypto.randomUUID()}`,
+      scope: PUBLIC,
+      author: author.wallet,
+      text: "free sol",
+      labels: ["scam_phrase"],
+    };
+    const down = {
+      ...env,
+      DB: {
+        prepare: env.DB.prepare.bind(env.DB),
+        batch: async () => {
+          throw new Error("D1 down");
+        },
+      },
+    } as unknown as typeof env;
+    await expect(reportHeld(down, held)).resolves.toBeUndefined();
+    const none = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM report_targets WHERE target_id = ?1",
+    )
+      .bind(held.id)
+      .first<{ n: number }>();
+    expect(none?.n).toBe(0);
+    // D1 is back: the next reportHeld (any item) drains the retry queue.
+    await reportHeld(env, { ...held, id: `p-${crypto.randomUUID()}` });
+    const queued = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM report_targets WHERE target_id = ?1",
+    )
+      .bind(held.id)
+      .first<{ n: number }>();
+    expect(queued?.n).toBe(1);
+  });
 });
 
 describe("reportHeld", () => {

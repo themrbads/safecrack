@@ -7,6 +7,7 @@ import { auth } from "./auth";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { chainRoutes } from "./chain";
+import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
 import { safety } from "./safety";
 
@@ -24,5 +25,7 @@ routes.route("/", game);
 routes.route("/", profileRoutes);
 routes.route("/", realtimeRoutes);
 routes.route("/", safety);
+// XP, levels, streaks, quests, achievements (workstream: progression).
+routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);

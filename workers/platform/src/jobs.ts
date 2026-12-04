@@ -8,6 +8,7 @@
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { retentionJob } from "./safety/retention";
+import { progressionTick } from "./progression/evaluate";
 
 export interface Job {
   /** Short stable name, used in logs. */
@@ -16,7 +17,10 @@ export interface Job {
   run(env: Env, ctx: ExecutionContext, scheduledTime: number): Promise<void>;
 }
 
-export const jobs: Job[] = [retentionJob];
+export const jobs: Job[] = [
+  { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
+  retentionJob,
+];
 
 export async function runJobs(
   env: Env,

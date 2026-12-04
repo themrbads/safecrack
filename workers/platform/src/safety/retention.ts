@@ -5,6 +5,7 @@
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { contentAdapters } from "./registry";
+import { retryHeld } from ".";
 
 const DAY = 86_400;
 /** How long each kind of data is kept, in seconds. */
@@ -74,6 +75,7 @@ export async function runRetention(
 export const retentionJob = {
   name: "safety-retention",
   async run(env: Env, _ctx: ExecutionContext, scheduledTime: number): Promise<void> {
+    await retryHeld(env); // held items whose queue write failed earlier (no D1 call when none)
     if (new Date(scheduledTime).getUTCMinutes() !== RUN_AT_MINUTE) return;
     const out = await runRetention(env, Math.floor(scheduledTime / 1000));
     if (Object.values(out).some((n) => n > 0)) log("info", "safety.retention", out);

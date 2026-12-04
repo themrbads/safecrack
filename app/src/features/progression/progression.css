@@ -1,0 +1,344 @@
+/* Progression: level chip, challenges page, badge shelf, unlock toast. Tokens only. */
+
+/* ---------- level chip (header) ---------- */
+.level-chip {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  height: 36px;
+  margin-left: var(--s-2);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  box-shadow: var(--edge);
+  color: var(--ink-1);
+  text-decoration: none;
+}
+.level-chip-n {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: var(--w-medium);
+  line-height: 1;
+}
+.level-chip-lv {
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.level-chip-bar,
+.q-level-bar,
+.q-bar {
+  display: block;
+  overflow: hidden;
+  height: 3px;
+  border-radius: var(--r-round);
+  background: var(--bg-4);
+}
+.level-chip-bar {
+  width: 32px;
+}
+.level-chip-bar > span,
+.q-level-bar > span,
+.q-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--brass);
+  transform-origin: left center;
+  transition: transform var(--t-weighty) var(--ease-emph);
+}
+
+/* ---------- /quests ---------- */
+.q-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--s-4);
+}
+.q-level,
+.q-streaks {
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  box-shadow: var(--edge);
+}
+.q-level-n {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.q-level-n .num {
+  font-size: var(--fs-h2);
+  font-weight: var(--w-strong);
+}
+.q-level-bar {
+  height: 6px;
+  margin: var(--s-3) 0 var(--s-2);
+}
+.q-streaks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+.q-streaks dt {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.q-streaks dd {
+  display: grid;
+  gap: 2px;
+  margin: var(--s-1) 0 0;
+}
+.q-streaks dd .num {
+  font-size: var(--fs-h3);
+  font-weight: var(--w-medium);
+}
+.q-sk {
+  height: 132px;
+}
+.q-period {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.q-ends {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: var(--w-regular);
+}
+.q-list {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.q-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--line-1);
+}
+.q-main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.q-name {
+  font-weight: var(--w-medium);
+}
+.q-desc {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.q-bar {
+  max-width: 280px;
+  margin-top: 2px;
+}
+.q-done {
+  box-shadow: 0 0 0 1px var(--brass);
+}
+.q-claimed .q-bar > span {
+  background: var(--hit);
+}
+.q-expired,
+.q-locked,
+.q-soon {
+  background: transparent;
+}
+.q-expired .q-name,
+.q-soon .q-name {
+  color: var(--ink-3);
+}
+.q-claim {
+  flex: none;
+}
+.q-history {
+  margin-top: var(--s-6);
+}
+.q-history summary {
+  cursor: pointer;
+  color: var(--ink-2);
+}
+.q-past h4 {
+  margin: var(--s-4) 0 var(--s-1);
+  font-size: var(--fs-meta);
+  color: var(--ink-3);
+}
+.q-past ul {
+  margin: 0;
+  padding-left: var(--s-4);
+}
+.q-responsible {
+  margin-top: var(--s-7);
+  max-width: 62ch;
+}
+
+/* ---------- badge shelf ---------- */
+.shelf-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf-sub {
+  margin: var(--s-5) 0 var(--s-2);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--w-medium);
+}
+.p-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--line-1);
+}
+.p-badge-medal {
+  --medal: var(--brass);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--medal);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklch, var(--medal), var(--bg-2) 45%),
+    0 0 0 1px var(--door-line);
+}
+.tier-silver .p-badge-medal,
+.tier-silver.unlock-toast .p-dial-face {
+  --medal: var(--line-3);
+}
+.tier-bronze .p-badge-medal,
+.tier-bronze.unlock-toast .p-dial-face {
+  --medal: color-mix(in oklch, var(--brass), var(--signal) 45%);
+}
+.p-badge-text {
+  display: grid;
+  min-width: 0;
+}
+.p-badge-name {
+  font-weight: var(--w-medium);
+  font-size: var(--fs-meta);
+}
+.p-badge-desc {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+.p-badge-locked {
+  background: transparent;
+}
+.p-badge-locked .p-badge-medal {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+/* ---------- unlock toast ---------- */
+.unlock-slot {
+  bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px) + var(--s-5) + 64px);
+}
+.unlock-toast {
+  animation: unlock-in var(--t-base) var(--ease-emph);
+}
+.unlock-toast strong {
+  display: block;
+  font-weight: var(--w-medium);
+}
+.unlock-detail {
+  display: block;
+  opacity: 0.75;
+}
+.unlock-toast .btn-link {
+  color: var(--brass);
+}
+.p-dial {
+  flex: none;
+}
+.p-dial-face {
+  --medal: var(--brass);
+  fill: var(--dial-face);
+  stroke: var(--medal);
+  stroke-width: 1.5;
+}
+.p-dial-scale {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: dial-settle var(--t-weighty) var(--ease-emph) 120ms both;
+}
+.p-dial-scale line {
+  stroke: var(--dial-tick);
+  stroke-width: 0.9;
+}
+.p-dial-scale line.t-long {
+  stroke: var(--ink-1);
+  stroke-width: 1.4;
+}
+@keyframes dial-settle {
+  from {
+    transform: rotate(-150deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+@keyframes unlock-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unlock-toast,
+  .p-dial-scale {
+    animation: none;
+  }
+  .level-chip-bar > span,
+  .q-level-bar > span,
+  .q-bar > span {
+    transition: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .q-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .q-item {
+    flex-wrap: wrap;
+  }
+  .q-claim {
+    width: 100%;
+  }
+  .level-chip {
+    margin-left: var(--s-1);
+    padding: 0 var(--s-2);
+  }
+}
+@media (max-width: 480px) {
+  /* The header is full at phone width: just the number, with the bar under it. */
+  .level-chip {
+    align-items: center;
+    padding: 0 6px;
+  }
+  .level-chip-lv {
+    display: none;
+  }
+  .level-chip-bar {
+    width: 18px;
+  }
+  /* Make room: the sound switch is also in You → Settings, so the header drops it here. */
+  .top-end:has(.level-chip) .icon-btn:not(.theme-btn) {
+    display: none;
+  }
+}

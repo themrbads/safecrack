@@ -21,6 +21,7 @@ import {
 } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
+import { log } from "../lib/log";
 import { rateLimit, refundLimit } from "../lib/rate-limit";
 import { hasAcceptedGuidelines, isNewAccount } from "./accounts";
 import { blockedSet } from "./blocks";
@@ -107,8 +108,31 @@ export async function canPostIn(
       }
       throw err;
     }
+    markCounted(actor);
   }
   return OK;
+}
+
+// canPostIn counted a new-account hit for these wallets (per isolate, best effort). checkContent
+// refunds a blocked post's hit only if one is recorded here, so an edit path that calls
+// checkContent alone never hands out free posts.
+const COUNTED_TTL_MS = 60_000;
+const COUNTED_MAX = 2_000;
+const counted = new Map<string, number>();
+
+function markCounted(wallet: string): void {
+  if (counted.size >= COUNTED_MAX) {
+    const oldest = counted.keys().next().value;
+    if (oldest !== undefined) counted.delete(oldest);
+  }
+  counted.delete(wallet);
+  counted.set(wallet, Date.now());
+}
+
+function takeCounted(wallet: string): boolean {
+  const at = counted.get(wallet);
+  counted.delete(wallet);
+  return at !== undefined && Date.now() - at < COUNTED_TTL_MS;
 }
 
 // Repeated text in the last hour, per isolate (best effort: another isolate starts counting from
@@ -169,9 +193,16 @@ export async function checkContent(
     },
   );
   const verdict = verdictFor(r.score);
-  // A blocked post never happens, so give back the new-account post canPostIn counted.
+  // A blocked post never happens, so give back the new-account post canPostIn counted. The
+  // verdict is already decided: a failed refund is logged, never thrown.
   if (verdict === "block" && isNew && (input.kind === "post" || input.kind === "reply")) {
-    await refundLimit(env, `safety:new-posts:${input.wallet}`);
+    if (takeCounted(input.wallet)) {
+      try {
+        await refundLimit(env, `safety:new-posts:${input.wallet}`);
+      } catch (err) {
+        log("error", "safety.refund_failed", { wallet: input.wallet, error: String(err) });
+      }
+    }
   }
   return { verdict, labels: r.labels, score: r.score };
 }
@@ -180,17 +211,48 @@ export async function checkContent(
  * Put content that checkContent held (or a target auto-held by report brigading) into the
  * moderator queue. Idempotent per target. `snapshot` is the text at hold time.
  */
-export async function reportHeld(
-  env: Env,
-  held: {
-    kind: ContentKind;
-    id: string;
-    scope: ScopeRef;
-    author: string;
-    text: string;
-    labels: string[];
-  },
-): Promise<void> {
+export interface HeldItem {
+  kind: ContentKind;
+  id: string;
+  scope: ScopeRef;
+  author: string;
+  text: string;
+  labels: string[];
+}
+
+// Held items whose queue write failed, retried on the next reportHeld call and by the hourly job
+// (retryHeld). Per isolate, so best effort: the content stays hidden and the error log is the alert.
+const HELD_RETRY_MAX = 200;
+const heldRetry: HeldItem[] = [];
+
+/** Queue a held item; a D1 failure is logged and the item queued for retry, never thrown. */
+export async function reportHeld(env: Env, held: HeldItem): Promise<void> {
+  try {
+    await writeHeld(env, held);
+  } catch (err) {
+    log("error", "safety.report_held_failed", { kind: held.kind, id: held.id, error: String(err) });
+    if (heldRetry.length < HELD_RETRY_MAX) heldRetry.push(held);
+    return;
+  }
+  await retryHeld(env);
+}
+
+/** Retry queued writes once each; whatever fails again stays queued. Returns how many went through. */
+export async function retryHeld(env: Env): Promise<number> {
+  const batch = heldRetry.splice(0, heldRetry.length);
+  let done = 0;
+  for (const h of batch) {
+    try {
+      await writeHeld(env, h);
+      done++;
+    } catch {
+      heldRetry.push(h);
+    }
+  }
+  return done;
+}
+
+async function writeHeld(env: Env, held: HeldItem): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
   const scope = scopeKey(held.scope);
   const snapshot = JSON.stringify({ text: held.text, author: held.author, createdAt: now });

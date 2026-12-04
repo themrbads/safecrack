@@ -7,6 +7,7 @@ export * from "./chain-events";
 export * from "./pdas";
 export * from "./safety";
 export * from "./profiles";
+export * from "./progression";
 export * from "./stats";
 export * from "./modes";
 export * from "./notifications";
