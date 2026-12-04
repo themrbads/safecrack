@@ -239,7 +239,8 @@
         {
           "name": "wallet_token",
           "docs": [
-            "The winner's token account; its owner is the wallet in the merkle leaf."
+            "The winner's associated token account; its owner is the wallet in the",
+            "merkle leaf."
           ],
           "writable": true
         },
@@ -526,7 +527,10 @@
       "name": "create_tournament",
       "docs": [
         "Open a prize escrow for a tournament scored off-chain from on-chain",
-        "tickets. `rules_hash` commits to the published scoring script."
+        "tickets. `rules_hash` commits to the published scoring script. The",
+        "deadline leaves `POST_GRACE_SECS` to post prizes after the end, then",
+        "`MIN_CLAIM_WINDOW_SECS` to claim them. `start_ts` is informational:",
+        "the scorer uses it to pick rounds, the program only checks the order."
       ],
       "discriminator": [
         158,
@@ -776,7 +780,8 @@
     {
       "name": "fund_tournament",
       "docs": [
-        "Add to the prize pool. Anyone can, until the prizes are posted."
+        "Add to the prize pool. Anyone can, until the prizes are posted or the",
+        "claim deadline passes."
       ],
       "discriminator": [
         56,
@@ -825,7 +830,8 @@
       "docs": [
         "Each player points the duel at one of their own tickets for the round,",
         "before it locks. The picks are copied, so closing the ticket later",
-        "does not matter. Linking again before the lock replaces the picks."
+        "does not matter. Each side links once; the second linker can see the",
+        "first side's picks (ADR 0004 B)."
       ],
       "discriminator": [
         61,
@@ -942,7 +948,10 @@
       "name": "post_tournament_root",
       "docs": [
         "Organizer posts the merkle root of (wallet, amount) once the window",
-        "has ended. Only once, and never for more than the vault holds."
+        "has ended. Only once, never for more than the vault holds, and only",
+        "while winners still get the full claim window before the deadline.",
+        "The program can't check that the leaves add up to `prize_total`; the",
+        "organizer is trusted for that (ADR 0004 C)."
       ],
       "discriminator": [
         199,
@@ -1166,9 +1175,9 @@
     {
       "name": "settle_duel",
       "docs": [
-        "After the round settles, more calls right takes the whole escrow; a",
-        "side with no linked ticket scores below zero; a tie or a voided round",
-        "gives both stakes back. Anyone can call it. Closes the duel."
+        "After the round settles, more calls right takes the whole escrow. A tie,",
+        "a voided round, or a side that never linked a ticket gives both stakes",
+        "back. Anyone can call it. Closes the duel."
       ],
       "discriminator": [
         148,
@@ -1861,6 +1870,31 @@
       "code": 6050,
       "name": "AlreadyReclaimed",
       "msg": "Prizes were already taken back"
+    },
+    {
+      "code": 6051,
+      "name": "ClaimWindowTooShort",
+      "msg": "Less than the minimum claim window is left before the deadline"
+    },
+    {
+      "code": 6052,
+      "name": "AlreadyLinked",
+      "msg": "This side of the duel has already linked a ticket"
+    },
+    {
+      "code": 6053,
+      "name": "NotAssociatedTokenAccount",
+      "msg": "Payouts go only to the owner's associated token account"
+    },
+    {
+      "code": 6054,
+      "name": "PotTooLarge",
+      "msg": "The pot would grow past its cap"
+    },
+    {
+      "code": 6055,
+      "name": "StakeTooSmall",
+      "msg": "Duel stake is below the minimum of one whole token"
     }
   ],
   "types": [

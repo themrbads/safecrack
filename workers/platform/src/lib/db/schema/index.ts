@@ -2,3 +2,4 @@
 export * from "./chat";
 export * from "./communities";
 export * from "./core";
+export * from "./profiles";
