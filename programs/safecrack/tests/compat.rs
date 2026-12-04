@@ -101,3 +101,74 @@ fn new_program_runs_the_live_pool() {
     assert_eq!(after.next_round, id + 1);
     assert_eq!(after.legs, before.legs);
 }
+
+/// `enter` exactly as clients built it before chain-v2, from the IDL in
+/// git commit af7d705: discriminator, picks, poster (41 bytes) and the old
+/// account order with its writable and signer flags. Pinned by hand, so a
+/// change to the instruction can't pass by changing both sides of the test.
+#[test]
+fn old_enter_bytes_still_work() {
+    use anchor_lang::{
+        prelude::AccountMeta, solana_program::instruction::Instruction, InstructionData,
+        ToAccountMetas,
+    };
+    use solana_signer::Signer;
+
+    const ENTER: [u8; 8] = [139, 49, 209, 114, 88, 91, 77, 134];
+    let mut env = Env::new();
+    env.create_pool(env.oracle_args(0));
+    assert_ok(env.open_round(0));
+    let (alice, alice_t) = env.user();
+    let poster = Pubkey::new_unique();
+    let picks = 0b10110u8;
+    let round = round_pda(&env.pool, 0);
+    let ticket = ticket_pda(&round, &alice.pubkey(), picks);
+
+    let mut data = ENTER.to_vec();
+    data.push(picks);
+    data.extend_from_slice(poster.as_ref());
+    assert_eq!(data.len(), 41);
+    let accounts = vec![
+        AccountMeta::new_readonly(env.pool, false),
+        AccountMeta::new(round, false),
+        AccountMeta::new(ticket, false),
+        AccountMeta::new_readonly(alice.pubkey(), true),
+        AccountMeta::new(env.payer.pubkey(), true),
+        AccountMeta::new(alice_t, false),
+        AccountMeta::new(env.vault, false),
+        AccountMeta::new_readonly(env.mint, false),
+        AccountMeta::new_readonly(token_program(), false),
+        AccountMeta::new_readonly(anchor_lang::solana_program::system_program::ID, false),
+    ];
+
+    // Today's generated client produces the same bytes and the same metas.
+    assert_eq!(safecrack::instruction::Enter { picks, poster }.data(), data);
+    let current = safecrack::accounts::Enter {
+        pool: env.pool,
+        round,
+        ticket,
+        owner: alice.pubkey(),
+        payer: env.payer.pubkey(),
+        owner_token: alice_t,
+        vault: env.vault,
+        mint: env.mint,
+        token_program: token_program(),
+        system_program: anchor_lang::solana_program::system_program::ID,
+    }
+    .to_account_metas(None);
+    assert_eq!(current, accounts);
+
+    // And the program accepts the hand-built instruction.
+    let ix = Instruction {
+        program_id: safecrack::id(),
+        accounts,
+        data,
+    };
+    assert_ok(env.send(&[ix], &[&alice]));
+    let acc = env.svm.get_account(&ticket).unwrap();
+    let t = Ticket::try_deserialize(&mut acc.data.as_slice()).unwrap();
+    assert_eq!(
+        (t.owner, t.picks, t.poster),
+        (alice.pubkey(), picks, poster)
+    );
+}

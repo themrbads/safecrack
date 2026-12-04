@@ -36,6 +36,9 @@ export interface Env {
   FEATURE_BLINK_BUY?: string;
   /** Comma-separated wallets allowed on admin review lists. */
   ADMIN_WALLETS?: string;
+  // Profiles (workstream: profiles-stats)
+  /** Var. "off" turns every /api/v1/profiles route into a 404. */
+  FEATURE_PROFILES?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
   /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
   FEATURE_NOTIFICATIONS?: string;

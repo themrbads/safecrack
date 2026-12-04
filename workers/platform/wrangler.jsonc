@@ -37,6 +37,7 @@
   "vars": {
     "ENVIRONMENT": "production",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    "FEATURE_PROFILES": "off",
     // sharing-growth (docs/adr/0007): "on" turns each on. ADMIN_WALLETS: comma-separated.
     "FEATURE_SHARE": "off",
     "FEATURE_REFERRALS": "off",
@@ -91,6 +92,7 @@
       "vars": {
         "ENVIRONMENT": "staging",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+        "FEATURE_PROFILES": "on",
         "FEATURE_SHARE": "off",
         "FEATURE_REFERRALS": "off",
         "FEATURE_BLINK_BUY": "off",
