@@ -23,6 +23,9 @@ beforeEach(async () => {
 });
 afterEach(() => resetDeps());
 
+/** A cron tick at minute 15 of an hour: trending is due, popular (minute 30) is not. */
+const quarterPast = () => Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 15 * 60_000;
+
 const ids = (p: { items: PostView[] }) => p.items.map((x) => x.id);
 
 /** A post written straight to D1 `ageHours` ago (the API can only write "now"). */
@@ -151,7 +154,7 @@ describe("trending", () => {
     const fans = await Promise.all(Array.from({ length: 2 }, () => player()));
     const p = (await post(author)).post.id;
     await reactAs(fans, p);
-    const tick = Math.ceil(Date.now() / 900_000) * 900_000; // a 15-minute boundary
+    const tick = quarterPast(); // minute 15: only trending is due
     await runTrending(env, tick);
     const first = await env.DB.prepare("SELECT * FROM post_trending ORDER BY post_id").all();
     await runTrending(env, tick);
@@ -192,7 +195,7 @@ describe("trending", () => {
     const fans = await Promise.all(Array.from({ length: 2 }, () => player()));
     const p = (await post(author)).post.id;
     await reactAs(fans, p);
-    const at = Math.ceil(Date.now() / 900_000) * 900_000;
+    const at = quarterPast();
     await trendingJob.run({ ...env, FEATURE_DISCUSSIONS: "off" } as never, {} as never, at);
     const none = await env.DB.prepare("SELECT COUNT(*) AS n FROM post_trending").first<{
       n: number;
