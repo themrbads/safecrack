@@ -6,12 +6,15 @@
 // 2. VaultRoom Durable Object (workstream: realtime), for instant fan-out to sockets:
 //      env.VAULT_ROOM.get(env.VAULT_ROOM.idFromName(<pool address>))
 //        .fetch("https://vault-room/event", { method: "POST", body: JSON.stringify({ events }) })
-//    Events are grouped by pool; every event of the call is for that pool. The DO must treat
-//    `id` as the dedupe key (the same event can arrive twice) and answer 2xx.
+//    Events are grouped by pool; every event of the call is for that pool. Only pools that have
+//    a live room (`isLivePool`: the deployed pools + REALTIME_POOLS) are sent, so old test pools
+//    don't wake rooms. The room dedupes on `id` and answers 200 `{ ok, messages, rejected }`
+//    (rejected = events that failed its validation), 400 if the pool doesn't match the room.
 // Only events that were new in D1 reach this file, so a replayed transaction sends nothing.
 import { type SafecrackEvent, safecrackEventSchema } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import { isLivePool } from "../realtime";
 
 const QUEUE_CHUNK = 100;
 
@@ -28,7 +31,7 @@ export async function publish(env: Env, events: SafecrackEvent[]): Promise<void>
   const byPool = new Map<string, SafecrackEvent[]>();
   for (const e of events) {
     const pool = (e.data as { pool?: string }).pool;
-    if (!pool) continue;
+    if (!pool || !isLivePool(env, pool)) continue;
     byPool.set(pool, [...(byPool.get(pool) ?? []), e]);
   }
   await Promise.all(
@@ -40,7 +43,13 @@ export async function publish(env: Env, events: SafecrackEvent[]): Promise<void>
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ events: list }),
         });
-        if (!res.ok) log("warn", "indexer.vault_room_rejected", { pool, status: res.status });
+        const body = (await res.json().catch(() => ({}))) as { rejected?: number };
+        if (!res.ok || body.rejected)
+          log("warn", "indexer.vault_room_rejected", {
+            pool,
+            status: res.status,
+            rejected: body.rejected,
+          });
       } catch (err) {
         log("warn", "indexer.vault_room_failed", { pool, err: String(err) });
       }

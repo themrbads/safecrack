@@ -1,14 +1,19 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyTransactions } from "../src/indexer/apply";
 import { decodeTransaction, type RawTx } from "../src/indexer/decode";
 import { PROGRAM_ID } from "../src/indexer/idl-coder";
-import { handleQueue, lockDueRounds } from "../src/indexer/publish";
+import { handleQueue, lockDueRounds, publish } from "../src/indexer/publish";
 import { consumers } from "../src/indexer/publish";
 import { reconcile } from "../src/indexer/reconcile";
 import { accountsRpc, type Rpc, RpcError, type SignatureInfo } from "../src/indexer/rpc";
 import { readCursor, syncStep } from "../src/indexer/sync";
+import type { VaultRoom } from "../src/realtime/vault-room";
 import { ACCOUNTS, resetDb, snapshot, TXS } from "./helpers";
+import deployment from "../../../deployments/devnet.json";
+
+const rooms = env.VAULT_ROOM as unknown as DurableObjectNamespace<VaultRoom>;
 
 /** An RPC that serves the recorded fixtures, newest first, like getSignaturesForAddress. */
 function fakeRpc(txs: RawTx[]) {
@@ -231,5 +236,36 @@ describe("VaultLocked and the events queue", () => {
     } finally {
       consumers.pop();
     }
+  });
+});
+
+describe("VaultRoom delivery (realtime's merged room)", () => {
+  it("sends a live pool's new events to its room once, and skips pools without a room", async () => {
+    const r = await applyTransactions(
+      env.DB,
+      TXS.map((t) => decodeTransaction(t)),
+      "webhook",
+    );
+    const poolOf = (e: { data: unknown }) => (e.data as { pool?: string }).pool;
+    const live = r.newEvents.filter((e) => poolOf(e) === deployment.cryptoPool.address);
+    const other = r.newEvents.filter((e) => poolOf(e) !== deployment.cryptoPool.address);
+    expect(live.length).toBeGreaterThan(0);
+    expect(other.length).toBeGreaterThan(0);
+
+    await publish(env, r.newEvents);
+    await publish(env, r.newEvents); // a second delivery is deduped by the room
+    const seen = (pool: string) =>
+      runInDurableObject(rooms.get(rooms.idFromName(pool)), (_room, state) =>
+        state.storage.sql
+          .exec("SELECT id FROM seen")
+          .toArray()
+          .map((x) => x.id),
+      );
+    expect((await seen(deployment.cryptoPool.address)).sort()).toEqual(
+      live.map((e) => e.id).sort(),
+    );
+    // A pool with no live room (an old devnet test pool) is never sent anything.
+    const stale = other.map(poolOf).find((p) => p && p !== deployment.sportsPool.address);
+    if (stale) expect(await seen(stale)).toEqual([]);
   });
 });
