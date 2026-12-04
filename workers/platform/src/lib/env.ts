@@ -27,6 +27,11 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Leaderboards (workstream: leaderboards)
+  /** "on" serves /api/v1/leaderboards and runs the board job; anything else hides both. */
+  FEATURE_LEADERBOARDS?: string;
+  /** Comma-separated wallets allowed to read and review /api/v1/admin/leaderboards/flags. */
+  ADMIN_WALLETS?: string;
 }
 
 export type AppBindings = {

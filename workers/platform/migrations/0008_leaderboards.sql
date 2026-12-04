@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS board_meta (
   correct INTEGER NOT NULL DEFAULT 0,
   cutoffs TEXT NOT NULL DEFAULT '{}',    -- JSON {metric: score of the last stored row}
   dirty INTEGER NOT NULL DEFAULT 0,
-  dirty_since INTEGER,
+  dirty_since INTEGER,              -- first unprocessed change (for the "stale" label)
+  marked_at INTEGER,                -- latest change; a rebuild that started before it stays dirty
   PRIMARY KEY (scope, period_key)
 );
 CREATE INDEX IF NOT EXISTS idx_board_meta_dirty ON board_meta (dirty, dirty_since) WHERE dirty = 1;
