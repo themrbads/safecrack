@@ -10,7 +10,9 @@ const PREFIX = "m_";
 let cached: { secret: string; key: Promise<CryptoKey> } | null = null;
 
 function keyFor(env: Pick<Env, "NONCE_SECRET">): Promise<CryptoKey> {
-  const secret = env.NONCE_SECRET ?? "safecrack-dev-only";
+  // Fail closed: no built-in fallback key, so refs can never be forged from the public repo.
+  const secret = env.NONCE_SECRET;
+  if (!secret) throw new Error("NONCE_SECRET is not set");
   if (cached?.secret !== secret) {
     const key = crypto.subtle
       .digest("SHA-256", new TextEncoder().encode(`community-member-ref:${secret}`))

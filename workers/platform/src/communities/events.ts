@@ -214,14 +214,20 @@ export async function setRsvp(
 
 // ---------- reminders (jobs.ts) ----------
 
-const REMINDER_PAGE = 50;
+/**
+ * Every notify() costs 3 to 4 subrequests (D1 reads and writes) and a Worker invocation on the
+ * free plan gets 50, so one cron tick sends at most this many community notifications, shared
+ * between reminders and announcements. The cursor is written after every page, so a tick that
+ * dies still moves forward.
+ */
+export const NOTIFY_PER_TICK = 8;
 
 /**
- * Every notify() costs a few D1 reads and about three writes, so community fan-out shares one
- * daily budget (UTC day, in community_job_state). Past it, reminders and announcement pages wait
- * for the next day; the announcement is still pinned in chat. ADR 0018.
+ * Community fan-out also shares one daily budget (UTC day, in community_job_state). Past it,
+ * reminders and announcement pages wait for the next day; the announcement is still pinned in
+ * chat. ADR 0018.
  */
-export const NOTIFY_DAILY_BUDGET = 10_000;
+export const NOTIFY_DAILY_BUDGET = 2_000;
 
 async function notifyBudget(env: Env, now: number): Promise<number> {
   const day = new Date(now * 1000).toISOString().slice(0, 10);
@@ -246,61 +252,67 @@ async function spendNotifyBudget(env: Env, now: number, n: number) {
 }
 
 /**
- * Notify RSVPed members once, 15 minutes before an event starts. One indexed query finds due
- * events; RSVPs are paged 50 at a time with a cursor on the event row, so a big event finishes
- * over a few ticks. dedupeKey `event:<id>:15m` makes a retry harmless.
+ * Notify RSVPed members once, 15 minutes before an event starts. One indexed query finds the
+ * next due event; its RSVPs (only people still active in the community) are paged `cap` at a
+ * time with a cursor on the event row, so a big event finishes over many ticks. dedupeKey
+ * `event:<id>:15m` makes a retry harmless.
  */
-export async function runEventReminders(env: Env, now: number): Promise<number> {
-  if ((await notifyBudget(env, now)) < REMINDER_PAGE) return 0;
-  const { results: due } = await env.DB.prepare(
-    `SELECT e.id, e.title, e.starts_at, e.reminder_cursor, c.slug, c.name
+export async function runEventReminders(
+  env: Env,
+  now: number,
+  cap: number = NOTIFY_PER_TICK,
+): Promise<number> {
+  const room = Math.min(cap, await notifyBudget(env, now));
+  if (room < 1) return 0;
+  const ev = await env.DB.prepare(
+    `SELECT e.id, e.title, e.starts_at, e.reminder_cursor, c.slug, c.name, c.id AS community_id
        FROM community_events e JOIN communities c ON c.id = e.community_id
       WHERE e.status = 'scheduled' AND e.reminded_at IS NULL
         AND e.starts_at <= ?1 AND e.starts_at > ?2
-      ORDER BY e.starts_at LIMIT 3`,
+      ORDER BY e.starts_at LIMIT 1`,
   )
     .bind(now + EVENT_LIMITS.reminderSecs, now - 3600)
-    .all<{
+    .first<{
       id: number;
       title: string;
       starts_at: number;
       reminder_cursor: string | null;
       slug: string;
       name: string;
+      community_id: string;
     }>();
-  let sent = 0;
-  for (const ev of due) {
-    const { results } = await env.DB.prepare(
-      `SELECT wallet FROM event_rsvps WHERE event_id = ?1 AND wallet > ?2
-       ORDER BY wallet LIMIT ${REMINDER_PAGE}`,
-    )
-      .bind(ev.id, ev.reminder_cursor ?? "")
-      .all<{ wallet: string }>();
-    for (const { wallet } of results) {
-      await notify(env, {
-        kind: "system",
-        to: wallet,
-        ref: { type: "community_event", id: String(ev.id) },
-        dedupeKey: `event:${ev.id}:15m`,
-        data: {
-          title: `Starting soon: ${ev.title}`,
-          text: `${ev.name} event starts in 15 minutes`,
-          url: `/c/${ev.slug}?tab=events`,
-          community: ev.slug,
-        },
-      });
-      sent += 1;
-    }
-    const done = results.length < REMINDER_PAGE;
-    const last = results.at(-1)?.wallet ?? ev.reminder_cursor;
-    await env.DB.prepare(
-      "UPDATE community_events SET reminder_cursor = ?2, reminded_at = ?3 WHERE id = ?1",
-    )
-      .bind(ev.id, last, done ? now : null)
-      .run();
+  if (!ev) return 0;
+  const { results } = await env.DB.prepare(
+    `SELECT r.wallet FROM event_rsvps r
+       JOIN community_members m
+         ON m.community_id = ?3 AND m.wallet = r.wallet AND m.status = 'active'
+      WHERE r.event_id = ?1 AND r.wallet > ?2
+      ORDER BY r.wallet LIMIT ${room}`,
+  )
+    .bind(ev.id, ev.reminder_cursor ?? "", ev.community_id)
+    .all<{ wallet: string }>();
+  for (const { wallet } of results) {
+    await notify(env, {
+      kind: "system",
+      to: wallet,
+      ref: { type: "community_event", id: String(ev.id) },
+      dedupeKey: `event:${ev.id}:15m`,
+      data: {
+        title: `Starting soon: ${ev.title}`,
+        text: `${ev.name} event starts in 15 minutes`,
+        url: `/c/${ev.slug}?tab=events`,
+        community: ev.slug,
+      },
+    });
   }
-  await spendNotifyBudget(env, now, sent);
-  return sent;
+  const done = results.length < room;
+  await env.DB.prepare(
+    "UPDATE community_events SET reminder_cursor = ?2, reminded_at = ?3 WHERE id = ?1",
+  )
+    .bind(ev.id, results.at(-1)?.wallet ?? ev.reminder_cursor, done ? now : null)
+    .run();
+  await spendNotifyBudget(env, now, results.length);
+  return results.length;
 }
 
 // ---------- announcements ----------
@@ -350,16 +362,20 @@ export async function listAnnouncements(env: Pick<Env, "DB">, communityId: strin
   }));
 }
 
-const FANOUT_PAGE = 50;
 const dayKey = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 
 /**
- * Pages announcement notifications to opted-in members (notify_pref all or announcements), 50
- * a tick, inside the daily budget. The dedupeKey is per community per UTC day, so a member gets
+ * Pages announcement notifications to opted-in members (notify_pref all or announcements),
+ * `cap` a tick, inside the daily budget. The dedupeKey is per community per UTC day, so a member gets
  * at most one announcement notification per community per day however many are posted.
  */
-export async function runAnnouncementFanout(env: Env, now: number): Promise<number> {
-  if ((await notifyBudget(env, now)) < FANOUT_PAGE) return 0;
+export async function runAnnouncementFanout(
+  env: Env,
+  now: number,
+  cap: number = NOTIFY_PER_TICK,
+): Promise<number> {
+  const room = Math.min(cap, await notifyBudget(env, now));
+  if (room < 1) return 0;
   const a = await env.DB.prepare(
     `SELECT a.id, a.community_id, a.author, a.text, a.created_at, a.notify_cursor, c.slug, c.name
        FROM community_announcements a JOIN communities c ON c.id = a.community_id
@@ -378,7 +394,7 @@ export async function runAnnouncementFanout(env: Env, now: number): Promise<numb
   const { results } = await env.DB.prepare(
     `SELECT wallet FROM community_members
      WHERE community_id = ?1 AND status = 'active' AND notify_pref != 'none' AND wallet > ?2
-     ORDER BY wallet LIMIT ${FANOUT_PAGE}`,
+     ORDER BY wallet LIMIT ${room}`,
   )
     .bind(a.community_id, a.notify_cursor ?? "")
     .all<{ wallet: string }>();
@@ -398,7 +414,7 @@ export async function runAnnouncementFanout(env: Env, now: number): Promise<numb
       },
     });
   }
-  const done = results.length < FANOUT_PAGE;
+  const done = results.length < room;
   await env.DB.prepare(
     "UPDATE community_announcements SET notify_cursor = ?2, notified_at = ?3 WHERE id = ?1",
   )

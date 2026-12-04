@@ -26,6 +26,7 @@ export default defineConfig(async () => ({
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
           FEATURE_PROFILES: "on",
+          FEATURE_COMMUNITIES: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

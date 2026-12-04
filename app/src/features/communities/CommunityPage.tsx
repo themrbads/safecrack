@@ -30,15 +30,22 @@ function JoinBox({ c, signedIn }: { c: Page; signedIn: boolean }) {
   const invite = params.get("invite") ?? undefined;
   const [agree, setAgree] = useState(false);
   const [needRules, setNeedRules] = useState<string[] | null>(null);
+  // A private community hides its rules from outsiders: the join answers with them and their version.
+  const [needVersion, setNeedVersion] = useState<number | null>(null);
   const [error, setError] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["community", c.slug] });
   const join = useMutation({
     mutationFn: () =>
-      req("POST", `/communities/${c.slug}/join`, { invite, rulesVersion: agree || !c.rules.length ? c.rulesVersion : undefined }),
+      req("POST", `/communities/${c.slug}/join`, {
+        invite,
+        rulesVersion: agree ? (needVersion ?? c.rulesVersion) : !c.rules.length && !c.restricted ? c.rulesVersion : undefined,
+      }),
     onSuccess: refresh,
     onError: (e) => {
-      if (e instanceof CommunityError && e.details?.problem === "rules") setNeedRules(e.details.rules ?? c.rules);
-      else setError((e as Error).message);
+      if (e instanceof CommunityError && e.details?.problem === "rules") {
+        setNeedRules(e.details.rules ?? c.rules);
+        setNeedVersion(typeof e.details.version === "number" ? e.details.version : null);
+      } else setError((e as Error).message);
     },
   });
   const leave = useMutation({ mutationFn: () => req("POST", `/communities/${c.slug}/leave`), onSuccess: refresh });
@@ -248,8 +255,8 @@ export function CommunityPage() {
         <div>
           <h2 id="cp-h">{c.name}</h2>
           <p className="fine">
-            {plural(c.memberCount, "member")}
-            {c.visibility === "private" ? " · private" : ""}
+            {c.restricted ? "" : plural(c.memberCount, "member")}
+            {c.visibility === "private" ? (c.restricted ? "private" : " · private") : ""}
             {c.archived ? " · archived" : ""}
           </p>
           {c.description && <p>{c.description}</p>}

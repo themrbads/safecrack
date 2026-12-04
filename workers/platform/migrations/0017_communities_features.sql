@@ -7,6 +7,12 @@
 ALTER TABLE communities ADD COLUMN slug_key TEXT;
 CREATE UNIQUE INDEX idx_communities_slug_key ON communities (slug_key);
 
+-- A moderation takedown (adapter remove) sets archived_at and these two; only moderation can
+-- restore it. A plain archived_at is the owner's own choice, which the owner can undo (if they
+-- still have room under the 3-owned limit).
+ALTER TABLE communities ADD COLUMN removed_at INTEGER;
+ALTER TABLE communities ADD COLUMN removed_by TEXT;
+
 CREATE TABLE community_invites (
   code TEXT PRIMARY KEY,                       -- 10 random base32 chars, /c/<slug>?invite=<code>
   community_id TEXT NOT NULL REFERENCES communities (id),

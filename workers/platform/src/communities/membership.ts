@@ -11,9 +11,10 @@ import {
 } from "@safecrack/shared/communities";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
+import { rateLimit } from "../lib/rate-limit";
 import { blockedSet, canInteract, notify, recordActivity } from "./deps";
 import { forgetAccess } from "./policy";
-import { type CommunityRow, isAdminWallet, notAvailable } from "./store";
+import { type CommunityRow, isAdminWallet, notAvailable, OWNED } from "./store";
 
 export interface MemberRow {
   role: CommunityRole;
@@ -100,6 +101,23 @@ function moveStatements(
   return [write, counters(db, id, active, pending)];
 }
 
+/** Leaving or being banned drops the wallet's RSVPs here (and their share of the counts). */
+function dropRsvps(db: D1Database, id: string, wallet: string): D1PreparedStatement[] {
+  const mine = "SELECT id FROM community_events WHERE community_id = ?1";
+  return [
+    db
+      .prepare(
+        `UPDATE community_events SET rsvp_count = MAX(0, rsvp_count - 1)
+         WHERE community_id = ?1
+           AND id IN (SELECT event_id FROM event_rsvps WHERE wallet = ?2 AND event_id IN (${mine}))`,
+      )
+      .bind(id, wallet),
+    db
+      .prepare(`DELETE FROM event_rsvps WHERE wallet = ?2 AND event_id IN (${mine})`)
+      .bind(id, wallet),
+  ];
+}
+
 async function joinedCount(env: Pick<Env, "DB">, wallet: string): Promise<number> {
   const r = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM community_members WHERE wallet = ?1 AND status = 'active'",
@@ -180,18 +198,24 @@ export async function join(
         { problem: "joined" },
       );
     }
-    const stmts = moveStatements(env.DB, c.id, wallet, me?.status ?? null, "active", now, {
-      rulesAccepted: c.rules_version,
-      invitedBy: invite?.created_by,
-    });
     if (invite) {
-      stmts.push(
-        env.DB.prepare(
-          "UPDATE community_invites SET uses = uses + 1 WHERE code = ?1 AND uses < max_uses",
-        ).bind(invite.code),
-      );
+      // Claim the use first, guarded in the write, so two joins can't both take the last one.
+      const claimed = await env.DB.prepare(
+        `UPDATE community_invites SET uses = uses + 1
+         WHERE code = ?1 AND uses < max_uses AND revoked_at IS NULL AND expires_at > ?2`,
+      )
+        .bind(invite.code, now)
+        .run();
+      if (!claimed.meta.changes) {
+        throw new ApiException("bad_request", "That invite has expired or was used up.");
+      }
     }
-    await env.DB.batch(stmts);
+    await env.DB.batch(
+      moveStatements(env.DB, c.id, wallet, me?.status ?? null, "active", now, {
+        rulesAccepted: c.rules_version,
+        invitedBy: invite?.created_by,
+      }),
+    );
     forgetAccess(c.id, wallet);
     if (c.visibility === "public") {
       ctx.waitUntil(
@@ -210,6 +234,16 @@ export async function join(
 
   // request mode
   if (me?.status === "pending") return { status: "pending", role: null };
+  // Someone who was turned down (or left) can ask again, but only a few times a day.
+  if (me?.status === "left") {
+    await rateLimit(
+      env,
+      `communities:rerequest:${c.id}:${wallet}`,
+      3,
+      86_400,
+      "You asked a few times already. Try again tomorrow.",
+    );
+  }
   if (c.pending_count >= COMMUNITY_LIMITS.pendingMax) {
     throw new ApiException("conflict", "Too many people are waiting to join. Try again later.", {
       problem: "queue",
@@ -227,20 +261,21 @@ export async function leave(env: Env, c: CommunityRow, wallet: string, now: numb
   if (me.status === "active" && me.role === "owner") {
     throw new ApiException("conflict", "Hand the community to someone else before you leave.");
   }
-  await env.DB.batch(
-    moveStatements(env.DB, c.id, wallet, me.status, "left", now, { role: "member" }),
-  );
+  await env.DB.batch([
+    ...moveStatements(env.DB, c.id, wallet, me.status, "left", now, { role: "member" }),
+    ...dropRsvps(env.DB, c.id, wallet),
+  ]);
   forgetAccess(c.id, wallet);
 }
 
-/** Accept or reject join requests in bulk. Returns the wallets that changed. */
+/** Accept or reject join requests in bulk. Returns how many changed (never the wallets). */
 export async function decideRequests(
   env: Env,
   c: CommunityRow,
   wallets: string[],
   action: "accept" | "reject",
   now: number,
-): Promise<string[]> {
+): Promise<number> {
   const unique = [...new Set(wallets)];
   const marks = unique.map((_, i) => `?${i + 2}`).join(",");
   const { results } = await env.DB.prepare(
@@ -262,7 +297,7 @@ export async function decideRequests(
     const room = Math.max(0, COMMUNITY_LIMITS.membersMax - c.member_count);
     pending = pending.filter((w) => !skip.has(w)).slice(0, room);
   }
-  if (!pending.length) return [];
+  if (!pending.length) return 0;
   const to: MemberStatus = action === "accept" ? "active" : "left";
   await env.DB.batch(
     pending.flatMap((w) =>
@@ -270,10 +305,14 @@ export async function decideRequests(
     ),
   );
   for (const w of pending) forgetAccess(c.id, w);
-  return pending;
+  return pending.length;
 }
 
-/** Change a member's role inside the owner/admin rules (canSetRole). */
+/**
+ * Change a member's role inside the owner/admin rules (canSetRole). The route has already checked
+ * that the actor may set roles at all; every refusal here (not a member, owner, same role, rank)
+ * is the same 403, so nobody can probe membership or roles through it.
+ */
 export async function setRole(
   env: Env,
   c: CommunityRow,
@@ -283,9 +322,7 @@ export async function setRole(
   now: number,
 ): Promise<void> {
   const t = await membershipOf(env, c.id, target);
-  if (t?.status !== "active") throw new ApiException("not_found", "Not a member");
-  if (t.role === role) return;
-  if (!canSetRole(actorRole, t.role, role)) {
+  if (t?.status !== "active" || !canSetRole(actorRole, t.role, role)) {
     throw new ApiException("forbidden", "You can't change that member's role.");
   }
   await env.DB.prepare(
@@ -322,6 +359,7 @@ export async function ban(
   }
   await env.DB.batch([
     ...moveStatements(env.DB, c.id, target, t?.status ?? null, "banned", now, { role: "member" }),
+    ...dropRsvps(env.DB, c.id, target),
     env.DB.prepare(
       `UPDATE community_invites SET revoked_at = ?3
        WHERE community_id = ?1 AND created_by = ?2 AND revoked_at IS NULL`,
@@ -376,7 +414,7 @@ export async function acceptTransfer(env: Env, c: CommunityRow, wallet: string, 
   if (me?.status !== "active") throw new ApiException("not_found", "Not a member");
   if (!isAdminWallet(env, wallet)) {
     const owned = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM communities WHERE owner = ?1 AND archived_at IS NULL",
+      `SELECT COUNT(*) AS n FROM communities WHERE owner = ?1 AND ${OWNED}`,
     )
       .bind(wallet)
       .first<{ n: number }>();

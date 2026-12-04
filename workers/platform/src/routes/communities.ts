@@ -1,5 +1,5 @@
 // Owned by workstream: communities. /api/v1/communities/* and /api/v1/discover/communities.
-// Flag: FEATURE_COMMUNITIES=off turns every route here into a 404 (the contract helpers in
+// Flag: anything but FEATURE_COMMUNITIES=on turns every route here into a 404 (the contract helpers in
 // src/communities/policy.ts keep working). Reads take an optional session; writes require one.
 // Private communities show outsiders only their card (name, description, join button).
 import {
@@ -28,6 +28,7 @@ import {
   COMMUNITY_LIMITS,
 } from "@safecrack/shared/communities";
 import type { ProfileCard } from "@safecrack/shared";
+import { isAddress } from "@solana/kit";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
@@ -89,7 +90,7 @@ import { getDb, schema } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { localLimit, rateLimit } from "../lib/rate-limit";
+import { rateLimit } from "../lib/rate-limit";
 import { verifyTurnstile } from "../lib/turnstile";
 import { jsonBody, queryParams, zAddress } from "../lib/validate";
 
@@ -97,7 +98,7 @@ export const communities = new Hono<AppBindings>();
 type C = Context<AppBindings>;
 
 const flag: MiddlewareHandler<AppBindings> = async (c, next) => {
-  if (c.env.FEATURE_COMMUNITIES === "off") throw new ApiException("not_found", "Route not found");
+  if (c.env.FEATURE_COMMUNITIES !== "on") throw new ApiException("not_found", "Route not found");
   await next();
 };
 communities.use("/communities", flag);
@@ -131,7 +132,10 @@ async function roleIn(c: C, row: CommunityRow, wallet: string | null) {
   if (!wallet) return { role: null as CommunityRole | null, member: null as MemberRow | null };
   const member = await membershipOf(c.env, row.id, wallet);
   let role = member?.status === "active" ? member.role : null;
-  if (!role && row.kind === "starter" && isAdminWallet(c.env, wallet)) role = "admin";
+  // Site admins run the starters even after joining one as a plain member.
+  if ((!role || role === "member") && row.kind === "starter" && isAdminWallet(c.env, wallet)) {
+    role = "admin";
+  }
   return { role, member };
 }
 
@@ -165,9 +169,9 @@ doc(
   },
 );
 communities.get("/discover/communities", queryParams(zDiscoverQuery), async (c) => {
-  localLimit(`communities:discover:${ip(c)}`, 60, 60);
   const q = c.req.valid("query");
   const viewer = await viewerOf(c);
+  await rateLimit(c.env, `communities:discover:${viewer ?? ip(c)}`, 60, 60);
   const result = await discover(c.env, q.mode, viewer, { q: q.q, tag: q.tag });
   c.header("cache-control", viewer ? "private, max-age=30" : "public, max-age=60");
   return c.json(result);
@@ -277,10 +281,13 @@ communities.get("/communities/:slug", async (c) => {
         computedAt: Number(statsRow.computed_at ?? 0),
       }
     : null;
+  // Outsiders of a private community get its card only: no rules, member count or chat room.
+  // (Joining with a code returns the rules in the 409 so they can be accepted.)
   const page: CommunityPage & { restricted: boolean } = {
     ...toSummary(row),
-    rules: parseJsonArray(row.rules),
-    rulesVersion: row.rules_version,
+    ...(full ? {} : { memberCount: 0 }),
+    rules: full ? parseJsonArray(row.rules) : [],
+    rulesVersion: full ? row.rules_version : 0,
     owner: showOwner ? (cards.get(row.owner) ?? null) : null,
     archived: row.archived_at !== null,
     me: member
@@ -293,7 +300,7 @@ communities.get("/communities/:slug", async (c) => {
       : null,
     can: actionsFor(role),
     stats,
-    chatRoomId: roomIdFor("community", row.id),
+    chatRoomId: full ? roomIdFor("community", row.id) : "",
     assetRoomId:
       row.id === "sol"
         ? roomIdFor("asset", "SOL")
@@ -361,13 +368,13 @@ doc("post", "/communities/{slug}/archive", "Archive the community (owner)", { au
 communities.post("/communities/:slug/archive", requireSession, async (c) => {
   const row = await load(c);
   await requireAction(c, row, "archive");
-  await setArchived(c.env, row.id, true);
+  await setArchived(c.env, row, true);
   return c.json({ ok: true });
 });
 communities.delete("/communities/:slug/archive", requireSession, async (c) => {
   const row = await load(c);
   await requireAction(c, row, "archive");
-  await setArchived(c.env, row.id, false);
+  await setArchived(c.env, row, false);
   return c.json({ ok: true });
 });
 
@@ -390,6 +397,7 @@ doc("post", "/communities/{slug}/leave", "Leave, or withdraw a request (idempote
 });
 communities.post("/communities/:slug/leave", requireSession, async (c) => {
   const row = await load(c);
+  await rateLimit(c.env, `communities:leave:${me(c)}`, 30, 3600);
   await leave(c.env, row, me(c), nowSecs());
   return c.json({ ok: true });
 });
@@ -464,7 +472,7 @@ communities.get("/communities/:slug/members", queryParams(zMembersQuery), async 
   const row = await load(c);
   const viewer = await viewerOf(c);
   if (!(await canSee(c, row, viewer))) notAvailable();
-  localLimit(`communities:members:${ip(c)}`, 60, 60);
+  await rateLimit(c.env, `communities:members:${viewer ?? ip(c)}`, 60, 60);
   const q = c.req.valid("query");
   const { role: viewerRole } = await roleIn(c, row, viewer);
   const staff =
@@ -545,6 +553,7 @@ communities.post(
     const resolved = await Promise.all(wallets.map((w) => resolveMember(c.env, row.id, w)));
     const targets = resolved.filter((w): w is string => w !== null);
     const changed = await decideRequests(c.env, row, targets, action, nowSecs());
+    // A count only: a hidden wallet never comes back.
     return c.json({ changed });
   },
 );
@@ -555,7 +564,7 @@ doc("post", "/communities/{slug}/roles", "Make someone an admin, a mod, or a mem
 });
 communities.post("/communities/:slug/roles", requireSession, jsonBody(zRoleBody), async (c) => {
   const row = await load(c);
-  const { role } = await roleIn(c, row, me(c));
+  const role = await requireAction(c, row, "set_mod");
   const body = c.req.valid("json");
   await setRole(c.env, row, role, await memberParam(c, row, body.wallet), body.role, nowSecs());
   return c.json({ ok: true });
@@ -774,7 +783,18 @@ communities.post("/communities/:slug/events", requireSession, jsonBody(zCreateEv
       "Some of that text isn't allowed here. Try rewording it.",
     );
   }
-  return c.json({ event: await createEvent(c.env, row, me(c), body, nowSecs()) }, 201);
+  // The host is a wallet or a ref (the team only ever sees refs for hidden wallets) and has to be
+  // an active member, so an event can't carry someone else's name.
+  let host = me(c);
+  if (body.host) {
+    const wanted = await resolveMember(c.env, row.id, body.host);
+    const m = wanted ? await membershipOf(c.env, row.id, wanted) : null;
+    if (!wanted || m?.status !== "active") {
+      throw new ApiException("bad_request", "The host has to be a member of this community.");
+    }
+    host = wanted;
+  }
+  return c.json({ event: await createEvent(c.env, row, me(c), { ...body, host }, nowSecs()) }, 201);
 });
 
 communities.delete("/communities/:slug/events/:id{[0-9]+}", requireSession, async (c) => {
@@ -789,12 +809,14 @@ communities.put("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, as
   const row = await load(c);
   const access = await communityAccess(c.env, row.id, me(c));
   if (access.role === null) notAvailable();
+  await rateLimit(c.env, `communities:rsvp:${me(c)}`, 60, 3600);
   return c.json({
     event: await setRsvp(c.env, row.id, Number(c.req.param("id")), me(c), true, nowSecs()),
   });
 });
 communities.delete("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, async (c) => {
   const row = await load(c);
+  await rateLimit(c.env, `communities:rsvp:${me(c)}`, 60, 3600);
   return c.json({
     event: await setRsvp(c.env, row.id, Number(c.req.param("id")), me(c), false, nowSecs()),
   });
@@ -887,15 +909,20 @@ communities.get("/communities/:slug/modlog", requireSession, async (c) => {
     me(c),
   );
   return c.json({
-    entries: results.map((r) => ({
-      id: r.id,
-      actor: cards.get(r.actor) as ProfileCard,
-      action: r.action,
-      targetKind: r.target_kind,
-      targetId: r.target_id,
-      target: r.target_wallet ? (cards.get(r.target_wallet) as ProfileCard) : null,
-      reason: r.reason,
-      createdAt: r.created_at,
-    })),
+    entries: await Promise.all(
+      results.map(async (r) => ({
+        id: r.id,
+        actor: cards.get(r.actor) as ProfileCard,
+        action: r.action,
+        targetKind: r.target_kind,
+        // A raw wallet as target id would undo a hidden wallet: hand out a ref instead.
+        targetId: isAddress(r.target_id)
+          ? await memberRef(c.env, row.id, r.target_id)
+          : r.target_id,
+        target: r.target_wallet ? (cards.get(r.target_wallet) as ProfileCard) : null,
+        reason: r.reason,
+        createdAt: r.created_at,
+      })),
+    ),
   });
 });

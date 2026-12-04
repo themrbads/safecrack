@@ -36,11 +36,13 @@ export interface CommunityRow {
   updated_at: number;
   last_active_at: number;
   archived_at: number | null;
+  removed_at: number | null;
+  removed_by: string | null;
 }
 
 export const COMMUNITY_COLS = `id, slug, name, description, image, visibility, join_mode, tags, kind,
   verified_creator, owner, rules, rules_version, member_count, pending_count, created_at,
-  updated_at, last_active_at, archived_at`;
+  updated_at, last_active_at, archived_at, removed_at, removed_by`;
 
 /** The wallet that owns the starter communities (the System Program address, not a real key). */
 export const SYSTEM_OWNER = "11111111111111111111111111111111";
@@ -157,7 +159,7 @@ export async function checkCreateLimits(
     `SELECT
        (SELECT created_at FROM players WHERE wallet = ?1) AS signed_up,
        (SELECT 1 FROM tickets WHERE owner = ?1 LIMIT 1) AS has_ticket,
-       (SELECT COUNT(*) FROM communities WHERE owner = ?1 AND archived_at IS NULL) AS owned,
+       (SELECT COUNT(*) FROM communities WHERE owner = ?1 AND ${OWNED}) AS owned,
        (SELECT COUNT(*) FROM communities WHERE owner = ?1) AS ever,
        (SELECT COUNT(*) FROM communities WHERE owner = ?1 AND created_at > ?2) AS today,
        (SELECT COUNT(*) FROM community_members WHERE wallet = ?1 AND status = 'active') AS joined`,
@@ -213,13 +215,19 @@ export async function createCommunity(
       field: "slug",
     });
   }
+  let results: D1Result[];
   try {
-    await env.DB.batch([
+    results = await env.DB.batch([
+      // The 3-owned and 1-a-day limits are part of the write, so two requests at once can't
+      // both slip under them (checkCreateLimits only gives the friendly message first).
       env.DB.prepare(
         `INSERT INTO communities (id, slug, slug_key, name, description, image, visibility,
            join_mode, tags, kind, owner, rules, member_count, created_at, updated_at,
            last_active_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'player', ?10, ?11, 1, ?12, ?12, ?12)`,
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'player', ?10, ?11, 1, ?12, ?12, ?12
+         WHERE ?13 = 1 OR (
+           (SELECT COUNT(*) FROM communities WHERE owner = ?10 AND ${OWNED}) < ?14
+           AND (SELECT COUNT(*) FROM communities WHERE owner = ?10 AND created_at > ?15) < ?16)`,
       ).bind(
         id,
         body.slug,
@@ -233,11 +241,16 @@ export async function createCommunity(
         wallet,
         JSON.stringify(body.rules),
         now,
+        admin ? 1 : 0,
+        COMMUNITY_LIMITS.ownedMax,
+        now - 86_400,
+        COMMUNITY_LIMITS.createsPerDay,
       ),
       env.DB.prepare(
         `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at,
            notify_pref, rules_accepted)
-         VALUES (?1, ?2, 'owner', 'active', ?3, ?3, 'all', 1)`,
+         SELECT ?1, ?2, 'owner', 'active', ?3, ?3, 'all', 1
+         WHERE EXISTS (SELECT 1 FROM communities WHERE id = ?1)`,
       ).bind(id, wallet, now),
     ]);
   } catch (err) {
@@ -245,6 +258,11 @@ export async function createCommunity(
       throw new ApiException("conflict", "That address is taken.", { field: "slug" });
     }
     throw err;
+  }
+  if (!results[0]?.meta.changes) {
+    throw new ApiException("forbidden", "You can't start another community right now.", {
+      problem: "owned",
+    });
   }
   forgetAccess(id);
   return (await communityById(env, id)) as CommunityRow;
@@ -301,13 +319,45 @@ export async function setRules(
 }
 
 /** Archive or restore (owner, or moderation through the content adapter). */
-export async function setArchived(env: Pick<Env, "DB">, id: string, archived: boolean) {
+/** Counts toward the 3-owned limit: live communities, and anything moderation took down. */
+export const OWNED = "(archived_at IS NULL OR removed_at IS NOT NULL)";
+
+/** The owner archives or restores their community. A moderation takedown stays down. */
+export async function setArchived(env: Pick<Env, "DB">, c: CommunityRow, archived: boolean) {
+  if (c.removed_at !== null) {
+    throw new ApiException("forbidden", "Moderation removed this community.");
+  }
+  const now = nowSecs();
+  const r = await env.DB.prepare(
+    archived
+      ? `UPDATE communities SET archived_at = COALESCE(archived_at, ?2), updated_at = ?2
+         WHERE id = ?1 AND removed_at IS NULL`
+      : // Restoring needs room under the limit, so archive and restore can't dodge it.
+        `UPDATE communities SET archived_at = NULL, updated_at = ?2
+         WHERE id = ?1 AND removed_at IS NULL
+           AND (SELECT COUNT(*) FROM communities o WHERE o.owner = communities.owner
+                  AND o.id != communities.id AND (o.archived_at IS NULL OR o.removed_at IS NOT NULL))
+               < ?3`,
+  )
+    .bind(...(archived ? [c.id, now] : [c.id, now, COMMUNITY_LIMITS.ownedMax]))
+    .run();
+  if (!archived && !r.meta.changes && c.archived_at !== null) {
+    throw new ApiException("conflict", `You already run ${COMMUNITY_LIMITS.ownedMax} communities.`);
+  }
+  forgetAccess(c.id);
+}
+
+/** Moderation's takedown and its undo (the content adapter). Only this path clears removed_at. */
+export async function setRemoved(env: Pick<Env, "DB">, id: string, removed: boolean) {
   const now = nowSecs();
   await env.DB.prepare(
-    `UPDATE communities SET archived_at = CASE WHEN ?2 THEN COALESCE(archived_at, ?3) ELSE NULL END,
-       updated_at = ?3 WHERE id = ?1`,
+    removed
+      ? `UPDATE communities SET archived_at = COALESCE(archived_at, ?2), removed_at = COALESCE(removed_at, ?2),
+           removed_by = 'moderation', updated_at = ?2 WHERE id = ?1`
+      : `UPDATE communities SET archived_at = NULL, removed_at = NULL, removed_by = NULL,
+           updated_at = ?2 WHERE id = ?1`,
   )
-    .bind(id, archived ? 1 : 0, now)
+    .bind(id, now)
     .run();
   forgetAccess(id);
 }

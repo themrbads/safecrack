@@ -32,6 +32,8 @@ export const communities = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     lastActiveAt: integer("last_active_at").notNull(),
     archivedAt: integer("archived_at"),
+    removedAt: integer("removed_at"),
+    removedBy: text("removed_by"),
     slugKey: text("slug_key"),
   },
   (t) => [

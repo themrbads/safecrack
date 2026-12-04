@@ -8,7 +8,7 @@ import { trendingScore } from "@safecrack/shared/communities";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { memberIds } from "./policy";
-import { rebuildCommunityBoard } from "./deps";
+import { boardEngineReady, rebuildCommunityBoard } from "./deps";
 
 export const STATS_EVERY_SECS = 15 * 60;
 export const STATS_PAGE = 50;
@@ -183,16 +183,20 @@ export async function runStatsRollup(env: Env, now: number, force = false): Prom
   const lastPass = Number(state.get("stats:pass_at") ?? 0);
   if (cursor === undefined && !force && now - lastPass < STATS_EVERY_SECS) return 0;
   const passStart = cursor === undefined ? now : Number(state.get("stats:pass_start") ?? now);
+  // Keyset paging on (last_active_at, rowid): the index on last_active_at answers it, and a
+  // page never reads the table past what it returns. Cursor "<last_active_at>:<rowid>".
+  const [afterAt, afterRow] = (cursor ?? `${passStart - WEEK - 86_400}:0`).split(":").map(Number);
   const { results: page } = await env.DB.prepare(
-    `SELECT id, member_count, created_at FROM communities
-     WHERE last_active_at >= ?1 AND id > ?2 ORDER BY id LIMIT ${STATS_PAGE}`,
+    `SELECT id, member_count, created_at, last_active_at AS at, rowid AS rid FROM communities
+     WHERE (last_active_at, rowid) > (?1, ?2) ORDER BY last_active_at, rowid LIMIT ${STATS_PAGE}`,
   )
-    .bind(passStart - WEEK - 86_400, cursor ?? "")
-    .all<{ id: string; member_count: number; created_at: number }>();
+    .bind(afterAt, afterRow)
+    .all<{ id: string; member_count: number; created_at: number; at: number; rid: number }>();
   const rows = await computeStats(env, page, passStart);
   const writes = rows.map((r) => upsertStats(env.DB, r, now));
   if (page.length === STATS_PAGE) {
-    writes.push(setState(env.DB, "stats:cursor", page.at(-1)?.id as string, now));
+    const last = page.at(-1) as { at: number; rid: number };
+    writes.push(setState(env.DB, "stats:cursor", `${last.at}:${last.rid}`, now));
     writes.push(setState(env.DB, "stats:pass_start", String(passStart), now));
   } else {
     writes.push(
@@ -233,6 +237,7 @@ const BOARD_PER_TICK = 2;
  * in community_job_state). Runs every 5 minutes, 2 boards a tick at most.
  */
 export async function runBoardFeeder(env: Env, now: number): Promise<string[]> {
+  if (!boardEngineReady()) return []; // nothing to feed yet: no reads at all
   const day = new Date(now * 1000).toISOString().slice(0, 10);
   const state = await readJobState(env);
   const used = state.get("board:day") === day ? Number(state.get("board:used") ?? 0) : 0;
@@ -240,7 +245,7 @@ export async function runBoardFeeder(env: Env, now: number): Promise<string[]> {
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.member_count, s.board_rebuilt_at FROM communities c
        LEFT JOIN community_stats s ON s.community_id = c.id
-     WHERE c.archived_at IS NULL AND c.member_count >= ?1
+     WHERE c.visibility = 'public' AND c.archived_at IS NULL AND c.member_count >= ?1
      ORDER BY c.member_count DESC, c.id LIMIT 200`,
   )
     .bind(BOARD_MIN_MEMBERS)
@@ -258,10 +263,12 @@ export async function runBoardFeeder(env: Env, now: number): Promise<string[]> {
       `SELECT 1 FROM rounds r
          JOIN tickets t ON t.round = r.address
          JOIN community_members m ON m.community_id = ?1 AND m.wallet = t.owner AND m.status = 'active'
-       WHERE r.state = 1 AND r.lock_ts >= ?2 AND COALESCE(r.closed_at, r.lock_ts) > ?3
+       WHERE r.state = 1 AND r.lock_ts >= ?2 AND r.lock_ts <= ?4
+         AND COALESCE(r.closed_at, r.lock_ts) > ?3
        LIMIT 1`,
     )
-      .bind(c.id, since - 2 * 3600, since)
+      // At most the last two days of rounds, even for a board that was never built.
+      .bind(c.id, Math.max(since - 2 * 3600, now - 2 * 86_400), since, now)
       .first();
     if (!fresh) {
       // Nothing new settled: the board is current as of now, at no cost to the budget.

@@ -138,6 +138,8 @@ export async function walletForHandle(
  * Real: rebuildBoard(env.DB, `community:${id}`, periodAt("week", now), { members, now }).
  */
 export const boardEngine = {
+  /** Flip to true when `rebuild` calls the real engine; the feeder skips all reads until then. */
+  available: false,
   rebuild: async (
     _env: Env,
     _communityId: string,
@@ -145,6 +147,7 @@ export const boardEngine = {
     _now: number,
   ): Promise<boolean> => false,
 };
+export const boardEngineReady = () => boardEngine.available;
 export const rebuildCommunityBoard = (
   env: Env,
   communityId: string,

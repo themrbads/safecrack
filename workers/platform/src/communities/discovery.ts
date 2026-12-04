@@ -6,6 +6,7 @@ import {
   type CommunityTag,
   type DiscoverMode,
   SEARCH_MAX,
+  skeleton,
 } from "@safecrack/shared/communities";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
@@ -89,9 +90,6 @@ export async function setInterestTags(env: Pick<Env, "DB">, wallet: string, tags
     .run();
 }
 
-/** Escape LIKE wildcards; we only ever do prefix matches. */
-const likePrefix = (q: string) => `${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
-
 export interface DiscoverResult {
   mode: DiscoverMode;
   communities: (CommunitySummary & { reason?: string })[];
@@ -160,7 +158,9 @@ export async function discover(
       const { results } = await env.DB.prepare(
         `SELECT m.community_id AS id, COUNT(*) AS n FROM community_members m
            JOIN communities c ON c.id = m.community_id
+           LEFT JOIN privacy_settings ps ON ps.wallet = m.wallet
          WHERE m.wallet IN (${marks}) AND m.status = 'active'
+           AND COALESCE(ps.appear_in_suggestions, 1) = 1
            AND c.visibility = 'public' AND c.archived_at IS NULL
          GROUP BY m.community_id ORDER BY n DESC, c.member_count DESC LIMIT 40`,
       )
@@ -184,14 +184,19 @@ export async function discover(
       if (q.length < 2 && !opts.tag) {
         throw new ApiException("bad_request", "Type at least 2 letters");
       }
+      // Prefix of the look-alike key only (the unique index on slug_key answers it as a range);
+      // a tag filter looks at the 200 largest live communities, never the whole table.
+      const key = skeleton(q);
       const tagClause = opts.tag ? "AND tags LIKE ?3 ESCAPE '\\'" : "AND ?3 IS NULL";
       const { results } = await env.DB.prepare(
-        `SELECT ${COMMUNITY_COLS} FROM communities
-         WHERE ${LIVE} AND (?1 = '' OR slug LIKE ?2 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\'
-           OR name LIKE '% ' || ?2 ESCAPE '\\') ${tagClause}
+        `SELECT ${COMMUNITY_COLS} FROM (
+           SELECT ${COMMUNITY_COLS} FROM communities
+           WHERE ${LIVE} AND slug_key >= ?1 AND slug_key < ?1 || '\uffff'
+           ORDER BY member_count DESC, id LIMIT 200)
+         WHERE 1 = 1 ${tagClause}
          ORDER BY member_count DESC, id LIMIT ${LIST_MAX}`,
       )
-        .bind(q, likePrefix(q), opts.tag ? `%"${opts.tag}"%` : null)
+        .bind(key, null, opts.tag ? `%"${opts.tag}"%` : null)
         .all<CommunityRow>();
       rows = results;
       break;

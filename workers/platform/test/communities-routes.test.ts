@@ -3,8 +3,15 @@
 // banned user, flag off).
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { boardEngine } from "../src/communities/deps";
-import { runAnnouncementFanout, runEventReminders } from "../src/communities/events";
+import { boardEngine, contentAdapters } from "../src/communities/deps";
+import { communitiesJob } from "../src/communities";
+import { memberRef } from "../src/communities/refs";
+import { skeleton } from "@safecrack/shared/communities";
+import {
+  NOTIFY_PER_TICK,
+  runAnnouncementFanout,
+  runEventReminders,
+} from "../src/communities/events";
 import { resetAccessCache } from "../src/communities/policy";
 import { BOARD_DAILY_CAP, runBoardFeeder, runStatsRollup } from "../src/communities/stats";
 import { api, errorOf, newWallet, randomAddress, signText } from "./helpers";
@@ -558,6 +565,7 @@ describe("stats and the leaderboard feeder", () => {
   it("rebuilds at most 50 boards a day and skips communities with no new settled ticket", async () => {
     const calls: string[] = [];
     const original = boardEngine.rebuild;
+    boardEngine.available = true;
     boardEngine.rebuild = async (_e, id) => {
       calls.push(id);
       return true;
@@ -609,6 +617,7 @@ describe("stats and the leaderboard feeder", () => {
       expect(calls).toEqual([]);
     } finally {
       boardEngine.rebuild = original;
+      boardEngine.available = false;
     }
   });
 });
@@ -631,5 +640,286 @@ describe("feature flag", () => {
       await waitOnExecutionContext(ctx);
       expect(r.status, path).toBe(404);
     }
+  });
+});
+
+describe("review fixes", () => {
+  const addMember = (communityId: string, wallet: string, status = "active") =>
+    env.DB.prepare(
+      `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at)
+       VALUES (?1, ?2, 'member', ?3, 1, 1)`,
+    ).bind(communityId, wallet, status);
+
+  it("roles: every refusal is the same 403, so nobody can probe membership", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const member = await signIn();
+    const outsider = await signIn();
+    await call(member, "POST", `/communities/${c.slug}/join`, {});
+    const ask = async (who: User, wallet: string) => {
+      const r = await call(who, "POST", `/communities/${c.slug}/roles`, { wallet, role: "mod" });
+      return { status: r.status, message: (await errorOf(r)).message };
+    };
+    const stranger = randomAddress();
+    const a = await ask(outsider, member.wallet);
+    const b = await ask(outsider, stranger);
+    const d = await ask(member, member.wallet);
+    expect(a.status).toBe(403);
+    expect(a).toEqual(b);
+    expect(a).toEqual(d);
+    // The team gets the same answer for someone who isn't a member as for a rank they can't touch.
+    const e = await ask(owner, stranger);
+    const f = await ask(owner, owner.wallet);
+    expect(e.status).toBe(403);
+    expect(e).toEqual(f);
+  });
+
+  it("deciding requests answers with a count, never wallets", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { joinMode: "request" });
+    const p = await signIn();
+    expect((await call(p, "POST", `/communities/${c.slug}/join`, {})).status).toBe(200);
+    const list = await res(await call(owner, "GET", `/communities/${c.slug}/requests`));
+    const ref = list.requests[0].ref as string;
+    const done = await res(
+      await call(owner, "POST", `/communities/${c.slug}/requests`, {
+        wallets: [ref],
+        action: "accept",
+      }),
+    );
+    expect(done).toEqual({ changed: 1 });
+    expect(JSON.stringify(done)).not.toContain(p.wallet);
+  });
+
+  it("someone who was turned down can ask only a few times a day", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { joinMode: "request" });
+    const p = await signIn();
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      statuses.push((await call(p, "POST", `/communities/${c.slug}/join`, {})).status);
+      const list = await res(await call(owner, "GET", `/communities/${c.slug}/requests`));
+      if (list.requests[0]) {
+        await call(owner, "POST", `/communities/${c.slug}/requests`, {
+          wallets: [list.requests[0].ref],
+          action: "reject",
+        });
+      }
+    }
+    expect(statuses.slice(0, 3)).toEqual([200, 200, 200]);
+    expect(statuses).toContain(429);
+  });
+
+  it("reminders: at most NOTIFY_PER_TICK a tick, cursor moves, left members are skipped", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const startsAt = nowSecs() + 600;
+    const made = await call(owner, "POST", `/communities/${c.slug}/events`, {
+      kind: "special_prediction",
+      title: "Cap night",
+      startsAt,
+      endsAt: startsAt + 3600,
+    });
+    const ev = (await res(made)).event;
+    const wallets = Array.from({ length: 12 }, () => randomAddress());
+    const gone = randomAddress();
+    await env.DB.batch([
+      ...wallets.map((w) => addMember(c.id, w)),
+      addMember(c.id, gone, "left"),
+      ...[...wallets, gone].map((w) =>
+        env.DB.prepare(
+          "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?1, ?2, 1)",
+        ).bind(ev.id, w),
+      ),
+    ]);
+    const t = nowSecs();
+    expect(await runEventReminders(env, t)).toBe(NOTIFY_PER_TICK);
+    expect(await runEventReminders(env, t + 60)).toBe(12 - NOTIFY_PER_TICK);
+    expect(await runEventReminders(env, t + 120)).toBe(0);
+    const got = await env.DB.prepare(
+      "SELECT wallet FROM notifications WHERE kind = 'system' AND ref_type = 'community_event' AND ref_id = ?1",
+    )
+      .bind(String(ev.id))
+      .all<{ wallet: string }>();
+    expect(new Set(got.results.map((r) => r.wallet))).toEqual(new Set(wallets));
+  });
+
+  it("leaving or being banned drops RSVPs and their count", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const p = await signIn();
+    await call(p, "POST", `/communities/${c.slug}/join`, {});
+    const startsAt = nowSecs() + 3600;
+    const ev = (
+      await res(
+        await call(owner, "POST", `/communities/${c.slug}/events`, {
+          kind: "competition",
+          title: "Drop night",
+          startsAt,
+          endsAt: startsAt + 600,
+        }),
+      )
+    ).event;
+    await call(p, "PUT", `/communities/${c.slug}/events/${ev.id}/rsvp`);
+    await call(p, "POST", `/communities/${c.slug}/leave`);
+    const row = await env.DB.prepare(
+      "SELECT rsvp_count, (SELECT COUNT(*) FROM event_rsvps WHERE event_id = ?1) AS n FROM community_events WHERE id = ?1",
+    )
+      .bind(ev.id)
+      .first<Json>();
+    expect(row).toEqual({ rsvp_count: 0, n: 0 });
+  });
+
+  it("the cron job does nothing unless FEATURE_COMMUNITIES is on", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const startsAt = nowSecs() + 600;
+    const ev = (
+      await res(
+        await call(owner, "POST", `/communities/${c.slug}/events`, {
+          kind: "special_prediction",
+          title: "Flag night",
+          startsAt,
+          endsAt: startsAt + 600,
+        }),
+      )
+    ).event;
+    await call(owner, "PUT", `/communities/${c.slug}/events/${ev.id}/rsvp`);
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    await communitiesJob.run({ ...env, FEATURE_COMMUNITIES: undefined }, ctx, Date.now());
+    await communitiesJob.run({ ...env, FEATURE_COMMUNITIES: "off" }, ctx, Date.now());
+    const due = () =>
+      env.DB.prepare("SELECT reminded_at, reminder_cursor FROM community_events WHERE id = ?1")
+        .bind(ev.id)
+        .first<Json>();
+    expect(await due()).toEqual({ reminded_at: null, reminder_cursor: null });
+    await communitiesJob.run(env, ctx, Date.now());
+    expect((await due()).reminded_at).not.toBeNull();
+  });
+
+  it("routes are closed when the flag is unset, not only when it is off", async () => {
+    const { default: worker } = await import("../src/index");
+    const { createExecutionContext, waitOnExecutionContext } = await import("cloudflare:test");
+    const ctx = createExecutionContext();
+    const r = await worker.fetch(
+      new Request("https://safecrack.test/api/v1/communities/sol") as Parameters<
+        typeof worker.fetch
+      >[0],
+      { ...env, FEATURE_COMMUNITIES: undefined },
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    expect(r.status).toBe(404);
+  });
+
+  it("an owner can't undo a moderation takedown, and restore respects the 3-owned limit", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    await contentAdapters.get("community")?.remove(env, c.id, "test");
+    const stuck = await call(owner, "DELETE", `/communities/${c.slug}/archive`);
+    expect(stuck.status).toBe(403);
+    expect(
+      (
+        await env.DB.prepare("SELECT removed_by FROM communities WHERE id = ?1")
+          .bind(c.id)
+          .first<Json>()
+      ).removed_by,
+    ).toBe("moderation");
+    await contentAdapters.get("community")?.restore(env, c.id);
+    expect((await call(owner, "GET", `/communities/${c.slug}`)).status).toBe(200);
+
+    // Archive one, fill the other two slots plus a fresh one, then restore: no room.
+    await call(owner, "POST", `/communities/${c.slug}/archive`);
+    for (let i = 0; i < 3; i++) {
+      await env.DB.prepare(
+        `INSERT INTO communities (id, slug, slug_key, name, owner, created_at, updated_at, last_active_at)
+         VALUES (?1, ?1, ?1, 'x', ?2, 1, 1, 1)`,
+      )
+        .bind(uniq("fill"), owner.wallet)
+        .run();
+    }
+    const back = await call(owner, "DELETE", `/communities/${c.slug}/archive`);
+    expect(back.status).toBe(409);
+  });
+
+  it("two creates at once can't slip under the limits", async () => {
+    const owner = await creator();
+    const out = await Promise.all(
+      [0, 1].map(() =>
+        call(owner, "POST", "/communities", { slug: uniq("at"), name: `Atomic crew ${uniq("n")}` }),
+      ),
+    );
+    expect(out.map((r) => r.status).sort()).toEqual([201, 403]);
+  });
+
+  it("the last use of an invite goes to one of two joins at once", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { joinMode: "invite" });
+    const inv = (
+      await res(
+        await call(owner, "POST", `/communities/${c.slug}/invites`, {
+          maxUses: 1,
+          expiresHours: 24,
+        }),
+      )
+    ).invite;
+    const [x, y] = await Promise.all([signIn(), signIn()]);
+    const out = await Promise.all(
+      [x, y].map((u) => call(u, "POST", `/communities/${c.slug}/join`, { invite: inv.code })),
+    );
+    expect(out.map((r) => r.status).sort()).toEqual([200, 400]);
+  });
+
+  it("search matches the start of the address only", async () => {
+    const hit = await res(await call(null, "GET", "/discover/communities?mode=search&q=sol"));
+    expect(hit.communities.map((x: Json) => x.slug)).toContain("sol");
+    const infix = await res(await call(null, "GET", "/discover/communities?mode=search&q=ommun"));
+    expect(infix.communities).toEqual([]);
+  });
+
+  it("a private community gives outsiders no rules, member count or chat room", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { visibility: "private", rules: ["Be kind."] });
+    const outsider = await signIn();
+    const page = (await res(await call(outsider, "GET", `/communities/${c.slug}`))).community;
+    expect(page.rules).toEqual([]);
+    expect(page.memberCount).toBe(0);
+    expect(page.chatRoomId).toBe("");
+    expect(page.restricted).toBe(true);
+    // Joining with a code still hands the rules back in the 409.
+    const inv = (
+      await res(
+        await call(owner, "POST", `/communities/${c.slug}/invites`, {
+          maxUses: 2,
+          expiresHours: 24,
+        }),
+      )
+    ).invite;
+    const join = await call(outsider, "POST", `/communities/${c.slug}/join`, { invite: inv.code });
+    expect(join.status).toBe(409);
+    expect(((await join.json()) as Json).error.details.rules).toEqual(["Be kind."]);
+  });
+
+  it("an event host has to be an active member", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const startsAt = nowSecs() + 3600;
+    const r = await call(owner, "POST", `/communities/${c.slug}/events`, {
+      kind: "competition",
+      title: "Host check",
+      startsAt,
+      endsAt: startsAt + 600,
+      host: randomAddress(),
+    });
+    expect(r.status).toBe(400);
+  });
+
+  it("look-alike letters from other alphabets fold to the same skeleton", () => {
+    expect(skeleton("sоl")).toBe(skeleton("sol")); // Cyrillic о
+    expect(skeleton("аdmin")).toBe(skeleton("admin")); // Cyrillic а
+  });
+
+  it("member refs fail closed without NONCE_SECRET", async () => {
+    await expect(memberRef({ NONCE_SECRET: undefined }, "c1", randomAddress())).rejects.toThrow();
   });
 });
