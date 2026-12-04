@@ -15,6 +15,7 @@ import {
   BN, PYTH, ROUND, NONE, connect, opsKeypair, loadDeployment, roundPda, ticketsOfRound,
   send, now, log,
 } from "./lib.mjs";
+import { modePoolsOf, roundAllowed } from "./mode-schedule.mjs";
 
 const TICK_MS = 10_000;
 const SWEEP_EVERY_TICKS = 30; // full unpaid-ticket sweep about every 5 minutes
@@ -28,7 +29,16 @@ const pools = [
   { name: "sports", address: new PublicKey(d.sportsPool.address) },
   // Old pools only finish the rounds they already opened.
   ...(d.retiredPools ?? []).map((p) => ({ name: `old pool ${p.poolId}`, address: new PublicKey(p.address), retired: true })),
+  // Vault-mode pools (scripts/create-mode-pool.mjs): new rounds only inside the mode's schedule,
+  // ticked every MODE_EVERY_TICKS to keep RPC use down (ADR 0012). "ended" ones only finish.
+  ...modePoolsOf(d).map((p) => ({
+    name: `${p.mode} pool ${p.poolId}`,
+    address: new PublicKey(p.address),
+    retired: p.status === "ended",
+    mode: p,
+  })),
 ];
+const MODE_EVERY_TICKS = 3;
 
 const hasPrices = (points, n) => points.slice(0, n).every((p) => p.publishTs.toNumber() !== 0);
 const isNone = (bn) => bn.eq(NONE);
@@ -62,13 +72,14 @@ async function openRounds(poolKey, pool) {
   return out;
 }
 
-async function openDueRounds(poolKey, pool) {
+async function openDueRounds(poolKey, pool, mode) {
   const secs = pool.roundSecs;
   const first = pool.firstLockTs.toNumber();
   const t = now();
   let id = t < first ? 0 : Math.floor((t - first) / secs) + 1;
   id = Math.max(id, pool.nextRound.toNumber());
   for (; first + id * secs - t <= 2 * secs; id++) {
+    if (mode && !roundAllowed(mode.schedule, mode.startsAt ?? null, mode.endsAt ?? null, first + id * secs)) continue;
     await tryIx(`open round ${id}`, () =>
       program.methods
         .openRound(new BN(id), new BN(0), new BN(0))
@@ -78,10 +89,16 @@ async function openDueRounds(poolKey, pool) {
   }
 }
 
-const recordPrice = (poolKey, key, phase) =>
+// Each pool's own feeds: the main pool's are [SOL, BTC]; a BTC-only mode pool has BTC first.
+const recordPrice = (poolKey, key, phase, pool) =>
   program.methods
     .recordPrice(phase)
-    .accountsPartial({ pool: poolKey, round: key, feed0: PYTH.SOL.account, feed1: PYTH.BTC.account })
+    .accountsPartial({
+      pool: poolKey,
+      round: key,
+      feed0: pool ? pool.feedAccounts[0] : PYTH.SOL.account,
+      feed1: pool ? (pool.nFeeds > 1 ? pool.feedAccounts[1] : null) : PYTH.BTC.account,
+    })
     .instruction();
 
 async function payTickets(poolKey, pool, roundKey, round) {
@@ -117,10 +134,10 @@ async function payTickets(poolKey, pool, roundKey, round) {
   }
 }
 
-async function tickPool({ name, address, retired }) {
+async function tickPool({ name, address, retired, mode }) {
   const pool = await program.account.pool.fetch(address);
   const oracle = pool.kind === 0;
-  if (oracle && !retired) await openDueRounds(address, pool);
+  if (oracle && !retired) await openDueRounds(address, pool, mode);
 
   const rounds = await openRounds(address, pool);
   const t = now();
@@ -132,9 +149,9 @@ async function tickPool({ name, address, retired }) {
     const tag = `${name} round ${round.id}`;
     if (oracle) {
       if (t >= lock && !hasPrices(round.start, n) && t <= lock + window + 30)
-        await tryIx(`${tag} start price`, () => recordPrice(address, key, 0));
+        await tryIx(`${tag} start price`, () => recordPrice(address, key, 0, pool));
       if (t >= end && !hasPrices(round.end, n) && t <= end + window + 30)
-        await tryIx(`${tag} end price`, () => recordPrice(address, key, 1));
+        await tryIx(`${tag} end price`, () => recordPrice(address, key, 1, pool));
     }
     if (i !== 0 || t < end) continue; // only the oldest round can close
 
@@ -179,6 +196,7 @@ const once = process.argv.includes("--once");
 log("crank started as", ops.publicKey.toBase58());
 for (let tick = 0; ; tick++) {
   for (const p of pools) {
+    if (p.mode && tick % MODE_EVERY_TICKS !== 0) continue;
     try {
       await tickPool(p);
     } catch (e) {

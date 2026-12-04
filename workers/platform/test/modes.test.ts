@@ -256,6 +256,51 @@ describe("fund_pot in the indexer", () => {
   });
 });
 
+describe("a failed crank transaction", () => {
+  it("leaves the registry row and the read model unchanged", async () => {
+    const pool = randomAddress();
+    await addPool(pool);
+    await addMode(pool);
+    const before = await env.DB.prepare(`SELECT * FROM vault_modes WHERE pool = ?`)
+      .bind(pool)
+      .first();
+    const failed: DecodedTx = {
+      signature: randomSignature(),
+      slot: 200,
+      blockTime: now(),
+      ok: false,
+      logsComplete: true,
+      tokenDeltas: new Map(),
+      ixs: [
+        {
+          ixIndex: 1,
+          call: 0,
+          inner: false,
+          name: "open_round",
+          args: { round_id: 7n, lock_ts: 0n, end_ts: 0n },
+          accounts: {
+            pool,
+            round: randomAddress(),
+            payer: randomAddress(),
+            authority: randomAddress(),
+          },
+          events: [],
+        },
+      ],
+    };
+    await applyTransactions(env.DB, [failed], "poll");
+    expect(
+      await env.DB.prepare(`SELECT * FROM vault_modes WHERE pool = ?`).bind(pool).first(),
+    ).toEqual(before);
+    expect(
+      await env.DB.prepare(`SELECT COUNT(*) AS n FROM rounds WHERE pool = ?`).bind(pool).first("n"),
+    ).toBe(0);
+    resetModesCache();
+    const body = (await (await call("/api/v1/modes", ON)).json()) as ModesBody;
+    expect(body.items.map((i) => i.id)).toEqual([pool]);
+  });
+});
+
 describe("modeIndexFor + modeForPool", () => {
   it("keeps the main pool classic and tags mode pools", async () => {
     const pool = randomAddress();
