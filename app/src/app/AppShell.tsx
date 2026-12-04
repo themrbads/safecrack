@@ -6,6 +6,7 @@ import { Vault } from "../components/Vault";
 import { RevealHost } from "../features/reveal/RevealHost";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
+import { API, apiOverridden, clearApiOverride } from "../lib/api";
 import { reportError } from "../lib/errors";
 import { money, usdc } from "../lib/format";
 import { readJson, writeJson } from "../lib/storage";
@@ -81,8 +82,8 @@ function useAppEffects(owner: string) {
   useEffect(() => startClock(), []);
   useEffect(() => {
     void useWalletStore.getState().reconnect();
-    const { burnerNew } = useWalletStore.getState();
-    track("wallet_connected", { kind: "burner", new: burnerNew });
+    // A brand-new burner counts as a connect; reopening the app with the same one doesn't.
+    if (useWalletStore.getState().burnerNew) track("wallet_connected", { kind: "burner", new: true });
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape" && useUi.getState().queued) {
         e.preventDefault();
@@ -97,16 +98,18 @@ function useAppEffects(owner: string) {
   }, [owner]);
 }
 
-/** First visit: fund the new wallet without asking, so the first ticket is one screen away. */
+/** First visit: fund the new burner without asking, so the first ticket is one screen away.
+ *  A connected wallet is the player's own; they claim play-USDC with the button if they want it. */
 function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number } | null) {
   const funding = useUi((u) => u.funding);
+  const burner = useWalletStore((w) => !w.connected);
   useEffect(() => {
-    if (!me || me.hasTokenAccount || funding) return;
+    if (!burner || !me || me.hasTokenAccount || funding) return;
     const key = `safecrack.funded.${owner}`;
     if (readJson(key, false)) return;
     writeJson(key, true);
     void claimFaucet(true);
-  }, [me, owner, funding]);
+  }, [me, owner, funding, burner]);
   useEffect(() => {
     if (funding === "done" && (me?.usdc ?? 0) > 0) useUi.getState().set({ funding: null });
   }, [me, funding]);
@@ -167,6 +170,14 @@ export function AppShell() {
         </div>
       </header>
 
+      {apiOverridden && (
+        <p className="note signal api-banner" role="status">
+          Test server: <span className="mono">{new URL(API).host}</span>. Only use it if you trust whoever sent the link.{" "}
+          <button type="button" className="btn-link" onClick={clearApiOverride}>
+            Use the real server
+          </button>
+        </p>
+      )}
       {!s && !error && (
         <div className="skeleton" role="status" aria-label="Loading">
           <div className="sk sk-wide" />

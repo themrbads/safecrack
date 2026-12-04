@@ -1514,3 +1514,9 @@ a.tab {
   height: 18px;
   border-radius: 4px;
 }
+
+/* A ?api= link points the app at another server. */
+.api-banner {
+  margin: var(--s-2) 0;
+  overflow-wrap: anywhere;
+}
