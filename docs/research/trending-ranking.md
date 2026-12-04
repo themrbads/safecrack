@@ -35,9 +35,9 @@ None of this stops a patient attacker with many aged wallets. It stops the cheap
 
 ## Cost design
 
-A cron job every 5 minutes (Trending) and hourly at minute 30 (Popular) scores about 400 candidate posts, reads engagement in chunked batches (about 2 reads per 45 posts per signal), and rewrites that kind's rows in `post_trending` (top 100 per scope) in one batch. The tab then reads 100 rows with no scoring. 288 runs a day × (a few dozen row reads) is far inside 5M reads.
+A cron job every 15 minutes (Trending) and hourly at minute 30 (Popular) scores about 400 candidate posts and reads engagement in chunked batches. Writes are the scarce part (100k a day on D1 Free), so the job writes only the difference: it deletes rows that dropped out of the top 30 per scope, inserts new ones, and rewrites a kept row only when its score moved 10% or more. A quiet hour writes nothing. The tab reads the stored rows (cached 15 s in the isolate, 20 per page) with no scoring. The jobs do nothing while `FEATURE_DISCUSSIONS` is off.
 
-The score depends only on the data and the tick time, so a re-run for the same tick writes identical rows (tested). That makes the job safe to run twice, as AGENTS.md requires.
+The score depends only on the data and the tick time, so a re-run for the same tick finds nothing to change (tested). That makes the job safe to run twice, as AGENTS.md requires.
 
 ## Sources (read 2026-12-04)
 

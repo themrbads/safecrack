@@ -14,7 +14,7 @@ Posts can carry up to 2 images. User-uploaded files are the classic way into sto
 | Browser sniffs a served file as HTML | Serve with the sniffed type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Content-Disposition: inline`. |
 | EXIF GPS in a phone photo | The app resizes to 1280 px and re-encodes to WebP in a canvas, which drops all metadata. The server can't strip it, so this is a promise of our own app, not of the API. Noted in the UI copy. |
 | Huge files, bills | 600 KB per image, 10 uploads and 50 MB per wallet per day, and an 8 GB global stop (R2 free is 10 GB) from a `media_usage` counter. |
-| Hot-linking and unmoderatable URLs | The bucket is private. Images are served by id through `/api/v1/media/:id`, which checks the row is live. A removed post's images stop serving at once. |
+| Hot-linking and unmoderatable URLs | The bucket is private. Images are served by id through `/api/v1/media/:id`, which checks the row is live. A removed post's images stop serving at once. Images of public posts are cached for an hour at most (so a takedown reaches browsers soon); images of community posts, or not yet attached, are served only to people who may read them and are never stored by shared caches (`private, no-store`). |
 | Orphans | An upload not attached to a post within 1 hour is deleted by a cron job every 10 minutes. Removed images are deleted after 14 days (so a moderator can still restore a post). |
 | Someone attaches another person's upload | A post can only carry media owned by its author, not yet attached, and live. |
 | R2 down or not enabled | Upload answers a clean 503 "Images are off for now". Text posts keep working (tested). A failed put refunds the daily limit. |

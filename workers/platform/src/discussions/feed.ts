@@ -43,8 +43,10 @@ async function finish(
 // 15 s in this isolate (the Cache API does nothing on *.workers.dev).
 const FEED_CACHE_MS = 15_000;
 let publicCache: { at: number; rows: PostRow[] } | null = null;
+const rankedCache = new Map<string, { at: number; rows: PostRow[] }>();
 export const clearFeedCache = () => {
   publicCache = null;
+  rankedCache.clear();
 };
 
 async function recentRows(
@@ -74,6 +76,8 @@ async function rankedRows(
   kind: "trending" | "popular",
   scope: string,
 ): Promise<PostRow[]> {
+  const hit = rankedCache.get(`${kind}:${scope}`);
+  if (hit && Date.now() - hit.at < FEED_CACHE_MS) return hit.rows;
   const { results } = await env.DB.prepare(
     `SELECT ${PCOLS} FROM post_trending t JOIN posts p ON p.id = t.post_id
      WHERE t.kind = ? AND t.scope = ? AND p.deleted_at IS NULL AND p.removed_at IS NULL
@@ -82,6 +86,8 @@ async function rankedRows(
   )
     .bind(kind, scope)
     .all<PostRow>();
+  if (rankedCache.size > 200) rankedCache.clear();
+  rankedCache.set(`${kind}:${scope}`, { at: Date.now(), rows: results });
   return results;
 }
 
@@ -125,8 +131,14 @@ export async function feed(
     throw new ApiException("not_found", "This feed isn't available");
   }
   if (tab === "trending" || tab === "popular") {
-    const rows = await rankedRows(env, tab, scope);
-    return finish(env, rows, viewer, 100);
+    // The ranked list is the same for everyone (15 s in this isolate); the cursor is the last post id seen.
+    const all = await rankedRows(env, tab, scope);
+    const at = cursor ? all.findIndex((r) => r.id === cursor) + 1 : 0;
+    const part = all.slice(at, at + page + 1);
+    return {
+      items: await toViews(env, await filterForViewer(env, part.slice(0, page), viewer), viewer),
+      nextCursor: part.length > page ? (part[page - 1]?.id ?? null) : null,
+    };
   }
   if (tab === "following") {
     if (!viewer) throw new ApiException("unauthorized", "Sign in first");
@@ -254,15 +266,21 @@ export async function bookmarkPage(
   const order = new Map(ids.map((id, i) => [id, i]));
   rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   // A bookmark stays, but a post that became private to someone else, held or blocked doesn't show.
-  const readable: PostRow[] = [];
-  for (const r of await filterForViewer(env, rows, wallet)) {
-    if (
-      r.scope_kind === "public" ||
-      (await deps.canRead(env, wallet, { kind: r.scope_kind as "community", id: r.scope_id }))
-    ) {
-      readable.push(r);
+  const visible = await filterForViewer(env, rows, wallet);
+  // One canRead per community, not per post.
+  const allowed = new Map<string, boolean>();
+  for (const r of visible) {
+    const k = `${r.scope_kind}:${r.scope_id}`;
+    if (r.scope_kind !== "public" && !allowed.has(k)) {
+      allowed.set(
+        k,
+        await deps.canRead(env, wallet, { kind: r.scope_kind as "community", id: r.scope_id }),
+      );
     }
   }
+  const readable = visible.filter(
+    (r) => r.scope_kind === "public" || allowed.get(`${r.scope_kind}:${r.scope_id}`),
+  );
   const last = marks[page - 1];
   return {
     items: await toViews(env, readable, wallet),

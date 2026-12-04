@@ -1,6 +1,7 @@
 // Discussions: post images. The Worker trusts only the bytes: size, magic bytes, per-wallet and
 // global caps. R2 missing or the flag off must leave text posting working.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+
 import { exports } from "cloudflare:workers";
 import { MEDIA_LIMITS } from "@safecrack/shared/discussions";
 import { describe, expect, it } from "vitest";
@@ -45,6 +46,7 @@ async function uploadWith(over: Partial<DiscussionEnv>, who: Player, bytes: Uint
   return res;
 }
 
+const files = () => (env as DiscussionEnv).FILES as R2Bucket;
 const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
 
 describe("sniffImage", () => {
@@ -64,16 +66,24 @@ describe("upload", () => {
     const res = await upload(a, WEBP);
     expect(res.status).toBe(201);
     const id = await idOf(res);
-    const img = await exports.default.fetch(`${BASE}/api/v1/media/${id}`);
+    const img = await exports.default.fetch(`${BASE}/api/v1/media/${id}`, {
+      headers: { cookie: a.cookie },
+    });
     expect(img.status).toBe(200);
     expect(img.headers.get("content-type")).toBe("image/webp");
+    expect(img.headers.get("cache-control")).toBe("private, no-store"); // not on a post yet
     expect(img.headers.get("x-content-type-options")).toBe("nosniff");
     expect(img.headers.get("content-security-policy")).toContain("sandbox");
     expect(new Uint8Array(await img.arrayBuffer())).toEqual(WEBP);
 
+    // Not attached yet: only the uploader can fetch it.
+    expect((await exports.default.fetch(`${BASE}/api/v1/media/${id}`)).status).toBe(404);
     const p = await post(a, { media: [id] });
     expect(p.status).toBe(201);
     expect(p.post.media).toEqual([id]);
+    // On a public post: anyone, cached for an hour at most so a takedown reaches browsers.
+    const shown = await exports.default.fetch(`${BASE}/api/v1/media/${id}`);
+    expect(shown.headers.get("cache-control")).toBe("public, max-age=3600");
     // Someone else can't reuse it, and it can't go on a second post.
     expect((await post(await player(), { media: [id] })).status).toBe(400);
     expect((await post(a, { media: [id] })).status).toBe(400);
@@ -132,8 +142,8 @@ describe("cleanup job", () => {
     const later = Date.now() + (MEDIA_LIMITS.orphanSecs + 60) * 1000;
     expect(await runMediaCleanup(env as DiscussionEnv, later)).toBeGreaterThanOrEqual(1);
 
-    expect(await env.FILES.get(`media/${orphan}`)).toBeNull();
-    expect(await env.FILES.get(`media/${kept}`)).not.toBeNull();
+    expect(await files().get(`media/${orphan}`)).toBeNull();
+    expect(await files().get(`media/${kept}`)).not.toBeNull();
     const row = await env.DB.prepare("SELECT id FROM media WHERE id = ?").bind(orphan).first();
     expect(row).toBeNull();
     const after = await env.DB.prepare("SELECT bytes FROM media_usage WHERE id = 1").first<{
@@ -153,6 +163,6 @@ describe("cleanup job", () => {
     expect((await exports.default.fetch(`${BASE}/api/v1/media/${id}`)).status).toBe(404);
     const later = Date.now() + (MEDIA_LIMITS.removedRetentionSecs + 60) * 1000;
     await runMediaCleanup(env as DiscussionEnv, later);
-    expect(await env.FILES.get(`media/${id}`)).toBeNull();
+    expect(await files().get(`media/${id}`)).toBeNull();
   });
 });

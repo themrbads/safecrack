@@ -219,7 +219,8 @@ export async function toViews(
       quoteId: r.quote_id,
       body: gone ? "" : r.body,
       media: gone ? [] : (JSON.parse(r.attachments) as string[]),
-      ticket: gone ? null : r.ticket_ref,
+      // The ticket account ties a hidden wallet to its posts: only its owner sees it then.
+      ticket: gone || (card(r.author).walletHidden && viewer !== r.author) ? null : r.ticket_ref,
       round: gone ? null : r.round_ref,
       replyCount: r.reply_count,
       commentCount: r.comment_count,

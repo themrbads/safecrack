@@ -11,6 +11,7 @@ import { nowSecs } from "../lib/db";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
 import { rateLimit, refundLimit } from "../lib/rate-limit";
+import { deps } from "./deps";
 import { imagesOn, ulid } from "./posts";
 import type { DiscussionEnv } from "./rows";
 
@@ -111,19 +112,43 @@ export async function uploadMedia(
   return { id, bytes: bytes.length, mime };
 }
 
-/** Serve one image. Removed or unknown: 404. Immutable, so browsers keep it for a year. */
-export async function serveMedia(env: DiscussionEnv, id: string): Promise<Response> {
+/** Serve one image. Removed or unknown: 404. */
+export async function serveMedia(
+  env: DiscussionEnv,
+  id: string,
+  viewer?: string,
+): Promise<Response> {
   if (!env.FILES) unavailable();
-  const row = await env.DB.prepare("SELECT mime, status FROM media WHERE id = ?")
+  const row = await env.DB.prepare(
+    `SELECT m.mime, m.status, m.owner, p.scope_kind, p.scope_id FROM media m LEFT JOIN posts p ON p.id = m.post_id
+     WHERE m.id = ?`,
+  )
     .bind(id)
-    .first<{ mime: ImageMime; status: string }>();
+    .first<{
+      mime: ImageMime;
+      status: string;
+      owner: string;
+      scope_kind: string | null;
+      scope_id: string | null;
+    }>();
   if (row?.status !== "live") throw new ApiException("not_found", "Image not found");
+  // Not attached yet: the uploader only. Community posts: whoever may read the community.
+  if (row.scope_kind === null) {
+    if (viewer !== row.owner) throw new ApiException("not_found", "Image not found");
+  } else if (row.scope_kind !== "public") {
+    const scope = { kind: row.scope_kind as "community", id: row.scope_id ?? undefined };
+    if (!(await deps.canRead(env, viewer, scope))) {
+      throw new ApiException("not_found", "Image not found");
+    }
+  }
   const obj = await env.FILES.get(key(id));
   if (!obj) throw new ApiException("not_found", "Image not found");
   return new Response(obj.body, {
     headers: {
       "content-type": row.mime,
-      "cache-control": "public, max-age=31536000, immutable",
+      // An hour at most, so a takedown reaches browsers soon. Images of community posts (or not
+      // yet attached) are never stored by shared caches.
+      "cache-control": row.scope_kind === "public" ? "public, max-age=3600" : "private, no-store",
       "content-disposition": "inline",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
@@ -164,6 +189,7 @@ export async function runMediaCleanup(env: DiscussionEnv, nowMs = Date.now()): P
 export const mediaCleanupJob: Job = {
   name: "discussions-media-cleanup",
   run: async (env, _ctx, scheduledTime) => {
+    if ((env as DiscussionEnv).FEATURE_DISCUSSIONS !== "on") return;
     if (Math.floor(scheduledTime / 60_000) % 10 !== 3) return;
     const n = await runMediaCleanup(env as DiscussionEnv, scheduledTime);
     if (n) log("info", "discussions.media_cleanup", { deleted: n });

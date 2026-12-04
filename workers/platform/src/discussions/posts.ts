@@ -80,6 +80,13 @@ export async function hourlyLimit(
   );
 }
 
+/** Members told about a new community post, per post (see afterPost). */
+const COMMUNITY_NOTIFY_CAP = 5;
+
+/** Taking things back (unreact, unrepost, bookmarks): 60 an hour, so a script can't spin the counters. */
+export const toggleLimit = (env: DiscussionEnv, wallet: string) =>
+  rateLimit(env, `disc:toggle:${wallet}`, 60, 3600, "Slow down a little");
+
 const REFUSALS: Record<RefusalReason, string> = {
   blocked: NOT_AVAILABLE,
   privacy: NOT_AVAILABLE,
@@ -414,7 +421,11 @@ export async function afterPost(
       }
     }
     if (!parent && post.scope_kind === "community") {
-      for (const to of await deps.communityNotifyIds(env, post.scope_id)) {
+      // At most 5: a Worker invocation gets 50 subrequests and every notify() spends about 4.
+      for (const to of (await deps.communityNotifyIds(env, post.scope_id)).slice(
+        0,
+        COMMUNITY_NOTIFY_CAP,
+      )) {
         if (told.has(to)) continue;
         jobs.push(
           notifySafe(env, {
@@ -464,6 +475,8 @@ export async function editPost(
   if (nowSecs() - row.created_at > L.editWindowSecs) {
     throw new ApiException("forbidden", "Posts can be edited for 15 minutes");
   }
+  // Each edit rewrites the search row, so it is limited on its own: 10 an hour.
+  await rateLimit(env, `disc:edit:${wallet}`, 10, 3600, "Too many edits. Try again later");
   const body = cleanBody(rawBody);
   const max = row.parent_id ? L.replyChars : L.postChars;
   if (!body && row.attachments === "[]")
@@ -502,7 +515,11 @@ export async function deletePost(env: DiscussionEnv, wallet: string, id: string)
   if (row.deleted_at !== null) return;
   const now = nowSecs();
   await env.DB.batch([
-    env.DB.prepare("UPDATE posts SET body = '', deleted_at = ? WHERE id = ?").bind(now, id),
+    // The text is kept (removed_body) so a moderator can still read a held or reported post; the
+    // retention job drops it after the `deleted` cutoff.
+    env.DB.prepare(
+      "UPDATE posts SET removed_body = COALESCE(removed_body, body), body = '', deleted_at = ? WHERE id = ?",
+    ).bind(now, id),
     env.DB.prepare(
       "UPDATE media SET status = 'removed', removed_at = ? WHERE post_id = ? AND status = 'live'",
     ).bind(now - MEDIA_LIMITS.removedRetentionSecs, id),
@@ -530,13 +547,18 @@ export async function replyPage(
   const children = new Map<string, PostRow[]>();
   const withKids = rows.filter((r) => r.reply_count > 0 || r.author === viewer).map((r) => r.id);
   if (withKids.length) {
+    // One bounded lookup per parent (each stops after 2 rows) instead of a window over every
+    // child of every parent.
     const kids = await env.DB.prepare(
-      `SELECT ${COLS} FROM (
-         SELECT ${COLS}, ROW_NUMBER() OVER (PARTITION BY parent_id ORDER BY id) AS rn
-         FROM posts WHERE parent_id IN (${placeholders(withKids.length)}) AND (held = 0 OR author = ?)
-       ) WHERE rn <= ?`,
+      withKids
+        .map(
+          () =>
+            `SELECT * FROM (SELECT ${COLS} FROM posts WHERE parent_id = ? AND (held = 0 OR author = ?)
+               ORDER BY id LIMIT ${L.childrenPreview})`,
+        )
+        .join(" UNION ALL "),
     )
-      .bind(...withKids, viewer ?? "", L.childrenPreview)
+      .bind(...withKids.flatMap((id) => [id, viewer ?? ""]))
       .all<PostRow>();
     for (const k of await filterForViewer(env, kids.results, viewer)) {
       const list = children.get(k.parent_id as string) ?? [];
@@ -598,8 +620,8 @@ async function describePost(env: DiscussionEnv, id: string): Promise<ContentInfo
       deleted_at: number | null;
       removed_at: number | null;
     }>();
-  // Deleted by the author counts as gone.
-  if (!r || r.deleted_at !== null) return null;
+  // Deleted by the author: still readable by moderators until the retention job drops the text.
+  if (!r || (r.deleted_at !== null && r.removed_body === null)) return null;
   return {
     author: r.author,
     scope: scopeRef(r),
@@ -617,7 +639,7 @@ export const postAdapter = {
     const now = nowSecs();
     await env.DB.batch([
       env.DB.prepare(
-        `UPDATE posts SET removed_body = body, body = '', removed_at = ?
+        `UPDATE posts SET removed_body = COALESCE(removed_body, body), body = '', removed_at = ?
          WHERE id = ? AND removed_at IS NULL`,
       ).bind(now, id),
       env.DB.prepare(
@@ -661,7 +683,7 @@ export const postAdapter = {
     cutoffs: { removed: number; held: number; deleted: number },
     limit: number,
   ): Promise<number> {
-    const [removed, held] = await env.DB.batch([
+    const [removed, held, deleted] = await env.DB.batch([
       env.DB.prepare(
         `UPDATE posts SET removed_body = NULL WHERE seq IN (SELECT seq FROM posts
            WHERE removed_at IS NOT NULL AND removed_at < ? AND removed_body IS NOT NULL LIMIT ?)`,
@@ -670,8 +692,13 @@ export const postAdapter = {
         `UPDATE posts SET body = '', removed_at = created_at WHERE seq IN (SELECT seq FROM posts
            WHERE held = 1 AND removed_at IS NULL AND created_at < ? LIMIT ?)`,
       ).bind(cutoffs.held, limit),
+      env.DB.prepare(
+        `UPDATE posts SET removed_body = NULL WHERE seq IN (SELECT seq FROM posts
+           WHERE deleted_at IS NOT NULL AND removed_at IS NULL AND deleted_at < ?
+             AND removed_body IS NOT NULL LIMIT ?)`,
+      ).bind(cutoffs.deleted, limit),
     ]);
-    return (removed?.meta.changes ?? 0) + (held?.meta.changes ?? 0);
+    return (removed?.meta.changes ?? 0) + (held?.meta.changes ?? 0) + (deleted?.meta.changes ?? 0);
   },
 };
 

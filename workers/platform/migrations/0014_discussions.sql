@@ -47,8 +47,6 @@ CREATE INDEX IF NOT EXISTS idx_posts_author ON posts (author, id DESC);
 -- Double submit: the same client id from the same author is one post.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_client ON posts (author, client_id)
   WHERE client_id IS NOT NULL;
--- Trending candidates: recent posts in every scope.
-CREATE INDEX IF NOT EXISTS idx_posts_recent_roots ON posts (id) WHERE parent_id IS NULL;
 -- Authors with something held or removed lately (left out of trending). Tiny.
 CREATE INDEX IF NOT EXISTS idx_posts_flagged ON posts (id, author)
   WHERE held = 1 OR removed_at IS NOT NULL;

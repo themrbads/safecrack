@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetDeps, setDeps } from "../src/discussions/deps";
 import { clearFeedCache, ftsQuery } from "../src/discussions/feed";
 import { ulid } from "../src/discussions/posts";
-import { computeTrending, runTrending, writeTrending } from "../src/discussions/trending";
+import {
+  computeTrending,
+  runTrending,
+  trendingJob,
+  writeTrending,
+} from "../src/discussions/trending";
 import { resetLocalLimits } from "../src/lib/rate-limit";
 import { call, get, type Player, player, post } from "./discussions-helpers";
 import worker from "../src/index";
@@ -146,7 +151,7 @@ describe("trending", () => {
     const fans = await Promise.all(Array.from({ length: 2 }, () => player()));
     const p = (await post(author)).post.id;
     await reactAs(fans, p);
-    const tick = Math.ceil(Date.now() / 300_000) * 300_000; // a 5-minute boundary
+    const tick = Math.ceil(Date.now() / 900_000) * 900_000; // a 15-minute boundary
     await runTrending(env, tick);
     const first = await env.DB.prepare("SELECT * FROM post_trending ORDER BY post_id").all();
     await runTrending(env, tick);
@@ -157,18 +162,74 @@ describe("trending", () => {
     expect(ids(tab.body)).toEqual([p]);
   });
 
-  it("keeps the top 100 per scope", async () => {
-    const rows = Array.from({ length: 130 }, (_, i) => ({
+  it("writes only what changed: new rows, dropped rows, and scores that moved 10% or more", async () => {
+    const row = (i: number, score: number) => ({
       kind: "popular" as const,
       scope: "public",
-      post_id: ulidFloor(i),
-      score: i,
-    }));
-    await writeTrending(env, "popular", rows.slice(0, 100), 1);
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM post_trending").first<{
+      post_id: ulidFloor(1000 + i),
+      score,
+    });
+    const first = [row(1, 10), row(2, 8), row(3, 6)];
+    expect(await writeTrending(env, "popular", first, 100)).toBe(3);
+    // Same input again: nothing to write. A 5% drift on one row: still nothing.
+    expect(await writeTrending(env, "popular", first, 200)).toBe(0);
+    expect(await writeTrending(env, "popular", [row(1, 10.5), row(2, 8), row(3, 6)], 200)).toBe(0);
+    // One row moved 50%, one dropped out, one is new: 3 writes.
+    const next = [row(1, 15), row(2, 8), row(4, 5)];
+    expect(await writeTrending(env, "popular", next, 300)).toBe(3);
+    const { results } = await env.DB.prepare(
+      "SELECT post_id, score, computed_at FROM post_trending ORDER BY post_id",
+    ).all<{ post_id: string; score: number; computed_at: number }>();
+    expect(results.map((r) => [r.post_id, r.score, r.computed_at])).toEqual([
+      [ulidFloor(1001), 15, 300],
+      [ulidFloor(1002), 8, 100], // kept as it was
+      [ulidFloor(1004), 5, 300],
+    ]);
+  });
+
+  it("the jobs do nothing while the feature is off", async () => {
+    const author = await player();
+    const fans = await Promise.all(Array.from({ length: 2 }, () => player()));
+    const p = (await post(author)).post.id;
+    await reactAs(fans, p);
+    const at = Math.ceil(Date.now() / 900_000) * 900_000;
+    await trendingJob.run({ ...env, FEATURE_DISCUSSIONS: "off" } as never, {} as never, at);
+    const none = await env.DB.prepare("SELECT COUNT(*) AS n FROM post_trending").first<{
       n: number;
     }>();
-    expect(n?.n).toBe(100);
+    expect(none?.n).toBe(0);
+    await trendingJob.run(env as never, {} as never, at);
+    const some = await env.DB.prepare("SELECT COUNT(*) AS n FROM post_trending").first<{
+      n: number;
+    }>();
+    expect(some?.n).toBe(1);
+  });
+
+  it("pages the trending tab 20 at a time", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const author = await player();
+    const rows: string[] = [];
+    for (let i = 0; i < 25; i++) {
+      const id = await oldPost(author.wallet, 1 + i / 100, `ranked ${i}`);
+      rows.push(`('trending', 'public', '${id}', ${100 - i}, ${now})`);
+    }
+    await env.DB.exec(
+      `INSERT INTO post_trending (kind, scope, post_id, score, computed_at) VALUES ${rows.join(",")}`,
+    );
+    clearFeedCache();
+    const p1 = (await get<PostPage>("/api/v1/feed/public?tab=trending")).body;
+    expect(p1.items).toHaveLength(20);
+    expect(p1.items[0]?.body).toBe("ranked 0");
+    const p2 = (await get<PostPage>(`/api/v1/feed/public?tab=trending&cursor=${p1.nextCursor}`))
+      .body;
+    expect(p2.items.map((x) => x.body)).toEqual([
+      "ranked 20",
+      "ranked 21",
+      "ranked 22",
+      "ranked 23",
+      "ranked 24",
+    ]);
+    expect(p2.nextCursor).toBeNull();
   });
 });
 

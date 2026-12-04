@@ -254,4 +254,4 @@ discussions.post("/media", requireSession, async (c) => {
   return c.json(await uploadMedia(env(c), me(c), c.req.raw), 201);
 });
 doc("get", "/media/{id}", "One image");
-discussions.get("/media/:id", async (c) => serveMedia(env(c), idParam(c)));
+discussions.get("/media/:id", async (c) => serveMedia(env(c), idParam(c), await optionalWallet(c)));

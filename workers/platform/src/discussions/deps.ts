@@ -115,14 +115,14 @@ const real = {
   followingIds: (env: Env, wallet: string) => followingIds(env, wallet),
   mutedSet: (env: Env, wallet: string, scope: MuteScope = "all") => mutedSet(env, wallet, scope),
   /**
-   * Members who chose "all" for this community's notifications, at most 200 (notify() then applies
+   * Members who chose "all" for this community's notifications, at most 20 (discussions tells the first 5; notify() then applies
    * their preferences and daily caps). TODO(communities): move into communities/policy.ts as a
    * helper; until then this is the one read of a community table in discussions.
    */
   async communityNotifyIds(env: Env, communityId: string): Promise<string[]> {
     const { results } = await env.DB.prepare(
       `SELECT wallet FROM community_members WHERE community_id = ? AND status = 'active'
-       AND notify_pref = 'all' LIMIT 200`,
+       AND notify_pref = 'all' LIMIT 20`,
     )
       .bind(communityId)
       .all<{ wallet: string }>();

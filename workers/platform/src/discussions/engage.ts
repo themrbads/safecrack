@@ -12,7 +12,7 @@ import { nowSecs } from "../lib/db";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
 import { deps, notifySafe } from "./deps";
-import { accountAgeSecs, hourlyLimit, type WaitUntil } from "./posts";
+import { accountAgeSecs, hourlyLimit, toggleLimit, type WaitUntil } from "./posts";
 import {
   type DiscussionEnv,
   getRow,
@@ -54,17 +54,19 @@ export async function react(
     .bind(id, wallet)
     .first<{ kind: ReactionKind }>();
   const db = env.DB;
+  // The old kind is read inside each statement, not above: two requests in flight can't both
+  // act on the same stale value, because D1 runs the batches one after the other.
+  const old = "(SELECT kind FROM reactions WHERE post_id = ?1 AND wallet = ?2)";
   await db.batch([
     // Take the old kind off the counts if it differs.
     db
       .prepare(
         `UPDATE posts SET reaction_count = MAX(reaction_count - 1, 0),
-           reaction_counts = json_set(reaction_counts, '$.' || ?3,
-             MAX(COALESCE(json_extract(reaction_counts, '$.' || ?3), 0) - 1, 0))
-         WHERE id = ?1 AND EXISTS (SELECT 1 FROM reactions WHERE post_id = ?1 AND wallet = ?2
-           AND kind = ?3 AND kind != ?4)`,
+           reaction_counts = json_set(reaction_counts, '$.' || ${old},
+             MAX(COALESCE(json_extract(reaction_counts, '$.' || ${old}), 0) - 1, 0))
+         WHERE id = ?1 AND ${old} IS NOT NULL AND ${old} != ?3`,
       )
-      .bind(id, wallet, had?.kind ?? "", kind),
+      .bind(id, wallet, kind),
     // Add the new kind unless it's already there.
     db
       .prepare(
@@ -101,25 +103,17 @@ export async function react(
 /** Take the viewer's reaction off. Nothing there: no change. */
 export async function unreact(env: DiscussionEnv, wallet: string, id: string): Promise<PostView> {
   await visibleRow(env, id, wallet);
-  const had = await env.DB.prepare("SELECT kind FROM reactions WHERE post_id = ? AND wallet = ?")
-    .bind(id, wallet)
-    .first<{ kind: ReactionKind }>();
-  if (had) {
-    await env.DB.batch([
-      env.DB.prepare(
-        `UPDATE posts SET reaction_count = MAX(reaction_count - 1, 0),
-           reaction_counts = json_set(reaction_counts, '$.' || ?3,
-             MAX(COALESCE(json_extract(reaction_counts, '$.' || ?3), 0) - 1, 0))
-         WHERE id = ?1 AND EXISTS (SELECT 1 FROM reactions WHERE post_id = ?1 AND wallet = ?2
-           AND kind = ?3)`,
-      ).bind(id, wallet, had.kind),
-      env.DB.prepare("DELETE FROM reactions WHERE post_id = ? AND wallet = ? AND kind = ?").bind(
-        id,
-        wallet,
-        had.kind,
-      ),
-    ]);
-  }
+  await toggleLimit(env, wallet);
+  const old = "(SELECT kind FROM reactions WHERE post_id = ?1 AND wallet = ?2)";
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE posts SET reaction_count = MAX(reaction_count - 1, 0),
+         reaction_counts = json_set(reaction_counts, '$.' || ${old},
+           MAX(COALESCE(json_extract(reaction_counts, '$.' || ${old}), 0) - 1, 0))
+       WHERE id = ?1 AND ${old} IS NOT NULL`,
+    ).bind(id, wallet),
+    env.DB.prepare("DELETE FROM reactions WHERE post_id = ? AND wallet = ?").bind(id, wallet),
+  ]);
   return view(env, id, wallet);
 }
 
@@ -144,6 +138,7 @@ export async function repost(env: DiscussionEnv, wallet: string, id: string): Pr
 
 export async function unrepost(env: DiscussionEnv, wallet: string, id: string): Promise<PostView> {
   await visibleRow(env, id, wallet);
+  await toggleLimit(env, wallet);
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE posts SET repost_count = MAX(repost_count - 1, 0) WHERE id = ?1
@@ -157,6 +152,7 @@ export async function unrepost(env: DiscussionEnv, wallet: string, id: string): 
 /** Bookmark a post the viewer can see. Capped at 500; the same bookmark twice is one. */
 export async function bookmark(env: DiscussionEnv, wallet: string, id: string): Promise<void> {
   await visibleRow(env, id, wallet);
+  await toggleLimit(env, wallet);
   const under = `(SELECT COUNT(*) FROM bookmarks WHERE wallet = ?2) < ${L.bookmarkCap}`;
   const [, inserted] = await env.DB.batch([
     env.DB.prepare(
@@ -185,6 +181,7 @@ export async function bookmark(env: DiscussionEnv, wallet: string, id: string): 
 
 /** Remove a bookmark. Works even when the post itself is gone or hidden now. */
 export async function unbookmark(env: DiscussionEnv, wallet: string, id: string): Promise<void> {
+  await toggleLimit(env, wallet);
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE posts SET bookmark_count = MAX(bookmark_count - 1, 0) WHERE id = ?1
