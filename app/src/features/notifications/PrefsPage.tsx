@@ -204,7 +204,7 @@ export function PrefsPage() {
           <Switch
             id="quiet"
             title="Quiet hours"
-            help="Alerts wait until quiet hours end (urgent ones, like results, still come through)."
+            help="Alerts wait until quiet hours end, then arrive together. The inbox still fills."
             on={quiet}
             onToggle={() => change(quiet ? { quietStart: null, quietEnd: null } : { quietStart: 22 * 60, quietEnd: 8 * 60, tzOffset: tz })}
           />
