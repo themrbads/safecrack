@@ -9,7 +9,7 @@ import { requestLog } from "./lib/log";
 import { routes } from "./routes";
 
 export { RateLimiter } from "./lib/rate-limit";
-export { VaultRoom } from "./realtime";
+export { ChatRoom, VaultRoom } from "./realtime";
 
 const app = new Hono<AppBindings>();
 

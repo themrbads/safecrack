@@ -27,6 +27,11 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Chat (workstream: chat). Flags are "1" to turn on; off answers 404 and never wakes the room.
+  CHAT_ROOM: DurableObjectNamespace<import("../realtime/chat-room").ChatRoom>;
+  FEATURE_CHAT?: string;
+  FEATURE_CHAT_DMS?: string;
+  FEATURE_CHAT_GROUPS?: string;
 }
 
 export type AppBindings = {

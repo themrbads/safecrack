@@ -23,12 +23,14 @@
   "durable_objects": {
     "bindings": [
       { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
-      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      { "name": "CHAT_ROOM", "class_name": "ChatRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
+    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v3", "new_sqlite_classes": ["ChatRoom"] }
   ],
   // Secrets (wrangler secret put): HOT_KEY, RPC_URL, NONCE_SECRET, and TURNSTILE_SECRET (the
   // production faucet refuses requests without it). Locally: .dev.vars.
@@ -76,12 +78,14 @@
       "durable_objects": {
         "bindings": [
           { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
-          { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+          { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+          { "name": "CHAT_ROOM", "class_name": "ChatRoom" }
         ]
       },
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
-        { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
+        { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+        { "tag": "v3", "new_sqlite_classes": ["ChatRoom"] }
       ],
       "vars": {
         "ENVIRONMENT": "staging",
