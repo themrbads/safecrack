@@ -187,7 +187,7 @@ describe("PrefsPage", () => {
       const put = calls.find((c) => c.method === "PUT")?.body as { settings: Record<string, unknown> };
       expect(put.settings.quietStart).toBe(22 * 60);
       expect(put.settings.quietEnd).toBe(8 * 60);
-      expect(put.settings.tzOffset).toBe(-new Date().getTimezoneOffset());
+      expect(put.settings.tzOffset).toBe(0 - new Date().getTimezoneOffset());
     });
   });
   it("pauses for 24 hours", async () => {

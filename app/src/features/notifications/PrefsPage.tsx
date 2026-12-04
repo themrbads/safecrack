@@ -155,7 +155,8 @@ export function PrefsPage() {
   const change = (settings: Partial<NotificationSettings>) => save.mutate({ settings });
   const paused = !!s?.pausedUntil && s.pausedUntil * 1000 > Date.now();
   const quiet = s ? s.quietStart !== null && s.quietEnd !== null : false;
-  const tz = -new Date().getTimezoneOffset();
+  // 0 - x, not -x: in UTC the offset is 0 and -0 would reach the API as "-0".
+  const tz = 0 - new Date().getTimezoneOffset();
 
   return (
     <section className="page prefs" aria-labelledby="prefs-h">
