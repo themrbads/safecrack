@@ -88,6 +88,9 @@ describe("admin endpoints (scripts/reindex.mjs)", () => {
       claims: 10,
       paid: "25000000",
     });
+    expect(status.sources).toEqual({
+      backfill: { transactions: TXS.length, lastSlot: expect.any(Number) },
+    });
 
     expect((await post("/internal/indexer/reset", {}, ADMIN)).status).toBe(200);
     expect(await env.DB.prepare("SELECT COUNT(*) n FROM rounds").first("n")).toBe(0);

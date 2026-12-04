@@ -294,9 +294,21 @@ chainRoutes.get("/indexer/status", async (c) => {
   const reconcileRow = await db
     .prepare("SELECT value FROM indexer_cursor WHERE name = 'reconcile'")
     .first<{ value: string }>();
+  // Per source, so a webhook that went quiet (Helius disables failing ones) shows up here.
+  const bySource = await db
+    .prepare(
+      "SELECT source, COUNT(*) AS transactions, MAX(slot) AS last_slot FROM indexed_txs GROUP BY source",
+    )
+    .all<{ source: string; transactions: number; last_slot: number }>();
   return c.json({
     cursor: await readCursor(db),
     counts: { ...counts, paid: String(counts?.paid ?? 0) },
+    sources: Object.fromEntries(
+      bySource.results.map((r) => [
+        r.source,
+        { transactions: r.transactions, lastSlot: r.last_slot },
+      ]),
+    ),
     lastReconcile: reconcileRow ? JSON.parse(reconcileRow.value) : null,
   });
 });
