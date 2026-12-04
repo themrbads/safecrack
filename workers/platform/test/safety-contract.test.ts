@@ -89,7 +89,7 @@ describe("blocks", () => {
     expect((await api(`/api/v1/blocks/${randomAddress()}`, { method: "POST" })).status).toBe(401);
   });
 
-  it("runs block hooks once per new block and survives a failing hook", async () => {
+  it("runs block hooks on every block call and survives a failing hook", async () => {
     const a = await player();
     const b = await player();
     const seen: string[] = [];
@@ -101,7 +101,7 @@ describe("blocks", () => {
     });
     await api(`/api/v1/blocks/${b.wallet}`, { method: "POST", cookie: a.cookie });
     await api(`/api/v1/blocks/${b.wallet}`, { method: "POST", cookie: a.cookie });
-    expect(seen).toEqual([`${a.wallet}>${b.wallet}`]);
+    expect(seen).toEqual([`${a.wallet}>${b.wallet}`, `${a.wallet}>${b.wallet}`]);
   });
 
   it("answers a blocked pair exactly like a missing user", () => {
@@ -139,12 +139,12 @@ describe("canPostIn", () => {
   it("refuses muted and banned wallets in their scope and everywhere for global ones", async () => {
     const a = await player();
     const now = Math.floor(Date.now() / 1000);
-    await sanction(a.wallet, "community:c1", "mute", now + 900);
-    const c1 = { kind: "community", id: "c1" } as const;
-    const c2 = { kind: "community", id: "c2" } as const;
+    await sanction(a.wallet, "tournament:c1", "mute", now + 900);
+    const c1 = { kind: "tournament", id: "c1" } as const;
+    const c2 = { kind: "tournament", id: "c2" } as const;
     expect(await canPostIn(env, a.wallet, c1, "post")).toEqual({ ok: false, reason: "sanctioned" });
     expect(await canPostIn(env, a.wallet, c2, "post")).toEqual({ ok: true });
-    // A community mute doesn't stop DMs; a global ban stops everything.
+    // A scoped mute doesn't stop DMs; a global ban stops everything.
     expect(await canInteract(env, a.wallet, randomAddress(), "dm")).toEqual({ ok: true });
     await sanction(a.wallet, "global", "ban");
     clearSanctionCaches();
@@ -254,12 +254,24 @@ describe("checkContent", () => {
       );
     }
     expect(verdicts).toEqual(["allow", "allow", "hold"]);
-    const shared = "everyone should join the asia session group tonight";
-    const others = await Promise.all([player(), player(), player(), player()]);
+    // Honest players repeating a phrase stay allowed; a raid advertising a link is held.
+    const common = "good luck everyone, see you next round";
+    const honest = await Promise.all([player(), player(), player(), player(), player()]);
+    for (const p of honest) {
+      const r = await checkContent(env, {
+        wallet: p.wallet,
+        scope: PUBLIC,
+        kind: "message",
+        text: common,
+      });
+      expect(r.verdict).toBe("allow");
+    }
+    const raid = "join https://discord.gg/abcd for calls tonight everyone";
+    const others = await Promise.all([player(), player(), player(), player(), player()]);
     let last = "";
     for (const p of others) {
       last = (
-        await checkContent(env, { wallet: p.wallet, scope: PUBLIC, kind: "post", text: shared })
+        await checkContent(env, { wallet: p.wallet, scope: PUBLIC, kind: "post", text: raid })
       ).verdict;
     }
     expect(last).toBe("hold");

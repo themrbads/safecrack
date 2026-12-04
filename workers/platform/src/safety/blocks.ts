@@ -19,7 +19,8 @@ const cache = new Map<string, { set: Set<string>; at: number }>();
 export async function blockedSet(env: Pick<Env, "DB">, wallet: string): Promise<Set<string>> {
   const now = Date.now();
   const hit = cache.get(wallet);
-  if (hit && now - hit.at < BLOCK_CACHE_MS) return hit.set;
+  // A copy, so a caller that edits the set can't change the cache.
+  if (hit && now - hit.at < BLOCK_CACHE_MS) return new Set(hit.set);
   const { results } = await env.DB.prepare(
     "SELECT blocked AS w FROM blocks WHERE blocker = ?1 UNION SELECT blocker AS w FROM blocks WHERE blocked = ?1",
   )
@@ -28,7 +29,7 @@ export async function blockedSet(env: Pick<Env, "DB">, wallet: string): Promise<
   const set = new Set(results.map((r) => r.w));
   if (cache.size >= CACHE_MAX_KEYS) cache.clear();
   cache.set(wallet, { set, at: now });
-  return set;
+  return new Set(set);
 }
 
 /** Drop both sides from this isolate's cache. Other isolates catch up within 30 s. */
@@ -44,12 +45,16 @@ export function clearBlockCache(): void {
 export type BlockHook = (env: Env, blocker: string, blocked: string) => Promise<void>;
 const hooks: BlockHook[] = [];
 
-/** Call once at module load. Hooks must be idempotent; a failing hook is logged, not retried. */
+/** Call once at module load. Hooks run on every block call, so they must be idempotent. */
 export function registerBlockHook(hook: BlockHook): void {
   hooks.push(hook);
 }
 
-/** Insert the block (idempotent) and run the hooks. Returns false when it already existed. */
+/**
+ * Insert the block (idempotent) and run every hook, every time: a hook that failed on the first
+ * block (follows left behind) gets another chance when the player blocks again. Hooks must be
+ * idempotent. Returns false when the block already existed.
+ */
 export async function addBlock(
   env: Env,
   blocker: string,
@@ -62,17 +67,21 @@ export async function addBlock(
     .bind(blocker, blocked, now)
     .run();
   forgetBlocks(blocker, blocked);
-  const created = (r.meta.changes ?? 0) > 0;
-  if (created) {
-    for (const hook of hooks) {
-      try {
-        await hook(env, blocker, blocked);
-      } catch (err) {
-        log("error", "safety.block_hook_failed", { err: String(err) });
-      }
+  const results = await Promise.allSettled(hooks.map((hook) => hook(env, blocker, blocked)));
+  for (const res of results) {
+    if (res.status === "rejected") {
+      log("error", "safety.block_hook_failed", { err: String(res.reason) });
     }
   }
-  return created;
+  return (r.meta.changes ?? 0) > 0;
+}
+
+/** Has `blocker` already blocked `blocked`? */
+export async function hasBlocked(env: Env, blocker: string, blocked: string): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT 1 AS ok FROM blocks WHERE blocker = ?1 AND blocked = ?2")
+    .bind(blocker, blocked)
+    .first();
+  return row !== null;
 }
 
 export async function removeBlock(env: Env, blocker: string, blocked: string): Promise<boolean> {

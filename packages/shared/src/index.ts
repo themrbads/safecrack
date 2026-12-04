@@ -8,4 +8,5 @@ export * from "./pdas";
 export * from "./safety";
 export * from "./stats";
 export * from "./modes";
+export * from "./notifications";
 export * from "./social";

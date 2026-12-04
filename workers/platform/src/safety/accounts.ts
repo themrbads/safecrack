@@ -1,6 +1,7 @@
 // Owned by workstream: moderation. "Is this a new account?" and "did they accept the guidelines?",
-// cached per isolate. Both answers only ever flip one way (new → established, not accepted →
-// accepted), so a "yes" is cached for good and a "no" for a minute.
+// cached per isolate. Both answers only flip one way (new → established, not accepted →
+// accepted), so the final answer is cached for good. "New" is cached for a minute;
+// "not accepted" is never cached.
 import { GUIDELINES_VERSION } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 
@@ -12,7 +13,6 @@ const CACHE_MAX_KEYS = 5_000;
 const established = new Map<string, number>(); // wallet -> cachedAt (ms); permanent once true
 const fresh = new Map<string, number>();
 const accepted = new Map<string, number>(); // `${wallet}:${version}` -> cachedAt
-const notAccepted = new Map<string, number>();
 
 const put = (m: Map<string, number>, k: string) => {
   if (m.size >= CACHE_MAX_KEYS) m.clear();
@@ -41,6 +41,10 @@ export async function isNewAccount(env: Env, wallet: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * Only a "yes" is cached: a "no" would refuse a player who just accepted on another isolate.
+ * The extra read happens only until they accept, which is once per wallet.
+ */
 export async function hasAcceptedGuidelines(
   env: Env,
   wallet: string,
@@ -48,14 +52,12 @@ export async function hasAcceptedGuidelines(
 ): Promise<boolean> {
   const key = `${wallet}:${version}`;
   if (accepted.has(key)) return true;
-  const no = notAccepted.get(key);
-  if (no !== undefined && Date.now() - no < NEGATIVE_CACHE_MS) return false;
   const row = await env.DB.prepare(
     "SELECT 1 AS ok FROM safety_acceptances WHERE wallet = ?1 AND version = ?2",
   )
     .bind(wallet, version)
     .first<{ ok: number }>();
-  put(row ? accepted : notAccepted, key);
+  if (row) put(accepted, key);
   return Boolean(row);
 }
 
@@ -70,7 +72,6 @@ export async function acceptGuidelines(
   )
     .bind(wallet, version, Math.floor(Date.now() / 1000))
     .run();
-  notAccepted.delete(`${wallet}:${version}`);
   put(accepted, `${wallet}:${version}`);
 }
 
@@ -78,5 +79,4 @@ export function clearAccountCaches(): void {
   established.clear();
   fresh.clear();
   accepted.clear();
-  notAccepted.clear();
 }
