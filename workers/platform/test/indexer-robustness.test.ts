@@ -1,0 +1,382 @@
+// Review follow-ups (PR #13): D1 write cost, a signature the RPC can't return, a cron that
+// dies half-way, request caps, reconcile never moving backwards, event attribution.
+import { env, exports } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { applyTransactions } from "../src/indexer/apply";
+import { type DecodedTx, decodeTransaction, type RawTx } from "../src/indexer/decode";
+import { PROGRAM_ID } from "../src/indexer/idl-coder";
+import { reconcile } from "../src/indexer/reconcile";
+import { accountsRpc } from "../src/indexer/rpc";
+import { MISSING_MIN_AGE_SECS, readCursor, retryMissing, syncStep } from "../src/indexer/sync";
+import { WEBHOOK_MAX_TXS } from "../src/routes/chain";
+import { ACCOUNTS, fakeRpc, resetDb, sigOf, snapshot, TXS } from "./indexer-helpers";
+
+const BASE = "http://example.com/api/v1";
+const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+  exports.default.fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+const ADMIN = { authorization: "Bearer test-admin-secret" };
+const HELIUS = { authorization: "test-webhook-secret" };
+
+// biome-ignore lint/suspicious/noExplicitAny: response bodies in tests
+type Json = any;
+
+const bySlot = [...TXS].sort((a, b) => a.slot - b.slot);
+const decoded = bySlot.map((t) => decodeTransaction(t));
+const deps = (rpc: ReturnType<typeof fakeRpc>["rpc"]) => ({
+  db: env.DB,
+  rpc,
+  programId: PROGRAM_ID,
+});
+const SETTLED = Object.keys(ACCOUNTS).find((a) => a.startsWith("21CiKurG")) as string;
+const count = (sql: string) => env.DB.prepare(sql).first<number>("n");
+
+/** A D1Database that adds up `meta.rows_written` of everything run through it. */
+function countingDb(db: D1Database) {
+  // `log` names the statements that wrote, so a failing bound says which one grew.
+  const stats = { written: 0, log: [] as string[] };
+  const sqlOf = new WeakMap<object, string>();
+  const add = (r: { meta?: { rows_written?: number } }, sql = "") => {
+    const n = r.meta?.rows_written ?? 0;
+    if (n) stats.log.push(`${n} ${sql.replace(/\s+/g, " ").slice(0, 70)}`);
+    stats.written += n;
+  };
+  const inner = new WeakMap<object, D1PreparedStatement>();
+  const wrap = (s: D1PreparedStatement, sql: string): D1PreparedStatement => {
+    const w = {
+      bind: (...a: unknown[]) => wrap(s.bind(...a), sql),
+      all: async () => {
+        const r = await s.all();
+        add(r, sql);
+        return r;
+      },
+      run: async () => {
+        const r = await s.run();
+        add(r, sql);
+        return r;
+      },
+      first: async (col?: string) => {
+        const r = await s.all<Record<string, unknown>>();
+        add(r, sql);
+        const row = r.results[0] ?? null;
+        return row && col ? row[col] : row;
+      },
+    } as unknown as D1PreparedStatement;
+    inner.set(w, s);
+    sqlOf.set(w, sql);
+    return w;
+  };
+  const proxy = {
+    prepare: (sql: string) => wrap(db.prepare(sql), sql),
+    batch: async (stmts: D1PreparedStatement[]) => {
+      const rs = await db.batch(stmts.map((x) => inner.get(x) ?? x));
+      rs.forEach((r, i) => add(r, sqlOf.get(stmts[i] as object)));
+      return rs;
+    },
+  } as unknown as D1Database;
+  return { db: proxy, stats };
+}
+
+/** A copy of a decoded transaction with its own signature and slot. */
+function copyTx(tx: DecodedTx, n: number, patch: (ix: DecodedTx["ixs"][number]) => void) {
+  const c = structuredClone(tx);
+  c.signature = `${tx.signature.slice(0, 40)}${String(n).padStart(8, "0")}`;
+  c.slot = tx.slot + n;
+  for (const ix of c.ixs) patch(ix);
+  return c;
+}
+const fakeKey = (tag: string, n: number) => `${tag}${String(n).padStart(43 - tag.length, "z")}`;
+
+beforeEach(resetDb);
+
+describe("D1 write cost", () => {
+  it("stays linear for a 100-ticket round: enter, settle and claim each write a few rows", async () => {
+    const round = decoded.filter((t) => t.ixs.some((ix) => ix.accounts.round === SETTLED));
+    const setup = decoded.filter((t) =>
+      ["create_pool", "open_round"].includes(t.ixs[0]?.name ?? ""),
+    );
+    const enter = round.find((t) => t.ixs[0]?.name === "enter") as DecodedTx;
+    const settle = round.find((t) => t.ixs[0]?.name === "settle") as DecodedTx;
+    const claim = round.find((t) => t.ixs[0]?.name === "claim") as DecodedTx;
+    await applyTransactions(env.DB, setup, "backfill");
+
+    const { db, stats } = countingDb(env.DB);
+    const perEnter: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      const before = stats.written;
+      const tx = copyTx(enter, 1 + i, (ix) => {
+        ix.accounts.ticket = fakeKey("T", i);
+        ix.args.picks = i % 32;
+      });
+      await applyTransactions(db, [tx], "webhook");
+      perEnter.push(stats.written - before);
+    }
+    expect(await count(`SELECT tickets AS n FROM rounds WHERE address = '${SETTLED}'`)).toBe(100);
+    // The 100th ticket costs what the first did: nothing rewrites the earlier tickets.
+    expect(perEnter[99]).toBeLessThanOrEqual((perEnter[0] as number) + 1);
+    const enters = stats.written;
+
+    await applyTransactions(db, [copyTx(settle, 500, () => {})], "webhook");
+    const settleCost = stats.written - enters;
+
+    for (let i = 0; i < 100; i++) {
+      const tx = copyTx(claim, 1000 + i, (ix) => {
+        ix.accounts.ticket = fakeKey("T", i);
+      });
+      await applyTransactions(db, [tx], "webhook");
+    }
+    const claims = stats.written - enters - settleCost;
+    console.log(`rows written: enters ${enters}, settle ${settleCost}, claims ${claims}`);
+    // Before the fix: ~5,050 outcome rewrites for the enters alone (1 + 2 + ... + 100).
+    expect(enters).toBeLessThan(100 * 15);
+    expect(settleCost).toBeLessThan(100 + 30); // one outcome per ticket + the round
+    expect(claims).toBeLessThan(100 * 15);
+  });
+
+  it("re-deriving an unchanged round writes nothing", async () => {
+    await applyTransactions(env.DB, decoded, "backfill");
+    const { db, stats } = countingDb(env.DB);
+    const { deriveRounds, derivePools } = await import("../src/indexer/apply");
+    const rounds = (
+      await env.DB.prepare("SELECT address FROM rounds").all<{ address: string }>()
+    ).results.map((r) => r.address);
+    const pools = (
+      await env.DB.prepare("SELECT address FROM pools").all<{ address: string }>()
+    ).results.map((r) => r.address);
+    await deriveRounds(db, rounds, { rounds, tickets: [] });
+    await derivePools(db, pools);
+    expect(stats.written).toBe(0);
+    // A reconcile pass over rounds that already match writes no round rows either: the only
+    // write is its saved report (an upsert, which D1 counts as 2).
+    await reconcile(db, accountsRpc(ACCOUNTS), { all: true });
+    expect(stats.log).toEqual([expect.stringMatching(/^2 INSERT INTO indexer_cursor/)]);
+  });
+});
+
+describe("the cron keeps going", () => {
+  it("resumes after dying half-way through a batch, keeping what it applied", async () => {
+    await applyTransactions(env.DB, decoded, "backfill");
+    const { chain_events: _e, ...direct } = await snapshot();
+    await resetDb();
+
+    const { rpc, state } = fakeRpc(TXS);
+    state.failOnCall = 5; // the 5th getTransaction fails like a dropped connection
+    await syncStep(deps(rpc), { maxTx: 10 }).catch(() => {});
+    const after = await count("SELECT COUNT(*) n FROM indexed_txs");
+    expect(after).toBe(4); // the newest + 3 before the failure were kept
+    expect((await readCursor(env.DB)).backfillBefore).not.toBeNull();
+    while (!(await syncStep(deps(rpc), { maxTx: 10 })).backfill.done) {}
+    const { chain_events: _e2, ...synced } = await snapshot();
+    expect(synced).toEqual(direct);
+  });
+
+  it("waits for a signature it can't fetch, then skips it, and a retry applies it later", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    const stuck = bySlot[22] as RawTx;
+    state.hidden.add(sigOf(stuck));
+    const blockTime = stuck.blockTime as number;
+
+    // Fresh: the step stops at the missing one and waits (the cursor sits just before it).
+    for (let i = 0; i < 3; i++) await syncStep(deps(rpc), { maxTx: 40, now: blockTime + 10 });
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[21] as RawTx));
+    const row = await env.DB.prepare("SELECT attempts, skipped FROM indexer_missing").first();
+    expect(row).toEqual({ attempts: 3, skipped: 0 });
+
+    // Old enough and tried enough: skipped, and the step carries on to the newest.
+    await syncStep(deps(rpc), { maxTx: 40, now: blockTime + MISSING_MIN_AGE_SECS + 1 });
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[34] as RawTx));
+    expect(await count("SELECT COUNT(*) n FROM indexer_missing WHERE skipped = 1")).toBe(1);
+    expect(await count("SELECT COUNT(*) n FROM indexed_txs")).toBe(34);
+
+    // Once the RPC can serve it, the reconcile tick's retry applies it.
+    state.hidden.clear();
+    const r = await retryMissing(deps(rpc));
+    expect(r).toMatchObject({ retried: 1, applied: 1 });
+    expect(await count("SELECT COUNT(*) n FROM indexer_missing")).toBe(0);
+    expect(await count("SELECT COUNT(*) n FROM indexed_txs")).toBe(35);
+  });
+
+  it("records failed transactions (ok = 0) without fetching them, like the webhook", async () => {
+    const failed = structuredClone(bySlot[5] as RawTx);
+    failed.transaction.signatures = [`${sigOf(failed).slice(0, 80)}FAILED`];
+    failed.slot += 1;
+    (failed.meta as { err: unknown }).err = { InstructionError: [1, { Custom: 6000 }] };
+    const { rpc, state } = fakeRpc([...TXS, failed]);
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    expect(
+      await count(`SELECT ok AS n FROM indexed_txs WHERE signature = '${sigOf(failed)}'`),
+    ).toBe(0);
+    expect(state.getTransactionCalls).toBe(TXS.length);
+
+    await resetDb();
+    await post("/internal/helius", [failed], HELIUS);
+    expect(
+      await count(`SELECT ok AS n FROM indexed_txs WHERE signature = '${sigOf(failed)}'`),
+    ).toBe(0);
+  });
+});
+
+describe("request caps", () => {
+  it("applies at most WEBHOOK_MAX_TXS per delivery and lets Helius's retry finish the rest", async () => {
+    const batch = TXS.slice(0, WEBHOOK_MAX_TXS + 5);
+    const first = await post("/internal/helius", batch, HELIUS);
+    expect(first.status).toBe(503);
+    expect(await first.json()).toMatchObject({ applied: WEBHOOK_MAX_TXS, remaining: 5 });
+    const retry = await post("/internal/helius", batch, HELIUS);
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toMatchObject({
+      applied: 5,
+      skipped: WEBHOOK_MAX_TXS,
+      remaining: 0,
+    });
+    const again = (await (await post("/internal/helius", batch, HELIUS)).json()) as Json;
+    expect(again).toMatchObject({ applied: 0, remaining: 0 }); // duplicate delivery: no-op
+  });
+
+  it("refuses oversized bodies before reading them", async () => {
+    const big = JSON.stringify({ txs: [], pad: "x".repeat(2_100_000) });
+    const res = await exports.default.fetch(`${BASE}/internal/indexer/ingest`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...ADMIN },
+      body: big,
+    });
+    expect(res.status).toBe(413);
+    // Other API routes keep platform-core's 16 KB limit.
+    const other = await exports.default.fetch(`${BASE}/health`, { method: "POST", body: big });
+    expect(other.status).not.toBe(200);
+  });
+
+  it("only moves the cursor to a transaction it holds, and never marks the backfill done by default", async () => {
+    const head = sigOf(TXS[3] as RawTx);
+    expect((await post("/internal/indexer/cursor", { head }, ADMIN)).status).toBe(400);
+    await applyTransactions(env.DB, decoded, "backfill");
+    const res = (await (await post("/internal/indexer/cursor", { head }, ADMIN)).json()) as Json;
+    expect(res.cursor).toEqual({ head, backfillBefore: head, backfillDone: false });
+  });
+});
+
+describe("reconcile never moves backwards", () => {
+  it("keeps a settled round settled when the account read is older", async () => {
+    await applyTransactions(env.DB, decoded, "backfill");
+    const before = await env.DB.prepare("SELECT * FROM rounds WHERE address = ?")
+      .bind(SETTLED)
+      .first();
+    // The same account as it looked before settle: state byte (offset 72) back to open.
+    const bytes = Uint8Array.from(atob(ACCOUNTS[SETTLED] as string), (c) => c.charCodeAt(0));
+    bytes[72] = 0;
+    const stale = btoa(String.fromCharCode(...bytes));
+    const report = await reconcile(env.DB, accountsRpc({ ...ACCOUNTS, [SETTLED]: stale }), {
+      all: true,
+    });
+    expect(report.drift).toContainEqual({
+      kind: "stale_account",
+      address: SETTLED,
+      d1: 1,
+      chain: 0,
+    });
+    const after = await env.DB.prepare("SELECT * FROM rounds WHERE address = ?")
+      .bind(SETTLED)
+      .first();
+    expect(after).toEqual(before);
+  });
+
+  it("fills closed_slot from the read when it repairs a round whose settle it never saw", async () => {
+    await applyTransactions(env.DB, decoded, "backfill");
+    await env.DB.prepare(
+      "UPDATE rounds SET state = 0, closed_sig = NULL, closed_slot = NULL WHERE address = ?",
+    )
+      .bind(SETTLED)
+      .run();
+    const { rpc, state } = fakeRpc(TXS);
+    state.accountsSlot = 600_000_000;
+    await reconcile(env.DB, rpc);
+    const row = await env.DB.prepare("SELECT state, closed_slot FROM rounds WHERE address = ?")
+      .bind(SETTLED)
+      .first();
+    expect(row).toEqual({ state: 1, closed_slot: 600_000_000 });
+    // Its tickets' outcomes were recomputed with the state change.
+    expect(
+      await count(`SELECT COUNT(*) n FROM tickets WHERE round = '${SETTLED}' AND outcome IS NULL`),
+    ).toBe(0);
+  });
+});
+
+describe("logs and events", () => {
+  it("flags a round for reconcile when its log was truncated, even before the round is known", async () => {
+    const settle = structuredClone(
+      bySlot.find((t) => decodeTransaction(t).ixs[0]?.name === "settle") as RawTx,
+    );
+    const meta = settle.meta as { logMessages: string[] };
+    meta.logMessages = [...meta.logMessages.slice(0, 3), "Log truncated"];
+    const tx = decodeTransaction(settle);
+    expect(tx.logsComplete).toBe(false);
+    await applyTransactions(env.DB, [tx], "webhook");
+    const round = tx.ixs[0]?.accounts.round as string;
+    const row = await env.DB.prepare(
+      "SELECT round_id, state, needs_refresh FROM rounds WHERE address = ?",
+    )
+      .bind(round)
+      .first();
+    expect(row).toEqual({ round_id: null, state: 1, needs_refresh: 1 });
+    // Placeholder rows don't show up as vaults; reconcile fills them from the account.
+    await applyTransactions(env.DB, decoded, "backfill");
+    await reconcile(env.DB, accountsRpc(ACCOUNTS));
+    const fixed = await env.DB.prepare(
+      "SELECT round_id, needs_refresh FROM rounds WHERE address = ?",
+    )
+      .bind(round)
+      .first<{ round_id: number; needs_refresh: number }>();
+    expect(fixed?.needs_refresh).toBe(0);
+    expect(fixed?.round_id).not.toBeNull();
+  });
+
+  it("gives each Safecrack call inside one CPI group its own events and event ids", async () => {
+    const enters = bySlot.filter((t) => decodeTransaction(t).ixs[0]?.name === "enter");
+    const a = structuredClone(enters[0] as RawTx);
+    const b = enters[1] as RawTx;
+    const dataLine = (t: RawTx) =>
+      (t.meta?.logMessages ?? []).find((l) => l.startsWith("Program data: ")) as string;
+    const keys = a.transaction.message.accountKeys as string[];
+    const ix = a.transaction.message.instructions.find(
+      (i) => keys[i.programIdIndex] === PROGRAM_ID,
+    );
+    const router = "Router1111111111111111111111111111111111111";
+    keys.push(router);
+    a.transaction.message.instructions = [
+      { programIdIndex: keys.length - 1, accounts: [], data: "" },
+    ];
+    (a.meta as { innerInstructions: unknown }).innerInstructions = [
+      { index: 0, instructions: [ix, ix] },
+    ];
+    (a.meta as { logMessages: string[] }).logMessages = [
+      `Program ${router} invoke [1]`,
+      `Program ${PROGRAM_ID} invoke [2]`,
+      dataLine(a),
+      `Program ${PROGRAM_ID} success`,
+      `Program ${PROGRAM_ID} invoke [2]`,
+      dataLine(b),
+      `Program ${PROGRAM_ID} success`,
+      `Program ${router} success`,
+    ];
+    const tx = decodeTransaction(a);
+    expect(tx.ixs.map((i) => [i.ixIndex, i.call, i.inner])).toEqual([
+      [0, 0, true],
+      [0, 1, true],
+    ]);
+    const ticketOf = (i: number) => tx.ixs[i]?.events[0]?.data.ticket;
+    expect(ticketOf(0)).toBe(decodeTransaction(enters[0] as RawTx).ixs[0]?.events[0]?.data.ticket);
+    expect(ticketOf(1)).toBe(decodeTransaction(b).ixs[0]?.events[0]?.data.ticket);
+
+    await applyTransactions(env.DB, decoded.slice(0, 3), "backfill"); // pools + open_round
+    const r = await applyTransactions(env.DB, [tx], "webhook");
+    expect(r.newEvents.map((e) => e.id)).toEqual([
+      `${tx.signature}:0:TicketConfirmed`,
+      `${tx.signature}:0.1:TicketConfirmed`,
+    ]);
+  });
+});

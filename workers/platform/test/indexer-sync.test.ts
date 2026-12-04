@@ -7,44 +7,13 @@ import { PROGRAM_ID } from "../src/indexer/idl-coder";
 import { handleQueue, lockDueRounds, publish } from "../src/indexer/publish";
 import { consumers } from "../src/indexer/publish";
 import { reconcile } from "../src/indexer/reconcile";
-import { accountsRpc, type Rpc, RpcError, type SignatureInfo } from "../src/indexer/rpc";
+import { accountsRpc, type Rpc, RpcError } from "../src/indexer/rpc";
 import { readCursor, syncStep } from "../src/indexer/sync";
 import type { VaultRoom } from "../src/realtime/vault-room";
-import { ACCOUNTS, resetDb, snapshot, TXS } from "./indexer-helpers";
+import { ACCOUNTS, fakeRpc, resetDb, snapshot, TXS } from "./indexer-helpers";
 import deployment from "../../../deployments/devnet.json";
 
 const rooms = env.VAULT_ROOM as unknown as DurableObjectNamespace<VaultRoom>;
-
-/** An RPC that serves the recorded fixtures, newest first, like getSignaturesForAddress. */
-function fakeRpc(txs: RawTx[]) {
-  const state = {
-    txs: [...txs].sort((a, b) => b.slot - a.slot),
-    down: false,
-    getTransactionCalls: 0,
-  };
-  const sig = (t: RawTx) => t.transaction.signatures[0] as string;
-  const rpc: Rpc = {
-    async getSignatures(_address, { before, until, limit }) {
-      if (state.down) throw new RpcError("getSignaturesForAddress: HTTP 503");
-      let list = state.txs;
-      if (before) list = list.slice(list.findIndex((t) => sig(t) === before) + 1);
-      if (until) {
-        const i = list.findIndex((t) => sig(t) === until);
-        if (i >= 0) list = list.slice(0, i);
-      }
-      return list
-        .slice(0, limit)
-        .map((t): SignatureInfo => ({ signature: sig(t), slot: t.slot, err: t.meta?.err ?? null }));
-    },
-    async getTransaction(signature) {
-      if (state.down) throw new RpcError("getTransaction: HTTP 503");
-      state.getTransactionCalls++;
-      return state.txs.find((t) => sig(t) === signature) ?? null;
-    },
-    getMultipleAccounts: accountsRpc(ACCOUNTS).getMultipleAccounts,
-  };
-  return { rpc, state };
-}
 
 const bySlot = [...TXS].sort((a, b) => a.slot - b.slot);
 const deps = (rpc: Rpc) => ({ db: env.DB, rpc, programId: PROGRAM_ID });

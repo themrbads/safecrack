@@ -315,8 +315,11 @@ chainRoutes.get("/indexer/status", async (c) => {
 
 // ---------- internal ----------
 
-/** Webhook: transactions applied per request (CPU: ~0.3 ms each to decode and plan, see the research note). */
-export const WEBHOOK_MAX_TXS = 20;
+/**
+ * Webhook: transactions applied per request. Measured (research note): a cold isolate spends
+ * ~6 ms on its first transaction and ~0.3 ms on each after, so 10 stays near 9.5 ms.
+ */
+export const WEBHOOK_MAX_TXS = 10;
 const WEBHOOK_MAX_BYTES = 1_000_000;
 const ADMIN_MAX_BYTES = 2_000_000;
 
@@ -526,7 +529,7 @@ admin.post("/verify", async (c) => {
 admin.post("/step", async (c) => {
   if (!c.env.RPC_URL) return errorResponse(c, "upstream_unavailable", "RPC_URL is not set");
   const body = (await c.req.json().catch(() => ({}))) as { maxTx?: number; backfill?: boolean };
-  const maxTx = Math.min(Math.max(Number(body.maxTx) || 20, 1), 40);
+  const maxTx = Math.min(Math.max(Number(body.maxTx) || 10, 1), 20);
   let step: Awaited<ReturnType<typeof syncStep>>;
   try {
     step = await syncStep(

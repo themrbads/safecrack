@@ -10,8 +10,11 @@ import { reconcile } from "./reconcile";
 import { httpRpc } from "./rpc";
 import { retryMissing, syncStep } from "./sync";
 
-/** Sync step: at most 20 transactions + ~3 signature pages = ~23 RPC calls, plus room fan-out. */
-const STEP_MAX_TX = 20;
+/**
+ * Sync step: at most 10 transactions + ~3 signature pages = ~13 RPC calls, plus room fan-out.
+ * 10 keeps a cold isolate under the 10 ms CPU limit (see the research note's measurements).
+ */
+const STEP_MAX_TX = 10;
 
 export const isReconcileTick = (scheduledTime: number) =>
   new Date(scheduledTime).getUTCMinutes() % 10 === 5;

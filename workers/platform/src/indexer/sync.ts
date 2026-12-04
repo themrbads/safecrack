@@ -204,7 +204,7 @@ export async function syncStep(
   opts: { maxTx?: number; backfill?: boolean; now?: number } = {},
 ): Promise<StepResult> {
   const { db, rpc, programId } = deps;
-  let budget = opts.maxTx ?? 20;
+  let budget = opts.maxTx ?? 10;
   const cursor = await readCursor(db);
   const result: StepResult = {
     forward: { pending: 0, applied: 0 },
