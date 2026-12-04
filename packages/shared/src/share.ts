@@ -91,21 +91,53 @@ export function shareTarget(origin: string, input: ShareInput): ShareTarget {
   const base = { kind: input.kind, url: origin + sharePath(input), cardId: cardIdOf(input) };
   switch (input.kind) {
     case "ticket":
-      return { ...base, title: `My ticket in vault #${input.roundId}`, text: `My five calls for Safecrack vault #${input.roundId}. Tail me or beat me.` };
+      return {
+        ...base,
+        title: `My ticket in vault #${input.roundId}`,
+        text: `My five calls for Safecrack vault #${input.roundId}. Tail me or beat me.`,
+      };
     case "win":
-      return { ...base, title: `I cracked vault #${input.roundId}`, text: `All five calls right in Safecrack vault #${input.roundId}.` };
+      return {
+        ...base,
+        title: `I cracked vault #${input.roundId}`,
+        text: `All five calls right in Safecrack vault #${input.roundId}.`,
+      };
     case "vault_result":
-      return { ...base, title: `Safecrack vault #${input.roundId}`, text: `How Safecrack vault #${input.roundId} went.` };
+      return {
+        ...base,
+        title: `Safecrack vault #${input.roundId}`,
+        text: `How Safecrack vault #${input.roundId} went.`,
+      };
     case "profile":
-      return { ...base, title: `${input.handle} on Safecrack`, text: `My Safecrack calls on SOL and BTC.` };
+      return {
+        ...base,
+        title: `${input.handle} on Safecrack`,
+        text: `My Safecrack calls on SOL and BTC.`,
+      };
     case "achievement":
-      return { ...base, title: input.name ?? "Achievement unlocked", text: `Unlocked ${input.name ?? "an achievement"} on Safecrack.` };
+      return {
+        ...base,
+        title: input.name ?? "Achievement unlocked",
+        text: `Unlocked ${input.name ?? "an achievement"} on Safecrack.`,
+      };
     case "tournament":
-      return { ...base, title: input.name ?? `Tournament ${input.tournamentId}`, text: `Standings in ${input.name ?? "a Safecrack tournament"}.` };
+      return {
+        ...base,
+        title: input.name ?? `Tournament ${input.tournamentId}`,
+        text: `Standings in ${input.name ?? "a Safecrack tournament"}.`,
+      };
     case "community":
-      return { ...base, title: input.name ?? `Community ${input.community}`, text: `Join ${input.name ?? "our Safecrack community"} and make your calls.` };
+      return {
+        ...base,
+        title: input.name ?? `Community ${input.community}`,
+        text: `Join ${input.name ?? "our Safecrack community"} and make your calls.`,
+      };
     case "invite":
-      return { ...base, title: "Join me on Safecrack", text: "Five yes-or-no calls on SOL and BTC every 15 minutes. Play money on devnet." };
+      return {
+        ...base,
+        title: "Join me on Safecrack",
+        text: "Five yes-or-no calls on SOL and BTC every 15 minutes. Play money on devnet.",
+      };
   }
 }
 
@@ -114,7 +146,10 @@ export function shareTarget(origin: string, input: ShareInput): ShareTarget {
  * X: https://x.com/intent/tweet?text&url (the twitter.com form still redirects). Telegram:
  * https://t.me/share/url?url&text (core.telegram.org/widgets/share). Checked 2026-12-04.
  */
-export function intentUrl(channel: ShareChannel, t: Pick<ShareTarget, "url" | "text">): string | null {
+export function intentUrl(
+  channel: ShareChannel,
+  t: Pick<ShareTarget, "url" | "text">,
+): string | null {
   if (channel === "x") return `https://x.com/intent/tweet?text=${enc(t.text)}&url=${enc(t.url)}`;
   if (channel === "telegram") return `https://t.me/share/url?url=${enc(t.url)}&text=${enc(t.text)}`;
   return null;

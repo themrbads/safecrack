@@ -2,7 +2,17 @@
 // A model holds only public data, already privacy-filtered (src/share/targets.ts builds it).
 // Its hash names the stored PNG, so a card renders once per content and then is just bytes.
 import { COLORS, MONO, SANS, SYMBOL_INDEX, SYMBOL_RING, WORDMARK } from "./card-font";
-import { Canvas, fill, fit, flatten, measure, type Rgb, roundRect, strokeRoundRect, text } from "./raster";
+import {
+  Canvas,
+  fill,
+  fit,
+  flatten,
+  measure,
+  type Rgb,
+  roundRect,
+  strokeRoundRect,
+  text,
+} from "./raster";
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -43,7 +53,12 @@ export type CardModel =
       firstTicketAt: number | null;
     }
   | { kind: "achievement"; who: string | null; name: string; description: string }
-  | { kind: "tournament"; name: string; rows: { rank: number; name: string; score: string }[]; sample: boolean }
+  | {
+      kind: "tournament";
+      name: string;
+      rows: { rank: number; name: string; score: string }[];
+      sample: boolean;
+    }
   | { kind: "community"; name: string; line: string; sample: boolean }
   | { kind: "invite" }
   | { kind: "default" };
@@ -51,9 +66,9 @@ export type CardModel =
 const C = COLORS;
 const PAD = 72;
 
-/** sha-256 of the model + version, first 16 hex chars. Same model, same card, same URL. */
-export async function cardHash(model: CardModel): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify([CARD_VERSION, model]));
+/** sha-256 of version + host + model, first 16 hex chars. Same content, same card, same URL. */
+export async function cardHash(model: CardModel, host: string): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify([CARD_VERSION, host, model]));
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return [...digest.subarray(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -78,7 +93,11 @@ function headline(c: Canvas, s: string, y = 282, size = 76, color: Rgb = C["ink-
 }
 
 function footer(c: Canvas, host: string, left: string) {
-  fill(c, flatten(`M0 ${CARD_H - 84}H${CARD_W}V${CARD_H - 83}H0Z`, { scale: 1, tx: 0, ty: 0 }), C["line-2"]);
+  fill(
+    c,
+    flatten(`M0 ${CARD_H - 84}H${CARD_W}V${CARD_H - 83}H0Z`, { scale: 1, tx: 0, ty: 0 }),
+    C["line-2"],
+  );
   text(c, MONO, fit(MONO, left, 24, 700), PAD, CARD_H - 34, 24, C["ink-2"]);
   const h = fit(MONO, host, 24, 520);
   text(c, MONO, h, CARD_W - PAD - measure(MONO, h, 24), CARD_H - 34, 24, C["ink-3"]);
@@ -98,10 +117,23 @@ function calls(c: Canvas, list: Call[], y: number) {
     const answered = call.hit !== undefined && call.hit !== null;
     const miss = answered && !call.hit;
     if (call.yes === true) {
-      fill(c, flatten(roundRect(x, top, w, h, 12), { scale: 1, tx: 0, ty: 0 }), miss ? C["bg-3"] : C["ink-1"]);
+      fill(
+        c,
+        flatten(roundRect(x, top, w, h, 12), { scale: 1, tx: 0, ty: 0 }),
+        miss ? C["bg-3"] : C["ink-1"],
+      );
       if (call.hit) strokeRoundRect(c, x, top, w, h, 12, 4, C.hit);
     } else {
-      strokeRoundRect(c, x, top, w, h, 12, call.hit ? 4 : 3, call.hit ? C.hit : miss || call.yes === null ? C["line-2"] : C["ink-1"]);
+      strokeRoundRect(
+        c,
+        x,
+        top,
+        w,
+        h,
+        12,
+        call.hit ? 4 : 3,
+        call.hit ? C.hit : miss || call.yes === null ? C["line-2"] : C["ink-1"],
+      );
     }
     const word = call.yes === null ? "?" : call.yes ? "YES" : "NO";
     const ink = miss || call.yes === null ? C["ink-3"] : call.yes ? C["on-ink"] : C["ink-1"];
@@ -124,8 +156,17 @@ export function drawCard(model: CardModel, host: string): Canvas {
   brand(c);
   switch (model.kind) {
     case "vault": {
-      const state = model.state === "open" ? "taking tickets" : model.state === "void" ? "void, refunded" : "settled";
-      kicker(c, `Vault #${model.roundId} · ${state}`, model.state === "open" ? C.signal : C["ink-3"]);
+      const state =
+        model.state === "open"
+          ? "taking tickets"
+          : model.state === "void"
+            ? "void, refunded"
+            : "settled";
+      kicker(
+        c,
+        `Vault #${model.roundId} · ${state}`,
+        model.state === "open" ? C.signal : C["ink-3"],
+      );
       const head =
         model.state === "settled"
           ? model.winners
@@ -141,7 +182,13 @@ export function drawCard(model: CardModel, host: string): Canvas {
     }
     case "ticket": {
       const label =
-        model.outcome === "won" ? "Cracked it" : model.outcome === "lost" ? "Ticket" : model.outcome === "refunded" ? "Refunded" : "Ticket in";
+        model.outcome === "won"
+          ? "Cracked it"
+          : model.outcome === "lost"
+            ? "Ticket"
+            : model.outcome === "refunded"
+              ? "Refunded"
+              : "Ticket in";
       kicker(c, `Vault #${model.roundId} · ${label}`, model.outcome === "won" ? C.hit : C["ink-3"]);
       const head =
         model.outcome === "won"

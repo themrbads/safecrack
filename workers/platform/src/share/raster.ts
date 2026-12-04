@@ -64,7 +64,10 @@ export class Canvas {
     let best = 0;
     let bestD = Number.POSITIVE_INFINITY;
     for (let i = 0; i < p.length; i += 3) {
-      const d = ((p[i] as number) - r) ** 2 + ((p[i + 1] as number) - g) ** 2 + ((p[i + 2] as number) - b) ** 2;
+      const d =
+        ((p[i] as number) - r) ** 2 +
+        ((p[i + 1] as number) - g) ** 2 +
+        ((p[i + 2] as number) - b) ** 2;
       if (d < bestD) {
         bestD = d;
         best = i / 3;
@@ -100,7 +103,8 @@ function parsePath(d: string): Cmd[] {
     const nums = (m[2]?.match(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []).map(Number);
     const per = { M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6, A: 7, Z: 0 }[op.toUpperCase()] as number;
     if (per === 0) out.push([op]);
-    else for (let i = 0; i + per <= nums.length; i += per) out.push([op, ...nums.slice(i, i + per)]);
+    else
+      for (let i = 0; i + per <= nums.length; i += per) out.push([op, ...nums.slice(i, i + per)]);
   }
   if (parsed.size > 2000) parsed.clear();
   parsed.set(d, out);
@@ -120,7 +124,8 @@ export function flatten(d: string, t: Transform, lines: Lines = []): Lines {
     cx = x;
     cy = y;
   };
-  const steps = (len: number) => Math.max(1, Math.min(24, Math.ceil(Math.sqrt(len * t.scale) / 1.5)));
+  const steps = (len: number) =>
+    Math.max(1, Math.min(24, Math.ceil(Math.sqrt(len * t.scale) / 1.5)));
   for (const [op, ...a] of parsePath(d)) {
     switch (op) {
       case "M":
@@ -152,7 +157,9 @@ export function flatten(d: string, t: Transform, lines: Lines = []): Lines {
         const [x1, y1, x2, y2, x, y] = a as [number, number, number, number, number, number];
         const x0 = cx;
         const y0 = cy;
-        const n = steps(Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x - x2, y - y2));
+        const n = steps(
+          Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x - x2, y - y2),
+        );
         for (let i = 1; i <= n; i++) {
           const s = i / n;
           const u = 1 - s;
@@ -261,7 +268,15 @@ export function fill(c: Canvas, lines: Lines, color: Rgb, alpha = 1): void {
 }
 
 // Exact area coverage of one segment, accumulated (font-rs, Raph Levien, Apache-2.0/MIT idea).
-function drawLine(a: Float32Array, stride: number, h: number, x0: number, y0: number, x1: number, y1: number) {
+function drawLine(
+  a: Float32Array,
+  stride: number,
+  h: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+) {
   if (y0 === y1) return;
   let dir = 1;
   if (y0 > y1) {
@@ -280,8 +295,8 @@ function drawLine(a: Float32Array, stride: number, h: number, x0: number, y0: nu
     const dy = Math.min(y + 1, y1) - Math.max(y, y0);
     const xnext = x + dxdy * dy;
     const d = dy * dir;
-    const xa = clampX(x < xnext ? x : xnext);
-    const xb = clampX(x < xnext ? xnext : x);
+    const xa = clampX(Math.min(x, xnext));
+    const xb = clampX(Math.max(x, xnext));
     const x0floor = Math.floor(xa);
     const x0i = x0floor;
     const x1ceil = Math.ceil(xb);
@@ -315,7 +330,8 @@ function drawLine(a: Float32Array, stride: number, h: number, x0: number, y0: nu
 /** Width in pixels of `text` at `size` px. Unknown characters count as "?". */
 export function measure(font: CardFont, text: string, size: number, tracking = 0): number {
   let w = 0;
-  for (const ch of text) w += ((font.glyphs[ch] ?? font.glyphs["?"])?.[0] ?? 0) + tracking * font.unitsPerEm;
+  for (const ch of text)
+    w += ((font.glyphs[ch] ?? font.glyphs["?"])?.[0] ?? 0) + tracking * font.unitsPerEm;
   return (w * size) / font.unitsPerEm;
 }
 
@@ -362,16 +378,33 @@ export function roundRect(x: number, y: number, w: number, h: number, r: number)
 }
 
 /** An outlined rounded rectangle: outer path plus the inner one reversed, filled non-zero. */
-export function strokeRoundRect(c: Canvas, x: number, y: number, w: number, h: number, r: number, width: number, color: Rgb) {
+export function strokeRoundRect(
+  c: Canvas,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  width: number,
+  color: Rgb,
+) {
   const outer = flatten(roundRect(x, y, w, h, r), { scale: 1, tx: 0, ty: 0 });
-  const inner = flatten(roundRect(x + width, y + width, w - 2 * width, h - 2 * width, Math.max(0, r - width)), {
-    scale: 1,
-    tx: 0,
-    ty: 0,
-  });
+  const inner = flatten(
+    roundRect(x + width, y + width, w - 2 * width, h - 2 * width, Math.max(0, r - width)),
+    {
+      scale: 1,
+      tx: 0,
+      ty: 0,
+    },
+  );
   // Reverse the inner contour so it cancels the outer one's winding.
   for (let i = 0; i < inner.length; i += 4) {
-    outer.push(inner[i + 2] as number, inner[i + 3] as number, inner[i] as number, inner[i + 1] as number);
+    outer.push(
+      inner[i + 2] as number,
+      inner[i + 3] as number,
+      inner[i] as number,
+      inner[i + 1] as number,
+    );
   }
   fill(c, outer, color);
 }

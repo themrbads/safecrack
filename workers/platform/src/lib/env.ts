@@ -27,6 +27,15 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Sharing and referrals (workstream: sharing-growth). "on" turns a feature on; anything else is off.
+  /** Open Graph tags, /og cards, share API and Blinks. */
+  FEATURE_SHARE?: string;
+  /** Referral links, attribution and /api/v1/referrals. */
+  FEATURE_REFERRALS?: string;
+  /** Blinks may return a relayer-signed ticket to buy (docs/adr/0007). Off: view-and-tail only. */
+  FEATURE_BLINK_BUY?: string;
+  /** Comma-separated wallets allowed on admin review lists. */
+  ADMIN_WALLETS?: string;
 }
 
 export type AppBindings = {

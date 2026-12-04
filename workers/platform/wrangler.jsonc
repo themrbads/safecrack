@@ -9,7 +9,7 @@
     "directory": "../../app/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/play/*"]
+    "run_worker_first": ["/api/*", "/play/*", "/og/*", "/actions.json"]
   },
   "d1_databases": [
     {
@@ -36,7 +36,12 @@
   // HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET.
   "vars": {
     "ENVIRONMENT": "production",
-    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    // sharing-growth (docs/adr/0007): "on" turns each on. ADMIN_WALLETS: comma-separated.
+    "FEATURE_SHARE": "off",
+    "FEATURE_REFERRALS": "off",
+    "FEATURE_BLINK_BUY": "off",
+    "ADMIN_WALLETS": ""
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -62,7 +67,7 @@
         "directory": "../../app/dist",
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*", "/play/*"]
+        "run_worker_first": ["/api/*", "/play/*", "/og/*", "/actions.json"]
       },
       "d1_databases": [
         {
@@ -85,7 +90,11 @@
       ],
       "vars": {
         "ENVIRONMENT": "staging",
-        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+        "FEATURE_SHARE": "off",
+        "FEATURE_REFERRALS": "off",
+        "FEATURE_BLINK_BUY": "off",
+        "ADMIN_WALLETS": ""
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {

@@ -1,0 +1,489 @@
+// Owned by workstream: sharing-growth. Referral codes, attribution, qualification and rewards
+// (docs/adr/0007-sharing-and-referrals.md has the rules and why).
+//
+// - A wallet gets one code per campaign (NULL = its everyday code).
+// - Attribution happens once, at the first sign-in after landing on /play/r/<code>: the first
+//   claim for a wallet writes its row and nothing ever overwrites it (pending or rejected).
+// - A pending referral qualifies when the indexer has a ticket owned by the referred wallet.
+// - Qualifying writes a reward row (id "referral:<referred>") and sends ReferralQualified to the
+//   EVENTS queue; progression turns it into XP and badges. Rewards are never money.
+// - Abuse checks reject and record a reason; patterns across a referrer's players raise a flag for
+//   an admin to review. Nothing here bans anyone automatically.
+import { REFERRAL_ALPHABET, REFERRAL_CODE_LENGTH, type SafecrackEvent } from "@safecrack/shared";
+import type { Env } from "../lib/env";
+import { ApiException } from "../lib/errors";
+import { log } from "../lib/log";
+import { rateLimit } from "../lib/rate-limit";
+import { getHotKey } from "../lib/solana/hot-key";
+
+/** A referrer gets at most one new attribution a minute, and 20 a day, whatever the campaign. */
+export const REFERRER_COOLDOWN_SECS = 60;
+export const REFERRALS_PER_REFERRER_PER_DAY = 20;
+/** A wallet counts as new if its first sign-in was this recent and it had no earlier ticket. */
+export const NEW_PLAYER_SECS = 3600;
+/** Flag a referrer once this many qualified players look like one person. */
+export const FLAG_MIN_PLAYERS = 3;
+
+export type RejectReason = "self_referral" | "linked_wallet" | "existing_player" | "same_ip_bucket";
+
+const now = () => Math.floor(Date.now() / 1000);
+
+// ---------- IP buckets ----------
+
+/** The /24 of an IPv4 address or the /48 of an IPv6 one (one home or office network). */
+export function ipPrefix(ip: string): string {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip.split(".").slice(0, 3).join(".");
+  if (ip.includes(":")) {
+    const [head = "", tail = ""] = ip.toLowerCase().split("::");
+    const left = head ? head.split(":") : [];
+    const right = tail ? tail.split(":") : [];
+    const full = [
+      ...left,
+      ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"),
+      ...right,
+    ];
+    return full
+      .slice(0, 3)
+      .map((g) => g.replace(/^0+(?=.)/, ""))
+      .join(":");
+  }
+  return ip;
+}
+
+/** Keyed hash of the IP's prefix: equal buckets compare, but D1 never holds an IP. */
+export async function ipBucket(env: Pick<Env, "NONCE_SECRET">, ip: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(`referral-ip:${env.NONCE_SECRET ?? "dev"}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ipPrefix(ip))),
+  );
+  return [...mac.subarray(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function rememberBucket(env: Env, wallet: string, bucket: string): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO referral_ip_buckets (wallet, bucket, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+  )
+    .bind(wallet, bucket, now())
+    .run();
+}
+
+// ---------- codes ----------
+
+function randomCode(): string {
+  // Rejection sampling keeps every character equally likely (30 doesn't divide 256).
+  const out: string[] = [];
+  while (out.length < REFERRAL_CODE_LENGTH) {
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) {
+      if (b < 240 && out.length < REFERRAL_CODE_LENGTH)
+        out.push(REFERRAL_ALPHABET[b % 30] as string);
+    }
+  }
+  return out.join("");
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  starts_at: number;
+  ends_at: number | null;
+  daily_cap: number | null;
+  total_cap: number | null;
+}
+
+export async function campaignById(env: Env, id: string): Promise<Campaign | null> {
+  return env.DB.prepare(
+    "SELECT id, name, starts_at, ends_at, daily_cap, total_cap FROM referral_campaigns WHERE id = ?",
+  )
+    .bind(id)
+    .first<Campaign>();
+}
+
+export const campaignLive = (c: Campaign, at = now()) =>
+  c.starts_at <= at && (c.ends_at === null || c.ends_at > at);
+
+/** The wallet's code for a campaign (null = everyday code), made on first ask. */
+export async function codeFor(env: Env, wallet: string, campaign: string | null): Promise<string> {
+  const find = () =>
+    env.DB.prepare("SELECT code FROM referral_codes WHERE wallet = ? AND IFNULL(campaign, '') = ?")
+      .bind(wallet, campaign ?? "")
+      .first<{ code: string }>();
+  const found = await find();
+  if (found) return found.code;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await env.DB.prepare(
+      `INSERT INTO referral_codes (code, wallet, campaign, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT DO NOTHING RETURNING code`,
+    )
+      .bind(randomCode(), wallet, campaign, now())
+      .first<{ code: string }>();
+    if (row) return row.code;
+    // Either a code collision (try another) or a parallel request made this wallet's code.
+    const raced = await find();
+    if (raced) return raced.code;
+  }
+  throw new ApiException("internal", "Couldn't make an invite code, try again");
+}
+
+interface CodeRow {
+  code: string;
+  wallet: string;
+  campaign: string | null;
+}
+
+export async function codeRow(env: Env, code: string): Promise<CodeRow | null> {
+  return env.DB.prepare("SELECT code, wallet, campaign FROM referral_codes WHERE code = ?")
+    .bind(code)
+    .first<CodeRow>();
+}
+
+// ---------- attribution ----------
+
+export interface ClaimInput {
+  wallet: string;
+  code: string;
+  bucket: string;
+  /** Wallets the app says this person linked (client-side list, a hint, not proof). */
+  knownWallets: string[];
+}
+
+export interface ReferralView {
+  referrer: string;
+  code: string;
+  campaign: string | null;
+  status: "pending" | "qualified" | "rejected";
+  reason: string | null;
+}
+
+async function existingReferral(env: Env, wallet: string): Promise<ReferralView | null> {
+  return env.DB.prepare(
+    "SELECT referrer, code, campaign, status, reason FROM referrals WHERE referred = ?",
+  )
+    .bind(wallet)
+    .first<ReferralView>();
+}
+
+async function rejectReason(
+  env: Env,
+  input: ClaimInput,
+  referrer: string,
+): Promise<RejectReason | null> {
+  if (referrer === input.wallet) return "self_referral";
+  if (input.knownWallets.includes(referrer)) return "linked_wallet";
+  const t = now();
+  const [player, earlier, shared] = await env.DB.batch<{ v: number | null }>([
+    env.DB.prepare("SELECT created_at AS v FROM players WHERE wallet = ?").bind(input.wallet),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS v FROM tickets WHERE owner = ? AND entry_slot IS NOT NULL
+         AND entry_at < COALESCE((SELECT created_at FROM players WHERE wallet = ?), ?)`,
+    ).bind(input.wallet, input.wallet, t),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS v FROM referral_ip_buckets WHERE wallet = ? AND bucket = ?",
+    ).bind(referrer, input.bucket),
+  ]);
+  const createdAt = player?.results[0]?.v ?? t;
+  if (createdAt < t - NEW_PLAYER_SECS || (earlier?.results[0]?.v ?? 0) > 0)
+    return "existing_player";
+  if ((shared?.results[0]?.v ?? 0) > 0) return "same_ip_bucket";
+  return null;
+}
+
+async function insertReferral(
+  env: Env,
+  input: ClaimInput,
+  code: CodeRow,
+  status: "pending" | "rejected",
+  reason: RejectReason | null,
+): Promise<ReferralView> {
+  const t = now();
+  await env.DB.prepare(
+    `INSERT INTO referrals (referred, referrer, code, campaign, ip_bucket, status, reason, first_seen, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+  )
+    .bind(input.wallet, code.wallet, code.code, code.campaign, input.bucket, status, reason, t, t)
+    .run();
+  // Whatever got there first is the answer (a parallel claim may have won).
+  return (await existingReferral(env, input.wallet)) as ReferralView;
+}
+
+async function checkCampaignCaps(env: Env, referrer: string, campaign: Campaign): Promise<void> {
+  const t = now();
+  const dayStart = t - (t % 86_400);
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS total, COALESCE(SUM(created_at >= ?), 0) AS today FROM referrals
+     WHERE referrer = ? AND campaign = ? AND status != 'rejected'`,
+  )
+    .bind(dayStart, referrer, campaign.id)
+    .first<{ total: number; today: number }>();
+  const over =
+    (campaign.total_cap !== null && (row?.total ?? 0) >= campaign.total_cap) ||
+    (campaign.daily_cap !== null && (row?.today ?? 0) >= campaign.daily_cap);
+  if (over)
+    throw new ApiException("rate_limited", "This invite link has reached its limit for now");
+}
+
+/**
+ * Attribute `input.wallet` to the code's owner, once. Returns the stored referral (an earlier one
+ * if there is one). Throws 404 for an unknown code, 409 for an ended campaign, 429 over a cap;
+ * those write nothing, so a later valid link can still count.
+ */
+export async function claimReferral(env: Env, input: ClaimInput): Promise<ReferralView> {
+  const earlier = await existingReferral(env, input.wallet);
+  if (earlier) return earlier;
+  const code = await codeRow(env, input.code);
+  if (!code) throw new ApiException("not_found", "Unknown invite code");
+
+  const reason = await rejectReason(env, input, code.wallet);
+  if (reason) {
+    log("info", "referral rejected", { reason, code: code.code });
+    return insertReferral(env, input, code, "rejected", reason);
+  }
+  if (code.campaign) {
+    const campaign = await campaignById(env, code.campaign);
+    if (!campaign || !campaignLive(campaign)) {
+      throw new ApiException("conflict", "This invite campaign has ended");
+    }
+    await checkCampaignCaps(env, code.wallet, campaign);
+  }
+  await rateLimit(
+    env,
+    `ref:cooldown:${code.wallet}`,
+    1,
+    REFERRER_COOLDOWN_SECS,
+    "This invite link is busy, try again in a minute",
+  );
+  await rateLimit(
+    env,
+    `ref:day:${code.wallet}`,
+    REFERRALS_PER_REFERRER_PER_DAY,
+    86_400,
+    "This invite link has reached its limit for today",
+  );
+  return insertReferral(env, input, code, "pending", null);
+}
+
+// ---------- qualification and rewards ----------
+
+interface Qualified {
+  referred: string;
+  referrer: string;
+  code: string;
+  campaign: string | null;
+  qualifying_ticket: string;
+}
+
+/**
+ * Qualify pending referrals whose referred wallet now has an indexed ticket. `wallets` limits it
+ * to those wallets (queue consumer, /me); without it, the oldest 50 pending (cron). Safe to run
+ * any number of times: a row leaves `pending` once, and rewards are keyed by the referred wallet.
+ */
+export async function qualifyReferrals(env: Env, wallets?: string[]): Promise<number> {
+  if (wallets && !wallets.length) return 0;
+  const t = now();
+  const scope = wallets
+    ? `referred IN (${wallets.map(() => "?").join(",")})`
+    : `referred IN (SELECT referred FROM referrals WHERE status = 'pending' AND first_seen > ${t - 7 * 86_400}
+         ORDER BY first_seen DESC LIMIT 50)`;
+  const first =
+    "SELECT t.address FROM tickets t WHERE t.owner = referrals.referred AND t.entry_slot IS NOT NULL ORDER BY t.entry_slot LIMIT 1";
+  const res = await env.DB.prepare(
+    `UPDATE referrals SET status = 'qualified', qualified_at = ?, qualifying_ticket = (${first})
+     WHERE status = 'pending' AND ${scope} AND EXISTS (${first})
+     RETURNING referred, referrer, code, campaign, qualifying_ticket`,
+  )
+    .bind(t, ...(wallets ?? []))
+    .all<Qualified>();
+  const rows = res.results;
+  if (!rows.length) return 0;
+  await env.DB.batch(
+    rows.map((r) =>
+      env.DB.prepare(
+        "INSERT INTO referral_rewards (id, referrer, referred, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      ).bind(`referral:${r.referred}`, r.referrer, r.referred, t),
+    ),
+  );
+  await sendRewards(
+    env,
+    rows.map((r) => `referral:${r.referred}`),
+  );
+  const relayer = env.HOT_KEY ? (await getHotKey(env)).address : null;
+  for (const referrer of new Set(rows.map((r) => r.referrer)))
+    await flagIfSuspicious(env, referrer, relayer);
+  return rows.length;
+}
+
+/** Send ReferralQualified for unsent rewards (given ids, or the oldest 20). Marks them sent. */
+export async function sendRewards(env: Env, ids?: string[]): Promise<number> {
+  const scope = ids ? `w.id IN (${ids.map(() => "?").join(",")})` : "1 = 1";
+  const { results } = await env.DB.prepare(
+    `SELECT w.id, w.referrer, w.referred, w.created_at, r.code, r.campaign, r.qualifying_ticket
+     FROM referral_rewards w JOIN referrals r ON r.referred = w.referred
+     WHERE w.sent_at IS NULL AND ${scope} ORDER BY w.created_at LIMIT 20`,
+  )
+    .bind(...(ids ?? []))
+    .all<{
+      id: string;
+      referrer: string;
+      referred: string;
+      created_at: number;
+      code: string;
+      campaign: string | null;
+      qualifying_ticket: string;
+    }>();
+  if (!results.length) return 0;
+  const events: SafecrackEvent[] = results.map((r) => ({
+    id: r.id,
+    type: "ReferralQualified",
+    version: 1,
+    occurredAt: new Date(r.created_at * 1000).toISOString(),
+    source: "app",
+    data: {
+      referrer: r.referrer,
+      referred: r.referred,
+      code: r.code,
+      campaign: r.campaign,
+      ticket: r.qualifying_ticket,
+    },
+  }));
+  try {
+    await env.EVENTS.send({ events });
+  } catch (err) {
+    // Left unsent: the cron job tries again. Consumers dedupe on the id if both get through.
+    log("error", "referral reward send failed", { err: String(err), count: events.length });
+    return 0;
+  }
+  const t = now();
+  await env.DB.batch(
+    results.map((r) =>
+      env.DB.prepare("UPDATE referral_rewards SET sent_at = ? WHERE id = ?").bind(t, r.id),
+    ),
+  );
+  return results.length;
+}
+
+/**
+ * Flag a referrer whose qualified players all share one IP bucket, or whose qualifying tickets
+ * were all paid for by one other wallet (not the player, not our relayer). For review only.
+ */
+export async function flagIfSuspicious(
+  env: Env,
+  referrer: string,
+  relayer: string | null,
+): Promise<void> {
+  const [buckets, payers] = await env.DB.batch<{
+    n: number;
+    distinct_n: number;
+    top: string | null;
+  }>([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n, COUNT(DISTINCT ip_bucket) AS distinct_n, MAX(ip_bucket) AS top
+       FROM referrals WHERE referrer = ? AND status = 'qualified'`,
+    ).bind(referrer),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n, COUNT(DISTINCT t.payer) AS distinct_n, MAX(t.payer) AS top
+       FROM referrals r JOIN tickets t ON t.address = r.qualifying_ticket
+       WHERE r.referrer = ? AND r.status = 'qualified' AND t.payer IS NOT NULL AND t.payer != t.owner
+         AND t.payer != ?`,
+    ).bind(referrer, relayer ?? ""),
+  ]);
+  const b = buckets?.results[0];
+  const p = payers?.results[0];
+  const total = b?.n ?? 0;
+  let reason: string | null = null;
+  let details: unknown = null;
+  if (total >= FLAG_MIN_PLAYERS && b?.distinct_n === 1) {
+    reason = "one_ip_bucket";
+    details = { players: total, bucket: b.top };
+  } else if (total >= FLAG_MIN_PLAYERS && p && p.n === total && p.distinct_n === 1) {
+    reason = "one_funding_wallet";
+    details = { players: total, payer: p.top };
+  }
+  if (!reason) return;
+  await env.DB.prepare(
+    "INSERT INTO referral_flags (referrer, reason, details, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+  )
+    .bind(referrer, reason, JSON.stringify(details), now())
+    .run();
+}
+
+/** Queue consumer: a confirmed ticket may qualify its owner's referral. */
+export async function referralConsumer(events: SafecrackEvent[], env: Env): Promise<void> {
+  if (env.FEATURE_REFERRALS !== "on") return;
+  const owners = new Set<string>();
+  for (const e of events) if (e.type === "TicketConfirmed") owners.add(e.data.owner);
+  if (owners.size) await qualifyReferrals(env, [...owners].slice(0, 90));
+}
+
+/** Cron safety net (every 10 minutes): qualify what the queue missed, resend unsent rewards. */
+export const referralsJob = {
+  name: "referrals",
+  async run(env: Env, _ctx: ExecutionContext, scheduledTime: number): Promise<void> {
+    if (env.FEATURE_REFERRALS !== "on") return;
+    if (Math.floor(scheduledTime / 60_000) % 10 !== 0) return;
+    await qualifyReferrals(env);
+    await sendRewards(env);
+  },
+};
+
+// ---------- analytics ----------
+
+export interface InviteStats {
+  code: string;
+  counts: Record<"pending" | "qualified" | "rejected", number>;
+  rejected: Record<string, number>;
+  campaigns: {
+    id: string;
+    name: string;
+    code: string;
+    pending: number;
+    qualified: number;
+    live: boolean;
+  }[];
+}
+
+export async function inviteStats(env: Env, wallet: string): Promise<InviteStats> {
+  const code = await codeFor(env, wallet, null);
+  const [byStatus, byCampaign] = await env.DB.batch<{
+    status: string;
+    reason: string | null;
+    campaign: string | null;
+    n: number;
+  }>([
+    env.DB.prepare(
+      "SELECT status, reason, NULL AS campaign, COUNT(*) AS n FROM referrals WHERE referrer = ? GROUP BY status, reason",
+    ).bind(wallet),
+    env.DB.prepare(
+      "SELECT status, NULL AS reason, campaign, COUNT(*) AS n FROM referrals WHERE referrer = ? AND campaign IS NOT NULL GROUP BY campaign, status",
+    ).bind(wallet),
+  ]);
+  const counts = { pending: 0, qualified: 0, rejected: 0 };
+  const rejected: Record<string, number> = {};
+  for (const r of byStatus?.results ?? []) {
+    counts[r.status as keyof typeof counts] += r.n;
+    if (r.status === "rejected" && r.reason) rejected[r.reason] = (rejected[r.reason] ?? 0) + r.n;
+  }
+  const codes = await env.DB.prepare(
+    `SELECT k.code, c.id, c.name, c.starts_at, c.ends_at, c.daily_cap, c.total_cap FROM referral_codes k
+     JOIN referral_campaigns c ON c.id = k.campaign WHERE k.wallet = ? ORDER BY c.starts_at DESC LIMIT 20`,
+  )
+    .bind(wallet)
+    .all<Campaign & { code: string }>();
+  const campaigns = codes.results.map((c) => {
+    const rows = (byCampaign?.results ?? []).filter((r) => r.campaign === c.id);
+    const n = (s: string) => rows.find((r) => r.status === s)?.n ?? 0;
+    return {
+      id: c.id,
+      name: c.name,
+      code: c.code,
+      pending: n("pending"),
+      qualified: n("qualified"),
+      live: campaignLive(c),
+    };
+  });
+  return { code, counts, rejected, campaigns };
+}

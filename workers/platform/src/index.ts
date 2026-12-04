@@ -7,6 +7,7 @@ import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { requestLog } from "./lib/log";
 import { routes } from "./routes";
+import { shareRoute } from "./share/og";
 
 export { RateLimiter } from "./lib/rate-limit";
 export { VaultRoom } from "./realtime";
@@ -41,6 +42,9 @@ export default {
   fetch: (request, env, ctx) => {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return app.fetch(request, env, ctx);
+    // /og/*, /actions.json and Open Graph tags on share pages (off unless FEATURE_SHARE=on).
+    const shared = shareRoute(request, env, ctx);
+    if (shared) return shared;
     if (request.method === "GET" && isAppRoute(url.pathname) && url.pathname !== "/play/") {
       return env.ASSETS.fetch(new Request(new URL("/play/", url), request));
     }

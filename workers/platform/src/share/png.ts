@@ -47,7 +47,8 @@ const reverse = (code: number, len: number) => {
 const LIT_CODE = new Uint16Array(288);
 const LIT_LEN = new Uint8Array(288);
 for (let s = 0; s < 288; s++) {
-  const [base, len, first] = s < 144 ? [0x30, 8, 0] : s < 256 ? [0x190, 9, 144] : s < 280 ? [0, 7, 256] : [0xc0, 8, 280];
+  const [base, len, first] =
+    s < 144 ? [0x30, 8, 0] : s < 256 ? [0x190, 9, 144] : s < 280 ? [0, 7, 256] : [0xc0, 8, 280];
   LIT_LEN[s] = len;
   LIT_CODE[s] = reverse(base + s - first, len);
 }
@@ -56,8 +57,13 @@ const LEN_SYM = new Uint16Array(259);
 const LEN_EXTRA = new Uint8Array(259);
 const LEN_VAL = new Uint8Array(259);
 {
-  const bases = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
-  const extras = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const bases = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
+    163, 195, 227, 258,
+  ];
+  const extras = [
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+  ];
   for (let i = 0; i < bases.length; i++) {
     const end = i + 1 < bases.length ? (bases[i + 1] as number) : 259;
     for (let l = bases[i] as number; l < end && l <= 258; l++) {
@@ -149,7 +155,7 @@ export function encodeScanlines(c: Canvas): Uint8Array {
     b = (b + a) % MOD;
   };
   const addZeros = (n: number) => {
-    b = (b + ((n % MOD) * a) % MOD) % MOD;
+    b = (b + (((n % MOD) * a) % MOD)) % MOD;
   };
   const row = new Uint8Array(w);
   for (let y = 0; y < h; y++) {
