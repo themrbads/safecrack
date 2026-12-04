@@ -58,6 +58,11 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  // Chat (workstream: chat). Flags are "on" | "off"; off answers 404 and never wakes the room.
+  CHAT_ROOM: DurableObjectNamespace<import("../realtime/chat-room").ChatRoom>;
+  FEATURE_CHAT?: string;
+  FEATURE_CHAT_DMS?: string;
+  FEATURE_CHAT_GROUPS?: string;
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;

@@ -5,6 +5,7 @@
 // Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
 // indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
 // pages and keep a cursor so the next tick carries on.
+import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
@@ -31,6 +32,7 @@ export const jobs: Job[] = [
   crowdRollupJob,
   notificationsJob,
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
+  vaultRoomsJob,
   retentionJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.

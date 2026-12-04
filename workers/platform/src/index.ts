@@ -12,7 +12,7 @@ import { routes } from "./routes";
 
 export { RateLimiter } from "./lib/rate-limit";
 export { PushSender } from "./notifications/sender";
-export { VaultRoom } from "./realtime";
+export { ChatRoom, VaultRoom } from "./realtime";
 
 const app = new Hono<AppBindings>();
 

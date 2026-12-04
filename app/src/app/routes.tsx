@@ -3,6 +3,9 @@
 
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { ChatHomePage, ChatRoomPage } from "../features/chat/ChatPage";
+import { GroupPage } from "../features/chat/Groups";
+import { MessagesPage, RequestsPage } from "../features/chat/MessagesPage";
 import { CommunitiesPage } from "../features/communities/CommunitiesPage";
 import { CommunityPage } from "../features/communities/CommunityPage";
 import { CreateCommunity } from "../features/communities/CreateCommunity";
@@ -87,6 +90,11 @@ export const routes: RouteObject[] = [
         ),
       },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
+      { path: "chat", element: <ChatHomePage /> },
+      { path: "chat/:roomId", element: <ChatRoomPage /> },
+      { path: "messages", element: <MessagesPage /> },
+      { path: "messages/requests", element: <RequestsPage /> },
+      { path: "groups/:id", element: <GroupPage /> },
       { path: "mod", element: later(<ModPage />) },
       { path: "mod/try", element: later(<ReportDemo />) },
       { path: "settings/safety", element: later(<SafetySettings />) },

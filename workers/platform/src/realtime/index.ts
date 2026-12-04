@@ -4,6 +4,7 @@ import type { Env } from "../lib/env";
 import { isPubkey } from "./chain";
 import type { RealtimeEnv, VaultRoom } from "./vault-room";
 
+export { ChatRoom } from "./chat-room";
 export { VaultRoom } from "./vault-room";
 
 /** Pools that get a live room: the deployed ones plus any in the REALTIME_POOLS var (comma list). */

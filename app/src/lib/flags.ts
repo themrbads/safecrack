@@ -15,6 +15,9 @@
 //   leaderboards     the /leaderboard page and rank chips (the Worker also needs FEATURE_LEADERBOARDS=on)
 //   insights         /insights (crowd record, compare, history, exports) and the /vault/:roundId page
 //   progression      level chip, /quests challenges, badges and unlock toasts (the Worker also needs FEATURE_PROGRESSION=on)
+//   chat             chat rooms: global, assets, vaults (the dock on the vault page, /chat)
+//   chat_dms         direct messages and message requests (/messages)
+//   chat_groups      private groups (/groups/:id)
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
@@ -34,7 +37,10 @@ export type Flag =
   | "moderation_tools"
   | "progression"
   | "notifications"
-  | "web_push";
+  | "web_push"
+  | "chat"
+  | "chat_dms"
+  | "chat_groups";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));
