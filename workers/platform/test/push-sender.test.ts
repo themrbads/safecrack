@@ -1,6 +1,6 @@
 // The outbox sender: sent rows go, 404/410 delete the subscription, 5xx retries with backoff
 // then drops, a subscription failing 5 times is deleted, and the DO alarm drains the queue.
-import { env, runDurableObjectAlarm } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BACKOFF, drainOutbox, MAX_SUB_FAILURES, pushOutboxJob } from "../src/notifications/sender";
 import { b64urlEncode } from "../src/notifications/webpush";
@@ -70,7 +70,12 @@ beforeEach(async () => {
   ])) as CryptoKeyPair;
   const jwk = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
   const pub = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
-  keysEnv = { ...env, VAPID_PUBLIC_KEY: b64urlEncode(pub), VAPID_PRIVATE_KEY: jwk.d as string };
+  keysEnv = {
+    ...env,
+    FEATURE_PUSH: "on",
+    VAPID_PUBLIC_KEY: b64urlEncode(pub),
+    VAPID_PRIVATE_KEY: jwk.d as string,
+  };
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -202,13 +207,51 @@ describe("drainOutbox", () => {
 });
 
 describe("PushSender and the cron fallback", () => {
+  const sender = () => env.PUSH_SENDER.get(env.PUSH_SENDER.idFromName("push"));
+
   it("the alarm drains due pushes", async () => {
     await queue(await addSub(), { nextAt: Math.floor(Date.now() / 1000) - 1 });
-    pushServer(201);
-    const stub = env.PUSH_SENDER.get(env.PUSH_SENDER.idFromName("push"));
-    await stub.kick(Math.floor(Date.now() / 1000) + 3600);
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const seen = pushServer(201);
+    await runInDurableObject(sender(), async (instance) => {
+      // The Durable Object reads its own env: give it the flags and keys this test made.
+      (instance as unknown as { env: typeof env }).env = keysEnv;
+      await instance.alarm?.();
+    });
+    expect(seen).toHaveLength(1);
     expect(await count("push_outbox")).toBe(0);
+  });
+
+  it("kill switch: with the flags off the alarm sends nothing, clears the queue and sets no alarm", async () => {
+    await queue(await addSub(), { nextAt: Math.floor(Date.now() / 1000) - 1 });
+    await queue(await addSub(), { nextAt: Math.floor(Date.now() / 1000) + 600 });
+    const seen = pushServer(201);
+    const stub = sender();
+    await stub.kick(Math.floor(Date.now() / 1000) + 3600);
+    await runInDurableObject(stub, async (instance, state) => {
+      (instance as unknown as { env: typeof env }).env = { ...keysEnv, FEATURE_PUSH: "off" };
+      await state.storage.deleteAlarm(); // as when the runtime fires it
+      await instance.alarm?.();
+      expect(await state.storage.getAlarm()).toBeNull();
+    });
+    expect(seen).toHaveLength(0);
+    expect(await count("push_outbox")).toBe(0);
+  });
+
+  it("drainOutbox and the cron fallback also stop when either flag is not 'on'", async () => {
+    await queue(await addSub(), { nextAt: NOW - 600 });
+    const seen = pushServer(201);
+    for (const flags of [
+      { FEATURE_PUSH: "off" },
+      { FEATURE_PUSH: undefined },
+      { FEATURE_NOTIFICATIONS: "off" },
+      { FEATURE_NOTIFICATIONS: undefined },
+    ]) {
+      const off = { ...keysEnv, ...flags } as typeof env;
+      expect((await drainOutbox(off, NOW, 5)).sent).toBe(0);
+      await pushOutboxJob(off, NOW);
+    }
+    expect(seen).toHaveLength(0);
+    expect(await count("push_outbox")).toBe(1);
   });
 
   it("cron drains only overdue rows, a couple at a time", async () => {
@@ -222,6 +265,6 @@ describe("PushSender and the cron fallback", () => {
     await pushOutboxJob(keysEnv, NOW);
     expect(await count("push_outbox")).toBe(1);
     // The first run woke the DO; let its alarm finish while fetch is still mocked.
-    await runDurableObjectAlarm(env.PUSH_SENDER.get(env.PUSH_SENDER.idFromName("push")));
+    await runDurableObjectAlarm(sender());
   });
 });

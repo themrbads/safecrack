@@ -24,6 +24,8 @@ export interface PushPayload {
   /** Same tag replaces the older notification on the device (one per group). An HMAC of the
    *  group key, never the key itself: the device can read tags, and a key can hold a wallet. */
   tag: string;
+  /** Urgent kinds: the device alerts again even when the tag replaces a shown notification. */
+  urgent?: boolean;
 }
 
 /** Unix seconds when the current quiet window ends (call only inside quiet hours). */
@@ -59,6 +61,9 @@ export async function enqueuePush(env: Env, n: Delivery, p: DeliveryPrefs): Prom
       .run();
   }
   if (blocked) return "skipped";
+  // No secret, no push: the tag is an HMAC under a key derived from it, and an empty key would
+  // make every tag guessable. (The channel checks this too; digests call enqueuePush directly.)
+  if (!env.VAPID_PRIVATE_KEY) return "skipped";
   let devices = p.devices;
   if (!devices) {
     p.calls?.spend();
@@ -76,7 +81,8 @@ export async function enqueuePush(env: Env, n: Delivery, p: DeliveryPrefs): Prom
     title: n.title,
     body: n.body,
     url: `/play${n.url === "/" ? "/" : n.url}`,
-    tag: await opaqueLabel(env.VAPID_PRIVATE_KEY ?? "", n.groupKey),
+    tag: await opaqueLabel(env.VAPID_PRIVATE_KEY, n.groupKey),
+    ...(n.urgent ? { urgent: true } : {}),
   };
   const json = JSON.stringify(payload);
   await env.DB.batch([

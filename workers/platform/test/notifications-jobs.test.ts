@@ -29,6 +29,48 @@ const count = async (sql: string, ...b: unknown[]) =>
       .first<{ n: number }>()
   )?.n ?? 0;
 
+/** env.DB wrapped so every D1 call (a batch counts once, as the Workers limit does) is counted. */
+function counting() {
+  let calls = 0;
+  const db = new Proxy(env.DB, {
+    get(target, prop) {
+      const v = Reflect.get(target, prop, target);
+      if (prop === "batch")
+        return (...a: unknown[]) => {
+          calls++;
+          return (v as (...x: unknown[]) => unknown).apply(target, a);
+        };
+      if (prop === "prepare")
+        return (sql: string) => {
+          const st = target.prepare(sql);
+          return new Proxy(st, {
+            get(t, p) {
+              const f = Reflect.get(t, p, t);
+              if (typeof f !== "function") return f;
+              return (...a: unknown[]) => {
+                const r = (f as (...x: unknown[]) => unknown).apply(t, a);
+                if (p === "run" || p === "all" || p === "first" || p === "raw") calls++;
+                // bind() returns a new statement: wrap it again so run/all/first are counted.
+                if (p === "bind") return new Proxy(r as object, this as ProxyHandler<object>);
+                return r;
+              };
+            },
+          });
+        };
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+  return {
+    db,
+    reset: () => {
+      calls = 0;
+    },
+    get calls() {
+      return calls;
+    },
+  };
+}
+
 async function drainFanout(now = NOW) {
   let guard = 0;
   while (await fanoutStep(env, now)) if (++guard > 50) throw new Error("fanout never finished");
@@ -481,36 +523,8 @@ describe("flag and subrequest budget", () => {
   it("a whole cron tick makes at most 15 subrequests, even with every kind of work waiting", async () => {
     const minute = 60_000 * 5; // a housekeeping tick: every step looks for work
     const at = Math.floor(NOW / 600) * 600 + 8 * 3600; // not Monday-sensitive: weekly may wait
-    let calls = 0;
-    const counted = new Proxy(env.DB, {
-      get(target, prop) {
-        const v = Reflect.get(target, prop, target);
-        if (prop === "batch")
-          return (...a: unknown[]) => {
-            calls++;
-            return (v as (...x: unknown[]) => unknown).apply(target, a);
-          };
-        if (prop === "prepare")
-          return (sql: string) => {
-            const st = target.prepare(sql);
-            return new Proxy(st, {
-              get(t, p) {
-                const f = Reflect.get(t, p, t);
-                if (typeof f !== "function") return f;
-                return (...a: unknown[]) => {
-                  const r = (f as (...x: unknown[]) => unknown).apply(t, a);
-                  if (p === "run" || p === "all" || p === "first" || p === "raw") calls++;
-                  // bind() returns a new statement: wrap it again so run/all/first are counted.
-                  if (p === "bind") return new Proxy(r as object, this as ProxyHandler<object>);
-                  return r;
-                };
-              },
-            });
-          };
-        return typeof v === "function" ? v.bind(target) : v;
-      },
-    });
-    const probe = { ...env, DB: counted, FEATURE_PUSH: "on" } as typeof env;
+    const meter = counting();
+    const probe = { ...env, DB: meter.db, FEATURE_PUSH: "on" } as typeof env;
     // 40 tickets waiting, two plans, devices subscribed: the worst fan-out.
     for (let i = 0; i < 40; i++) {
       const owner = randomAddress();
@@ -526,12 +540,207 @@ describe("flag and subrequest budget", () => {
     await notificationsConsumer([settled("roundB1", 0b11111), settled("roundB2", 0b11111)], env);
     const kicks = vi.mocked(sender.kickSender);
     for (const t of [minute, minute + 60_000, minute + 120_000, minute + 300_000]) {
-      calls = 0;
+      meter.reset();
       kicks.mockClear();
       await notificationsJob.run(probe, {} as ExecutionContext, at * 1000 + (t % 3_600_000));
-      expect(calls, "the counter sees the job's D1 calls").toBeGreaterThan(0);
-      expect(calls + kicks.mock.calls.length, `tick ${t}`).toBeLessThanOrEqual(NOTIFY_CALLS);
+      expect(meter.calls, "the counter sees the job's D1 calls").toBeGreaterThan(0);
+      expect(meter.calls + kicks.mock.calls.length, `tick ${t}`).toBeLessThanOrEqual(NOTIFY_CALLS);
     }
     expect(await count("notifications WHERE kind = 'result_ready'")).toBeGreaterThan(0);
+  });
+});
+
+describe("tick budget with real work", () => {
+  const SUBRESULT = (w: string, i: number) => [
+    env.DB.prepare(
+      "INSERT INTO tickets (address, round, pool, owner, picks) VALUES (?, 'roundP', 'p', ?, ?)",
+    ).bind(`t_p_${String(i).padStart(2, "0")}`, w, 0b11111),
+    env.DB.prepare(
+      "INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at) VALUES (?, ?, 'k', 'a', ?)",
+    ).bind(`https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`, w, NOW),
+    env.DB.prepare(
+      "INSERT INTO follows (follower, followee, status, notify_bell, created_at) VALUES (?, ?, 'active', 1, ?)",
+    ).bind(randomAddress(), w, NOW),
+  ];
+
+  it("perfect tickets (each also plans a bell fan-out) still fit 15 calls a tick", async () => {
+    for (let i = 0; i < 12; i++) await env.DB.batch(SUBRESULT(randomAddress(), i));
+    await notificationsConsumer([settled("roundP", 0b11111)], env);
+    const meter = counting();
+    const probe = { ...env, DB: meter.db, FEATURE_PUSH: "on" } as typeof env;
+    const kicks = vi.mocked(sender.kickSender);
+    const base = Math.floor(NOW / 600) * 600;
+    const used: number[] = [];
+    for (let m = 1; m <= 12; m++) {
+      meter.reset();
+      kicks.mockClear();
+      await notificationsJob.run(probe, {} as ExecutionContext, (base + m * 60) * 1000);
+      used.push(meter.calls + kicks.mock.calls.length);
+    }
+    expect(Math.max(...used), used.join(",")).toBeLessThanOrEqual(NOTIFY_CALLS);
+    expect(await count("notifications WHERE kind = 'result_ready'")).toBe(12);
+    expect(await count("notification_jobs WHERE name LIKE 'fanout:bell:%'")).toBe(12);
+  });
+
+  it("the daily recap really goes out in a cron tick (digest share can pay for it)", async () => {
+    const nine = Math.floor(NOW / DAY) * DAY + 9 * 3600; // 09:00 UTC, a housekeeping minute
+    const wallets = [randomAddress(), randomAddress()];
+    for (const w of wallets)
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO notification_settings (wallet, digest, updated_at) VALUES (?, 1, ?)",
+        ).bind(w, nine),
+        env.DB.prepare(
+          "INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at) VALUES (?, ?, 'k', 'a', ?)",
+        ).bind(`https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`, w, nine),
+        env.DB.prepare(
+          "INSERT INTO notifications (wallet, kind, group_key, count, created_at, updated_at) VALUES (?, 'comment', 'g', 1, ?, ?)",
+        ).bind(w, nine - 3600, nine - 3600),
+      ]);
+    const meter = counting();
+    const probe = { ...env, DB: meter.db, FEATURE_PUSH: "on" } as typeof env;
+    const kicks = vi.mocked(sender.kickSender);
+    await notificationsJob.run(probe, {} as ExecutionContext, nine * 1000);
+    const rows = (
+      await env.DB.prepare("SELECT payload FROM push_outbox").all<{ payload: string }>()
+    ).results;
+    expect(rows).toHaveLength(2);
+    expect(JSON.parse(rows[0]?.payload ?? "{}").title).toBe("Your daily recap");
+    expect(meter.calls + kicks.mock.calls.length).toBeLessThanOrEqual(NOTIFY_CALLS);
+  });
+
+  it("no push is queued for the recap without the VAPID secret", async () => {
+    const nine = Math.floor(NOW / DAY) * DAY + 9 * 3600;
+    const w = randomAddress();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO notification_settings (wallet, digest, updated_at) VALUES (?, 1, ?)",
+      ).bind(w, nine),
+      env.DB.prepare(
+        "INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at) VALUES ('https://fcm.googleapis.com/fcm/send/x', ?, 'k', 'a', ?)",
+      ).bind(w, nine),
+      env.DB.prepare(
+        "INSERT INTO notifications (wallet, kind, group_key, count, created_at, updated_at) VALUES (?, 'comment', 'g', 1, ?, ?)",
+      ).bind(w, nine - 3600, nine - 3600),
+    ]);
+    for (const key of ["", undefined]) {
+      await digestStep({ ...env, FEATURE_PUSH: "on", VAPID_PRIVATE_KEY: key } as typeof env, nine);
+      await env.DB.exec("UPDATE notification_settings SET last_digest_at = NULL");
+    }
+    expect(await count("push_outbox")).toBe(0);
+  });
+});
+
+describe("fan-out running late, and transient stops", () => {
+  const owner = randomAddress();
+
+  it("quiet hours, caps and timestamps use the time of the send, not of the event", async () => {
+    // Quiet hours 22:00-07:00 UTC. The vault settled at 14:00 and is fanned out at 23:30.
+    const settledAt = Math.floor(NOW / DAY) * DAY + 14 * 3600;
+    const lateNow = Math.floor(NOW / DAY) * DAY + 23 * 3600 + 1800;
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO tickets (address, round, pool, owner, picks) VALUES ('t_late', 'roundL', 'p', ?, 0)",
+      ).bind(owner),
+      env.DB.prepare(
+        "INSERT INTO notification_settings (wallet, quiet_start, quiet_end, tz_offset, updated_at) VALUES (?, 1320, 420, 0, ?)",
+      ).bind(owner, NOW),
+      env.DB.prepare(
+        "INSERT INTO push_subscriptions (endpoint, wallet, p256dh, auth, created_at) VALUES ('https://fcm.googleapis.com/fcm/send/late', ?, 'k', 'a', ?)",
+      ).bind(owner, NOW),
+    ]);
+    const ev = settled("roundL", 0b11111);
+    ev.occurredAt = new Date(settledAt * 1000).toISOString();
+    await notificationsConsumer([ev], env);
+    const pushEnv = { ...env, FEATURE_PUSH: "on" };
+    while (await fanoutStep(pushEnv, lateNow)) {}
+    const row = await env.DB.prepare("SELECT updated_at FROM notifications WHERE wallet = ?")
+      .bind(owner)
+      .first<{ updated_at: number }>();
+    expect(row?.updated_at).toBe(lateNow);
+    const out = await env.DB.prepare("SELECT next_at FROM push_outbox").first<{
+      next_at: number;
+    }>();
+    // Held until 07:00 the next morning, not sent at 23:30 inside the window.
+    expect(out?.next_at).toBe(Math.floor(NOW / DAY) * DAY + 31 * 3600);
+  });
+
+  async function plan(n: number, round: string) {
+    for (let i = 0; i < n; i++)
+      await env.DB.prepare(
+        "INSERT INTO tickets (address, round, pool, owner, picks) VALUES (?, ?, 'p', ?, 0)",
+      )
+        .bind(`t_${round}_${i}`, round, randomAddress())
+        .run();
+    await notificationsConsumer([settled(round, 0b11111)], env);
+  }
+  const job = () =>
+    env.DB.prepare(
+      "SELECT cursor, status, attempts, requeues, updated_at FROM notification_jobs WHERE name LIKE 'fanout:%'",
+    ).first<{
+      cursor: string;
+      status: string;
+      attempts: number;
+      requeues: number;
+      updated_at: number;
+    }>();
+
+  it("hitting the real subrequest limit is not an attempt: the plan is never parked by it", async () => {
+    await plan(2, "roundT");
+    vi.spyOn(notify, "deliverNotification").mockImplementation(async () => "transient");
+    for (let i = 0; i < MAX_ATTEMPTS + 3; i++) await fanoutStep(env, NOW + i);
+    expect(await job()).toMatchObject({ status: "pending", attempts: 0, cursor: "" });
+    vi.restoreAllMocks();
+    vi.spyOn(sender, "kickSender").mockResolvedValue();
+    while (await fanoutStep(env, NOW + 100)) {}
+    expect(await count("notifications WHERE kind = 'result_ready'")).toBe(2);
+  });
+
+  it("a thrown 'too many subrequests' is transient; notify() reports it as such", async () => {
+    expect(
+      notify.isTransientError(new Error("Too many subrequests by single Worker invocation.")),
+    ).toBe(true);
+    expect(notify.isTransientError(new Error("D1_ERROR: Network connection lost"))).toBe(true);
+    expect(notify.isTransientError(new Error("NOT NULL constraint failed"))).toBe(false);
+    const flaky = {
+      ...env,
+      DB: new Proxy(env.DB, {
+        get: (t, p) =>
+          p === "batch"
+            ? () => Promise.reject(new Error("Too many subrequests by single Worker invocation."))
+            : Reflect.get(t, p, t),
+      }),
+    } as typeof env;
+    expect(
+      await notify.deliverNotification(flaky, {
+        kind: "system",
+        to: randomAddress(),
+        dedupeKey: "x",
+      }),
+    ).toBe("transient");
+  });
+
+  it("a parked plan is retried after an hour, three times at most, then left", async () => {
+    await plan(1, "roundQ");
+    vi.spyOn(notify, "deliverNotification").mockResolvedValue("error");
+    const t0 = NOW;
+    for (let i = 0; i < MAX_ATTEMPTS; i++) await fanoutStep(env, t0 + i);
+    const parked = await job();
+    expect(parked?.status).toBe("failed");
+    // Not yet due: nothing to do.
+    expect(await fanoutStep(env, t0 + 600)).toBe(false);
+    // Due: fresh attempts, and a requeue is counted.
+    for (let r = 1; r <= 3; r++) {
+      const at = (await job())?.updated_at ?? 0;
+      expect(await fanoutStep(env, at + 3600)).toBe(true);
+      expect(await job()).toMatchObject({ requeues: r, status: "pending", attempts: 1 });
+      for (let i = 1; i < MAX_ATTEMPTS; i++) await fanoutStep(env, at + 3600 + i);
+      expect(await job()).toMatchObject({ requeues: r, status: "failed" });
+    }
+    const last = (await job())?.updated_at ?? 0;
+    expect(await fanoutStep(env, last + 7200)).toBe(false); // 3 requeues used up
+    // Retention clears it once it is a week old.
+    await retentionStep(env, last + 8 * DAY);
+    expect(await count("notification_jobs WHERE name LIKE 'fanout:%'")).toBe(0);
   });
 });

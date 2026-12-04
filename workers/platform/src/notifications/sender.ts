@@ -31,6 +31,10 @@ interface OutboxRow {
   auth: string | null;
 }
 
+/** The kill switch: both flags must be exactly "on". */
+export const pushEnabled = (env: Env): boolean =>
+  env.FEATURE_NOTIFICATIONS === "on" && env.FEATURE_PUSH === "on";
+
 export function vapidKeys(env: Env): VapidKeys | null {
   // No default subject: the push services use it to reach us about abuse, so a missing or
   // malformed one means push stays off rather than sending under a made-up identity.
@@ -60,7 +64,7 @@ export interface DrainResult {
  *  a row is deleted or rescheduled by id, so the worst case is one duplicate push. */
 export async function drainOutbox(env: Env, now: number, limit: number): Promise<DrainResult> {
   const out: DrainResult = { sent: 0, gone: 0, retried: 0, dropped: 0, more: false, nextAt: null };
-  const keys = vapidKeys(env);
+  const keys = pushEnabled(env) ? vapidKeys(env) : null;
   if (!keys) return out;
   const due = await env.DB.prepare(
     `SELECT o.id, o.endpoint, o.payload, o.urgent, o.attempts, s.p256dh, s.auth
@@ -161,6 +165,13 @@ export class PushSender extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
+    // Kill switch: with the flags off nothing is sent and no alarm is set again. The queue is
+    // cleared, so turning push back on later doesn't release hours-old alerts.
+    if (!pushEnabled(this.env)) {
+      await this.env.DB.prepare("DELETE FROM push_outbox").run();
+      return;
+    }
+    if (!vapidKeys(this.env)) return; // misconfigured: the rows wait, nothing loops
     const r = await drainOutbox(this.env, nowSecs(), ALARM_BATCH);
     if (r.more) await this.ctx.storage.setAlarm(Date.now() + 1000);
     else if (r.nextAt !== null)
@@ -170,7 +181,7 @@ export class PushSender extends DurableObject<Env> {
 
 /** Wake the sender for a push due at `at`. Falls back to the cron job if the DO is unreachable. */
 export async function kickSender(env: Env, at: number): Promise<void> {
-  if (!env.PUSH_SENDER) return;
+  if (!env.PUSH_SENDER || !pushEnabled(env)) return;
   try {
     await env.PUSH_SENDER.get(env.PUSH_SENDER.idFromName("push")).kick(at);
   } catch (err) {
@@ -180,7 +191,7 @@ export async function kickSender(env: Env, at: number): Promise<void> {
 
 /** Cron fallback: if pushes are overdue by 2+ minutes the DO missed them; send a few and wake it. */
 export async function pushOutboxJob(env: Env, now: number, budget?: CallBudget): Promise<void> {
-  if (!vapidKeys(env)) return;
+  if (!pushEnabled(env) || !vapidKeys(env)) return;
   // 1 check, then at most: 1 read, CRON_BATCH sends, 1 write, 1 next-due read, 1 kick.
   if (budget && budget.left < CRON_BATCH + 5) return;
   budget?.spend();

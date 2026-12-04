@@ -1,7 +1,7 @@
 // notify(): dedupe, grouping, self and blocked drops, preferences, quiet hours, daily caps and
 // channel isolation (src/notifications/notify.ts).
 import { env } from "cloudflare:test";
-import { DAILY_CAP } from "@safecrack/shared";
+import { DAILY_CAP, DEFAULT_SETTINGS, DM_ACTOR_DAILY_CAP } from "@safecrack/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { channels } from "../src/notifications/channels";
 import { deliverNotification, notify } from "../src/notifications/notify";
@@ -384,5 +384,60 @@ describe("push labels", () => {
     await env.DB.exec("DELETE FROM push_outbox");
     await bell("perfect:2", NOW + 1);
     expect(JSON.parse((await outbox())[0]?.payload ?? "{}").tag).toBe(payload.tag);
+  });
+});
+
+describe("direct message floods", () => {
+  it("one sender can't push more than 60 a day to one recipient, others still get through", async () => {
+    await subscribe(to);
+    const dm = (from: string, i: number) =>
+      deliverNotification(
+        pushEnv,
+        {
+          kind: "dm",
+          to,
+          actor: from,
+          ref: { type: "thread", id: `t:${from}` },
+          dedupeKey: `dm:${from}:${i}`,
+        },
+        NOW + i,
+      );
+    const outcomes: string[] = [];
+    for (let i = 0; i < DM_ACTOR_DAILY_CAP + 5; i++) outcomes.push(await dm(actor, i));
+    expect(outcomes.filter((o) => o === "capped")).toHaveLength(5);
+    expect(outcomes.slice(0, DM_ACTOR_DAILY_CAP).every((o) => o !== "capped")).toBe(true);
+    // Urgent pushes are bounded too: one per message at most, never past the cap.
+    expect((await outbox()).length).toBeLessThanOrEqual(DM_ACTOR_DAILY_CAP);
+    expect(await dm(randomAddress(), 0)).not.toBe("capped");
+  });
+});
+
+describe("push without a secret", () => {
+  it("queues nothing when the VAPID private key is empty or missing", async () => {
+    await subscribe(to);
+    const { enqueuePush } = await import("../src/notifications/push");
+    const delivery = {
+      id: null,
+      wallet: to,
+      kind: "system" as const,
+      groupKey: "g",
+      count: 1,
+      title: "t",
+      body: "b",
+      url: "/",
+      urgent: false,
+    };
+    const prefs = {
+      settings: { ...DEFAULT_SETTINGS },
+      channels: new Set(["push" as const]),
+      pushesToday: 0,
+      now: NOW,
+    };
+    for (const key of ["", undefined])
+      expect(
+        await enqueuePush({ ...pushEnv, VAPID_PRIVATE_KEY: key } as typeof env, delivery, prefs),
+      ).toBe("skipped");
+    expect(await outbox()).toHaveLength(0);
+    expect(await enqueuePush(pushEnv, delivery, prefs)).toBe("sent");
   });
 });

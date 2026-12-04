@@ -252,4 +252,8 @@ describe("opaque labels", () => {
     expect(a).toMatch(/^[A-Za-z0-9_-]{24}$/);
     expect(a).not.toContain(w.slice(0, 8));
   });
+
+  it("refuses an empty secret instead of making guessable tags", async () => {
+    await expect(opaqueLabel("", "x")).rejects.toThrow();
+  });
 });

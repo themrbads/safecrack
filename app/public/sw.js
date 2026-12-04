@@ -65,6 +65,8 @@ self.addEventListener("push", (e) => {
     self.registration.showNotification(n.title || "Safecrack", {
       body: n.body || "",
       tag: n.tag,
+      // Urgent kinds (a message, a moderation notice) alert again even when they replace a shown one.
+      renotify: !!(n.urgent && n.tag),
       icon: "icon-192.png",
       data: { url: appPath(n.url) },
     }),

@@ -92,6 +92,9 @@ export async function unreadCount(env: Env, wallet: string): Promise<number> {
   return r?.n ?? 0;
 }
 
+/** D1 allows 100 bound variables a statement; the id list plus wallet and time must fit. */
+export const MAX_MARK_IDS = 90;
+
 /** Marks rows read. Returns false when any id isn't the caller's (nothing is changed then). */
 export async function markRead(
   env: Env,
@@ -108,6 +111,7 @@ export async function markRead(
     return true;
   }
   const ids = [...new Set(target.ids)];
+  if (ids.length > MAX_MARK_IDS) return false;
   const marks = ids.map(() => "?").join(",");
   const owned = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM notifications WHERE wallet = ? AND id IN (${marks})`,

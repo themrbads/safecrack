@@ -30,7 +30,7 @@ import { ApiException, errorResponse } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
 import { localLimit, rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams } from "../lib/validate";
-import { listInbox, markRead, unreadCount } from "../notifications/inbox";
+import { listInbox, MAX_MARK_IDS, markRead, unreadCount } from "../notifications/inbox";
 import { deliverNotification, settingsFromRow } from "../notifications/notify";
 import { b64urlDecode, isAllowedPushEndpoint } from "../notifications/webpush";
 
@@ -98,7 +98,7 @@ notificationRoutes.get("/notifications/unread", async (c) => {
 });
 
 const ReadBody = z.union([
-  z.object({ ids: z.array(z.number().int().positive()).min(1).max(100) }),
+  z.object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_MARK_IDS) }),
   z.object({ all: z.literal(true) }),
 ]);
 describeRoute({

@@ -13,7 +13,7 @@ import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { type FanoutPage, type FanoutPlan, runFanout } from "./events";
 import { CRON_BATCH, kickSender, pushOutboxJob } from "./sender";
-import { deliverNotification, settingsFromRow } from "./notify";
+import { deliverNotification, isTransientError, settingsFromRow } from "./notify";
 import { enqueuePush, unixDay } from "./push";
 
 const DAY = 86400;
@@ -26,12 +26,15 @@ export const DIGEST_PAGE = 8;
 export const DIGEST_HOUR = 9;
 /** What pushOutboxJob needs to run: its check, a read, CRON_BATCH sends, a write, a read, a kick. */
 const CRON_OUTBOX_CALLS = CRON_BATCH + 5;
+/** Digest: the player read (1), then per player 4, and a final kick (1). Two players fit. */
+export const DIGEST_CALLS = 10;
 
 interface JobRow {
   cursor: string | null;
   period: string | null;
   status: string | null;
   attempts?: number;
+  requeues?: number;
 }
 const getJob = (env: Env, name: string) =>
   env.DB.prepare("SELECT cursor, period, status FROM notification_jobs WHERE name = ?")
@@ -39,18 +42,22 @@ const getJob = (env: Env, name: string) =>
     .first<JobRow>();
 const putJob = (env: Env, name: string, j: JobRow, now: number) =>
   env.DB.prepare(
-    `INSERT INTO notification_jobs (name, cursor, period, status, attempts, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO notification_jobs (name, cursor, period, status, attempts, requeues, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (name) DO UPDATE SET cursor = excluded.cursor, period = excluded.period,
-       status = excluded.status, attempts = excluded.attempts, updated_at = excluded.updated_at`,
+       status = excluded.status, attempts = excluded.attempts, requeues = excluded.requeues,
+       updated_at = excluded.updated_at`,
   )
-    .bind(name, j.cursor, j.period, j.status, j.attempts ?? 0, now)
+    .bind(name, j.cursor, j.period, j.status, j.attempts ?? 0, j.requeues ?? 0, now)
     .run();
 
 /** Subrequests the notifications job may use in one cron tick (the whole Worker has 50). */
 export const NOTIFY_CALLS = 15;
 /** Consecutive failed pages before a fan-out plan is parked as `failed`. */
 export const MAX_ATTEMPTS = 5;
+/** A parked plan is tried again after this long, up to MAX_REQUEUES times, then left for retention. */
+export const REQUEUE_AFTER_SECS = 3600;
+export const MAX_REQUEUES = 3;
 
 /** Step 1: one page of the oldest pending fan-out. Returns true if it did any work. */
 export async function fanoutStep(
@@ -60,35 +67,73 @@ export async function fanoutStep(
 ): Promise<boolean> {
   // Row read, page read, cursor write, and room for at least one notification.
   if (env.FEATURE_NOTIFICATIONS !== "on" || budget.left < 7) return false;
-  budget.spend();
+  // The row read and the cursor write are paid up front, so the page can't spend them.
+  budget.spend(2);
   const row = await env.DB.prepare(
-    `SELECT name, cursor, period, attempts FROM notification_jobs
-     WHERE name LIKE 'fanout:%' AND status = 'pending' ORDER BY updated_at LIMIT 1`,
-  ).first<{ name: string; cursor: string; period: string; attempts: number }>();
+    `SELECT name, cursor, period, status, attempts, requeues FROM notification_jobs
+     WHERE name LIKE 'fanout:%'
+       AND (status = 'pending' OR (status = 'failed' AND requeues < ? AND updated_at <= ?))
+     ORDER BY updated_at LIMIT 1`,
+  )
+    .bind(MAX_REQUEUES, now - REQUEUE_AFTER_SECS)
+    .first<{
+      name: string;
+      cursor: string;
+      period: string;
+      status: string;
+      attempts: number;
+      requeues: number;
+    }>();
   if (!row) return false;
+  // A parked plan that is due gets a fresh set of attempts.
+  const retrying = row.status === "failed";
+  const requeues = row.requeues + (retrying ? 1 : 0);
+  const priorAttempts = retrying ? 0 : row.attempts;
   const from = row.cursor ?? "";
   let page: FanoutPage;
   try {
-    page = await runFanout(env, JSON.parse(row.period) as FanoutPlan, from, budget);
+    page = await runFanout(env, JSON.parse(row.period) as FanoutPlan, from, budget, now);
   } catch (err) {
-    log("error", "notifications.fanout_failed", { plan: row.name, err: String(err) });
-    page = { cursor: from, failed: true };
+    const transient = isTransientError(err);
+    log(transient ? "warn" : "error", "notifications.fanout_failed", {
+      plan: row.name,
+      transient,
+      err: String(err),
+    });
+    page = { cursor: from, failed: !transient, transient };
   }
   // An error leaves the cursor before the failing notification (dedupe keys make the retry
-  // safe). Progress resets the count; a page stuck on the same spot parks the plan.
+  // safe). Progress resets the count; a page stuck on the same spot parks the plan. A transient
+  // stop (the shared subrequest limit, D1 or network trouble) is not the plan's fault: the cursor
+  // stays, the attempts stay, and the next tick tries again.
   const stuck = page.failed && page.cursor === from;
-  const attempts = page.failed ? (stuck ? row.attempts + 1 : 1) : 0;
+  const attempts = page.transient
+    ? priorAttempts
+    : page.failed
+      ? stuck
+        ? priorAttempts + 1
+        : 1
+      : 0;
   const parked = attempts >= MAX_ATTEMPTS;
-  if (parked) log("error", "notifications.fanout_parked", { plan: row.name });
-  budget.spend();
+  if (parked)
+    log("error", "notifications.fanout_parked", {
+      plan: row.name,
+      requeues,
+      final: requeues >= MAX_REQUEUES,
+    });
   await putJob(
     env,
     row.name,
     {
       cursor: page.cursor ?? from,
       period: row.period,
-      status: parked ? "failed" : page.cursor === null && !page.failed ? "done" : "pending",
+      status: parked
+        ? "failed"
+        : page.cursor === null && !page.failed && !page.transient
+          ? "done"
+          : "pending",
       attempts,
+      requeues,
     },
     now,
   );
@@ -288,7 +333,7 @@ export async function retentionStep(
     db.prepare("DELETE FROM notification_counters WHERE day < ?").bind(unixDay(now) - 7),
     db
       .prepare(
-        `DELETE FROM notification_jobs WHERE name LIKE 'fanout:%' AND status = 'done' AND updated_at < ?`,
+        `DELETE FROM notification_jobs WHERE name LIKE 'fanout:%' AND status IN ('done', 'failed') AND updated_at < ?`,
       )
       .bind(now - 7 * DAY),
   ]);
@@ -322,7 +367,7 @@ export const notificationsJob: Job = {
     };
     const housekeeping: [string, () => Promise<boolean>][] = [
       ["outbox", outbox],
-      ["digest", () => digestStep(env, now, total.share(5))],
+      ["digest", () => digestStep(env, now, total.share(DIGEST_CALLS))],
       ["weekly", () => weeklyStep(env, now, total.share(8))],
       ["retention", () => retentionStep(env, now, total.share(3))],
     ];

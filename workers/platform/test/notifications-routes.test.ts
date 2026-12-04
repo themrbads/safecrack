@@ -528,3 +528,38 @@ describe("write limits and mute cap", () => {
     ).toBe(200);
   });
 });
+
+describe("inbox privacy and limits", () => {
+  it("never shows a wallet: a followed player's activity row names them by profile, not address", async () => {
+    const a = await signIn();
+    const hidden = randomAddress();
+    await deliverNotification(
+      env,
+      {
+        kind: "followed_activity",
+        to: a.wallet,
+        actor: hidden,
+        ref: { type: "player", id: hidden },
+        dedupeKey: `perfect:hidden-${hidden}`,
+        groupKey: `${hidden}:1`,
+        data: { text: "Perfect ticket: all five calls right", url: "/vault/7" },
+      },
+      NOW,
+    );
+    const res = await get("/notifications", a.cookie);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain("Perfect ticket");
+    expect(text).not.toContain(hidden);
+  });
+
+  it("marking read takes at most 90 ids (D1 allows 100 variables a statement)", async () => {
+    const a = await signIn();
+    const ids = Array.from({ length: 90 }, (_, i) => i + 1);
+    // Not the caller's rows: refused, but not a database error.
+    expect((await send("POST", "/notifications/read", { ids }, a.cookie)).status).toBe(403);
+    expect(
+      (await send("POST", "/notifications/read", { ids: [...ids, 91] }, a.cookie)).status,
+    ).toBe(400);
+  });
+});

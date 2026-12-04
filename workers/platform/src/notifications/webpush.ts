@@ -211,16 +211,33 @@ export const PUSH_TIMEOUT_MS = 10_000;
  * A stable, unguessable label for a group of notifications, used as the push `tag` and the
  * `Topic` header. The raw group key can hold a wallet (a followed player's), and a tag is
  * readable on the device with `registration.getNotifications()`, so the label is an HMAC of the
- * key with a server secret: the same group always gets the same label, and nobody can reverse it.
+ * key. The HMAC key is a sub-key derived from the server secret with HKDF (the private VAPID
+ * scalar itself is never used as a key here). Same group, same label; nobody can reverse it.
  */
+const labelKeys = new Map<string, CryptoKey>();
 export async function opaqueLabel(secret: string, value: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(`safecrack.push.label:${secret}`),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
+  if (!secret) throw new Error("opaqueLabel needs a secret");
+  let key = labelKeys.get(secret);
+  if (!key) {
+    const ikm = await crypto.subtle.importKey("raw", enc.encode(secret), "HKDF", false, [
+      "deriveBits",
+    ]);
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: enc.encode("safecrack.push"),
+        info: enc.encode("label-hmac-v1"),
+      },
+      ikm,
+      256,
+    );
+    key = await crypto.subtle.importKey("raw", bits, { name: "HMAC", hash: "SHA-256" }, false, [
+      "sign",
+    ]);
+    if (labelKeys.size > 4) labelKeys.clear();
+    labelKeys.set(secret, key);
+  }
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(value)));
   return b64urlEncode(mac).slice(0, 24);
 }

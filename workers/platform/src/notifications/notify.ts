@@ -7,7 +7,7 @@
 // Pipeline: validate → drop self → blocks → mutes → preferences → daily cap → dedupe + group
 // (one D1 batch) → channels. It never throws: a failure is logged and the caller carries on.
 import {
-  ACTOR_DAILY_CAP,
+  actorDailyCap,
   capExempt,
   DAILY_CAP,
   DEFAULT_SETTINGS,
@@ -43,6 +43,8 @@ export type NotifyOutcome =
   | "disabled"
   | "capped"
   | "invalid"
+  // A limit or network hiccup (too many subrequests, D1 busy): nothing was lost, try again later.
+  | "transient"
   | "error";
 
 export interface SettingsRow {
@@ -90,9 +92,25 @@ export async function deliverNotification(
   try {
     return await run(env, input, now, opts);
   } catch (err) {
-    log("error", "notify.failed", { kind: (input as { kind?: string })?.kind, err: String(err) });
-    return "error";
+    const transient = isTransientError(err);
+    log(transient ? "warn" : "error", "notify.failed", {
+      kind: (input as { kind?: string })?.kind,
+      transient,
+      err: String(err),
+    });
+    return transient ? "transient" : "error";
   }
+}
+
+/**
+ * Errors that say "not now" rather than "this notification is bad": the Worker's subrequest
+ * limit (the 50 are shared with other jobs, so our own 15 can't promise it), D1 or network
+ * trouble, timeouts. Fan-out retries these without counting an attempt.
+ */
+export function isTransientError(err: unknown): boolean {
+  return /too many subrequests|subrequest|network connection lost|network error|timed? ?out|timeout|overloaded|temporarily|try again|reset|ECONN|D1_ERROR: .*(busy|locked)|exceeded/i.test(
+    String(err),
+  );
 }
 
 async function run(
@@ -177,11 +195,11 @@ async function run(
   const inapp = allowed.has("inapp");
   const todayRows = (countRes?.results[0] as { n: number } | undefined)?.n ?? 0;
   const fromActor = (actorRes?.results[0] as { n: number } | undefined)?.n ?? 0;
-  if (
-    !exempt &&
-    inapp &&
-    (todayRows >= DAILY_CAP.inapp || (n.actor && fromActor >= ACTOR_DAILY_CAP))
-  ) {
+  const overDaily = !exempt && todayRows >= DAILY_CAP.inapp;
+  // One actor's share: 10 a day, 60 for direct messages; account notices have no actor to limit.
+  const overActor =
+    !!n.actor && KIND_SPECS[n.kind].section !== "account" && fromActor >= actorDailyCap(n.kind);
+  if (inapp && (overDaily || overActor)) {
     opts.calls?.spend();
     await db
       .prepare(

@@ -81,18 +81,25 @@ export interface FanoutPage {
   cursor: string | null;
   /** A notification came back "error": the cursor stays before it and the page is retried. */
   failed: boolean;
+  /** A limit or network hiccup stopped the page: retried next tick, never counted as an attempt. */
+  transient?: boolean;
 }
 
-/** Sends one page of a fan-out within `budget`. */
+/**
+ * Sends one page of a fan-out within `budget`. `now` is the real time of this tick: quiet hours,
+ * caps and inbox timestamps use it, because a fan-out can run hours after the event. The event's
+ * own time (`plan.at`) only builds the dedupe windows.
+ */
 export async function runFanout(
   env: Env,
   plan: FanoutPlan,
   cursor: string,
   budget: CallBudget,
+  now: number,
 ): Promise<FanoutPage> {
-  if (plan.type === "new_vault") return newVaultPage(env, plan, cursor, budget);
-  if (plan.type === "results") return resultsPage(env, plan, cursor, budget);
-  return bellPage(env, plan, cursor, budget);
+  if (plan.type === "new_vault") return newVaultPage(env, plan, cursor, budget, now);
+  if (plan.type === "results") return resultsPage(env, plan, cursor, budget, now);
+  return bellPage(env, plan, cursor, budget, now);
 }
 
 interface Item {
@@ -119,9 +126,14 @@ async function sendItems(
   let cursor = from;
   let sent = 0;
   let failed = false;
+  let transient = false;
   for (const it of items) {
     if (budget.left < cost + 1) break; // +1 for the sender kick below
     const outcome = await it.send({ calls: budget, kicks });
+    if (outcome === "transient") {
+      transient = true;
+      break;
+    }
     if (outcome === "error") {
       failed = true;
       break;
@@ -133,7 +145,8 @@ async function sendItems(
     budget.spend();
     await kickSender(env, Math.min(...kicks));
   }
-  return { cursor: !failed && sent === items.length && !full ? null : cursor, failed };
+  const finished = !failed && !transient && sent === items.length && !full;
+  return { cursor: finished ? null : cursor, failed, transient };
 }
 
 async function newVaultPage(
@@ -141,6 +154,7 @@ async function newVaultPage(
   plan: Extract<FanoutPlan, { type: "new_vault" }>,
   cursor: string,
   budget: CallBudget,
+  now: number,
 ): Promise<FanoutPage> {
   // The dedupe key is the window (a local day, or an hour). The query leaves out players who
   // already hold it, so after the first vault of a window the rest of the plan reads and sends
@@ -171,7 +185,7 @@ async function newVaultPage(
               : `new_vault:hour:${Math.floor(plan.at / 3600)}`,
             data: { roundId: plan.roundId },
           },
-          plan.at,
+          now,
           opts,
         ),
     }),
@@ -184,6 +198,7 @@ async function resultsPage(
   plan: Extract<FanoutPlan, { type: "results" }>,
   cursor: string,
   budget: CallBudget,
+  now: number,
 ): Promise<FanoutPage> {
   budget.spend();
   const { results: tickets } = await env.DB.prepare(
@@ -219,7 +234,7 @@ async function resultsPage(
             dedupeKey: `ticket:${t.address}`,
             data: { roundId: plan.roundId, title, text },
           },
-          plan.at,
+          now,
           opts,
         );
         if (outcome !== "error" && perfect) {
@@ -249,6 +264,7 @@ async function bellPage(
   plan: Extract<FanoutPlan, { type: "bell" }>,
   cursor: string,
   budget: CallBudget,
+  now: number,
 ): Promise<FanoutPage> {
   budget.spend();
   if (!(await getPrivacy(env, plan.owner)).showActivity) return { cursor: null, failed: false };
@@ -275,7 +291,7 @@ async function bellPage(
               url: `/vault/${plan.roundId}`,
             },
           },
-          plan.at,
+          now,
           opts,
         ),
     }),

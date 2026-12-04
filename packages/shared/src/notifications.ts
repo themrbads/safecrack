@@ -348,10 +348,14 @@ export type NotifyInput = z.input<typeof notifyInputSchema>;
 export const DAILY_CAP = { inapp: 100, push: 20 } as const;
 /** Most notifications one actor can cause for one recipient in a day (stops spam by one account). */
 export const ACTOR_DAILY_CAP = 10;
+/** Direct messages are wanted traffic, so one sender gets a higher limit to one recipient. */
+export const DM_ACTOR_DAILY_CAP = 60;
+export const actorDailyCap = (kind: NotifyKind): number =>
+  kind === "dm" ? DM_ACTOR_DAILY_CAP : ACTOR_DAILY_CAP;
 /**
  * Kinds the daily caps never hold back: account and moderation notices (a sanction or an appeal
  * answer must arrive however busy the inbox is) and direct messages, which are urgent. Spam is
- * limited per actor (`ACTOR_DAILY_CAP`) instead.
+ * limited per actor (`actorDailyCap`) instead.
  */
 export const capExempt = (kind: NotifyKind): boolean =>
   KIND_SPECS[kind].section === "account" || kind === "dm";
