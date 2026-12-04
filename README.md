@@ -95,6 +95,8 @@ The relayer only co-signs a transaction holding one Safecrack `enter` instructio
 
 To run the app locally: `cd app && npm ci && npm run dev`. It uses `http://localhost:8787` by default.
 
+To host it, the root `Dockerfile` runs `ops/start.mjs`, which is the server and the crank in one process. Set `RPC_URL` and `SAFECRACK_OPS_KEY` (the ops keypair as its JSON array) as host variables; the host sets `PORT`. Then build the app with `VITE_API_URL` pointing at the hosted server. Run only one crank at a time.
+
 ## License
 
 MIT

@@ -1,0 +1,6 @@
+*
+!idl/
+!deployments/
+!ops/
+ops/node_modules
+ops/logs
