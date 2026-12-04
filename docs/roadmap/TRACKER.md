@@ -297,15 +297,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.3.27 | Community Groups | Community invitations | W3 | communities | todo |  |  |
 | F5.3.28 | Community Groups | Community reporting | W3 | communities | todo |  |  |
 | F5.3.29 | Community Groups | Community moderation tools | W3 | communities | todo |  |  |
-| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | todo |  |  |
-| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | todo |  |  |
-| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | todo |  |  |
-| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | todo |  |  |
-| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | todo |  |  |
-| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | todo |  |  |
-| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | todo |  |  |
-| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | todo |  |  |
-| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | todo |  |  |
+| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | review | #24 | global boards: day/week/month/all, 7 metrics, Wilson + 20-call minimum, wash-tail flags |
+| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | review | #24 | individual rankings: rows link to /u/:handle, my rank pinned, rank chip |
+| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | todo |  |  |
 | F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | todo |  |  |
 | F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | todo |  |  |
