@@ -19,7 +19,7 @@ import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
 import { notify } from "../notifications/notify";
-import { contentAdapter } from "./registry";
+import { contentAdapter, scopePolicy } from "./registry";
 import { adminWallets, forgetSanctions, globalRole } from "./sanctions";
 import { canModerate, roleIn } from "./index";
 
@@ -89,6 +89,11 @@ export async function assertNotProtected(
   }
   const ref = scopeRefOf(scope);
   if (ref && !actorGlobal) {
+    // Without a way to read roles a policy can't tell an owner from a member: refuse.
+    if (typeof scopePolicy(ref.kind).roleOf !== "function") {
+      log("error", "safety.no_role_of", { kind: ref.kind });
+      throw new ApiException("forbidden", "You can't act here");
+    }
     const role = await roleIn(env, target, ref);
     if (role === "owner" || role === "admin") {
       throw new ApiException("forbidden", "You can't act on an owner or admin");
@@ -109,7 +114,35 @@ interface LogRow {
   undoOf?: number | null;
 }
 
-export function logStatement(env: Env, row: LogRow, now = nowSecs()): D1PreparedStatement {
+/**
+ * `afterInsert`: for the statement right after an INSERT into sanctions in the same batch. The
+ * row is written only if that insert went through (changes() > 0) and points at it, so a
+ * conditional insert that was skipped leaves no log row.
+ */
+export function logStatement(
+  env: Env,
+  row: LogRow,
+  now = nowSecs(),
+  afterInsert = false,
+): D1PreparedStatement {
+  if (afterInsert) {
+    return env.DB.prepare(
+      `INSERT INTO mod_log (actor, action, target_kind, target_id, target_wallet, scope, reason, note, sanction_id, undo_of, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, last_insert_rowid(), ?10, ?11 WHERE changes() > 0 RETURNING id`,
+    ).bind(
+      row.actor,
+      row.action,
+      row.targetKind,
+      row.targetId,
+      row.targetWallet ?? null,
+      row.scope,
+      row.reason,
+      row.note ?? null,
+      null,
+      row.undoOf ?? null,
+      now,
+    );
+  }
   return env.DB.prepare(
     `INSERT INTO mod_log (actor, action, target_kind, target_id, target_wallet, scope, reason, note, sanction_id, undo_of, created_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING id`,
@@ -165,7 +198,7 @@ export interface SanctionInput {
 export async function issueSanction(
   env: Env,
   input: SanctionInput,
-): Promise<{ sanctionId: number; logId: number }> {
+): Promise<{ sanctionId: number; logId: number; created: boolean }> {
   await requirePermission(env, input.actor, input.scope, input.kind);
   await assertNotProtected(env, input.actor, input.wallet, input.scope);
   const now = nowSecs();
@@ -176,11 +209,18 @@ export async function issueSanction(
   } else if (input.kind === "ban" && input.banSecs) {
     expiresAt = now + input.banSecs;
   }
-  const sanction = await env.DB.prepare(
-    `INSERT INTO sanctions (wallet, scope, kind, reason, note, issued_by, created_at, expires_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING id`,
-  )
-    .bind(
+  // Mutes and bans don't stack: while one is active, asking again returns it. The condition is
+  // part of the insert, so a double click (or two moderators) can't create two. Warnings stack.
+  const guard =
+    input.kind === "warn"
+      ? ""
+      : `WHERE NOT EXISTS (SELECT 1 FROM sanctions WHERE wallet = ?1 AND scope = ?2 AND kind = ?3
+           AND lifted_at IS NULL AND (expires_at IS NULL OR expires_at > ?7))`;
+  const [inserted, logged] = await env.DB.batch<{ id: number }>([
+    env.DB.prepare(
+      `INSERT INTO sanctions (wallet, scope, kind, reason, note, issued_by, created_at, expires_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 ${guard} RETURNING id`,
+    ).bind(
       input.wallet,
       input.scope,
       input.kind,
@@ -189,23 +229,38 @@ export async function issueSanction(
       input.actor,
       now,
       expiresAt,
-    )
-    .first<{ id: number }>();
-  const sanctionId = sanction?.id as number;
-  const logged = await logStatement(env, {
-    actor: input.actor,
-    action: input.kind,
-    targetKind: "user",
-    targetId: input.wallet,
-    targetWallet: input.wallet,
-    scope: input.scope,
-    reason: input.reason,
-    note: input.note,
-    sanctionId,
-  }).first<{ id: number }>();
+    ),
+    logStatement(
+      env,
+      {
+        actor: input.actor,
+        action: input.kind,
+        targetKind: "user",
+        targetId: input.wallet,
+        targetWallet: input.wallet,
+        scope: input.scope,
+        reason: input.reason,
+        note: input.note,
+      },
+      now,
+      true,
+    ),
+  ]);
   forgetSanctions(input.wallet);
+  const sanctionId = inserted?.results[0]?.id;
+  if (sanctionId === undefined) {
+    const existing = await env.DB.prepare(
+      `SELECT s.id, (SELECT id FROM mod_log WHERE sanction_id = s.id ORDER BY id LIMIT 1) AS log_id
+       FROM sanctions s WHERE wallet = ?1 AND scope = ?2 AND kind = ?3 AND lifted_at IS NULL
+         AND (expires_at IS NULL OR expires_at > ?4) ORDER BY id DESC LIMIT 1`,
+    )
+      .bind(input.wallet, input.scope, input.kind, now)
+      .first<{ id: number; log_id: number | null }>();
+    if (!existing) throw new ApiException("conflict", "Try that again");
+    return { sanctionId: existing.id, logId: existing.log_id ?? 0, created: false };
+  }
   await tellPlayer(env, input.wallet, input.kind, sanctionId, input.reason);
-  return { sanctionId, logId: logged?.id as number };
+  return { sanctionId, logId: logged?.results[0]?.id as number, created: true };
 }
 
 export interface RemoveInput {
@@ -219,11 +274,12 @@ export interface RemoveInput {
 /**
  * Remove one piece of content through its adapter (tombstone), keep its text 30 days for
  * appeals, close its reports as actioned, and pause a moderator removing too much too fast.
+ * Idempotent: removing something already removed by a moderator returns that action.
  */
 export async function removeContent(
   env: Env,
   input: RemoveInput,
-): Promise<{ sanctionId: number; logId: number }> {
+): Promise<{ sanctionId: number; logId: number; created: boolean }> {
   const adapter = contentAdapter(input.kind);
   if (!adapter)
     throw new ApiException("bad_request", "This kind of content can't be moderated yet");
@@ -232,43 +288,79 @@ export async function removeContent(
   const scope = scopeKey(info.scope);
   await requirePermission(env, input.actor, scope, "remove_content");
   await assertNotProtected(env, input.actor, info.author, scope);
+  const active = await activeRemoval(env, input.kind, input.id);
+  if (active) return { ...active, created: false };
+  // The cap is enforced before acting: the removal that would pass it is refused.
+  await enforceMassRemovalCap(env, input.actor, nowSecs());
   await adapter.remove(env, input.id, input.reason);
   const now = nowSecs();
   const snapshot = JSON.stringify({ text: info.text, createdAt: info.createdAt, url: info.url });
-  const sanction = await env.DB.prepare(
-    `INSERT INTO sanctions (wallet, scope, kind, reason, note, target_kind, target_id, snapshot, issued_by, created_at)
-     VALUES (?1, ?2, 'remove', ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
-  )
-    .bind(
-      info.author,
-      scope,
-      input.reason,
-      input.note ?? null,
-      input.kind,
-      input.id,
-      snapshot,
-      input.actor,
-      now,
-    )
-    .first<{ id: number }>();
-  const sanctionId = sanction?.id as number;
-  const [logged] = await env.DB.batch<{ id: number }>([
-    logStatement(env, {
-      actor: input.actor,
-      action: "remove",
-      targetKind: input.kind,
-      targetId: input.id,
-      targetWallet: info.author,
-      scope,
-      reason: input.reason,
-      note: input.note,
-      sanctionId,
-    }),
-    ...closeReportsStatements(env, input.kind, input.id, "actioned", input.actor, now),
-  ]);
+  // One batch: the sanction (skipped if a concurrent request already removed this), its log row
+  // and the closed reports. If the batch fails the content is put back.
+  let batch: D1Result<{ id: number }>[];
+  try {
+    batch = await env.DB.batch<{ id: number }>([
+      env.DB.prepare(
+        `INSERT INTO sanctions (wallet, scope, kind, reason, note, target_kind, target_id, snapshot, issued_by, created_at)
+         SELECT ?1, ?2, 'remove', ?3, ?4, ?5, ?6, ?7, ?8, ?9
+         WHERE NOT EXISTS (SELECT 1 FROM sanctions WHERE kind = 'remove' AND target_kind = ?5 AND target_id = ?6 AND lifted_at IS NULL)
+         RETURNING id`,
+      ).bind(
+        info.author,
+        scope,
+        input.reason,
+        input.note ?? null,
+        input.kind,
+        input.id,
+        snapshot,
+        input.actor,
+        now,
+      ),
+      logStatement(
+        env,
+        {
+          actor: input.actor,
+          action: "remove",
+          targetKind: input.kind,
+          targetId: input.id,
+          targetWallet: info.author,
+          scope,
+          reason: input.reason,
+          note: input.note,
+        },
+        now,
+        true,
+      ),
+      ...closeReportsStatements(env, input.kind, input.id, "actioned", input.actor, now),
+    ]);
+  } catch (err) {
+    await adapter.restore(env, input.id).catch(() => {});
+    throw err;
+  }
+  const sanctionId = batch[0]?.results[0]?.id;
+  if (sanctionId === undefined) {
+    const existing = await activeRemoval(env, input.kind, input.id);
+    if (!existing) throw new ApiException("conflict", "Try that again");
+    return { ...existing, created: false };
+  }
   await tellPlayer(env, info.author, "remove", sanctionId, input.reason);
-  await checkMassRemovals(env, input.actor, now);
-  return { sanctionId, logId: logged?.results[0]?.id as number };
+  return { sanctionId, logId: batch[1]?.results[0]?.id as number, created: true };
+}
+
+/** The moderator removal still in force for a piece of content, with its log row. */
+async function activeRemoval(
+  env: Env,
+  kind: string,
+  id: string,
+): Promise<{ sanctionId: number; logId: number } | null> {
+  const row = await env.DB.prepare(
+    `SELECT s.id, (SELECT id FROM mod_log WHERE sanction_id = s.id ORDER BY id LIMIT 1) AS log_id
+     FROM sanctions s WHERE s.kind = 'remove' AND s.target_kind = ?1 AND s.target_id = ?2 AND s.lifted_at IS NULL
+     ORDER BY s.id DESC LIMIT 1`,
+  )
+    .bind(kind, id)
+    .first<{ id: number; log_id: number | null }>();
+  return row ? { sanctionId: row.id, logId: row.log_id ?? 0 } : null;
 }
 
 /**
@@ -303,13 +395,20 @@ export function closeReportsStatements(
   ];
 }
 
-async function checkMassRemovals(env: Env, actor: string, now: number): Promise<void> {
+/** Admins told when a moderator is paused: at most this many, so one pause stays a few writes. */
+const PAUSE_NOTICES = 10;
+
+/**
+ * More than MASS_REMOVALS removals by one moderator in 10 minutes pauses them for an hour. Checked
+ * before the removal runs, so the one that would pass the cap does not execute.
+ */
+async function enforceMassRemovalCap(env: Env, actor: string, now: number): Promise<void> {
   const row = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM mod_log WHERE actor = ?1 AND action = 'remove' AND created_at > ?2",
   )
     .bind(actor, now - MASS_WINDOW_SECS)
     .first<{ n: number }>();
-  if ((row?.n ?? 0) <= MASS_REMOVALS) return;
+  if ((row?.n ?? 0) < MASS_REMOVALS) return;
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO mod_pauses (wallet, until, reason, created_at) VALUES (?1, ?2, 'mass_removal', ?3)
@@ -331,7 +430,7 @@ async function checkMassRemovals(env: Env, actor: string, now: number): Promise<
   ]);
   log("warn", "safety.moderator_paused", { removals: row?.n });
   const hour = Math.floor(now / 3600);
-  for (const admin of adminWallets(env)) {
+  for (const admin of [...adminWallets(env)].slice(0, PAUSE_NOTICES)) {
     await notify(env, {
       kind: "moderation_notice",
       to: admin,
@@ -344,6 +443,9 @@ async function checkMassRemovals(env: Env, actor: string, now: number): Promise<
       },
     });
   }
+  throw new ApiException("forbidden", "Your moderator tools are paused for a while", {
+    until: now + PAUSE_SECS,
+  });
 }
 
 interface SanctionRow {

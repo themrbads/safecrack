@@ -103,8 +103,8 @@ function QueueCard({ item, onDone, onUndo }: { item: QueueItem; onDone: () => vo
             onClick={() =>
               run(async () => {
                 await sapi("/admin/moderation/sanctions", "POST", {
-                  wallet: item.author,
-                  scope: item.scope === "public" ? "global" : item.scope,
+                  targetKind: item.targetKind,
+                  targetId: item.targetId,
                   kind: "mute",
                   reason,
                   duration: "1h",

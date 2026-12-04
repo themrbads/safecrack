@@ -30,8 +30,11 @@ export interface ScopePolicy {
     scopeId: string | undefined,
     permission: Permission,
   ): Promise<boolean>;
-  /** The wallet's role in the scope. Used to refuse actions on owners and admins. */
-  roleOf?(env: Env, wallet: string, scopeId: string | undefined): Promise<ScopeRole | null>;
+  /**
+   * The wallet's role in the scope. Required: moderation uses it to refuse actions on owners and
+   * admins, and fails closed (refuses every action by scope staff) for a policy without it.
+   */
+  roleOf(env: Env, wallet: string, scopeId: string | undefined): Promise<ScopeRole | null>;
 }
 
 /** What moderation needs to know about one piece of content. */
@@ -77,6 +80,7 @@ export const openPolicy: ScopePolicy = {
   canRead: async () => true,
   canPost: async () => ({ ok: true }),
   canModerate: async () => false,
+  roleOf: async () => null,
 };
 
 /**
@@ -87,6 +91,7 @@ export const closedPolicy: ScopePolicy = {
   canRead: async () => false,
   canPost: async () => ({ ok: false, reason: "privacy" }),
   canModerate: async () => false,
+  roleOf: async () => null,
 };
 
 const OPEN_BY_DEFAULT: readonly ScopeKind[] = ["public", "tournament"];

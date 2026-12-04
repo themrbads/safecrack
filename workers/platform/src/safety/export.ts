@@ -6,6 +6,7 @@
 // person's text (a report you filed keeps the reason, not the reported text).
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
+import { decodeCursor, encodeCursor } from "./reports";
 
 export const EXPORT_PAGE = 200;
 
@@ -38,13 +39,17 @@ interface Cursor {
   cursor: string | null;
 }
 
-const encode = (c: Cursor) => btoa(JSON.stringify(c));
+const encode = (c: Cursor) => encodeCursor(c);
+/** Any shape other than {source: a known source, cursor: null | short string} is a 400. */
 function decode(raw: string): Cursor {
-  try {
-    const c = JSON.parse(atob(raw)) as Cursor;
-    if (typeof c.source === "string" && sources.has(c.source)) return c;
-  } catch {}
-  throw new ApiException("bad_request", "Bad cursor");
+  const c = decodeCursor<Cursor>(
+    raw,
+    (v) =>
+      typeof v.source === "string" &&
+      sources.has(v.source) &&
+      (v.cursor === null || (typeof v.cursor === "string" && v.cursor.length <= 64)),
+  );
+  return c as Cursor;
 }
 
 /** One page: rows of one source, and the cursor for the next page (next source when done). */
@@ -69,6 +74,8 @@ export async function exportPage(
 /** A keyset source over one of moderation's own tables, by integer id or rowid-like key. */
 function idSource(sql: string): ExportSource {
   return async (env, wallet, cursor, limit) => {
+    if (cursor !== null && !/^\d{1,15}$/.test(cursor))
+      throw new ApiException("bad_request", "Bad cursor");
     const after = cursor ? Number(cursor) : 0;
     const { results } = await env.DB.prepare(sql)
       .bind(wallet, after, limit + 1)
@@ -101,7 +108,7 @@ registerExportSource(
 registerExportSource(
   "moderation_actions",
   idSource(
-    `SELECT id, scope, kind, reason, note, target_kind AS targetKind, target_id AS targetId, snapshot,
+    `SELECT id, scope, kind, reason, target_kind AS targetKind, target_id AS targetId, snapshot,
             created_at AS createdAt, expires_at AS expiresAt, lifted_at AS liftedAt
      FROM sanctions WHERE wallet = ?1 AND id > ?2 ORDER BY id LIMIT ?3`,
   ),

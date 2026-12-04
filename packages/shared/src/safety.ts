@@ -198,6 +198,9 @@ export type AppealStatus = (typeof APPEAL_STATUSES)[number];
 /** Bump when the rules text in app/src/features/safety/guidelines.ts changes in substance. */
 export const GUIDELINES_VERSION = 1;
 
+/** An action can be appealed for this long; the removed text is kept the same time. */
+export const APPEAL_WINDOW_DAYS = 30;
+
 export const REPORT_NOTE_MAX = 300;
 export const APPEAL_TEXT_MAX = 500;
 
@@ -228,10 +231,13 @@ export const zRemoveBody = z.object({
   note: zNote,
 });
 
-export const zSanctionBody = z.object({
-  wallet: z.string().min(32).max(44),
-  /** "global" (global staff) or a scope key such as "community:abc". */
-  scope: z.string().min(1).max(80),
+const zSanctionFields = z.object({
+  /** Site moderators may name a wallet; everyone else names the thing that was reported. */
+  wallet: z.string().min(32).max(44).optional(),
+  /** "global" (global staff) or a scope key such as "community:abc". With targetKind and targetId the scope comes from the reported thing. */
+  scope: z.string().min(1).max(80).optional(),
+  targetKind: z.enum(CONTENT_KINDS).optional(),
+  targetId: z.string().min(1).max(128).optional(),
   kind: z.enum(["warn", "mute", "ban"]),
   reason: z.enum(REASON_CODES),
   note: zNote,
@@ -239,6 +245,10 @@ export const zSanctionBody = z.object({
   /** Bans only: days until it ends. Leave out for a ban with no end. */
   banDays: z.number().int().min(1).max(365).optional(),
 });
+export const zSanctionBody = zSanctionFields.refine(
+  (b) => (b.wallet && b.scope) || (b.targetKind && b.targetId),
+  "Name a wallet and scope, or the reported thing",
+);
 
 export const zResolveBody = z.object({
   status: z.enum(["actioned", "dismissed"]),

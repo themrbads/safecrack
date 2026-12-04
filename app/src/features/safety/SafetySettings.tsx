@@ -2,7 +2,7 @@
 // the guidelines you accepted, and a download of your data.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { APPEAL_TEXT_MAX } from "../../../../packages/shared/src/safety";
+import { APPEAL_TEXT_MAX, APPEAL_WINDOW_DAYS } from "../../../../packages/shared/src/safety";
 import { type AppealRow, type ModAction, REASON_LABELS, SafetyError, sapi, short, when } from "./api";
 import { BlockButton } from "./BlockButton";
 import "./safety.css";
@@ -112,7 +112,6 @@ function Actions() {
                 {a.liftedAt ? " · lifted" : ""}
               </span>
             </p>
-            {a.note && <p className="fine">{a.note}</p>}
             {ap ? (
               <p className="fine" role="status">
                 Appeal{" "}
@@ -130,10 +129,15 @@ function Actions() {
                   load();
                 }}
               />
+            ) : Date.now() / 1000 - a.createdAt > APPEAL_WINDOW_DAYS * 86_400 ? (
+              <p className="fine">The {APPEAL_WINDOW_DAYS} days to appeal this have passed.</p>
             ) : (
-              <button type="button" className="btn btn-ghost btn-small" onClick={() => setAppealing(a.id)}>
-                Appeal
-              </button>
+              <>
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => setAppealing(a.id)}>
+                  Appeal
+                </button>
+                <p className="fine">You can appeal for {APPEAL_WINDOW_DAYS} days.</p>
+              </>
             )}
           </li>
         );

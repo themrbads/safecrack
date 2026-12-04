@@ -11,17 +11,29 @@ import {
 } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { rateLimit } from "../lib/rate-limit";
-import { closeReportsStatements, logStatement, requirePermission } from "./actions";
-import { contentAdapter } from "./registry";
+import { log } from "../lib/log";
+import { rateLimit, spendBudget } from "../lib/rate-limit";
+import {
+  assertNotProtected,
+  closeReportsStatements,
+  logStatement,
+  requirePermission,
+} from "./actions";
+import { contentAdapter, scopePolicy } from "./registry";
 import { globalRole } from "./sanctions";
 import { canModerate } from "./index";
 
 export const REPORTS_PER_DAY = 10;
 export const REPORTS_PER_TARGET = 3;
-export const BRIGADE_REPORTS = 5;
+/** Distinct, unflagged reporters needed inside the window to hide a target... */
+export const BRIGADE_REPORTERS = 5;
+/** ...and their weights (one per reporter) must add up to at least this. */
+export const BRIGADE_WEIGHT = 2.5;
 export const BRIGADE_WINDOW_SECS = 600;
-export const QUEUE_PAGE = 50;
+/** D1 allows 100 bound parameters: a page binds 2 per target plus the status. */
+export const QUEUE_PAGE = 40;
+/** All reports a day across everyone: each one writes about 8 rows with its indexes. */
+export const REPORTS_PER_DAY_GLOBAL = 2_000;
 /** Reporters at or under this weight are flagged for admins. */
 export const FLAG_MIN_DISMISSED = 5;
 
@@ -63,6 +75,11 @@ export async function createReport(
 
   const info = await adapter.describe(env, body.targetId);
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);
+  // A reporter who can't read the room gets the same answer as for something that isn't there,
+  // so a 201 never confirms that a private room or DM exists.
+  if (!(await scopePolicy(info.scope.kind).canRead(env, reporter, info.scope.id))) {
+    throw new ApiException("not_found", NOT_AVAILABLE);
+  }
   if (info.author === reporter)
     throw new ApiException("bad_request", "You can't report your own post");
 
@@ -73,6 +90,7 @@ export async function createReport(
     86_400,
     "You've reached today's report limit",
   );
+  await spendBudget(env, "reports", REPORTS_PER_DAY_GLOBAL);
 
   const stats = await env.DB.prepare(
     "SELECT actioned, dismissed FROM reporter_stats WHERE wallet = ?1",
@@ -89,10 +107,12 @@ export async function createReport(
     url: info.url,
   });
 
+  // The unique index on open reports makes the insert a no-op when another request from this
+  // wallet got there first; the queue row is then left alone too (changes() is 0).
   const [inserted] = await env.DB.batch<{ id: number }>([
     env.DB.prepare(
       `INSERT INTO reports (reporter, target_kind, target_id, scope, reason, note, snapshot, weight, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT DO NOTHING RETURNING id`,
     ).bind(
       reporter,
       body.targetKind,
@@ -106,7 +126,7 @@ export async function createReport(
     ),
     env.DB.prepare(
       `INSERT INTO report_targets (target_kind, target_id, scope, author, status, open_reports, weight, snapshot, first_at, last_at)
-       VALUES (?1, ?2, ?3, ?4, 'open', 1, ?5, ?6, ?7, ?7)
+       SELECT ?1, ?2, ?3, ?4, 'open', 1, ?5, ?6, ?7, ?7 WHERE changes() > 0
        ON CONFLICT (target_kind, target_id) DO UPDATE SET
          open_reports = CASE WHEN status = 'open' THEN open_reports + 1 ELSE 1 END,
          weight = CASE WHEN status = 'open' THEN weight + excluded.weight ELSE excluded.weight END,
@@ -115,13 +135,36 @@ export async function createReport(
          status = 'open', last_at = excluded.last_at`,
     ).bind(body.targetKind, body.targetId, scope, info.author, weight, snapshot, now),
   ]);
-  const id = inserted?.results[0]?.id as number;
-  if (!info.held && !info.removed)
-    await maybeHoldForBrigading(env, body.targetKind, body.targetId, scope, info.author, now);
+  const id = inserted?.results[0]?.id as number | undefined;
+  if (id === undefined) {
+    const existing = await env.DB.prepare(
+      "SELECT id FROM reports WHERE reporter = ?1 AND target_kind = ?2 AND target_id = ?3 AND status = 'open'",
+    )
+      .bind(reporter, body.targetKind, body.targetId)
+      .first<{ id: number }>();
+    if (!existing) throw new ApiException("conflict", "Try that again");
+    return { id: existing.id, duplicate: true };
+  }
+  if (!info.held && !info.removed) {
+    try {
+      await maybeHoldForBrigading(env, body.targetKind, body.targetId, scope, info.author, now);
+    } catch (err) {
+      // The report is stored; a failed hold is retried by the next report on this target.
+      log("error", "safety.brigade_hold_failed", {
+        kind: body.targetKind,
+        id: body.targetId,
+        err: String(err),
+      });
+    }
+  }
   return { id, duplicate: false };
 }
 
-/** 5 reports on one target within 10 minutes: hide it (not delete) until a moderator looks. */
+/**
+ * Enough different, trusted people reporting one target within 10 minutes: hide it (not delete
+ * it) until a moderator looks. Counts distinct reporters, one weight each, and skips flagged
+ * reporters, so one wallet (or a few known bad-faith ones) can't hide anyone's content.
+ */
 async function maybeHoldForBrigading(
   env: Env,
   kind: ContentKind,
@@ -130,32 +173,50 @@ async function maybeHoldForBrigading(
   author: string,
   now: number,
 ): Promise<void> {
+  const adapter = contentAdapter(kind);
+  // Without an adapter hold there is nothing to do, and we must not record a hold that never happened.
+  if (!adapter?.hold) return;
   const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS n, (SELECT held FROM report_targets WHERE target_kind = ?1 AND target_id = ?2) AS held
-     FROM reports WHERE target_kind = ?1 AND target_id = ?2 AND created_at > ?3`,
+    `SELECT COUNT(*) AS n, COALESCE(SUM(w), 0) AS weight FROM (
+       SELECT r.reporter, MAX(r.weight) AS w FROM reports r
+       LEFT JOIN reporter_stats s ON s.wallet = r.reporter
+       WHERE r.target_kind = ?1 AND r.target_id = ?2 AND r.status = 'open' AND r.created_at > ?3
+         AND r.reporter != 'system' AND r.reporter != ?4 AND COALESCE(s.flagged, 0) = 0
+       GROUP BY r.reporter)`,
   )
-    .bind(kind, id, now - BRIGADE_WINDOW_SECS)
-    .first<{ n: number; held: number | null }>();
-  if (!row || row.n < BRIGADE_REPORTS || row.held) return;
-  await contentAdapter(kind)?.hold?.(env, id);
-  await env.DB.batch([
-    env.DB.prepare(
-      "UPDATE report_targets SET held = 1 WHERE target_kind = ?1 AND target_id = ?2",
-    ).bind(kind, id),
-    logStatement(
-      env,
-      {
-        actor: "system",
-        action: "hold",
-        targetKind: kind,
-        targetId: id,
-        targetWallet: author,
-        scope,
-        reason: "report_burst",
-      },
-      now,
-    ),
-  ]);
+    .bind(kind, id, now - BRIGADE_WINDOW_SECS, author)
+    .first<{ n: number; weight: number }>();
+  if (!row || row.n < BRIGADE_REPORTERS || row.weight < BRIGADE_WEIGHT) return;
+  // Claim the hold first (one request wins), then hide, and undo the claim if hiding fails.
+  const claim = await env.DB.prepare(
+    "UPDATE report_targets SET held = 1 WHERE target_kind = ?1 AND target_id = ?2 AND held = 0 AND status = 'open'",
+  )
+    .bind(kind, id)
+    .run();
+  if (!claim.meta.changes) return;
+  try {
+    await adapter.hold(env, id);
+  } catch (err) {
+    await env.DB.prepare(
+      "UPDATE report_targets SET held = 0 WHERE target_kind = ?1 AND target_id = ?2",
+    )
+      .bind(kind, id)
+      .run();
+    throw err;
+  }
+  await logStatement(
+    env,
+    {
+      actor: "system",
+      action: "hold",
+      targetKind: kind,
+      targetId: id,
+      targetWallet: author,
+      scope,
+      reason: "report_burst",
+    },
+    now,
+  ).run();
 }
 
 /**
@@ -184,15 +245,37 @@ export interface QueueCursor {
   i: string;
 }
 
-export const encodeCursor = (c: unknown) => btoa(JSON.stringify(c));
-export function decodeCursor<T>(raw: string | undefined): T | null {
+/** base64 of JSON that is safe for any characters (btoa alone throws outside Latin-1). */
+export function encodeCursor(c: unknown): string {
+  let bin = "";
+  for (const b of new TextEncoder().encode(JSON.stringify(c))) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/** A cursor must decode to an object that `valid` accepts; anything else is a 400, never a 500. */
+export function decodeCursor<T>(
+  raw: string | undefined,
+  valid: (v: Record<string, unknown>) => boolean,
+): T | null {
   if (!raw) return null;
   try {
-    return JSON.parse(atob(raw)) as T;
+    const bin = atob(raw);
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    const v: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (v && typeof v === "object" && !Array.isArray(v) && valid(v as Record<string, unknown>)) {
+      return v as T;
+    }
   } catch {
-    throw new ApiException("bad_request", "Bad cursor");
+    // fall through
   }
+  throw new ApiException("bad_request", "Bad cursor");
 }
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+export const validQueueCursor = (v: Record<string, unknown>) =>
+  isNum(v.w) && isNum(v.f) && typeof v.k === "string" && typeof v.i === "string";
+export const validIdCursor = (v: Record<string, unknown>) =>
+  typeof v.id === "number" && Number.isSafeInteger(v.id);
 
 export interface QueueItem {
   targetKind: string;
@@ -233,7 +316,7 @@ export async function listQueue(
   status: "open" | "actioned" | "dismissed",
   cursorRaw?: string,
 ): Promise<{ items: QueueItem[]; next: string | null }> {
-  const c = decodeCursor<QueueCursor>(cursorRaw);
+  const c = decodeCursor<QueueCursor>(cursorRaw, validQueueCursor);
   const where = ["status = ?1"];
   const args: unknown[] = [status];
   if (scope) {
@@ -256,15 +339,16 @@ export async function listQueue(
     .all<TargetRow>();
   const page = results.slice(0, QUEUE_PAGE);
   const reasons = new Map<string, { reasons: Record<string, number>; notes: string[] }>();
-  if (page.length > 0) {
-    // One read for the reasons and notes of every target on the page.
-    const placeholders = page.map((_, i) => `(?${2 * i + 2}, ?${2 * i + 3})`).join(", ");
+  // One read per 40 targets (2 bound parameters each, plus the status, stays under D1's 100).
+  for (let from = 0; from < page.length; from += QUEUE_PAGE) {
+    const chunk = page.slice(from, from + QUEUE_PAGE);
+    const placeholders = chunk.map((_, i) => `(?${2 * i + 2}, ?${2 * i + 3})`).join(", ");
     const { results: rows } = await env.DB.prepare(
       `SELECT target_kind, target_id, reason, note FROM reports
        WHERE status = ?1 AND (target_kind, target_id) IN (VALUES ${placeholders})
        ORDER BY id DESC LIMIT 500`,
     )
-      .bind(status, ...page.flatMap((t) => [t.target_kind, t.target_id]))
+      .bind(status, ...chunk.flatMap((t) => [t.target_kind, t.target_id]))
       .all<{ target_kind: string; target_id: string; reason: string; note: string | null }>();
     for (const r of rows) {
       const key = `${r.target_kind}:${r.target_id}`;
@@ -320,6 +404,8 @@ export async function resolveTarget(
     .first<{ scope: string; author: string | null; held: number }>();
   if (!target) throw new ApiException("not_found", "Nothing reported here");
   await requirePermission(env, actor, target.scope, "view_reports");
+  // A moderator can't close reports about themselves, or about staff they may not act on.
+  if (target.author) await assertNotProtected(env, actor, target.author, target.scope);
   const now = nowSecs();
   if (status === "dismissed" && target.held) await contentAdapter(kind)?.restore(env, id);
   await env.DB.batch([

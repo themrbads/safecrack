@@ -1,15 +1,17 @@
 // Owned by workstream: moderation. Appeals (F5.8.12) and the mod log (F5.8.11).
 // One appeal per sanction, decided by a different moderator than the one who acted.
 // "reversed" lifts the sanction and restores removed content through its adapter.
-import type { AppealBody } from "@safecrack/shared/safety";
+import { APPEAL_WINDOW_DAYS, type AppealBody } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { rateLimit } from "../lib/rate-limit";
 import { getSanction, liftSanction, logStatement, requirePermission } from "./actions";
 import { notify } from "../notifications/notify";
-import { decodeCursor, encodeCursor } from "./reports";
+import { decodeCursor, encodeCursor, validIdCursor } from "./reports";
 
 export const APPEALS_PER_DAY = 5;
+/** An action can be appealed this long after it happened (the removed text is kept as long). */
+export const APPEAL_WINDOW_SECS = APPEAL_WINDOW_DAYS * 86_400;
 export const LOG_PAGE = 50;
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
@@ -26,6 +28,12 @@ export async function createAppeal(env: Env, wallet: string, body: AppealBody): 
   // Someone else's sanction answers like a missing one.
   if (!s || s.wallet !== wallet) throw new ApiException("not_found", "No such action");
   if (s.lifted_at) throw new ApiException("conflict", "This was already lifted");
+  if (nowSecs() - s.created_at > APPEAL_WINDOW_SECS) {
+    throw new ApiException(
+      "conflict",
+      `You can appeal for ${APPEAL_WINDOW_DAYS} days. That time has passed.`,
+    );
+  }
   await rateLimit(env, `appeals:${wallet}`, APPEALS_PER_DAY, 86_400);
   const row = await env.DB.prepare(
     `INSERT INTO appeals (sanction_id, wallet, scope, text, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -100,7 +108,7 @@ export async function listAppeals(
   status: "open" | "upheld" | "reversed",
   cursorRaw?: string,
 ): Promise<{ items: AppealView[]; next: string | null }> {
-  const after = decodeCursor<{ id: number }>(cursorRaw)?.id ?? 0;
+  const after = decodeCursor<{ id: number }>(cursorRaw, validIdCursor)?.id ?? 0;
   const stmt = scope
     ? env.DB.prepare(
         `${SELECT_APPEAL} WHERE a.status = ?1 AND a.scope = ?2 AND a.id > ?3 ORDER BY a.id LIMIT ?4`,
@@ -117,14 +125,33 @@ export async function listAppeals(
   };
 }
 
+/** What a player sees of their own appeal: never which moderator acted, or any moderator note. */
+export interface PlayerAppealView {
+  id: number;
+  sanctionId: number;
+  text: string;
+  status: string;
+  createdAt: number;
+  reviewedAt: number | null;
+  sanction: { kind: string; reason: string; createdAt: number };
+}
+
 /** The appeals a player filed (their own view on /settings/safety). */
-export async function appealsOf(env: Env, wallet: string): Promise<AppealView[]> {
+export async function appealsOf(env: Env, wallet: string): Promise<PlayerAppealView[]> {
   const { results } = await env.DB.prepare(
     `${SELECT_APPEAL} WHERE a.wallet = ?1 ORDER BY a.id DESC LIMIT 50`,
   )
     .bind(wallet)
     .all<AppealRow>();
-  return results.map(toView);
+  return results.map((r) => ({
+    id: r.id,
+    sanctionId: r.sanction_id,
+    text: r.text,
+    status: r.status,
+    createdAt: r.created_at,
+    reviewedAt: r.reviewed_at,
+    sanction: { kind: r.kind, reason: r.reason, createdAt: r.s_created_at },
+  }));
 }
 
 export async function decideAppeal(
@@ -152,33 +179,47 @@ export async function decideAppeal(
   if (appeal.status !== "open")
     throw new ApiException("conflict", "This appeal was already decided");
   const now = nowSecs();
-  const changed = await env.DB.prepare(
-    "UPDATE appeals SET status = ?2, reviewed_by = ?3, reviewed_at = ?4 WHERE id = ?1 AND status = 'open'",
+  // Claim the appeal (one moderator wins), act, then record the result. If acting fails the
+  // claim is released and the appeal stays open, so it can be decided again.
+  const claim = await env.DB.prepare(
+    "UPDATE appeals SET reviewed_by = ?2, reviewed_at = ?3 WHERE id = ?1 AND status = 'open' AND reviewed_by IS NULL",
   )
-    .bind(appealId, outcome, actor, now)
+    .bind(appealId, actor, now)
     .run();
-  if (!changed.meta.changes) throw new ApiException("conflict", "This appeal was already decided");
-  if (outcome === "reversed") {
-    await liftSanction(env, {
-      actor,
-      sanctionId: appeal.sanction_id,
-      reason: "appeal",
-      action: "appeal_reversed",
-      skipPermission: true,
-    });
-  } else {
-    await logStatement(env, {
-      actor,
-      action: "appeal_upheld",
-      targetKind: "appeal",
-      targetId: String(appealId),
-      targetWallet: appeal.wallet,
-      scope: appeal.scope,
-      reason: "appeal",
-      note,
-      sanctionId: appeal.sanction_id,
-    }).run();
+  if (!claim.meta.changes) throw new ApiException("conflict", "This appeal was already decided");
+  try {
+    if (outcome === "reversed") {
+      await liftSanction(env, {
+        actor,
+        sanctionId: appeal.sanction_id,
+        reason: "appeal",
+        action: "appeal_reversed",
+        skipPermission: true,
+      });
+    } else {
+      await logStatement(env, {
+        actor,
+        action: "appeal_upheld",
+        targetKind: "appeal",
+        targetId: String(appealId),
+        targetWallet: appeal.wallet,
+        scope: appeal.scope,
+        reason: "appeal",
+        note,
+        sanctionId: appeal.sanction_id,
+      }).run();
+    }
+  } catch (err) {
+    await env.DB.prepare(
+      "UPDATE appeals SET reviewed_by = NULL, reviewed_at = NULL WHERE id = ?1 AND status = 'open'",
+    )
+      .bind(appealId)
+      .run();
+    throw err;
   }
+  await env.DB.prepare("UPDATE appeals SET status = ?2 WHERE id = ?1")
+    .bind(appealId, outcome)
+    .run();
   await notify(env, {
     kind: "appeal_result",
     to: appeal.wallet,
@@ -215,7 +256,8 @@ export async function listModLog(
   scope: string | null,
   cursorRaw?: string,
 ): Promise<{ items: LogEntry[]; next: string | null }> {
-  const before = decodeCursor<{ id: number }>(cursorRaw)?.id ?? Number.MAX_SAFE_INTEGER;
+  const before =
+    decodeCursor<{ id: number }>(cursorRaw, validIdCursor)?.id ?? Number.MAX_SAFE_INTEGER;
   const cols = `id, actor, action, target_kind AS targetKind, target_id AS targetId, target_wallet AS targetWallet,
     scope, reason, note, sanction_id AS sanctionId, undo_of AS undoOf, created_at AS createdAt`;
   const stmt = scope

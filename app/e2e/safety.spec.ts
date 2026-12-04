@@ -74,8 +74,7 @@ async function setup(page: Page, role: string | null = "global_mod"): Promise<Fa
                 scope: "public",
                 kind: "remove",
                 reason: "spam",
-                note: null,
-                createdAt: 1_700_000_000,
+                createdAt: Math.floor(Date.now() / 1000) - 3600,
                 expiresAt: null,
                 liftedAt: null,
                 appealed: f.appeal ? 1 : 0,
@@ -132,6 +131,7 @@ test("report a post, see it in /mod, remove it, appeal it", async ({ page }) => 
   // The author sees it and appeals.
   await page.goto("/play/settings/safety");
   await expect(page.getByText("A post was removed")).toBeVisible();
+  await expect(page.getByText("You can appeal for 30 days.")).toBeVisible();
   await page.getByRole("button", { name: "Appeal" }).click();
   await page.getByLabel("Why should this be reversed?").fill("It was a joke about a scam.");
   await page.getByRole("button", { name: "Send appeal" }).click();

@@ -41,7 +41,13 @@ export async function runRetention(
     env.DB.prepare(
       "DELETE FROM mod_log WHERE id IN (SELECT id FROM mod_log WHERE created_at < ?1 LIMIT ?2)",
     ).bind(now - RETENTION.modLog, PAGE),
-    // Held content nobody reviewed in 14 days: the adapter drops it below; close its queue row.
+    // Held content nobody reviewed in 14 days: log it, then close its queue row (the adapter
+    // drops the content below). Both statements pick the same rows, the log first.
+    env.DB.prepare(
+      `INSERT INTO mod_log (actor, action, target_kind, target_id, target_wallet, scope, reason, created_at)
+       SELECT 'retention', 'held_expired', target_kind, target_id, author, scope, 'retention', ?3
+       FROM report_targets WHERE status = 'open' AND held = 1 AND first_at < ?1 LIMIT ?2`,
+    ).bind(now - RETENTION.heldContent, PAGE, now),
     env.DB.prepare(
       `UPDATE report_targets SET status = 'actioned', handled_by = 'retention', handled_at = ?3, open_reports = 0
        WHERE (target_kind, target_id) IN (
@@ -54,7 +60,7 @@ export async function runRetention(
     reportTargets: changes(results[1] as D1Result),
     removedText: changes(results[2] as D1Result),
     modLog: changes(results[3] as D1Result),
-    heldClosed: changes(results[4] as D1Result),
+    heldClosed: changes(results[5] as D1Result),
   };
   const cutoffs = {
     removed: now - RETENTION.removedText,

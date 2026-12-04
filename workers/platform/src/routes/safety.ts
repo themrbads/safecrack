@@ -17,6 +17,7 @@ import {
   GUIDELINES_VERSION,
   type MuteDuration,
   permissionsFor,
+  scopeKey,
   zAppealBody,
   zAppealDecision,
   zGuidelinesBody,
@@ -31,7 +32,7 @@ import { z } from "zod";
 import { getCookie } from "hono/cookie";
 import { hashToken, requireSession, SESSION_COOKIE } from "../auth/session";
 import { nowSecs } from "../lib/db";
-import type { AppBindings } from "../lib/env";
+import type { AppBindings, Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
 import { rateLimit } from "../lib/rate-limit";
@@ -46,6 +47,8 @@ import {
 } from "../safety/actions";
 import { appealsOf, createAppeal, decideAppeal, listAppeals, listModLog } from "../safety/appeals";
 import { exportPage } from "../safety/export";
+import { forStaff } from "../safety/redact";
+import { contentAdapter } from "../safety/registry";
 import {
   createReport,
   flaggedReporters,
@@ -65,6 +68,8 @@ import {
 } from "../safety/blocks";
 
 export const BLOCKS_PER_HOUR = 60;
+/** 150 pages of 200 rows is far more than one person has; it only stops a loop. */
+export const EXPORT_PAGES_PER_DAY = 150;
 
 export const safety = new Hono<AppBindings>();
 
@@ -193,7 +198,7 @@ safety.get("/me/safety", requireSession, async (c) => {
   const me = c.get("wallet") as string;
   c.header("cache-control", "private, no-store");
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.scope, s.kind, s.reason, s.note, s.created_at AS createdAt, s.expires_at AS expiresAt,
+    `SELECT s.id, s.scope, s.kind, s.reason, s.created_at AS createdAt, s.expires_at AS expiresAt,
             s.lifted_at AS liftedAt, EXISTS (SELECT 1 FROM appeals a WHERE a.sanction_id = s.id) AS appealed
      FROM sanctions s WHERE s.wallet = ?1 ORDER BY s.id DESC LIMIT 50`,
   )
@@ -275,8 +280,16 @@ describeRoute({
 safety.get("/me/data-export", requireSession, queryParams(ExportQuery), async (c) => {
   const me = c.get("wallet") as string;
   const { cursor } = c.req.valid("query");
-  // Starting an export costs the daily hit; following its pages is free.
+  // Starting an export costs the daily hit. Every page, the first included, also counts against
+  // a daily page budget, so a hand-made cursor can't skip the start limit and read without end.
   if (!cursor) await rateLimit(c.env, `export:${me}`, 1, 86_400, "You can export once a day");
+  await rateLimit(
+    c.env,
+    `export-pages:${me}`,
+    EXPORT_PAGES_PER_DAY,
+    86_400,
+    "Export limit reached for today",
+  );
   c.header("cache-control", "private, no-store");
   return c.json(await exportPage(c.env, me, cursor ?? null));
 });
@@ -290,6 +303,23 @@ const ScopeQuery = z.object({
 });
 const noStore = (c: { header: (k: string, v: string) => void }) =>
   c.header("cache-control", "private, no-store");
+
+/** Author and scope of a reported thing: from the queue row, else from the content adapter. */
+async function sanctionTarget(
+  env: Env,
+  kind: ContentKind,
+  id: string,
+): Promise<{ author: string; scope: string }> {
+  const row = await env.DB.prepare(
+    "SELECT author, scope FROM report_targets WHERE target_kind = ?1 AND target_id = ?2",
+  )
+    .bind(kind, id)
+    .first<{ author: string | null; scope: string }>();
+  if (row?.author) return { author: row.author, scope: row.scope };
+  const info = await contentAdapter(kind)?.describe(env, id);
+  if (!info) throw new ApiException("not_found", "That isn't available");
+  return { author: info.author, scope: scopeKey(info.scope) };
+}
 
 const contentKind = (raw: string): ContentKind => {
   if (!(CONTENT_KINDS as readonly string[]).includes(raw)) {
@@ -326,7 +356,7 @@ safety.get("/admin/moderation/queue", requireSession, queryParams(ScopeQuery), a
   const scope = await viewableScope(c.env, me, q.scope);
   const status = q.status === "actioned" || q.status === "dismissed" ? q.status : "open";
   noStore(c);
-  return c.json(await listQueue(c.env, scope, status, q.cursor));
+  return c.json(await forStaff(c.env, me, await listQueue(c.env, scope, status, q.cursor)));
 });
 
 describeRoute({
@@ -342,7 +372,7 @@ safety.get("/admin/moderation/log", requireSession, queryParams(ScopeQuery), asy
   const q = c.req.valid("query");
   const scope = await viewableScope(c.env, me, q.scope);
   noStore(c);
-  return c.json(await listModLog(c.env, scope, q.cursor));
+  return c.json(await forStaff(c.env, me, await listModLog(c.env, scope, q.cursor)));
 });
 
 describeRoute({
@@ -359,7 +389,7 @@ safety.get("/admin/moderation/appeals", requireSession, queryParams(ScopeQuery),
   const scope = await viewableScope(c.env, me, q.scope);
   const status = q.status === "upheld" || q.status === "reversed" ? q.status : "open";
   noStore(c);
-  return c.json(await listAppeals(c.env, scope, status, q.cursor));
+  return c.json(await forStaff(c.env, me, await listAppeals(c.env, scope, status, q.cursor)));
 });
 
 describeRoute({
@@ -408,11 +438,24 @@ describeRoute({
 safety.post("/admin/moderation/sanctions", requireSession, jsonBody(zSanctionBody), async (c) => {
   const me = c.get("wallet") as string;
   const b = c.req.valid("json");
-  const wallet = walletParam(b.wallet);
+  // Community staff never see wallets, so they name the reported thing; its author and scope
+  // come from the server. Only site staff may name a wallet and scope directly.
+  let wallet: string;
+  let scope: string;
+  if (b.targetKind && b.targetId) {
+    const t = await sanctionTarget(c.env, b.targetKind, b.targetId);
+    wallet = t.author;
+    scope = t.scope;
+  } else {
+    if (!(await globalRole(c.env, me)))
+      throw new ApiException("forbidden", "Name the reported post, message or profile");
+    wallet = walletParam(b.wallet as string);
+    scope = b.scope as string;
+  }
   const r = await issueSanction(c.env, {
     actor: me,
     wallet,
-    scope: b.scope,
+    scope,
     kind: b.kind,
     reason: b.reason,
     note: b.note,

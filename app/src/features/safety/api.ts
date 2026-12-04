@@ -34,7 +34,6 @@ export interface ModAction {
   scope: string;
   kind: string;
   reason: string;
-  note: string | null;
   createdAt: number;
   expiresAt: number | null;
   liftedAt: number | null;
@@ -96,5 +95,7 @@ export const REASON_LABELS: Record<string, string> = {
   other: "Something else",
 };
 
-export const short = (wallet: string | null) => (wallet ? `${wallet.slice(0, 4)}…${wallet.slice(-4)}` : "unknown");
+// Community staff get opaque refs ("user-1a2b3c") instead of wallets: show those whole.
+export const short = (wallet: string | null) =>
+  !wallet ? "unknown" : wallet.startsWith("user-") ? wallet : `${wallet.slice(0, 4)}…${wallet.slice(-4)}`;
 export const when = (secs: number) => new Date(secs * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });

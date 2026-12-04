@@ -299,10 +299,11 @@ describe("actions", () => {
       roleOf: async (_e, w) => (w === owner ? "owner" : w === modWallet.wallet ? "mod" : "member"),
     });
     try {
+      const group = { kind: "group", id: "g1" } as const;
       const sanc = (wallet: string) =>
         post("/api/v1/admin/moderation/sanctions", modWallet.cookie, {
-          wallet,
-          scope: "group:g1",
+          targetKind: "post",
+          targetId: addPost(wallet, "hi", group),
           kind: "mute",
           reason: "spam",
           duration: "15m",
@@ -391,10 +392,10 @@ describe("actions", () => {
     expect(posts.get(id2)?.removed).toBe(true);
   });
 
-  it("pauses a moderator after more than 20 removals in 10 minutes", async () => {
+  it("refuses the 21st removal in 10 minutes before acting, and pauses the moderator", async () => {
     const author = await player();
     const mod = await staff();
-    for (let i = 0; i <= MASS_REMOVALS; i++) {
+    for (let i = 0; i < MASS_REMOVALS; i++) {
       const r = await post("/api/v1/admin/moderation/remove", mod.cookie, {
         targetKind: "post",
         targetId: addPost(author.wallet),
@@ -402,12 +403,14 @@ describe("actions", () => {
       });
       expect(r.status).toBe(200);
     }
+    const over = addPost(author.wallet);
     const next = await post("/api/v1/admin/moderation/remove", mod.cookie, {
       targetKind: "post",
-      targetId: addPost(author.wallet),
+      targetId: over,
       reason: "spam",
     });
     expect(next.status).toBe(403);
+    expect(posts.get(over)?.removed).toBeFalsy();
     expect((await errorOf(next)).message).toContain("paused");
   }, 60_000);
 });
