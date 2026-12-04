@@ -3,8 +3,10 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { hashToken, SESSION_COOKIE } from "../src/auth/session";
 import worker from "../src/index";
-import { resetTableCache } from "../src/leaderboards/rebuild";
+import type { Period } from "../src/leaderboards/periods";
+import { GLOBAL, rebuildBoard, refreshDay } from "../src/leaderboards/rebuild";
 import type { Env } from "../src/lib/env";
+import { clearCardCache } from "../src/profiles/cards";
 import { clearBoardCache } from "../src/routes/leaderboards";
 import { BASE } from "./helpers";
 
@@ -15,22 +17,20 @@ const TABLES = [
   "board_meta",
   "board_flags",
   "board_cursor",
-  "wallet_links",
+  "board_daily",
+  "board_days",
+  "board_tails",
   "faucet_buckets",
   "rounds",
   "tickets",
   "indexed_txs",
   "sessions",
   "players",
+  "profiles",
 ];
 
 export async function resetBoards(): Promise<void> {
-  await env.DB.batch([
-    ...TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
-    env.DB.prepare("DROP TABLE IF EXISTS profiles"),
-    env.DB.prepare("DROP TABLE IF EXISTS player_stats_daily"),
-  ]);
-  resetTableCache();
+  await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   clearBoardCache();
 }
 
@@ -47,8 +47,14 @@ export interface SeedTicket {
   right: number;
   poster?: string | null;
   /** Use exactly these picks (for tails that copy a poster). */
-  picks?: number;
+  picks?: number | null;
 }
+
+/** Two extra tickets with no decoded picks: they make a vault big enough to count for boards. */
+const PADDING: SeedTicket[] = [
+  { owner: "padA1111111111111111111111111111111111111111", right: 0, picks: null },
+  { owner: "padB1111111111111111111111111111111111111111", right: 0, picks: null },
+];
 
 /**
  * One settled vault at `closedAt` holding `tickets`, each with its own indexed transaction
@@ -57,13 +63,13 @@ export interface SeedTicket {
 export async function settledVault(
   closedAt: number,
   tickets: SeedTicket[],
-  opts: { lockTs?: number; feed?: boolean } = {},
+  opts: { lockTs?: number; feed?: boolean; pad?: boolean } = {},
 ) {
   const round = id("round");
   const closeSig = id("settle");
   const lock = opts.lockTs ?? closedAt - 900;
   const stmts: D1PreparedStatement[] = [];
-  const rows = tickets.map((t, i) => ({
+  const rows = [...tickets, ...(opts.pad === false ? [] : PADDING)].map((t, i) => ({
     address: id("ticket"),
     sig: id("enter"),
     slot: closedAt * 10 + i,
@@ -78,7 +84,7 @@ export async function settledVault(
         t.address,
         round,
         t.owner,
-        t.picks ?? picksWith(t.right),
+        t.picks === undefined ? picksWith(t.right) : t.picks,
         t.poster ?? null,
         t.sig,
         t.slot,
@@ -166,23 +172,81 @@ export async function lb(
   return res;
 }
 
-/** The profiles table as profiles-stats creates it (only the columns boards read). */
-export async function createProfiles(): Promise<void> {
+/** A profile row (profiles is migration 0007); only what boards read needs saying. */
+export async function profile(
+  wallet: string,
+  p: {
+    handle?: string;
+    displayName?: string;
+    hide?: boolean;
+    walletHidden?: boolean;
+    private?: boolean;
+  } = {},
+): Promise<void> {
   await env.DB.prepare(
-    `CREATE TABLE IF NOT EXISTS profiles (wallet TEXT PRIMARY KEY, handle TEXT UNIQUE,
-       display_name TEXT, avatar TEXT NOT NULL DEFAULT 'ring-0',
-       profile_visibility TEXT NOT NULL DEFAULT 'public', hide_from_boards INTEGER NOT NULL DEFAULT 0)`,
-  ).run();
-  resetTableCache();
+    `INSERT OR REPLACE INTO profiles (wallet, handle, handle_key, display_name, wallet_visibility,
+       profile_visibility, hide_from_boards, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1)`,
+  )
+    .bind(
+      wallet,
+      p.handle ?? null,
+      p.handle ?? null,
+      p.displayName ?? null,
+      p.walletHidden ? "hidden" : "public",
+      p.private ? "private" : "public",
+      p.hide ? 1 : 0,
+    )
+    .run();
+  clearCardCache();
+  clearBoardCache();
 }
 
-/** Every stored row of a board, without updated_at, in a stable order. */
+/**
+ * What the job does over several ticks, in one go: read every settled day of the period from
+ * tickets into board_daily, then rebuild the board from it.
+ */
+export async function build(
+  period: Period,
+  now: number,
+  scope = GLOBAL,
+  members?: readonly string[],
+) {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT strftime('%Y-%m-%d', closed_at, 'unixepoch') AS d FROM rounds
+     WHERE state = 1 AND closed_at >= ? AND closed_at < ? ORDER BY d`,
+  )
+    .bind(period.start, period.end)
+    .all<{ d: string }>();
+  for (const r of results) await refreshDay(env.DB, Date.parse(`${r.d}T00:00:00Z`) / 1000, now);
+  return rebuildBoard(env.DB, scope, period, { members, now });
+}
+
+export interface BoardRow {
+  metric: string;
+  wallet: string;
+  score: number;
+  calls: number;
+  correct: number;
+  tickets: number;
+  perfect: number;
+  streak: number;
+  last_slot: number;
+}
+
+/** Every stored row of a board, with the rank it has (rows ahead + 1), in board order. */
 export async function boardRows(scope: string, periodKey: string) {
   const { results } = await env.DB.prepare(
-    `SELECT metric, wallet, score, rank, calls, correct, tickets, perfect, streak FROM board_entries
-     WHERE scope = ? AND period_key = ? ORDER BY metric, rank`,
+    `SELECT metric, wallet, score, calls, correct, tickets, perfect, streak, last_slot FROM board_entries
+     WHERE scope = ? AND period_key = ?
+     ORDER BY metric, score DESC, tickets DESC, last_slot ASC, wallet ASC`,
   )
     .bind(scope, periodKey)
-    .all();
-  return results;
+    .all<BoardRow>();
+  const seen = new Map<string, number>();
+  return results.map((r) => {
+    const rank = (seen.get(r.metric) ?? 0) + 1;
+    seen.set(r.metric, rank);
+    return { ...r, rank };
+  });
 }

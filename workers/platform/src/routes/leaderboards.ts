@@ -1,31 +1,45 @@
 // Owned by workstream: leaderboards. Boards are read from precomputed rows (the cron job in
-// src/leaderboards/job.ts writes them); a request never aggregates tickets, except "my rank"
-// below the top 200, which reads one wallet's own tickets.
+// src/leaderboards/job.ts writes them); a request never aggregates tickets. "My rank" below the
+// top 200 adds up board_daily rows, cached 60 s per wallet.
 //
 //   GET  /leaderboards/:scope/:period?metric&limit&cursor   public, ETag + 304, 15 s isolate cache
 //   GET  /leaderboards/:scope/:period/me?metric              session
+//   POST /leaderboards/flags/:id/appeal {note}               session (the flagged wallet)
 //   GET  /admin/leaderboards/flags?status                    session + ADMIN_WALLETS
 //   POST /admin/leaderboards/flags/:id {status}              session + ADMIN_WALLETS
+//
+// Identity on a row comes from the profile card (profiles-stats): a hidden wallet is never sent,
+// a private profile sends no name and no wallet, and opted-out players are left out. Whether a
+// row is "you" is the /me rank, matched by the page; the shared (cached) board never carries a
+// per-viewer flag.
 import { LEGS } from "@safecrack/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireSession } from "../auth/session";
 import { walletStatement } from "../leaderboards/aggregate";
+import { daysOfPairs } from "../leaderboards/flags";
 import { enabled } from "../leaderboards/job";
-import { parsePeriod } from "../leaderboards/periods";
+import { dayRange, EARLIEST, parsePeriod } from "../leaderboards/periods";
 import { METRICS, MIN_CALLS, type Metric, metricScore, TOP_N } from "../leaderboards/ranking";
-import { GLOBAL, keysAt, markDirty, SCOPE_RE, tableExists } from "../leaderboards/rebuild";
+import { GLOBAL, markDirty, SCOPE_RE } from "../leaderboards/rebuild";
+import { periodAt } from "../leaderboards/periods";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
+import { rateLimit } from "../lib/rate-limit";
 import { jsonBody } from "../lib/validate";
+import { getProfileCards } from "../profiles/cards";
 
 export const leaderboards = new Hono<AppBindings>();
 
 /** A board whose newest change has waited this long is labelled stale. */
-export const STALE_SECS = 600;
+export const STALE_SECS = 1800;
 const CACHE_MS = 15_000;
+/** A board nobody has built yet (unknown scope, a day nobody played) is remembered this long. */
+const EMPTY_CACHE_MS = 60_000;
 const CACHE_MAX = 200;
+const ABOVE_CACHE_MS = 60_000;
+const ABOVE_CACHE_MAX = 500;
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
@@ -56,8 +70,12 @@ function boardArgs(c: {
 }) {
   const scope = c.req.param("scope") ?? "";
   if (!SCOPE_RE.test(scope)) throw new ApiException("bad_request", "Unknown scope");
-  const period = parsePeriod(c.req.param("period") ?? "", nowSecs());
-  if (!period) throw new ApiException("bad_request", "Unknown period");
+  const now = nowSecs();
+  const period = parsePeriod(c.req.param("period") ?? "", now);
+  // Nothing exists before the game or after today, so those reads never reach D1.
+  if (!period || period.end <= EARLIEST || period.start > now) {
+    throw new ApiException("bad_request", "Unknown period");
+  }
   const metric = (c.req.query("metric") ?? "accuracy") as Metric;
   if (!METRICS.includes(metric)) throw new ApiException("bad_request", "Unknown metric");
   if (metric === "improved" && period.kind === "all") {
@@ -66,15 +84,8 @@ function boardArgs(c: {
   return { scope, period, metric };
 }
 
-async function readMeta(db: D1Database, scope: string, periodKey: string): Promise<Meta | null> {
-  return db
-    .prepare(
-      `SELECT computed_at, row_count, players, eligible, tickets, calls, correct, cutoffs, dirty,
-              dirty_since FROM board_meta WHERE scope = ? AND period_key = ?`,
-    )
-    .bind(scope, periodKey)
-    .first<Meta>();
-}
+const META_SQL = `SELECT computed_at, row_count, players, eligible, tickets, calls, correct,
+  cutoffs, dirty, dirty_since FROM board_meta WHERE scope = ? AND period_key = ?`;
 
 const isStale = (m: Meta | null, now: number) =>
   !!m && m.dirty === 1 && m.dirty_since !== null && now - m.dirty_since > STALE_SECS;
@@ -94,30 +105,63 @@ function summary(m: Meta | null, now: number) {
   };
 }
 
-// The last answer per URL, per isolate, for 15 s: popular boards cost no D1 reads in between.
-const cache = new Map<string, { at: number; etag: string; body: unknown }>();
-export const clearBoardCache = () => cache.clear();
+// The last answer per URL, per isolate: popular boards cost no D1 reads in between.
+const cache = new Map<string, { at: number; ttl: number; etag: string; body: unknown }>();
+export const clearBoardCache = () => {
+  cache.clear();
+  aboveCache.clear();
+};
 
-const etagOf = (m: Meta | null, key: string) =>
-  `W/"lb-${m?.computed_at ?? 0}-${m?.dirty ?? 0}-${m?.row_count ?? 0}-${key.length}-${hash(key)}"`;
-
-function hash(s: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return (h >>> 0).toString(36);
+/** The ETag is a hash of the answer itself, so a privacy or flag change that alters it alters it. */
+async function etagOf(body: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return `W/"lb-${[...digest.slice(0, 10)].map((b) => b.toString(16).padStart(2, "0")).join("")}"`;
 }
 
-const cursorOf = (raw: string | undefined): number | null => {
-  if (raw === undefined) return 0;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 0 && n <= TOP_N ? n : null;
-};
+// Board order: score, tickets (more first), last slot (earlier first), wallet. A rank is the
+// number of rows at or before a row in this order (idx_board_entries_order), counted when read.
+interface BoardKey {
+  score: number;
+  tickets: number;
+  slot: number;
+  wallet: string;
+}
+/** SQL: row `a` sorts strictly after the key (k = score, tickets, slot, wallet expressions). */
+const sortsAfter = (a: string, k: readonly [string, string, string, string]) =>
+  `(${a}.score < ${k[0]} OR (${a}.score = ${k[0]} AND (${a}.tickets < ${k[1]} OR (${a}.tickets = ${k[1]}
+    AND (${a}.last_slot > ${k[2]} OR (${a}.last_slot = ${k[2]} AND ${a}.wallet > ${k[3]}))))))`;
+const ORDER = "ORDER BY e.score DESC, e.tickets DESC, e.last_slot ASC, e.wallet ASC";
+
+const b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = (s: string) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+const encodeCursor = (k: BoardKey) => b64(JSON.stringify([k.score, k.tickets, k.slot, k.wallet]));
+function decodeCursor(raw: string | undefined): BoardKey | null | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  try {
+    const v: unknown = JSON.parse(unb64(raw));
+    if (
+      Array.isArray(v) &&
+      v.length === 4 &&
+      typeof v[0] === "number" &&
+      Number.isInteger(v[1]) &&
+      Number.isInteger(v[2]) &&
+      typeof v[3] === "string" &&
+      v[3].length <= 64
+    ) {
+      return { score: v[0], tickets: v[1], slot: v[2], wallet: v[3] };
+    }
+  } catch {
+    // fall through
+  }
+  return null;
+}
 
 describeRoute({
   method: "get",
   path: "/api/v1/leaderboards/{scope}/{period}",
   summary:
-    "A board: scope global|community:<id>|tournament:<id>|team:<id>, period daily|weekly|monthly|all or a key (day:YYYY-MM-DD, week:<Monday>, month:YYYY-MM). Rows link to /u/:handle.",
+    "A board: scope global|community:<id>|tournament:<id>|team:<id>, period daily|weekly|monthly|all or a key (day:YYYY-MM-DD, week:<Monday>, month:YYYY-MM). Rows follow each player's privacy choices.",
   tags: ["leaderboards"],
   query: z.object({
     metric: z.enum(METRICS).optional(),
@@ -128,96 +172,131 @@ describeRoute({
 leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   const { scope, period, metric } = boardArgs(c);
   const limit = Number(c.req.query("limit") ?? 50);
-  const after = cursorOf(c.req.query("cursor"));
+  const after = decodeCursor(c.req.query("cursor"));
   if (!Number.isInteger(limit) || limit < 1 || limit > TOP_N || after === null) {
     throw new ApiException("bad_request", "Bad limit or cursor");
   }
-  const key = `${scope}|${period.key}|${metric}|${limit}|${after}`;
+  const key = `${scope}|${period.key}|${metric}|${limit}|${c.req.query("cursor") ?? ""}`;
   const now = nowSecs();
   const ifNoneMatch = c.req.header("if-none-match");
+  c.header("cache-control", "public, max-age=15");
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) {
+  if (hit && Date.now() - hit.at < hit.ttl) {
     c.header("etag", hit.etag);
-    c.header("cache-control", "public, max-age=15");
     if (ifNoneMatch === hit.etag) return c.body(null, 304);
     return c.json(hit.body);
   }
   const db = c.env.DB;
-  const meta = await readMeta(db, scope, period.key);
-  const etag = etagOf(meta, key);
-  c.header("etag", etag);
-  c.header("cache-control", "public, max-age=15");
-  if (ifNoneMatch === etag) return c.body(null, 304);
-
-  const profiles = await tableExists(db, "profiles", now);
-  const { results } = await db
-    .prepare(
-      profiles
-        ? `SELECT e.wallet, e.rank, e.score, e.calls, e.correct, e.tickets, e.perfect, e.streak,
-                  CASE WHEN p.profile_visibility = 'public' THEN p.handle END AS handle,
-                  CASE WHEN p.profile_visibility = 'public' THEN p.display_name END AS display_name,
-                  CASE WHEN p.profile_visibility = 'public' THEN p.avatar END AS avatar
-           FROM board_entries e LEFT JOIN profiles p ON p.wallet = e.wallet
-           WHERE e.scope = ? AND e.period_key = ? AND e.metric = ? AND e.rank > ?
-             AND COALESCE(p.hide_from_boards, 0) = 0
-           ORDER BY e.rank LIMIT ?`
-        : `SELECT wallet, rank, score, calls, correct, tickets, perfect, streak,
-                  NULL AS handle, NULL AS display_name, NULL AS avatar
-           FROM board_entries WHERE scope = ? AND period_key = ? AND metric = ? AND rank > ?
-           ORDER BY rank LIMIT ?`,
-    )
-    .bind(scope, period.key, metric, after, limit + 1)
-    .all<Row>();
-  const items = results.slice(0, limit).map(publicRow);
-  const last = items[items.length - 1];
-  const body = {
+  const meta = await db.prepare(META_SQL).bind(scope, period.key).first<Meta>();
+  const head = {
     scope,
     period: { key: period.key, kind: period.kind, start: period.start, end: period.end },
     metric,
     minCalls: MIN_CALLS,
     ...summary(meta, now),
-    items,
-    nextCursor: results.length > limit && last ? String(last.rank) : null,
   };
+  let body: unknown = { ...head, items: [], nextCursor: null };
+  if (meta?.computed_at) {
+    const base = [scope, period.key, metric] as const;
+    const k = after ? ([after.score, after.tickets, after.slot, after.wallet] as const) : null;
+    const [rowsRes, aheadRes] = await db.batch([
+      db
+        .prepare(
+          `SELECT e.wallet, e.score, e.calls, e.correct, e.tickets, e.perfect, e.streak, e.last_slot
+           FROM board_entries e WHERE e.scope = ?1 AND e.period_key = ?2 AND e.metric = ?3
+           ${k ? `AND ${sortsAfter("e", ["?4", "?5", "?6", "?7"])}` : ""}
+           ${ORDER} LIMIT ${k ? "?8" : "?4"}`,
+        )
+        .bind(...base, ...(k ?? []), limit + 1),
+      // Rows at or before the cursor: how many ranks the page starts after.
+      k
+        ? db
+            .prepare(
+              `SELECT COUNT(*) AS n FROM board_entries e
+               WHERE e.scope = ?1 AND e.period_key = ?2 AND e.metric = ?3
+                 AND NOT ${sortsAfter("e", ["?4", "?5", "?6", "?7"])}`,
+            )
+            .bind(...base, ...k)
+        : db.prepare("SELECT 0 AS n"),
+    ]);
+    const raw = (rowsRes?.results ?? []) as EntryRow[];
+    const first = raw.slice(0, limit);
+    const startRank = ((aheadRes?.results?.[0] as { n: number } | undefined)?.n ?? 0) + 1;
+    const cards = await getProfileCards(
+      c.env,
+      first.map((r) => r.wallet),
+    );
+    const items = first.flatMap((r, i) => {
+      const card = cards.get(r.wallet);
+      if (!card || card.hideFromBoards) return []; // opted out: the rank is skipped, not reused
+      return [publicRow(r, startRank + i, card)];
+    });
+    const last = first[first.length - 1];
+    body = {
+      ...head,
+      items,
+      nextCursor:
+        raw.length > limit && last
+          ? encodeCursor({
+              score: last.score,
+              tickets: last.tickets,
+              slot: last.last_slot,
+              wallet: last.wallet,
+            })
+          : null,
+    };
+  }
+  const etag = await etagOf(body);
+  c.header("etag", etag);
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-  cache.set(key, { at: Date.now(), etag, body });
+  cache.set(key, {
+    at: Date.now(),
+    ttl: meta?.computed_at ? CACHE_MS : EMPTY_CACHE_MS,
+    etag,
+    body,
+  });
+  if (ifNoneMatch === etag) return c.body(null, 304);
   return c.json(body);
 });
 
-interface Row {
+interface EntryRow {
   wallet: string;
-  rank: number;
   score: number;
   calls: number;
   correct: number;
   tickets: number;
   perfect: number;
   streak: number;
-  handle: string | null;
-  display_name: string | null;
-  avatar: string | null;
+  last_slot: number;
 }
 
-const publicRow = (r: Row) => ({
-  rank: r.rank,
-  wallet: r.wallet,
-  handle: r.handle,
-  displayName: r.display_name,
-  avatar: r.avatar,
-  score: r.score,
-  calls: r.calls,
-  correct: r.correct,
-  accuracy: r.calls > 0 ? r.correct / r.calls : null,
-  tickets: r.tickets,
-  perfect: r.perfect,
-  streak: r.streak,
-});
+type Card = Awaited<ReturnType<typeof getProfileCards>> extends Map<string, infer C> ? C : never;
+
+/** What the page may know about a row. A private profile shows nothing but its numbers. */
+const publicRow = (r: EntryRow, rank: number, card: Card) => {
+  const priv = card.private;
+  return {
+    rank,
+    wallet: priv ? null : card.wallet,
+    handle: priv ? null : card.handle,
+    displayName: priv ? null : card.displayName,
+    avatar: priv ? null : card.avatar,
+    href: card.href,
+    score: r.score,
+    calls: r.calls,
+    correct: r.correct,
+    accuracy: r.calls > 0 ? r.correct / r.calls : null,
+    tickets: r.tickets,
+    perfect: r.perfect,
+    streak: r.streak,
+  };
+};
 
 describeRoute({
   method: "get",
   path: "/api/v1/leaderboards/{scope}/{period}/me",
   summary:
-    "Your rank on a board. Exact in the top 200; below that, counted from player_stats_daily when it exists, else approx: true.",
+    "Your rank on a board. Exact in the top 200; below that, counted from the daily totals for accuracy, correct, perfect and tickets on the global board, else approx: true. Also lists your flagged tails.",
   tags: ["leaderboards"],
   auth: true,
   query: z.object({ metric: z.enum(METRICS).optional() }),
@@ -227,20 +306,24 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
   const wallet = c.get("wallet") as string;
   const db = c.env.DB;
   const now = nowSecs();
-  const [entryRes, metaRes, mineRes] = await db.batch([
+  const [entryRes, metaRes, mineRes, flagRes] = await db.batch([
     db
       .prepare(
-        `SELECT rank, score, calls, correct, tickets, perfect, streak FROM board_entries
-         WHERE scope = ? AND period_key = ? AND metric = ? AND wallet = ?`,
+        `SELECT e.score, e.calls, e.correct, e.tickets, e.perfect, e.streak,
+                (SELECT COUNT(*) FROM board_entries o
+                 WHERE o.scope = e.scope AND o.period_key = e.period_key AND o.metric = e.metric
+                   AND NOT ${sortsAfter("o", ["e.score", "e.tickets", "e.last_slot", "e.wallet"])}) AS rank
+         FROM board_entries e WHERE e.scope = ? AND e.period_key = ? AND e.metric = ? AND e.wallet = ?`,
       )
       .bind(scope, period.key, metric, wallet),
+    db.prepare(META_SQL).bind(scope, period.key),
+    walletStatement(db, period, wallet),
     db
       .prepare(
-        `SELECT computed_at, row_count, players, eligible, tickets, calls, correct, cutoffs, dirty,
-                dirty_since FROM board_meta WHERE scope = ? AND period_key = ?`,
+        `SELECT id, related, reason, status, appealed_at FROM board_flags
+         WHERE wallet = ? AND status <> 'cleared' ORDER BY id LIMIT 20`,
       )
-      .bind(scope, period.key),
-    walletStatement(db, period, wallet),
+      .bind(wallet),
   ]);
   const meta = (metaRes?.results?.[0] as Meta | undefined) ?? null;
   const entry = entryRes?.results?.[0] as
@@ -272,14 +355,16 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
     tickets: mine.tickets,
     perfect: mine.perfect,
     callsNeeded: Math.max(0, MIN_CALLS - calls),
+    // Tails that don't count toward rank (still on chain and in your stats). You may appeal.
+    excludedTails: flagRes?.results ?? [],
   };
   if (entry)
     return c.json({ ...base, rank: entry.rank, score: entry.score, inTop: true, approx: false });
   if (calls < MIN_CALLS)
     return c.json({ ...base, rank: null, score: null, inTop: false, approx: false });
 
-  // Below the stored top 200 (or not on it yet). Count who beats this wallet in the profiles
-  // rollup's daily table for the metrics it holds; otherwise say "beyond 200" and flag approx.
+  // Below the stored top 200 (or not on it yet): count who beats this wallet in board_daily,
+  // the same rows the board is built from (opted-out wallets and flagged tails left out).
   const score = metricScore(metric, {
     wallet,
     tickets: mine.tickets,
@@ -293,8 +378,9 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
     isNew: false,
     tailed: 0,
   });
-  const countable = scope === "global" && ["accuracy", "correct", "volume"].includes(metric);
-  if (countable && score !== null && (await tableExists(db, "player_stats_daily", now))) {
+  const countable =
+    scope === GLOBAL && ["accuracy", "correct", "perfect", "volume"].includes(metric);
+  if (countable && score !== null) {
     const rank = await countAbove(db, period, metric, score, wallet);
     return c.json({ ...base, rank, score, inTop: rank <= TOP_N, approx: false });
   }
@@ -309,14 +395,19 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
   });
 });
 
-/** 1 + wallets whose period numbers (from player_stats_daily) beat `score` on `metric`. */
+const aboveCache = new Map<string, { at: number; rank: number }>();
+
+/** 1 + wallets whose period numbers (board_daily) beat `score` on `metric`. Cached 60 s per wallet. */
 async function countAbove(
   db: D1Database,
-  period: { start: number; end: number; kind: string },
+  period: Parameters<typeof dayRange>[0],
   metric: Metric,
   score: number,
   wallet: string,
 ): Promise<number> {
+  const key = `${period.key}|${metric}|${wallet}|${score}`;
+  const hit = aboveCache.get(key);
+  if (hit && Date.now() - hit.at < ABOVE_CACHE_MS) return hit.rank;
   const z = 1.96;
   const expr =
     metric === "accuracy"
@@ -326,26 +417,58 @@ async function countAbove(
           / (1 + ${z * z} / c))`
       : metric === "correct"
         ? "k"
-        : "n";
-  const dayOf = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
+        : metric === "perfect"
+          ? "p"
+          : "n";
+  const { from, to } = dayRange(period);
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS above FROM (
-         SELECT wallet, SUM(calls) AS c, SUM(correct) AS k, SUM(tickets) AS n
-         FROM player_stats_daily WHERE day >= ? AND day < ? AND wallet <> ?
+         SELECT wallet, SUM(tickets) * ${LEGS} AS c, SUM(correct) AS k, SUM(perfect) AS p,
+                SUM(tickets) AS n
+         FROM board_daily WHERE day >= ? AND day < ? AND wallet <> ?
+           AND wallet NOT IN (SELECT wallet FROM profiles WHERE hide_from_boards = 1)
          GROUP BY wallet HAVING c >= ?)
        WHERE ${expr} > ?`,
     )
-    .bind(
-      period.kind === "all" ? "0000" : dayOf(period.start),
-      period.kind === "all" ? "9999" : dayOf(period.end),
-      wallet,
-      MIN_CALLS,
-      score + 1e-12,
-    )
+    .bind(from, to, wallet, MIN_CALLS, score + 1e-12)
     .first<{ above: number }>();
-  return (row?.above ?? 0) + 1;
+  const rank = (row?.above ?? 0) + 1;
+  if (aboveCache.size >= ABOVE_CACHE_MAX)
+    aboveCache.delete(aboveCache.keys().next().value as string);
+  aboveCache.set(key, { at: Date.now(), rank });
+  return rank;
 }
+
+describeRoute({
+  method: "post",
+  path: "/api/v1/leaderboards/flags/{id}/appeal",
+  summary:
+    "Ask for a review of a flag on your own tails (the page shows which ones don't count). Admins see the note.",
+  tags: ["leaderboards"],
+  auth: true,
+  body: z.object({ note: z.string().min(1).max(280) }),
+});
+const appealBody = z.object({ note: z.string().trim().min(1).max(280) });
+leaderboards.post(
+  "/leaderboards/flags/:id/appeal",
+  requireSession,
+  jsonBody(appealBody),
+  async (c) => {
+    const wallet = c.get("wallet") as string;
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id < 1) throw new ApiException("bad_request", "Bad id");
+    await rateLimit(c.env, `lb-appeal:${wallet}`, 5, 86_400, "Too many appeals today");
+    const res = await c.env.DB.prepare(
+      `UPDATE board_flags SET appeal_note = ?, appealed_at = ?
+       WHERE id = ? AND wallet = ? AND status <> 'cleared'`,
+    )
+      .bind(c.req.valid("json").note, nowSecs(), id, wallet)
+      .run();
+    if (!res.meta.changes) throw new ApiException("not_found", "No such flag");
+    return c.json({ ok: true, id });
+  },
+);
 
 // ---------------------------------------------------------------------------------------------
 // Review list (no automatic bans: an admin confirms or clears each flag)
@@ -373,8 +496,8 @@ leaderboards.get("/admin/leaderboards/flags", requireSession, async (c) => {
     throw new ApiException("bad_request", "Unknown status");
   }
   const { results } = await c.env.DB.prepare(
-    `SELECT id, wallet, related, reason, evidence, status, created_at, reviewed_at, reviewed_by
-     FROM board_flags WHERE status = ? ORDER BY created_at DESC, id DESC LIMIT 200`,
+    `SELECT id, wallet, related, reason, evidence, status, created_at, reviewed_at, reviewed_by,
+            appeal_note, appealed_at FROM board_flags WHERE status = ? ORDER BY created_at DESC, id DESC LIMIT 200`,
   )
     .bind(status)
     .all<{ evidence: string } & Record<string, unknown>>();
@@ -410,8 +533,16 @@ leaderboards.post(
       .bind(status, now, wallet, id)
       .run();
     if (!res.meta.changes) throw new ApiException("not_found", "No such flag");
-    // The open global boards pick the change up on the next tick.
-    await c.env.DB.batch(markDirty(c.env.DB, GLOBAL, keysAt(now), now));
+    // Every day the pair has tickets in changes (closed ones too), and so do the week, month
+    // and all-time boards holding it: mark the days dirty, the job cascades the rest.
+    const flag = await c.env.DB.prepare("SELECT wallet, related FROM board_flags WHERE id = ?")
+      .bind(id)
+      .first<{ wallet: string; related: string }>();
+    if (flag) {
+      const days = await daysOfPairs(c.env.DB, [{ owner: flag.wallet, poster: flag.related }]);
+      const keys = days.map((d) => periodAt("day", d).key);
+      if (keys.length > 0) await c.env.DB.batch(markDirty(c.env.DB, GLOBAL, keys, now));
+    }
     return c.json({ ok: true, id, status });
   },
 );

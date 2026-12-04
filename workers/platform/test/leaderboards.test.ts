@@ -2,11 +2,17 @@
 import { env } from "cloudflare:test";
 import { wilsonLowerBound } from "@safecrack/shared/stats";
 import { beforeEach, describe, expect, it } from "vitest";
-import { isLinkedTail, recordFaucetClaim } from "../src/leaderboards/flags";
-import { leaderboardsJob, readFeed, rebuildDue } from "../src/leaderboards/job";
-import { jobs } from "../src/jobs";
 import { createExecutionContext } from "cloudflare:test";
-import { parsePeriod, periodAt } from "../src/leaderboards/periods";
+import { clearBoardCache } from "../src/routes/leaderboards";
+import { jobs } from "../src/jobs";
+import {
+  FAUCET_KEEP_DAYS,
+  isLinkedTail,
+  pruneFaucetStatement,
+  recordFaucetClaim,
+} from "../src/leaderboards/flags";
+import { leaderboardsJob, readFeed, rebuildDue } from "../src/leaderboards/job";
+import { EARLIEST, parsePeriod, periodAt } from "../src/leaderboards/periods";
 import {
   compareRows,
   MIN_CALLS,
@@ -15,13 +21,14 @@ import {
   rankForScore,
   type WalletAgg,
 } from "../src/leaderboards/ranking";
-import { GLOBAL, rebuildBoard, rebuildScope } from "../src/leaderboards/rebuild";
+import { GLOBAL, rebuildBoard, rebuildScope, refreshDay } from "../src/leaderboards/rebuild";
 import { randomAddress } from "./helpers";
 import {
   boardRows,
-  createProfiles,
+  build,
   lb,
   play,
+  profile,
   resetBoards,
   sessionFor,
   settledVault,
@@ -81,6 +88,39 @@ describe("ranking math", () => {
     ).toBe(0);
   });
 
+  it("ranks 500 wallets on every board well inside the CPU budget", () => {
+    const wallets = Array.from({ length: 500 }, (_, i) =>
+      agg(`w${String(i).padStart(4, "0")}`, 20 + (i % 40) * 5, 10 + (i % 17), {
+        perfect: i % 5,
+        streak: i % 7,
+        lastSlot: i,
+        tailed: i % 3,
+        isNew: i % 2 === 0,
+        prevCalls: 40,
+        prevCorrect: 15,
+      }),
+    );
+    const run = () => {
+      const t = performance.now();
+      for (const m of [
+        "accuracy",
+        "perfect",
+        "correct",
+        "volume",
+        "streak",
+        "improved",
+        "tailed",
+      ] as const)
+        rankAll(m, wallets).slice(0, 200);
+      return performance.now() - t;
+    };
+    // The ranking is the only JS work in a rebuild (D1 does the adding up). One warm-up run, then
+    // the best of seven keeps a busy machine and a coarse timer from failing it; the Worker's
+    // limit is 10 ms for the whole tick, and a tick rebuilds one board (MAX_REBUILDS).
+    run();
+    expect(Math.min(...Array.from({ length: 7 }, run))).toBeLessThan(5);
+  });
+
   it("improved counts only new players who got better", () => {
     const better = agg("new", 40, 34, { isNew: true, prevCalls: 40, prevCorrect: 20 });
     expect(metricScore("improved", better)).toBeGreaterThan(0);
@@ -130,7 +170,7 @@ describe("board rebuilds", () => {
     await play(b, 10, 4, T0); // 40/50
     await play(c, 2, 5, T0); // 10/10: below the cutoff
     await settledVault(DAY.end, [{ owner: b, right: 0 }]); // next day: doesn't count today
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
+    await build(DAY, NOW);
     const rows = (await boardRows(GLOBAL, DAY.key)).filter((r) => r.metric === "accuracy");
     expect(rows.map((r) => [r.wallet, r.rank, r.calls, r.correct])).toEqual([
       [a, 1, 20, 20],
@@ -146,23 +186,100 @@ describe("board rebuilds", () => {
     const a = randomAddress();
     // hit hit miss hit hit hit (3+ right is a hit), 5/5 twice.
     for (const [i, right] of [5, 3, 1, 4, 3, 5].entries()) await play(a, 1, right, T0 + i * 900);
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
+    await build(DAY, NOW);
     const rows = await boardRows(GLOBAL, DAY.key);
     expect(rows.find((r) => r.metric === "streak")).toMatchObject({ score: 3, streak: 3 });
     expect(rows.find((r) => r.metric === "perfect")).toMatchObject({ score: 2 });
   });
 
+  it("carries a streak across days, and a miss in between breaks it", async () => {
+    const [a, b] = [randomAddress(), randomAddress()];
+    const next = periodAt("day", DAY.end);
+    const week = periodAt("week", T0);
+    // Four vaults a day (4 tickets = the 20-call minimum), the last four of day one and the
+    // first four of day two. H = 3+ right, m = miss.
+    const day1 = (i: number) => DAY.end - (4 - i) * 900;
+    const day2 = (i: number) => DAY.end + (i + 1) * 900;
+    for (const [i, right] of [1, 1, 4, 4].entries()) await play(a, 1, right, day1(i)); // m m H H
+    for (const [i, right] of [4, 4, 1, 1].entries()) await play(a, 1, right, day2(i)); // H H m m
+    for (const [i, right] of [1, 1, 4, 4].entries()) await play(b, 1, right, day1(i)); // m m H H
+    for (const [i, right] of [1, 4, 4, 4].entries()) await play(b, 1, right, day2(i)); // m H H H
+    await build(DAY, NOW);
+    await build(next, NOW + 86_400);
+    await build(week, NOW + 86_400);
+    const streak = async (key: string) =>
+      Object.fromEntries(
+        (await boardRows(GLOBAL, key))
+          .filter((r) => r.metric === "streak")
+          .map((r) => [r.wallet, r.score]),
+      );
+    expect(await streak(DAY.key)).toEqual({ [a]: 2, [b]: 2 });
+    expect(await streak(next.key)).toEqual({ [a]: 2, [b]: 3 });
+    // a: H H (end of day one) + H H (start of day two) = 4. b: the miss opens day two, so 3.
+    expect(await streak(week.key)).toEqual({ [a]: 4, [b]: 3 });
+  });
+
+  it("counts a vault only with enough tickets from enough different wallets", async () => {
+    const [a, b] = [randomAddress(), randomAddress()];
+    const alone = (t: number, owner: string) =>
+      settledVault(t, [{ owner, right: 4 }], { pad: false });
+    for (let i = 0; i < 4; i++) await alone(T0 + i * 900, a); // one ticket in the vault
+    for (let i = 0; i < 4; i++) {
+      // three tickets, all one wallet's
+      await settledVault(
+        T0 + 4000 + i * 900,
+        [
+          { owner: b, right: 4 },
+          { owner: b, right: 4 },
+          { owner: b, right: 4 },
+        ],
+        { pad: false },
+      );
+    }
+    await build(DAY, NOW);
+    expect(await boardRows(GLOBAL, DAY.key)).toEqual([]);
+    // Two wallets and three tickets is a vault.
+    for (let i = 0; i < 4; i++) {
+      await settledVault(
+        T0 + 8000 + i * 900,
+        [
+          { owner: a, right: 4 },
+          { owner: b, right: 4 },
+          { owner: a, right: 2 },
+        ],
+        {
+          pad: false,
+        },
+      );
+    }
+    await build(DAY, NOW + 60);
+    const wallets = new Set((await boardRows(GLOBAL, DAY.key)).map((r) => r.wallet));
+    expect(wallets).toEqual(new Set([a, b]));
+  });
+
   it("two runs give identical rows and the second writes nothing", async () => {
     for (let i = 0; i < 6; i++) await play(randomAddress(), 4 + i, i % 6, T0 + i * 60);
-    const first = await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
+    const first = await build(DAY, NOW);
     const rows1 = await boardRows(GLOBAL, DAY.key);
-    const second = await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW + 60 });
+    const second = await build(DAY, NOW + 60);
     expect(await boardRows(GLOBAL, DAY.key)).toEqual(rows1);
     expect(first.written).toBeGreaterThan(0);
     expect(second).toMatchObject({ written: 0, deleted: 0 });
   });
 
-  it("a board rebuilt from scratch equals the one the job updated vault by vault", async () => {
+  it("one player moving up rewrites only that player's rows", async () => {
+    const wallets = Array.from({ length: 30 }, randomAddress);
+    // Everyone has 4 tickets; ranks 1..30 by right calls, no ties.
+    for (const [i, w] of wallets.entries()) await play(w, 4, i < 5 ? 5 : 4, T0 + i);
+    await build(DAY, NOW);
+    // The last wallet plays one more perfect ticket: it climbs to the top of 3 boards.
+    await play(wallets[29] as string, 1, 5, T0 + 5000);
+    const res = await build(DAY, NOW + 60);
+    // Its own rows only (accuracy, correct, volume, perfect...), not the 29 below it.
+    expect(res.written).toBeLessThanOrEqual(7);
+  });
+
+  it("a board rebuilt from scratch equals the ones the job updated vault by vault", async () => {
     const wallets = Array.from({ length: 5 }, randomAddress);
     let t = T0;
     // The job runs after every settled vault, like the cron does.
@@ -175,19 +292,31 @@ describe("board rebuilds", () => {
       await rebuildDue(env.DB, t + 30, 10);
       t += 900;
     }
-    const incremental = await boardRows(GLOBAL, DAY.key);
-    expect(incremental.length).toBeGreaterThan(0);
-    await env.DB.prepare("DELETE FROM board_entries").run();
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: t });
-    expect(await boardRows(GLOBAL, DAY.key)).toEqual(incremental);
+    await readFeed(env.DB, t + 30);
+    await rebuildDue(env.DB, t + 30, 10); // week, month and all-time pick up the last day
+    const periods = (["day", "week", "month", "all"] as const).map((k) => periodAt(k, T0));
+    const incremental = await Promise.all(periods.map((p) => boardRows(GLOBAL, p.key)));
+    expect(incremental[0]?.length).toBeGreaterThan(0);
+    expect(incremental.every((rows) => rows.length > 0)).toBe(true);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM board_entries"),
+      env.DB.prepare("DELETE FROM board_daily"),
+      env.DB.prepare("DELETE FROM board_days"),
+      env.DB.prepare("DELETE FROM board_tails"),
+    ]);
+    for (const p of periods) await build(p, t + 60);
+    for (const [i, p] of periods.entries()) {
+      expect(await boardRows(GLOBAL, p.key), p.key).toEqual(incremental[i]);
+    }
   });
 
   it("a recompute failing midway keeps the previous board", async () => {
     const a = randomAddress();
     await play(a, 4, 4, T0);
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
+    await build(DAY, NOW);
     const before = await boardRows(GLOBAL, DAY.key);
     await play(randomAddress(), 4, 5, T0 + 3600);
+    await refreshDay(env.DB, DAY.start, NOW + 30);
     // A database whose write batch fails on its last statement (after the row upserts).
     const failing = new Proxy(env.DB, {
       get(target, prop) {
@@ -209,13 +338,8 @@ describe("board rebuilds", () => {
     const [shy, open] = [randomAddress(), randomAddress()];
     await play(shy, 4, 5, T0);
     await play(open, 4, 4, T0);
-    await createProfiles();
-    await env.DB.prepare(
-      "INSERT INTO profiles (wallet, handle, hide_from_boards) VALUES (?, 'shy', 1)",
-    )
-      .bind(shy)
-      .run();
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
+    await profile(shy, { handle: "shy", hide: true });
+    await build(DAY, NOW);
     const wallets = new Set((await boardRows(GLOBAL, DAY.key)).map((r) => r.wallet));
     expect(wallets.has(shy)).toBe(false);
     expect(wallets.has(open)).toBe(true);
@@ -224,7 +348,7 @@ describe("board rebuilds", () => {
   it("a scope board only ranks its members", async () => {
     const [m1, m2, out] = [randomAddress(), randomAddress(), randomAddress()];
     for (const w of [m1, m2, out]) await play(w, 4, 4, T0);
-    await rebuildBoard(env.DB, "community:abc", DAY, { members: [m1, m2], now: NOW });
+    await build(DAY, NOW, "community:abc", [m1, m2]);
     const wallets = new Set((await boardRows("community:abc", DAY.key)).map((r) => r.wallet));
     expect([...wallets].sort()).toEqual([m1, m2].sort());
     const all = await rebuildScope(env.DB, "team:t1", [m1], NOW);
@@ -240,6 +364,21 @@ describe("board rebuilds", () => {
 
 describe("wash-tail flags", () => {
   beforeEach(resetBoards);
+  const on = { ...env, FEATURE_LEADERBOARDS: "on" };
+
+  /** `n` vaults: the poster plays, the tailer tails it, and plays `own` own tickets per vault. */
+  async function tailing(poster: string, tailer: string, n: number, own: number) {
+    for (let i = 0; i < n; i++) {
+      const picks = 0b11110;
+      await settledVault(T0 + i * 900, [
+        { owner: poster, right: 4, picks },
+        { owner: tailer, right: 4, picks, poster },
+        ...Array.from({ length: own }, () => ({ owner: tailer, right: 3 })),
+      ]);
+    }
+  }
+  const flagsOf = async () =>
+    (await env.DB.prepare("SELECT wallet, related, reason, status FROM board_flags").all()).results;
 
   it("excludes and logs a single-poster tailer while a normal tailer stays", async () => {
     const [poster, wash, fan] = [randomAddress(), randomAddress(), randomAddress()];
@@ -251,14 +390,12 @@ describe("wash-tail flags", () => {
         { owner: wash, right: 4, picks, poster },
         { owner: fan, right: 4, picks, poster },
         { owner: fan, right: 3 },
+        { owner: fan, right: 3 },
       ]);
     }
     const feed = await readFeed(env.DB, NOW);
     expect(feed.flagged).toBe(1);
-    const flags = await env.DB.prepare(
-      "SELECT wallet, related, reason, status FROM board_flags",
-    ).all();
-    expect(flags.results).toEqual([
+    expect(await flagsOf()).toEqual([
       { wallet: wash, related: poster, reason: "single_poster", status: "open" },
     ]);
     await rebuildDue(env.DB, NOW, 10);
@@ -272,46 +409,89 @@ describe("wash-tail flags", () => {
     expect(rows.find((r) => r.metric === "tailed")).toMatchObject({ wallet: poster, score: 1 });
   });
 
-  it("links a tailer that claimed the faucet from the poster's network the same day", async () => {
-    const [poster, alt] = [randomAddress(), randomAddress()];
-    await recordFaucetClaim(env, poster, "102.89.4.17", T0);
-    await recordFaucetClaim(env, alt, "102.89.4.200", T0);
+  it("one original ticket doesn't evade it, a real mix of play does", async () => {
+    const [poster, sly, real] = [randomAddress(), randomAddress(), randomAddress()];
+    await tailing(poster, sly, 5, 0);
+    await settledVault(T0 + 9000, [{ owner: sly, right: 3 }]); // 5 tails + 1 own = 83%
+    await tailing(poster, real, 5, 1); // 5 tails + 5 own = 50%
+    await readFeed(env.DB, NOW);
+    expect((await flagsOf()).map((f) => f.wallet)).toEqual([sly]);
+  });
+
+  it("links a tailer that claimed the faucet from the poster's network within a week", async () => {
+    const [poster, alt, late] = [randomAddress(), randomAddress(), randomAddress()];
+    const day = 86_400;
+    await recordFaucetClaim(on, poster, "102.89.4.17", T0);
+    await recordFaucetClaim(on, alt, "102.89.4.200", T0 + 3 * day);
+    await recordFaucetClaim(on, late, "102.89.4.31", T0 + 20 * day);
     const buckets = await env.DB.prepare("SELECT bucket FROM faucet_buckets").all<{
       bucket: string;
     }>();
-    expect(buckets.results).toHaveLength(2);
-    expect(buckets.results[0]?.bucket).toBe(buckets.results[1]?.bucket);
+    expect(buckets.results).toHaveLength(3);
+    expect(new Set(buckets.results.map((b) => b.bucket)).size).toBe(1);
     expect(JSON.stringify(buckets.results)).not.toContain("102.89");
-    await settledVault(T0, [
-      { owner: poster, right: 5, picks: 0b11111 },
-      { owner: alt, right: 5, picks: 0b11111, poster },
-    ]);
+    for (const tailer of [alt, late]) {
+      await settledVault(T0, [
+        { owner: poster, right: 5, picks: 0b11111 },
+        { owner: tailer, right: 5, picks: 0b11111, poster },
+      ]);
+    }
     await readFeed(env.DB, NOW);
-    const flag = await env.DB.prepare("SELECT reason FROM board_flags WHERE wallet = ?")
-      .bind(alt)
-      .first();
-    expect(flag).toEqual({ reason: "faucet_network" });
+    expect(await flagsOf()).toEqual([
+      { wallet: alt, related: poster, reason: "faucet_network", status: "open" },
+    ]);
   });
 
-  it("a different network or a burner link decides it", async () => {
-    const [poster, stranger, burner] = [randomAddress(), randomAddress(), randomAddress()];
-    await recordFaucetClaim(env, poster, "102.89.4.17", T0);
-    await recordFaucetClaim(env, stranger, "41.58.1.1", T0);
-    await env.DB.prepare(
-      "INSERT INTO wallet_links (a, b, source, evidence, created_at) VALUES (?, ?, 'burner', '{}', 0)",
-    )
-      .bind(...[poster, burner].sort())
-      .run();
+  it("a different network is no link, and nothing is recorded with the flag off", async () => {
+    const [poster, stranger, off] = [randomAddress(), randomAddress(), randomAddress()];
+    await recordFaucetClaim(on, poster, "102.89.4.17", T0);
+    await recordFaucetClaim(on, stranger, "41.58.1.1", T0);
+    await recordFaucetClaim({ ...env, FEATURE_LEADERBOARDS: "off" }, off, "102.89.4.18", T0);
+    expect(
+      (await env.DB.prepare("SELECT COUNT(*) AS n FROM faucet_buckets").first<{ n: number }>())?.n,
+    ).toBe(2);
     await settledVault(T0, [
       { owner: poster, right: 5, picks: 0b11111 },
       { owner: stranger, right: 5, picks: 0b11111, poster },
       { owner: stranger, right: 2 },
-      { owner: burner, right: 5, picks: 0b11111, poster },
-      { owner: burner, right: 2 },
     ]);
     await readFeed(env.DB, NOW);
-    const flags = await env.DB.prepare("SELECT wallet, reason FROM board_flags").all();
-    expect(flags.results).toEqual([{ wallet: burner, reason: "burner_link" }]);
+    expect(await flagsOf()).toEqual([]);
+  });
+
+  it("prunes network buckets nobody can match any more", async () => {
+    const [a, b] = [randomAddress(), randomAddress()];
+    await recordFaucetClaim(on, a, "102.89.4.17", T0 - (FAUCET_KEEP_DAYS + 2) * 86_400);
+    await recordFaucetClaim(on, b, "41.58.1.1", T0);
+    await pruneFaucetStatement(env.DB, T0).run();
+    const left = await env.DB.prepare("SELECT wallet FROM faucet_buckets").all();
+    expect(left.results).toEqual([{ wallet: b }]);
+  });
+
+  it("counts a tailer toward 'tailed' only with the minimum calls", async () => {
+    const poster = randomAddress();
+    const fresh = Array.from({ length: 3 }, randomAddress);
+    const regular = randomAddress();
+    for (let i = 0; i < 4; i++) {
+      const picks = 0b11110;
+      await settledVault(T0 + i * 900, [
+        { owner: poster, right: 4, picks },
+        ...fresh.map((w) => ({ owner: w, right: 4, picks, poster })),
+        { owner: regular, right: 4, picks, poster },
+        { owner: regular, right: 3 },
+      ]);
+    }
+    // `fresh` wallets stop at 4 tickets = 20 calls, so cut them to 3 tickets by dropping one vault.
+    await env.DB.prepare(
+      `DELETE FROM tickets WHERE owner IN (SELECT value FROM json_each(?))
+         AND round = (SELECT address FROM rounds ORDER BY closed_at DESC LIMIT 1)`,
+    )
+      .bind(JSON.stringify(fresh))
+      .run();
+    await build(DAY, NOW);
+    const tailed = (await boardRows(GLOBAL, DAY.key)).find((r) => r.metric === "tailed");
+    // Only the regular (4 tails + 4 own = 8 tickets) counts; three wallets with 15 calls don't.
+    expect(tailed).toMatchObject({ wallet: poster, score: 1 });
   });
 });
 
@@ -335,15 +515,13 @@ describe("the job's change feed", () => {
     expect(await boardRows(GLOBAL, DAY.key)).not.toEqual([]);
   });
 
-  it("marks only the boards a settle touches, and restarts when the read model is reset", async () => {
+  it("marks the settled day, and restarts when the read model is reset", async () => {
     await play(randomAddress(), 1, 5, T0);
     await readFeed(env.DB, NOW);
     const keys = (
       await env.DB.prepare("SELECT period_key FROM board_meta WHERE dirty = 1").all()
-    ).results
-      .map((r) => r.period_key)
-      .sort();
-    expect(keys).toEqual(["all", "day:2026-12-02", "month:2026-12", "week:2026-11-30"]);
+    ).results.map((r) => r.period_key);
+    expect(keys).toEqual(["day:2026-12-02"]);
     const again = await readFeed(env.DB, NOW);
     expect(again).toMatchObject({ marked: 0, done: true });
     await env.DB.prepare("DELETE FROM indexed_txs").run();
@@ -351,28 +529,76 @@ describe("the job's change feed", () => {
     const reset = await readFeed(env.DB, NOW);
     expect(reset.done).toBe(false);
     expect(await env.DB.prepare("SELECT * FROM board_cursor").first()).toBeNull();
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM board_days").first()).toEqual({ n: 0 });
   });
 
-  it("rebuilds at most `max` boards per tick and holds the all-time board for 15 minutes", async () => {
+  it("throttles each board, days first, and holds back boards whose days aren't read yet", async () => {
     await play(randomAddress(), 4, 5, T0);
     await readFeed(env.DB, NOW);
-    expect(await rebuildDue(env.DB, NOW, 2)).toHaveLength(2);
-    expect(await rebuildDue(env.DB, NOW, 10)).toHaveLength(2);
+    expect(await rebuildDue(env.DB, NOW, 2)).toEqual(["day:2026-12-02"]);
+    // The day's change marked the week, month and all-time boards dirty.
+    expect(await rebuildDue(env.DB, NOW, 2)).toEqual(["week:2026-11-30", "month:2026-12"]);
+    expect(await rebuildDue(env.DB, NOW, 2)).toEqual(["all"]);
     expect(await rebuildDue(env.DB, NOW, 10)).toEqual([]);
     await play(randomAddress(), 1, 5, T0 + 7200);
     await readFeed(env.DB, NOW + 60);
-    // Everything is dirty again, but all-time was computed a minute ago.
-    expect((await rebuildDue(env.DB, NOW + 60, 10)).sort()).toEqual([
-      "day:2026-12-02",
+    expect(await rebuildDue(env.DB, NOW + 60, 10)).toEqual([]); // the day: 5 minutes apart
+    expect(await rebuildDue(env.DB, NOW + 300, 10)).toEqual(["day:2026-12-02"]);
+    expect(await rebuildDue(env.DB, NOW + 310, 10)).toEqual([]); // the rest: 15 minutes apart
+    expect((await rebuildDue(env.DB, NOW + 900, 10)).sort()).toEqual([
+      "all",
       "month:2026-12",
       "week:2026-11-30",
     ]);
-    expect(await rebuildDue(env.DB, NOW + 960, 10)).toEqual(["all"]);
+  });
+
+  it("reads one missing day before building a week, and refreshes open boards hourly", async () => {
+    // History the job never saw (no feed): a week board needs both days read first.
+    await play(randomAddress(), 4, 5, T0 - 86_400);
+    await play(randomAddress(), 4, 5, T0);
+    await env.DB.prepare(
+      "INSERT INTO board_meta (scope, period_key, dirty, dirty_since, marked_at) VALUES ('global', ?, 1, 1, 1)",
+    )
+      .bind(periodAt("week", T0).key)
+      .run();
+    // One board per slot: the week asks for each unread day, then builds itself. The days it
+    // pulled in have never had a board, so they get one too.
+    const order: string[] = [];
+    for (let i = 0; i < 8; i++) order.push(...(await rebuildDue(env.DB, NOW, 1)));
+    expect(order.filter((k) => k.startsWith("week:"))).toEqual(["week:2026-11-30"]);
+    expect(order.indexOf("week:2026-11-30")).toBeGreaterThan(order.indexOf("day:2026-12-02"));
+    expect((await boardRows(GLOBAL, "week:2026-11-30")).length).toBeGreaterThan(0);
+    expect((await boardRows(GLOBAL, "day:2026-12-01")).length).toBeGreaterThan(0);
+    // An hour later the open boards run again even with no change.
+    const later = await rebuildDue(env.DB, NOW + 3601, 10);
+    expect(later).toContain("week:2026-11-30");
+  });
+
+  it("opting out takes the wallet off the open boards at the next tick", async () => {
+    const [a, b] = [randomAddress(), randomAddress()];
+    await play(a, 4, 5, T0);
+    await play(b, 4, 4, T0);
+    await readFeed(env.DB, NOW);
+    await rebuildDue(env.DB, NOW, 10);
+    expect(new Set((await boardRows(GLOBAL, DAY.key)).map((r) => r.wallet))).toEqual(
+      new Set([a, b]),
+    );
+    await profile(a, { hide: true });
+    await rebuildDue(env.DB, NOW + 301, 10);
+    expect(new Set((await boardRows(GLOBAL, DAY.key)).map((r) => r.wallet))).toEqual(new Set([b]));
   });
 });
 
 describe("leaderboard API", () => {
   beforeEach(resetBoards);
+
+  const board = async (path: string, init?: Parameters<typeof lb>[1]) =>
+    (await (await lb(`/api/v1/leaderboards/${path}`, init)).json()) as {
+      items: Record<string, unknown>[];
+      nextCursor: string | null;
+      stale: boolean;
+      computedAt: number | null;
+    };
 
   it("is a 404 with the flag off", async () => {
     const res = await lb(`/api/v1/leaderboards/global/${DAY.key}`, { env: {} });
@@ -391,48 +617,72 @@ describe("leaderboard API", () => {
     });
   });
 
-  it("refuses unknown scopes, periods and metrics", async () => {
+  it("refuses unknown scopes, periods and metrics, and periods outside the game", async () => {
+    const future = periodAt("day", Math.floor(Date.now() / 1000) + 3 * 86_400).key;
+    const ancient = periodAt("day", EARLIEST - 86_400).key;
     for (const path of [
       "planet/daily",
       "global/yearly",
       "global/daily?metric=luck",
       "global/all?metric=improved",
+      `global/${future}`,
+      `global/${ancient}`,
     ]) {
       expect((await lb(`/api/v1/leaderboards/${path}`)).status).toBe(400);
     }
+    // A scope nobody built answers empty (and is remembered, so repeats don't reach D1).
+    const unknown = await board("community:nobody/daily");
+    expect(unknown).toMatchObject({ items: [], computedAt: null });
   });
 
-  it("pages rows, sends an ETag and answers 304 on a match", async () => {
+  it("pages rows with a cursor that survives a rebuild, sends an ETag and answers 304", async () => {
     for (let i = 0; i < 5; i++) await play(randomAddress(), 4, 5 - (i % 3), T0 + i * 60);
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
+    await build(DAY, NOW);
     const res = await lb(`/api/v1/leaderboards/global/${DAY.key}?limit=2`);
-    const body = (await res.json()) as { items: { rank: number }[]; nextCursor: string };
+    const body = (await res.json()) as {
+      items: { rank: number; wallet: string }[];
+      nextCursor: string;
+    };
     expect(body.items.map((r) => r.rank)).toEqual([1, 2]);
+    // A new leader appears before page two is fetched.
+    const leader = randomAddress();
+    await play(leader, 6, 5, T0 + 600);
+    await build(DAY, NOW + 600);
+    clearBoardCache();
     const next = (await (
       await lb(`/api/v1/leaderboards/global/${DAY.key}?limit=2&cursor=${body.nextCursor}`)
-    ).json()) as { items: { rank: number }[] };
-    expect(next.items.map((r) => r.rank)).toEqual([3, 4]);
+    ).json()) as { items: { rank: number; wallet: string }[] };
+    // Continues after the last row page one showed: no repeats, ranks counted from the new order.
+    const seen = new Set(body.items.map((r) => r.wallet));
+    expect(next.items.some((r) => seen.has(r.wallet))).toBe(false);
+    expect(next.items.map((r) => r.rank)).toEqual([4, 5]);
+    expect((await lb(`/api/v1/leaderboards/global/${DAY.key}?limit=2&cursor=junk`)).status).toBe(
+      400,
+    );
     const etag = res.headers.get("etag") as string;
     expect(etag).toMatch(/^W\/"lb-/);
+    clearBoardCache();
+    await build(DAY, NOW + 1200); // nothing changed
     const again = await lb(`/api/v1/leaderboards/global/${DAY.key}?limit=2`, {
-      headers: { "if-none-match": etag },
+      headers: {
+        "if-none-match": (await lb(`/api/v1/leaderboards/global/${DAY.key}?limit=2`)).headers.get(
+          "etag",
+        ) as string,
+      },
     });
     expect(again.status).toBe(304);
   });
 
   it("flags a stale snapshot", async () => {
     await play(randomAddress(), 4, 5, T0);
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
-    const old = Math.floor(Date.now() / 1000) - 3600;
+    await build(DAY, NOW);
+    const old = Math.floor(Date.now() / 1000) - 7200;
     await env.DB.prepare(
       "UPDATE board_meta SET dirty = 1, dirty_since = ?, marked_at = ? WHERE period_key = ?",
     )
       .bind(old, old, DAY.key)
       .run();
-    const body = (await (await lb(`/api/v1/leaderboards/global/${DAY.key}`)).json()) as {
-      stale: boolean;
-      items: unknown[];
-    };
+    const body = await board(`global/${DAY.key}`);
     expect(body.stale).toBe(true);
     expect(body.items).toHaveLength(1);
   });
@@ -440,120 +690,211 @@ describe("leaderboard API", () => {
   it("shows handles from public profiles", async () => {
     const a = randomAddress();
     await play(a, 4, 5, T0);
-    await createProfiles();
-    await env.DB.prepare(
-      "INSERT INTO profiles (wallet, handle, display_name) VALUES (?, 'ace', 'Ace')",
-    )
-      .bind(a)
-      .run();
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
-    const body = (await (await lb(`/api/v1/leaderboards/global/${DAY.key}`)).json()) as {
-      items: { handle: string; displayName: string; accuracy: number }[];
-    };
-    expect(body.items[0]).toMatchObject({ handle: "ace", displayName: "Ace", accuracy: 1 });
+    await profile(a, { handle: "ace", displayName: "Ace" });
+    await build(DAY, NOW);
+    const body = await board(`global/${DAY.key}`);
+    expect(body.items[0]).toMatchObject({
+      handle: "ace",
+      displayName: "Ace",
+      wallet: a,
+      href: "/u/ace",
+      accuracy: 1,
+    });
+  });
+
+  it("never sends a hidden wallet, a private profile or an opted-out player", async () => {
+    const [stealth, secret, shy, plain] = [
+      randomAddress(),
+      randomAddress(),
+      randomAddress(),
+      randomAddress(),
+    ] as [string, string, string, string];
+    for (const w of [stealth, secret, shy, plain]) await play(w, 4, 4, T0);
+    await profile(stealth, { handle: "stealth", walletHidden: true });
+    await profile(secret, { handle: "secret", displayName: "Secret", private: true });
+    await profile(shy, { handle: "shy", hide: true });
+    await build(DAY, NOW);
+    const res = await lb(`/api/v1/leaderboards/global/${DAY.key}`);
+    const text = await res.text();
+    for (const hidden of [stealth, secret, shy]) expect(text).not.toContain(hidden);
+    expect(text).not.toContain("shy");
+    expect(text).not.toContain("secret");
+    const items = (JSON.parse(text) as { items: Record<string, unknown>[] }).items;
+    expect(items).toHaveLength(3); // the opted-out player is skipped
+    expect(items.find((r) => r.handle === "stealth")).toMatchObject({
+      wallet: null,
+      href: "/u/stealth",
+    });
+    const priv = items.find((r) => r.handle === null && r.wallet === null);
+    expect(priv).toMatchObject({ displayName: null, avatar: null, href: null });
+    expect(items.find((r) => r.wallet === plain)).toBeTruthy();
+  });
+
+  it("changes the ETag when a profile's privacy changes", async () => {
+    const a = randomAddress();
+    await play(a, 4, 5, T0);
+    await profile(a, { handle: "ace" });
+    await build(DAY, NOW);
+    const first = (await lb(`/api/v1/leaderboards/global/${DAY.key}`)).headers.get("etag");
+    await profile(a, { handle: "ace", walletHidden: true }); // clears the caches like an edit does
+    const second = (await lb(`/api/v1/leaderboards/global/${DAY.key}`)).headers.get("etag");
+    expect(second).not.toBe(first);
   });
 });
 
 describe("my rank", () => {
   beforeEach(resetBoards);
 
+  const me = async (wallet: string, qs = "") =>
+    (await (
+      await lb(`/api/v1/leaderboards/global/${DAY.key}/me${qs}`, {
+        cookie: await sessionFor(wallet),
+      })
+    ).json()) as Record<string, unknown>;
+
   it("needs a session", async () => {
     expect((await lb(`/api/v1/leaderboards/global/${DAY.key}/me`)).status).toBe(401);
   });
 
   it("is exact in the top 200 and tells a newcomer how many calls are left", async () => {
-    const [a, b] = [randomAddress(), randomAddress()];
+    const [a, b, c] = [randomAddress(), randomAddress(), randomAddress()];
     await play(a, 4, 5, T0);
+    await play(c, 4, 4, T0);
     await play(b, 2, 5, T0);
-    await rebuildBoard(env.DB, GLOBAL, DAY, { now: NOW });
-    const mine = await (
-      await lb(`/api/v1/leaderboards/global/${DAY.key}/me`, { cookie: await sessionFor(a) })
-    ).json();
-    expect(mine).toMatchObject({ rank: 1, inTop: true, approx: false });
-    const theirs = await (
-      await lb(`/api/v1/leaderboards/global/${DAY.key}/me`, { cookie: await sessionFor(b) })
-    ).json();
-    expect(theirs).toMatchObject({ rank: null, calls: 10, callsNeeded: 10, approx: false });
+    await build(DAY, NOW);
+    expect(await me(a)).toMatchObject({ rank: 1, inTop: true, approx: false });
+    expect(await me(c)).toMatchObject({ rank: 2, inTop: true });
+    expect(await me(b)).toMatchObject({ rank: null, calls: 10, callsNeeded: 10, approx: false });
   });
 
-  it("beyond 200: approx without player_stats_daily, counted with it", async () => {
+  it("beyond 200: approx where it can't be counted, counted like the board where it can", async () => {
     const day = DAY.key.slice(4);
     const others = Array.from({ length: 205 }, randomAddress);
-    const me = randomAddress();
-    // 205 wallets better than me, as daily rows (what profiles-stats keeps) and on the board.
-    await env.DB.batch(
-      others.map((w, i) =>
-        env.DB.prepare(
-          `INSERT INTO board_entries (scope, period_key, metric, wallet, score, rank, calls, correct,
-             tickets, perfect, streak, updated_at) VALUES ('global', ?, 'accuracy', ?, 0.9, ?, 20, 20, 4, 0, 0, 0)`,
-        ).bind(DAY.key, w, i + 1),
-      ),
-    );
-    await env.DB.prepare(
-      "INSERT INTO board_meta (scope, period_key, computed_at, row_count, eligible) VALUES ('global', ?, ?, 200, 206)",
-    )
-      .bind(DAY.key, NOW)
-      .run();
-    await play(me, 4, 3, T0); // 12/20
-    const cookie = await sessionFor(me);
-    const approx = await (await lb(`/api/v1/leaderboards/global/${DAY.key}/me`, { cookie })).json();
-    expect(approx).toMatchObject({ rank: null, approx: true, beyond: 200, outOf: 206 });
-
-    await env.DB.prepare(
-      `CREATE TABLE player_stats_daily (wallet TEXT NOT NULL, day TEXT NOT NULL, tickets INTEGER NOT NULL,
-         calls INTEGER NOT NULL, correct INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (wallet, day))`,
-    ).run();
+    const mine = randomAddress();
+    const sneaky = randomAddress();
+    await play(mine, 4, 3, T0); // 12/20
+    await refreshDay(env.DB, DAY.start, NOW);
     await env.DB.batch([
-      ...others.map((w, i) =>
-        env.DB.prepare("INSERT INTO player_stats_daily VALUES (?, ?, 4, 20, ?, 0)").bind(
+      ...others.map((w) =>
+        env.DB.prepare(
+          `INSERT INTO board_entries (scope, period_key, metric, wallet, score, last_slot, calls, correct,
+             tickets, perfect, streak, updated_at) VALUES ('global', ?, 'accuracy', ?, 0.9, 0, 20, 20, 4, 0, 0, 0)`,
+        ).bind(DAY.key, w),
+      ),
+      // 205 wallets with daily rows: 3 worse than me, 202 better; plus one better who opted out.
+      ...[...others, sneaky].map((w, i) =>
+        env.DB.prepare("INSERT INTO board_daily VALUES (?, ?, 4, ?, 0, 0, 4, 0, 0, 0)").bind(
           w,
           day,
           i < 3 ? 10 : 18,
         ),
       ),
-      env.DB.prepare("INSERT INTO player_stats_daily VALUES (?, ?, 4, 20, 12, 0)").bind(me, day),
+      env.DB.prepare(
+        "INSERT INTO board_meta (scope, period_key, computed_at, row_count, eligible) VALUES ('global', ?, ?, 200, 206)",
+      ).bind(DAY.key, NOW),
     ]);
-    const { resetTableCache } = await import("../src/leaderboards/rebuild");
-    resetTableCache();
-    const counted = await (
-      await lb(`/api/v1/leaderboards/global/${DAY.key}/me`, { cookie })
-    ).json();
-    // 202 wallets with 18/20 beat 12/20; the 3 with 10/20 don't.
-    expect(counted).toMatchObject({ rank: 203, approx: false, inTop: false });
+    await profile(sneaky, { hide: true });
+    // The streak board can't be counted from daily totals.
+    expect(await me(mine, "?metric=streak")).toMatchObject({
+      rank: null,
+      approx: true,
+      beyond: 200,
+      outOf: 206,
+    });
+    // 202 wallets with 18/20 beat 12/20; the 3 with 10/20 and the opted-out one don't count.
+    expect(await me(mine)).toMatchObject({ rank: 203, approx: false, inTop: false });
+  });
+
+  it("lists flagged tails and takes an appeal from the flagged wallet only", async () => {
+    const [w, p, other] = [randomAddress(), randomAddress(), randomAddress()];
+    await env.DB.prepare(
+      "INSERT INTO board_flags (wallet, related, reason, evidence, created_at) VALUES (?, ?, 'single_poster', '{}', 1)",
+    )
+      .bind(w, p)
+      .run();
+    const mine = await me(w);
+    const flags = mine.excludedTails as { id: number; reason: string }[];
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toMatchObject({ reason: "single_poster", status: "open" });
+    const url = `/api/v1/leaderboards/flags/${flags[0]?.id}/appeal`;
+    expect((await lb(url, { cookie: await sessionFor(other), body: { note: "hi" } })).status).toBe(
+      404,
+    );
+    expect(
+      (
+        await lb(url, {
+          cookie: await sessionFor(w),
+          body: { note: "I follow them, we aren't the same person" },
+        })
+      ).status,
+    ).toBe(200);
+    const row = await env.DB.prepare("SELECT appeal_note FROM board_flags").first();
+    expect(row).toEqual({ appeal_note: "I follow them, we aren't the same person" });
   });
 });
 
 describe("flag review", () => {
   beforeEach(resetBoards);
+  const admin = randomAddress();
+  const as = async () => ({
+    cookie: await sessionFor(admin),
+    env: { FEATURE_LEADERBOARDS: "on", ADMIN_WALLETS: `x, ${admin}` },
+  });
 
-  it("is for admins only, and clearing a flag marks the open boards dirty", async () => {
-    const admin = randomAddress();
-    const [w, p] = [randomAddress(), randomAddress()];
+  it("is for admins only", async () => {
+    const someone = await sessionFor(randomAddress());
+    expect((await lb("/api/v1/admin/leaderboards/flags", { cookie: someone })).status).toBe(403);
+    expect((await lb("/api/v1/admin/leaderboards/flags", await as())).status).toBe(200);
+  });
+
+  it("clearing a flag brings the tails back on closed boards too", async () => {
+    const [poster, tailer] = [randomAddress(), randomAddress()];
+    const old = Date.UTC(2026, 10, 15, 12) / 1000; // a closed day in November
+    for (let i = 0; i < 5; i++) {
+      await settledVault(old + i * 900, [
+        { owner: poster, right: 4, picks: 0b11110 },
+        { owner: tailer, right: 4, picks: 0b11110, poster },
+        { owner: tailer, right: 3 },
+      ]);
+    }
     await env.DB.prepare(
       "INSERT INTO board_flags (wallet, related, reason, evidence, created_at) VALUES (?, ?, 'single_poster', '{\"tickets\":5}', 1)",
     )
-      .bind(w, p)
+      .bind(tailer, poster)
       .run();
-    const someone = await sessionFor(randomAddress());
-    expect((await lb("/api/v1/admin/leaderboards/flags", { cookie: someone })).status).toBe(403);
-    const cookie = await sessionFor(admin);
-    const as = { cookie, env: { FEATURE_LEADERBOARDS: "on", ADMIN_WALLETS: `x, ${admin}` } };
-    const list = (await (await lb("/api/v1/admin/leaderboards/flags", as)).json()) as {
+    const open = (["day", "week", "month", "all"] as const).map((k) => periodAt(k, old));
+    for (const p of open) await build(p, NOW);
+    const countOf = async (key: string) =>
+      (
+        (await boardRows(GLOBAL, key)).find(
+          (r) => r.metric === "volume" && r.wallet === tailer,
+        ) as { score: number }
+      ).score;
+    // the 5 tails are left out everywhere, the 5 own tickets count
+    for (const p of open) expect(await countOf(p.key), p.key).toBe(5);
+    const list = (await (await lb("/api/v1/admin/leaderboards/flags", await as())).json()) as {
       items: { id: number; evidence: unknown }[];
     };
-    expect(list.items).toHaveLength(1);
     expect(list.items[0]?.evidence).toEqual({ tickets: 5 });
-    const id = list.items[0]?.id;
-    const res = await lb(`/api/v1/admin/leaderboards/flags/${id}`, {
-      ...as,
+    const res = await lb(`/api/v1/admin/leaderboards/flags/${list.items[0]?.id}`, {
+      ...(await as()),
       body: { status: "cleared" },
     });
     expect(res.status).toBe(200);
-    const row = await env.DB.prepare("SELECT status, reviewed_by FROM board_flags").first();
-    expect(row).toEqual({ status: "cleared", reviewed_by: admin });
-    const dirty = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM board_meta WHERE dirty = 1",
-    ).first();
-    expect(dirty).toEqual({ n: 4 });
+    expect(await env.DB.prepare("SELECT status, reviewed_by FROM board_flags").first()).toEqual({
+      status: "cleared",
+      reviewed_by: admin,
+    });
+    // The closed day is marked dirty. The job reads it again, and its change marks the week,
+    // month and all-time boards holding it dirty; they rebuild one tick later.
+    const dirty = (
+      await env.DB.prepare("SELECT period_key FROM board_meta WHERE dirty = 1").all()
+    ).results.map((r) => r.period_key);
+    expect(dirty).toContain(open[0]?.key);
+    expect(await rebuildDue(env.DB, NOW + 901, 1)).toEqual([open[0]?.key]);
+    expect(await countOf(open[0]?.key as string)).toBe(10);
+    expect(await countOf(open[1]?.key as string)).toBe(5);
+    for (let i = 0; i < 3; i++) await rebuildDue(env.DB, NOW + 902 + i, 1);
+    for (const p of open) expect(await countOf(p.key), p.key).toBe(10);
   });
 });

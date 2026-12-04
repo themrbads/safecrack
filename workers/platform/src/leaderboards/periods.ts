@@ -85,3 +85,15 @@ export function previousPeriod(p: Period): Period | null {
 /** Every board a vault settled at `unixSec` touches. */
 export const periodsAt = (unixSec: number): Period[] =>
   PERIOD_KINDS.map((k) => periodAt(k, unixSec));
+
+/** Boards before this make no sense (the game started later); reads for them are refused. */
+export const EARLIEST = Date.UTC(2025, 0, 1) / 1000;
+
+/** UTC day string `YYYY-MM-DD` of a unix time. */
+export const dayOf = (unixSec: number) => dayKey(unixSec);
+
+/** The `[from, to)` day strings of a period, for board_daily (`all` spans every day). */
+export function dayRange(p: Period): { from: string; to: string } {
+  if (p.kind === "all") return { from: "0000-00-00", to: "9999-99-99" };
+  return { from: dayKey(p.start), to: dayKey(p.end) };
+}

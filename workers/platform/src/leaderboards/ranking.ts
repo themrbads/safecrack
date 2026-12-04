@@ -17,6 +17,11 @@ export type Metric = (typeof METRICS)[number];
 export const MIN_CALLS = 20;
 /** Rows stored per board and metric. */
 export const TOP_N = 200;
+/** A vault counts for boards only with this many tickets from this many different wallets. */
+export const MIN_VAULT_TICKETS = 3;
+export const MIN_VAULT_OWNERS = 2;
+/** A tailer counts toward a poster's "tailed" score only with this many calls in the period. */
+export const MIN_TAILER_CALLS = MIN_CALLS;
 
 /** One wallet's numbers in one period (from the aggregate query). */
 export interface WalletAgg {
@@ -34,7 +39,7 @@ export interface WalletAgg {
   prevCorrect: number;
   /** First settled ticket is recent enough to count as a new player. */
   isNew: boolean;
-  /** Distinct unlinked players who tailed this wallet's own picks in the period. */
+  /** Distinct unlinked players (with MIN_TAILER_CALLS calls) who tailed this wallet's own picks. */
   tailed: number;
 }
 
@@ -42,12 +47,16 @@ export interface RankedRow {
   wallet: string;
   score: number;
   rank: number;
+  lastSlot: number;
   calls: number;
   correct: number;
   tickets: number;
   perfect: number;
   streak: number;
 }
+
+/** Scores are compared exactly in SQL (the board's order index), so snap float noise first. */
+export const snap = (x: number) => Math.round(x * 1e12) / 1e12;
 
 export const accuracyScore = (a: { correct: number; calls: number }) =>
   wilsonLowerBound(a.correct, a.calls);
@@ -81,8 +90,7 @@ export function compareRows(
   a: { score: number; tickets: number; lastSlot: number; wallet: string },
   b: { score: number; tickets: number; lastSlot: number; wallet: string },
 ): number {
-  const d = b.score - a.score;
-  if (Math.abs(d) > 1e-12) return d;
+  if (a.score !== b.score) return b.score - a.score;
   if (a.tickets !== b.tickets) return b.tickets - a.tickets;
   if (a.lastSlot !== b.lastSlot) return a.lastSlot - b.lastSlot;
   return a.wallet < b.wallet ? -1 : a.wallet > b.wallet ? 1 : 0;
@@ -90,16 +98,23 @@ export function compareRows(
 
 /** Every qualifying wallet for `metric`, in board order (not cut to TOP_N). */
 export function rankAll(metric: Metric, aggs: readonly WalletAgg[]): RankedRow[] {
-  const scored: (WalletAgg & { score: number })[] = [];
+  const scored: { a: WalletAgg; score: number }[] = [];
   for (const a of aggs) {
-    const score = metricScore(metric, a);
-    if (score !== null) scored.push({ ...a, score });
+    const raw = metricScore(metric, a);
+    if (raw !== null) scored.push({ a, score: snap(raw) });
   }
-  scored.sort(compareRows);
-  return scored.map((a, i) => ({
+  scored.sort(
+    (x, y) =>
+      y.score - x.score ||
+      y.a.tickets - x.a.tickets ||
+      x.a.lastSlot - y.a.lastSlot ||
+      (x.a.wallet < y.a.wallet ? -1 : x.a.wallet > y.a.wallet ? 1 : 0),
+  );
+  return scored.map(({ a, score }, i) => ({
     wallet: a.wallet,
-    score: a.score,
+    score,
     rank: i + 1,
+    lastSlot: a.lastSlot,
     calls: a.calls,
     correct: a.correct,
     tickets: a.tickets,
