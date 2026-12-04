@@ -9,6 +9,8 @@ export const PROGRAM_ID = "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n";
 const POOL = "4yF8dthFGGqmy6rQoPkUdL3C71gpgXjNVveW7tS6Ttns";
 const RELAYER = Keypair.generate();
 const STAKE = 5_000_000;
+const ENTER = [139, 49, 209, 114, 88, 91, 77, 134];
+const roundKey = (id: number) => new PublicKey(new Uint8Array(32).fill(id & 255));
 
 // Two other players with tickets in the open vault, so Tail and the crowd have something to show.
 export const POSTER = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
@@ -131,14 +133,19 @@ export class MockApi {
   }
 
   prepare({ owner, roundId, picks, poster }: { owner: string; roundId: number; picks: number; poster?: string }) {
+    // Same account order and data as the real `enter` (idl/safecrack.json); the round account
+    // is a stand-in key that encodes the round id, so relay() can tell which vault it was for.
     const ix = new TransactionInstruction({
       programId: new PublicKey(PROGRAM_ID),
       keys: [
-        { pubkey: new PublicKey(POOL), isSigner: false, isWritable: true },
+        { pubkey: new PublicKey(POOL), isSigner: false, isWritable: false },
+        { pubkey: roundKey(roundId), isSigner: false, isWritable: true },
+        { pubkey: Keypair.generate().publicKey, isSigner: false, isWritable: true },
         { pubkey: new PublicKey(owner), isSigner: true, isWritable: false },
         { pubkey: RELAYER.publicKey, isSigner: true, isWritable: true },
+        { pubkey: Keypair.generate().publicKey, isSigner: false, isWritable: true },
       ],
-      data: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8, picks, roundId & 255, poster ? 1 : 0]),
+      data: Buffer.from([...ENTER, picks, ...(poster ? new PublicKey(poster).toBytes() : new Uint8Array(32))]),
     });
     const tx = new Transaction().add(ix);
     tx.feePayer = RELAYER.publicKey;
@@ -150,12 +157,12 @@ export class MockApi {
     const tx = Transaction.from(Buffer.from(b64, "base64"));
     const ix = tx.instructions[0];
     if (!ix) throw new Error("no instruction");
-    const owner = ix.keys[1]?.pubkey.toBase58() ?? "";
+    const owner = ix.keys[3]?.pubkey.toBase58() ?? "";
     const signed = tx.signatures.find((s) => s.publicKey.toBase58() === owner)?.signature;
     if (!signed) throw new Error("missing ticket owner signature");
     const picks = ix.data[8] ?? 0;
-    const roundId = ix.data[9] ?? 42;
-    const poster = ix.data[10] ? POSTER : null;
+    const roundId = ix.keys[1]?.pubkey.toBytes()[0] ?? 42;
+    const poster = ix.data.subarray(9, 41).some((b) => b !== 0) ? new PublicKey(ix.data.subarray(9, 41)).toBase58() : null;
     this.balances.set(owner, (this.balances.get(owner) ?? 50_000_000) - STAKE);
     this.addTicket(owner, picks, poster, roundId);
     return Keypair.generate().publicKey.toBase58() + Keypair.generate().publicKey.toBase58().slice(0, 44);

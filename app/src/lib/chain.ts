@@ -3,8 +3,9 @@
 // Standard wallet), and the server co-signs as fee payer and sends it.
 
 import { Buffer } from "buffer";
-import { Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { call } from "./api";
+import { ENTER_DATA_LEN, ENTER_DISCRIMINATOR, ENTER_OWNER, ENTER_PAYER, PROGRAM_ID } from "./program";
 import type { BuyArgs } from "./types";
 
 const COMPUTE_BUDGET = "ComputeBudget111111111111111111111111111111";
@@ -35,6 +36,27 @@ const same = (a: TransactionInstruction, b: TransactionInstruction) =>
     return !!o && k.pubkey.equals(o.pubkey) && k.isSigner === o.isSigner && k.isWritable === o.isWritable;
   });
 
+/** Why a transaction the server prepared must not be signed, or null if it is exactly a ticket:
+ *  one Safecrack `enter` for these calls and this owner, with someone else paying the fee,
+ *  plus compute budget settings. The owner signs nothing else and is writable nowhere, so
+ *  the most a ticket can take is its stake, through the Safecrack program's own checks. */
+export function preparedProblem(tx: Transaction, owner: string, picks: number, poster?: string | null): string | null {
+  const bad = "The server sent an unexpected transaction, so it was not signed";
+  const payer = tx.feePayer?.toBase58();
+  if (!payer || payer === owner) return bad;
+  if (!tx.instructions.every((ix) => [PROGRAM_ID, COMPUTE_BUDGET].includes(ix.programId.toBase58()))) return bad;
+  const ours = tx.instructions.filter((ix) => ix.programId.toBase58() === PROGRAM_ID);
+  const ix = ours[0];
+  if (ours.length !== 1 || !ix) return bad;
+  const d = ix.data;
+  if (d.length !== ENTER_DATA_LEN || ENTER_DISCRIMINATOR.some((b, i) => d[i] !== b) || d[8] !== picks) return bad;
+  const posterKey = poster ? new PublicKey(poster) : PublicKey.default;
+  if (!posterKey.toBuffer().equals(Buffer.from(d.subarray(9, 41)))) return bad;
+  if (ix.keys[ENTER_OWNER]?.pubkey.toBase58() !== owner || ix.keys[ENTER_PAYER]?.pubkey.toBase58() !== payer) return bad;
+  if (tx.instructions.some((i) => i.keys.some((k) => k.isWritable && k.pubkey.toBase58() === owner))) return bad;
+  return null;
+}
+
 /** Why a transaction the wallet handed back can't be sent, or null if it is the one we asked
  *  it to sign: same fee payer, same instructions, plus at most some Lighthouse checks. */
 export function signedProblem(asked: Transaction, signed: Transaction, owner: string): string | null {
@@ -51,15 +73,14 @@ export function signedProblem(asked: Transaction, signed: Transaction, owner: st
  *  `onStep` hears "preparing", "signing" and "sending" so the button can say what is happening. */
 export async function buyTicket(
   signer: TicketSigner,
-  { programId, roundId, picks, poster }: BuyArgs & { programId: string },
+  { roundId, picks, poster }: BuyArgs,
   onStep: (s: BuyStep) => void = () => {},
 ): Promise<string> {
   onStep("preparing");
   const { tx: b64 } = await call<{ tx: string }>("/prepare", { owner: signer.address, roundId, picks, poster });
   const tx = Transaction.from(Buffer.from(b64, "base64"));
-  const allowed = new Set([programId, COMPUTE_BUDGET]);
-  if (!tx.instructions.every((ix) => allowed.has(ix.programId.toBase58())))
-    throw new Error("The server sent an unexpected transaction, so it was not signed");
+  const unexpected = preparedProblem(tx, signer.address, picks, poster);
+  if (unexpected) throw new Error(unexpected);
   onStep("signing");
   const signed = await signer.signTransaction(tx);
   const problem = signedProblem(tx, signed, signer.address);

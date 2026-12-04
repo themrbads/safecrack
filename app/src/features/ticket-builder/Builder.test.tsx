@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../../app/routes";
 import { buyTicket } from "../../lib/chain";
 import { EMPTY } from "../../lib/game";
-import { queryClient } from "../../state/game";
+import { queryClient, useExpected } from "../../state/game";
 import { useUi } from "../../state/ui";
 import { makeState } from "../../test/fixtures";
 
@@ -22,6 +22,7 @@ let state = makeState();
 beforeEach(() => {
   vi.mocked(buyTicket).mockClear();
   queryClient.clear();
+  useExpected.setState({ list: [] });
   useUi.setState({ draft: EMPTY, queued: null, step: null, lastBuy: null, toast: null, funding: null, busy: false });
   vi.stubGlobal(
     "fetch",
@@ -95,6 +96,15 @@ describe("ticket builder", () => {
     await waitFor(() => expect(buyTicket).toHaveBeenCalledTimes(1));
     expect(vi.mocked(buyTicket).mock.calls[0]![1]).toMatchObject({ roundId: 42, picks: 0b10101 });
     await waitFor(() => expect(useUi.getState().lastBuy?.sig).toBe("sig-test"));
+  });
+
+  it("refuses to buy from a server that names another program", async () => {
+    state = { ...makeState({ lockIn: 6, next: false }), programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" };
+    await openApp();
+    setCalls();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Lock ticket/ })));
+    await screen.findByText(/runs a different Safecrack program/);
+    expect(buyTicket).not.toHaveBeenCalled();
   });
 
   it("takes Y, N and Backspace from the keyboard", async () => {

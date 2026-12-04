@@ -7,6 +7,7 @@ import { readDevice } from "../lib/device";
 import * as feel from "../lib/feel";
 import { track } from "../lib/analytics";
 import { reportError } from "../lib/errors";
+import { PROGRAM_ID } from "../lib/program";
 import type { BuyArgs } from "../lib/types";
 import { useClock } from "./clock";
 import { currentState, refresh, useExpected } from "./game";
@@ -42,7 +43,8 @@ export async function buy(args: BuyArgs) {
   const signer = activeSigner();
   const props = { round: args.roundId, tail: !!args.poster, wallet: signer.kind };
   try {
-    const sig = await buyTicket(signer, { programId: s.programId, ...args }, (step) => useUi.getState().set({ step }));
+    if (s.programId !== PROGRAM_ID) throw new Error("This server runs a different Safecrack program, so tickets can't be bought here");
+    const sig = await buyTicket(signer, args, (step) => useUi.getState().set({ step }));
     const entry = { pool: s.pool.address, ...args, sig, at: Date.now() };
     useHistory.getState().add(entry);
     useExpected.getState().add(expectAfterBuy(s, signer.address, { sig, ...args }));
