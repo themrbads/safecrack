@@ -129,7 +129,7 @@ export function hostOf(link: string): string | null {
 const matchesDomain = (host: string, list: readonly string[]) =>
   list.some((d) => host === d || host.endsWith(`.${d}`));
 
-/** Every link in the text plus the extra links, as hostnames (duplicates kept). */
+/** Every distinct link host in the text plus the extra links (a link listed twice counts once). */
 export function linkHosts(text: string, extra: readonly string[] = []): string[] {
   const lower = text.toLowerCase();
   const hosts: string[] = [];
@@ -148,7 +148,7 @@ export function linkHosts(text: string, extra: readonly string[] = []): string[]
     const h = hostOf(l);
     if (h) hosts.push(h);
   }
-  return hosts;
+  return [...new Set(hosts)];
 }
 
 const add = (labels: ContentLabel[], label: ContentLabel) => {

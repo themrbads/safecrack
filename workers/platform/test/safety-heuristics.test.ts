@@ -153,6 +153,19 @@ describe("scoreText", () => {
     expect(linkHosts("e.g. this is fine. ok")).toEqual([]);
   });
 
+  it("counts a link once when it is in both the text and the links list", () => {
+    expect(linkHosts("see bit.ly/3xYz", ["https://bit.ly/3xYz"])).toEqual(["bit.ly"]);
+    const textOnly = scoreText("see bit.ly/3xYz", established);
+    const both = scoreText("see bit.ly/3xYz", { ...established, links: ["https://bit.ly/3xYz"] });
+    expect(both.score).toBe(textOnly.score);
+    expect(both.labels).toEqual(textOnly.labels);
+    expect(verdictFor(both.score)).toBe(verdictFor(textOnly.score));
+    // Three different links still count as many.
+    expect(scoreText("https://a1.xyz https://b2.xyz https://c3.xyz", established).labels).toContain(
+      "many_links",
+    );
+  });
+
   it("scores a 1,000-character message in well under 10 ms", () => {
     const long = `${"a".repeat(200)} ${"SOL to the moon @x ".repeat(30)} ${"1".repeat(200)}`.slice(
       0,
