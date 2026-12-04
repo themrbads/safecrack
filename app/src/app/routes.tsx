@@ -1,6 +1,7 @@
 // URL routes for the app under /play/. Today's tabs, plus placeholders later waves fill in.
 // A shared link (?tail=) opens on Tail; ?api= is read before the router starts (lib/api).
 
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
@@ -8,6 +9,13 @@ import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
 import { AppShell } from "./AppShell";
+
+// Safety screens load on demand: they pull in the shared zod schemas the vault screen doesn't need.
+const ModPage = lazy(() => import("../features/safety/ModPage").then((m) => ({ default: m.ModPage })));
+const SafetySettings = lazy(() => import("../features/safety/SafetySettings").then((m) => ({ default: m.SafetySettings })));
+const GuidelinesPage = lazy(() => import("../features/safety/GuidelinesPage").then((m) => ({ default: m.GuidelinesPage })));
+const ReportDemo = lazy(() => import("../features/safety/ReportDemo").then((m) => ({ default: m.ReportDemo })));
+const later = (el: React.ReactNode) => <Suspense fallback={null}>{el}</Suspense>;
 
 export const routes: RouteObject[] = [
   {
@@ -30,6 +38,10 @@ export const routes: RouteObject[] = [
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
       { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
+      { path: "mod", element: later(<ModPage />) },
+      { path: "mod/try", element: later(<ReportDemo />) },
+      { path: "settings/safety", element: later(<SafetySettings />) },
+      { path: "guidelines", element: later(<GuidelinesPage />) },
       { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
       { path: "*", loader: () => redirect("/") },
     ],

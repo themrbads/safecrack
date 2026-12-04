@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import * as theme from "../../lib/theme";
 import { useSettings } from "../../state/settings";
 import { useTheme } from "./useTheme";
@@ -62,6 +63,13 @@ export function Settings() {
         on={vibration}
         onToggle={toggleVibration}
       />
+      <div className="setting">
+        <div>
+          <b>Safety</b>
+          <p className="fine">Blocked players, moderator actions, where you're signed in, and your data.</p>
+        </div>
+        <Link to="/settings/safety">Open</Link>
+      </div>
     </>
   );
 }
