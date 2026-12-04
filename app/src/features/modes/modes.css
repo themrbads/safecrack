@@ -109,3 +109,15 @@
 .mode-card .btn {
   justify-self: start;
 }
+
+.mode-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  font-size: var(--fs-meta);
+}
+.modes > h1 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-h2);
+}
