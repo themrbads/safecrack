@@ -303,3 +303,61 @@ fn receipt_records_the_claim() {
         (s.t, k.pubkey(), *amount)
     );
 }
+
+/// Winners always get the full claim window after the root is posted.
+#[test]
+fn root_leaves_the_full_claim_window() {
+    let mut s = funded();
+    let organizer = s.organizer.insecure_clone();
+    s.env
+        .set_time(DEADLINE - safecrack::state::MIN_CLAIM_WINDOW_SECS + 1);
+    assert_fails(
+        s.env.post_root(s.t, &organizer, s.root, 90 * USDC),
+        "ClaimWindowTooShort",
+    );
+    s.env.set_time(DEADLINE + 1);
+    assert_fails(
+        s.env.post_root(s.t, &organizer, s.root, 90 * USDC),
+        "ClaimsClosed",
+    );
+
+    let mut s = funded();
+    let organizer = s.organizer.insecure_clone();
+    s.env
+        .set_time(DEADLINE - safecrack::state::MIN_CLAIM_WINDOW_SECS);
+    assert_ok(s.env.post_root(s.t, &organizer, s.root, 90 * USDC));
+}
+
+/// Funders can't add money that could only ever go back to the organizer.
+#[test]
+fn funding_stops_at_the_deadline() {
+    let mut s = funded();
+    let (sponsor, sponsor_t) = s.env.user();
+    s.env.set_time(DEADLINE);
+    assert_ok(s.env.fund_tournament(s.t, &sponsor, sponsor_t, USDC));
+    s.env.set_time(DEADLINE + 1);
+    assert_fails(
+        s.env.fund_tournament(s.t, &sponsor, sponsor_t, USDC),
+        "ClaimsClosed",
+    );
+    let organizer = s.organizer.insecure_clone();
+    assert_ok(s.env.reclaim(s.t, &organizer, s.organizer_t));
+    assert!(s
+        .env
+        .fund_tournament(s.t, &sponsor, sponsor_t, USDC)
+        .is_err());
+}
+
+/// A prize goes only to the winner's associated token account.
+#[test]
+fn prizes_go_only_to_associated_token_accounts() {
+    let mut s = posted();
+    let (k, _, amount) = &s.winners[0];
+    let wallet = k.pubkey();
+    let stray = s.env.stray_token_for(&wallet, 0);
+    assert_fails(
+        s.env
+            .claim_prize(s.t, &wallet, stray, *amount, s.proofs[0].clone()),
+        "NotAssociatedTokenAccount",
+    );
+}
