@@ -261,7 +261,7 @@
 .call-n {
   font-family: var(--mono);
   font-size: var(--fs-meta);
-  color: var(--ink-4);
+  color: var(--ink-3);
   letter-spacing: 0.04em;
 }
 .call.is-next .call-n {
@@ -704,7 +704,7 @@
 .tail-rank {
   font-family: var(--mono);
   font-size: var(--fs-meta);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .tail-who {
   display: grid;
@@ -1070,7 +1070,9 @@ textarea {
   padding: var(--s-5) var(--s-6) var(--s-6);
   border-radius: var(--r-2);
   background: var(--bg-2);
-  box-shadow: var(--float), 0 0 0 1px var(--line-2);
+  box-shadow:
+    var(--float),
+    0 0 0 1px var(--line-2);
   outline: none;
 }
 .sheet-top {
@@ -1168,7 +1170,10 @@ textarea {
 .toast.bad {
   background: var(--bg-2);
   color: var(--ink-1);
-  box-shadow: inset 3px 0 0 var(--danger), 0 0 0 1px var(--line-2), 0 8px 24px -8px oklch(0 0 0 / 0.2);
+  box-shadow:
+    inset 3px 0 0 var(--danger),
+    0 0 0 1px var(--line-2),
+    0 8px 24px -8px oklch(0 0 0 / 0.2);
 }
 .toast span {
   flex: 1;
@@ -1313,7 +1318,9 @@ textarea {
     position: sticky;
     bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px) + var(--s-2));
     z-index: 10;
-    box-shadow: var(--edge), 0 12px 28px -12px oklch(0 0 0 / 0.25);
+    box-shadow:
+      var(--edge),
+      0 12px 28px -12px oklch(0 0 0 / 0.25);
   }
   .kbd-hint {
     display: none;
@@ -1398,4 +1405,118 @@ textarea {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* ---------- app-foundation additions ---------- */
+
+/* Tabs are router links now. */
+a.tab {
+  text-decoration: none;
+}
+
+/* Locking: the lock time has passed and the round server is closing the vault. Distinct from
+   Open (outlined) and Locked (solid ink): a signal outline that breathes. */
+.chip-locking {
+  background: transparent;
+  color: var(--signal);
+  box-shadow: inset 0 0 0 1px var(--signal);
+  animation: locking 1.6s var(--ease-std) infinite;
+}
+.strip-timer.is-locking {
+  color: var(--signal);
+  animation: locking 1.6s var(--ease-std) infinite;
+}
+@keyframes locking {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Handoff: the target vault rolls to the next one. The number slides up into place. */
+.builder.is-handoff .builder-head {
+  animation: handoff-flash var(--t-weighty) var(--ease-out);
+}
+.handoff-in {
+  display: inline-block;
+  animation: handoff-in var(--t-weighty) var(--ease-out);
+}
+@keyframes handoff-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes handoff-flash {
+  from {
+    background: var(--signal-subtle);
+  }
+}
+.handoff-note {
+  animation: handoff-in var(--t-base) var(--ease-out);
+}
+
+/* A ticket that showed up since the player opened Tail. */
+.new-mark {
+  margin-left: var(--s-2);
+  padding: 1px 6px;
+  border-radius: var(--r-1);
+  background: var(--signal-subtle);
+  color: var(--signal);
+  font-size: 0.75rem;
+  font-weight: var(--w-medium);
+}
+.tail-row.is-new {
+  animation: handoff-in var(--t-base) var(--ease-out);
+}
+
+/* Crowd: yes and no shares per call. */
+.crowd-leans {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+}
+.crowd-leans li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s-3);
+}
+.crowd-q {
+  overflow: hidden;
+  color: var(--ink-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crowd-pct {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .crowd-leans li {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+  .crowd-leans .lean-bar {
+    display: none;
+  }
+}
+
+/* Wallets on the You tab. */
+.wallets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.wallet-btn img {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+/* A ?api= link points the app at another server. */
+.api-banner {
+  margin: var(--s-2) 0;
+  overflow-wrap: anywhere;
 }

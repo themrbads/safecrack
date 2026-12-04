@@ -5,26 +5,26 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 
 | ID | Area | Topic | Where to learn it |
 |---|---|---|---|
-| L13.1.01 | Advanced Frontend Engineering | Advanced React |  |
-| L13.1.02 | Advanced Frontend Engineering | TypeScript |  |
-| L13.1.03 | Advanced Frontend Engineering | Component architecture |  |
-| L13.1.04 | Advanced Frontend Engineering | Component composition |  |
-| L13.1.05 | Advanced Frontend Engineering | State management |  |
-| L13.1.06 | Advanced Frontend Engineering | Zustand |  |
-| L13.1.07 | Advanced Frontend Engineering | Redux Toolkit |  |
-| L13.1.08 | Advanced Frontend Engineering | React Context |  |
-| L13.1.09 | Advanced Frontend Engineering | Custom hooks |  |
-| L13.1.10 | Advanced Frontend Engineering | Server state management |  |
-| L13.1.11 | Advanced Frontend Engineering | React Query / TanStack Query |  |
+| L13.1.01 | Advanced Frontend Engineering | Advanced React || [react-architecture-state](../research/react-architecture-state.md); `app/src/features/` |
+| L13.1.02 | Advanced Frontend Engineering | TypeScript || [react-architecture-state](../research/react-architecture-state.md) (TypeScript); `app/src/tsconfig` strict + `noUncheckedIndexedAccess` |
+| L13.1.03 | Advanced Frontend Engineering | Component architecture || [react-architecture-state](../research/react-architecture-state.md) (feature folders); `app/src/features/`, `app/src/components/` |
+| L13.1.04 | Advanced Frontend Engineering | Component composition || `app/src/app/AppShell.tsx` (shell + `<Outlet/>`), `app/src/features/vault/VaultPage.tsx` |
+| L13.1.05 | Advanced Frontend Engineering | State management || [react-architecture-state](../research/react-architecture-state.md) (three kinds of state); [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) |
+| L13.1.06 | Advanced Frontend Engineering | Zustand || [react-architecture-state](../research/react-architecture-state.md); `app/src/state/ui.ts`, `app/src/state/wallet.ts` |
+| L13.1.07 | Advanced Frontend Engineering | Redux Toolkit || [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) (why not Redux Toolkit) |
+| L13.1.08 | Advanced Frontend Engineering | React Context || [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) (why not Context for shared state) |
+| L13.1.09 | Advanced Frontend Engineering | Custom hooks || `app/src/state/game.ts` (`useGameState`), `app/src/lib/flags.ts` (`useFlag`), `app/src/features/tail/useFresh.ts` |
+| L13.1.10 | Advanced Frontend Engineering | Server state management || [react-architecture-state](../research/react-architecture-state.md) (TanStack Query + expectations); `app/src/state/game.ts` |
+| L13.1.11 | Advanced Frontend Engineering | React Query / TanStack Query || [react-architecture-state](../research/react-architecture-state.md); `app/src/state/game.ts` |
 | L13.1.12 | Advanced Frontend Engineering | Rendering lifecycle |  |
 | L13.1.13 | Advanced Frontend Engineering | Memoization |  |
 | L13.1.14 | Advanced Frontend Engineering | Performance optimization |  |
 | L13.1.15 | Advanced Frontend Engineering | Lazy loading |  |
 | L13.1.16 | Advanced Frontend Engineering | Code splitting |  |
-| L13.1.17 | Advanced Frontend Engineering | Error boundaries |  |
-| L13.1.18 | Advanced Frontend Engineering | Frontend architecture |  |
+| L13.1.17 | Advanced Frontend Engineering | Error boundaries || [react-architecture-state](../research/react-architecture-state.md) (errors and loading); `ScreenBoundary` in `app/src/app/AppShell.tsx` |
+| L13.1.18 | Advanced Frontend Engineering | Frontend architecture || [react-architecture-state](../research/react-architecture-state.md); [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) |
 | L13.1.19 | Advanced Frontend Engineering | Design patterns |  |
-| L13.1.20 | Advanced Frontend Engineering | API integration |  |
+| L13.1.20 | Advanced Frontend Engineering | API integration || `app/src/lib/api.ts`, `app/src/lib/chain.ts`, `app/src/lib/auth.ts` |
 | L13.1.21 | Advanced Frontend Engineering | Responsive design |  |
 | L13.1.22 | Advanced Frontend Engineering | Design systems |  |
 | L13.1.23 | Advanced Frontend Engineering | Design tokens |  |
@@ -39,112 +39,112 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
 | L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
 | L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
-| L13.1.35 | Advanced Frontend Engineering | Optimistic UI |  |
-| L13.1.36 | Advanced Frontend Engineering | Loading states |  |
-| L13.1.37 | Advanced Frontend Engineering | Error states |  |
+| L13.1.35 | Advanced Frontend Engineering | Optimistic UI || [react-architecture-state](../research/react-architecture-state.md) (expectations); `app/src/lib/game.ts` (`withExpected`) |
+| L13.1.36 | Advanced Frontend Engineering | Loading states || `app/src/app/AppShell.tsx` (skeleton), `app/src/features/ticket-builder/BuyTrack.tsx` |
+| L13.1.37 | Advanced Frontend Engineering | Error states || `app/src/app/AppShell.tsx` (offline, `ScreenBoundary`), `app/src/state/actions.ts` (`buyErrorText`) |
 | L13.1.38 | Advanced Frontend Engineering | Empty states |  |
-| L13.1.39 | Advanced Frontend Engineering / Frontend Testing | Vitest |  |
-| L13.1.40 | Advanced Frontend Engineering / Frontend Testing | React Testing Library |  |
-| L13.1.41 | Advanced Frontend Engineering / Frontend Testing | Playwright |  |
-| L13.1.42 | Advanced Frontend Engineering / Frontend Testing | Component testing |  |
-| L13.1.43 | Advanced Frontend Engineering / Frontend Testing | Integration testing |  |
-| L13.1.44 | Advanced Frontend Engineering / Frontend Testing | End-to-end testing |  |
-| L13.1.45 | Advanced Frontend Engineering / Frontend Testing | Visual regression testing |  |
-| L13.1.46 | Advanced Frontend Engineering / Frontend Testing | Accessibility testing |  |
-| L13.2.01 | Backend Engineering / Backend Fundamentals | Client-server architecture |  |
-| L13.2.02 | Backend Engineering / Backend Fundamentals | HTTP |  |
-| L13.2.03 | Backend Engineering / Backend Fundamentals | HTTPS |  |
-| L13.2.04 | Backend Engineering / Backend Fundamentals | Request-response lifecycle |  |
-| L13.2.05 | Backend Engineering / Backend Fundamentals | REST APIs |  |
-| L13.2.06 | Backend Engineering / Backend Fundamentals | Routing |  |
-| L13.2.07 | Backend Engineering / Backend Fundamentals | Controllers |  |
-| L13.2.08 | Backend Engineering / Backend Fundamentals | Services |  |
-| L13.2.09 | Backend Engineering / Backend Fundamentals | Middleware |  |
-| L13.2.10 | Backend Engineering / Backend Fundamentals | Business logic separation |  |
-| L13.2.11 | Backend Engineering / Backend Fundamentals | Authentication |  |
-| L13.2.12 | Backend Engineering / Backend Fundamentals | Authorization |  |
-| L13.2.13 | Backend Engineering / Backend Fundamentals | Sessions |  |
-| L13.2.14 | Backend Engineering / Backend Fundamentals | JWT |  |
-| L13.2.15 | Backend Engineering / Backend Fundamentals | API validation |  |
-| L13.2.16 | Backend Engineering / Backend Fundamentals | Error handling |  |
-| L13.2.17 | Backend Engineering / Backend Fundamentals | Logging |  |
-| L13.2.18 | Backend Engineering / Backend Fundamentals | Environment variables |  |
-| L13.2.19 | Backend Engineering / Backend Fundamentals | Secrets management |  |
-| L13.2.20 | Backend Engineering / Backend Fundamentals | API versioning |  |
+| L13.1.39 | Advanced Frontend Engineering / Frontend Testing | Vitest || [react-architecture-state](../research/react-architecture-state.md) (Testing); `app/src/**/*.test.ts(x)` |
+| L13.1.40 | Advanced Frontend Engineering / Frontend Testing | React Testing Library || `app/src/features/ticket-builder/Builder.test.tsx`, `app/src/features/reveal/Reveal.test.tsx` |
+| L13.1.41 | Advanced Frontend Engineering / Frontend Testing | Playwright || [react-architecture-state](../research/react-architecture-state.md) (Testing); `app/e2e/flow.spec.ts`, `app/playwright.config.ts` |
+| L13.1.42 | Advanced Frontend Engineering / Frontend Testing | Component testing || `app/src/features/reveal/Reveal.test.tsx` |
+| L13.1.43 | Advanced Frontend Engineering / Frontend Testing | Integration testing || `app/src/features/ticket-builder/Builder.test.tsx` (real shell, faked server) |
+| L13.1.44 | Advanced Frontend Engineering / Frontend Testing | End-to-end testing || `app/e2e/flow.spec.ts` with `app/e2e/mock-api.ts` |
+| L13.1.45 | Advanced Frontend Engineering / Frontend Testing | Visual regression testing || `app/e2e/screens.spec.ts`, `docs/research/app-foundation-screens/` |
+| L13.1.46 | Advanced Frontend Engineering / Frontend Testing | Accessibility testing || `app/e2e/flow.spec.ts` (axe WCAG 2 AA on every journey) |
+| L13.2.01 | Backend Engineering / Backend Fundamentals | Client-server architecture | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/index.ts` (one Worker serves app and API) |
+| L13.2.02 | Backend Engineering / Backend Fundamentals | HTTP | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/routes/` |
+| L13.2.03 | Backend Engineering / Backend Fundamentals | HTTPS | `docs/research/siws-sessions.md` (Secure and `__Host-` cookies need HTTPS) |
+| L13.2.04 | Backend Engineering / Backend Fundamentals | Request-response lifecycle | `docs/research/hono-workers-lifecycle.md` (isolates, CPU vs wall time, middleware order) |
+| L13.2.05 | Backend Engineering / Backend Fundamentals | REST APIs | `workers/platform/src/routes/game.ts`, `/api/v1/openapi.json` |
+| L13.2.06 | Backend Engineering / Backend Fundamentals | Routing | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/routes/index.ts` |
+| L13.2.07 | Backend Engineering / Backend Fundamentals | Controllers | `workers/platform/src/routes/auth.ts`, `workers/platform/src/routes/game.ts` |
+| L13.2.08 | Backend Engineering / Backend Fundamentals | Services | `workers/platform/src/lib/game/` (reads, tickets, faucet), `workers/platform/src/auth/session.ts` |
+| L13.2.09 | Backend Engineering / Backend Fundamentals | Middleware | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/lib/log.ts`, `workers/platform/src/auth/session.ts` (`requireSession`) |
+| L13.2.10 | Backend Engineering / Backend Fundamentals | Business logic separation | `docs/adr/0002-platform-core.md` section 6 (the `GameReads` seam); `workers/platform/src/lib/game/` |
+| L13.2.11 | Backend Engineering / Backend Fundamentals | Authentication | `docs/research/siws-sessions.md`; `workers/platform/src/routes/auth.ts` |
+| L13.2.12 | Backend Engineering / Backend Fundamentals | Authorization | `workers/platform/src/auth/session.ts` (`requireSession`); relay owner checks in `workers/platform/src/lib/game/tickets.ts` |
+| L13.2.13 | Backend Engineering / Backend Fundamentals | Sessions | `docs/research/siws-sessions.md`; `docs/adr/0002-platform-core.md` section 2 |
+| L13.2.14 | Backend Engineering / Backend Fundamentals | JWT | `docs/research/siws-sessions.md` (why not JWT) |
+| L13.2.15 | Backend Engineering / Backend Fundamentals | API validation | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/lib/validate.ts` (zod 4) |
+| L13.2.16 | Backend Engineering / Backend Fundamentals | Error handling | `workers/platform/src/lib/errors.ts` (one error shape with request ids) |
+| L13.2.17 | Backend Engineering / Backend Fundamentals | Logging | `workers/platform/src/lib/log.ts` (one JSON line per request) |
+| L13.2.18 | Backend Engineering / Backend Fundamentals | Environment variables | `workers/platform/wrangler.jsonc` vars, `.dev.vars`; WAVES.md Environments |
+| L13.2.19 | Backend Engineering / Backend Fundamentals | Secrets management | `docs/adr/0002-platform-core.md` section 3 (hot key as a Worker secret); `workers/platform/src/lib/solana/hot-key.ts` |
+| L13.2.20 | Backend Engineering / Backend Fundamentals | API versioning | `workers/platform/src/routes/index.ts` (`/api/v1`, OpenAPI version) |
 | L13.2.21 | Backend Engineering / Advanced Backend | Asynchronous programming |  |
-| L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture |  |
-| L13.2.23 | Backend Engineering / Advanced Backend | Message queues |  |
-| L13.2.24 | Backend Engineering / Advanced Backend | Background jobs |  |
-| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs |  |
+| L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture | [ADR 0003](../adr/0003-indexing-strategy.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) (events → queue → consumers, VaultRoom) |
+| L13.2.23 | Backend Engineering / Advanced Backend | Message queues | [note](../research/idempotent-event-processing.md) (Cloudflare Queues, at-least-once, free limits) · [wrangler.jsonc](../../workers/platform/wrangler.jsonc) `safecrack-events` |
+| L13.2.24 | Backend Engineering / Advanced Backend | Background jobs | [note](../research/idempotent-event-processing.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) `handleQueue` |
+| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs | [ADR 0003](../adr/0003-indexing-strategy.md) · [scheduled.ts](../../workers/platform/src/indexer/scheduled.ts) (poll every minute, reconcile every 10) |
 | L13.2.26 | Backend Engineering / Advanced Backend | Job scheduling |  |
-| L13.2.27 | Backend Engineering / Advanced Backend | Event processing |  |
-| L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals |  |
-| L13.2.29 | Backend Engineering / Advanced Backend | Idempotency |  |
-| L13.2.30 | Backend Engineering / Advanced Backend | Retry mechanisms |  |
-| L13.2.31 | Backend Engineering / Advanced Backend | Dead-letter queues |  |
+| L13.2.27 | Backend Engineering / Advanced Backend | Event processing | [note](../research/idempotent-event-processing.md) · [apply.ts](../../workers/platform/src/indexer/apply.ts) |
+| L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals | [note](../research/idempotent-event-processing.md) (the read model as a rebuildable view of the chain log) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
+| L13.2.29 | Backend Engineering / Advanced Backend | Idempotency | `docs/adr/0002-platform-core.md` section 1 (chain rows keyed by event id, upserts); single-use nonces in `docs/research/siws-sessions.md`; [note](../research/idempotent-event-processing.md) · [apply.ts](../../workers/platform/src/indexer/apply.ts) · tests in [indexer-apply.test.ts](../../workers/platform/test/indexer-apply.test.ts) |
+| L13.2.30 | Backend Engineering / Advanced Backend | Retry mechanisms | [note](../research/helius-webhooks.md) (Helius retries) · [note](../research/idempotent-event-processing.md) (queue retries) · [sync.ts](../../workers/platform/src/indexer/sync.ts) (cursor only moves after success) |
+| L13.2.31 | Backend Engineering / Advanced Backend | Dead-letter queues | [note](../research/idempotent-event-processing.md) (what happens after `max_retries`; a DLQ isn't configured yet) |
 | L13.2.32 | Backend Engineering / Advanced Backend | Distributed transactions |  |
-| L13.2.33 | Backend Engineering / Advanced Backend | Concurrency |  |
-| L13.2.34 | Backend Engineering / Advanced Backend | Race conditions |  |
+| L13.2.33 | Backend Engineering / Advanced Backend | Concurrency | `docs/research/siws-sessions.md` (atomic nonce `UPDATE ... RETURNING`); `docs/research/turnstile-rate-limits.md` (Durable Objects are single-threaded) |
+| L13.2.34 | Backend Engineering / Advanced Backend | Race conditions | `docs/research/siws-sessions.md` (two sign-ins racing for one nonce); [note](../research/idempotent-event-processing.md) (webhook vs poll, overlapping crons, chain moving during a rebuild) |
 | L13.2.35 | Backend Engineering / Advanced Backend | Distributed locking |  |
-| L13.2.36 | Backend Engineering / Advanced Backend | Rate limiting |  |
-| L13.2.37 | Backend Engineering / Advanced Backend | Caching |  |
+| L13.2.36 | Backend Engineering / Advanced Backend | Rate limiting | `docs/research/turnstile-rate-limits.md`; `workers/platform/src/lib/rate-limit.ts` |
+| L13.2.37 | Backend Engineering / Advanced Backend | Caching | `docs/adr/0002-platform-core.md` section 6; `workers/platform/src/lib/game/reads.ts` (3 s cache with request coalescing) |
 | L13.2.38 | Backend Engineering / Advanced Backend | Circuit breakers |  |
 | L13.2.39 | Backend Engineering / Advanced Backend | Fault tolerance |  |
-| L13.2.40 | Backend Engineering / Advanced Backend | Graceful degradation |  |
+| L13.2.40 | Backend Engineering / Advanced Backend | Graceful degradation | `docs/research/hono-workers-lifecycle.md` (clear 503 when RPC or hot key is missing); Turnstile fails closed in `docs/research/turnstile-rate-limits.md` |
 | L13.2.41 | Backend Engineering / Advanced Backend | Horizontal scaling |  |
-| L13.3.01 | Database Engineering | Relational databases |  |
-| L13.3.02 | Database Engineering | SQL |  |
+| L13.3.01 | Database Engineering | Relational databases | `docs/research/d1-drizzle.md` |
+| L13.3.02 | Database Engineering | SQL | `docs/research/d1-drizzle.md`; `workers/platform/migrations/0002_platform_core.sql` |
 | L13.3.03 | Database Engineering | PostgreSQL |  |
-| L13.3.04 | Database Engineering | SQLite |  |
+| L13.3.04 | Database Engineering | SQLite | `docs/research/d1-drizzle.md` |
 | L13.3.05 | Database Engineering | Database normalization |  |
 | L13.3.06 | Database Engineering | Database relationships |  |
-| L13.3.07 | Database Engineering | Primary keys |  |
-| L13.3.08 | Database Engineering | Foreign keys |  |
-| L13.3.09 | Database Engineering | Constraints |  |
-| L13.3.10 | Database Engineering | Indexes |  |
+| L13.3.07 | Database Engineering | Primary keys | `docs/adr/0002-platform-core.md` section 1; `workers/platform/migrations/0002_platform_core.sql` |
+| L13.3.08 | Database Engineering | Foreign keys | `sessions.wallet REFERENCES players` in `workers/platform/migrations/0002_platform_core.sql` |
+| L13.3.09 | Database Engineering | Constraints | `workers/platform/migrations/0002_platform_core.sql` (NOT NULL, PRIMARY KEY) |
+| L13.3.10 | Database Engineering | Indexes | `docs/research/d1-drizzle.md` (D1 bills rows scanned); `docs/adr/0002-platform-core.md` section 1 |
 | L13.3.11 | Database Engineering | Composite indexes |  |
-| L13.3.12 | Database Engineering | Database migrations |  |
-| L13.3.13 | Database Engineering | Transactions |  |
+| L13.3.12 | Database Engineering | Database migrations | `docs/research/d1-drizzle.md`; `docs/adr/0002-platform-core.md` section 1 |
+| L13.3.13 | Database Engineering | Transactions | `docs/research/d1-drizzle.md` (`batch` instead of BEGIN/COMMIT); `workers/platform/src/auth/session.ts` |
 | L13.3.14 | Database Engineering | ACID properties |  |
 | L13.3.15 | Database Engineering | Joins |  |
 | L13.3.16 | Database Engineering | Aggregations |  |
-| L13.3.17 | Database Engineering | Query optimization |  |
+| L13.3.17 | Database Engineering | Query optimization | `docs/research/d1-drizzle.md` (indexes vs rows scanned) |
 | L13.3.18 | Database Engineering | Query execution plans |  |
 | L13.3.19 | Database Engineering | Connection pooling |  |
 | L13.3.20 | Database Engineering | Isolation levels |  |
 | L13.3.21 | Database Engineering | Row-level locking |  |
-| L13.3.22 | Database Engineering | Optimistic concurrency |  |
+| L13.3.22 | Database Engineering | Optimistic concurrency | `docs/research/siws-sessions.md` (`UPDATE ... WHERE used_at IS NULL RETURNING`) |
 | L13.3.23 | Database Engineering | Database replication |  |
 | L13.3.24 | Database Engineering | Read replicas |  |
 | L13.3.25 | Database Engineering | Database partitioning |  |
-| L13.3.26 | Database Engineering | Backups |  |
+| L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
 | L13.3.27 | Database Engineering | Disaster recovery |  |
-| L13.3.28 | Database Engineering | Data retention |  |
+| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned) |
 | L13.3.29 | Database Engineering | Audit logs |  |
-| L13.3.30 | Database Engineering | Data modeling |  |
+| L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
 | L13.3.31 | Database Engineering | Multi-tenant architecture |  |
 | L13.3.32 | Database Engineering | SQL versus NoSQL |  |
-| L13.3.33 | Database Engineering | Caching layers |  |
+| L13.3.33 | Database Engineering | Caching layers | `docs/adr/0002-platform-core.md` section 6 |
 | L13.3.34 | Database Engineering | Materialized views |  |
 | L13.3.35 | Database Engineering / Technologies | PostgreSQL |  |
 | L13.3.36 | Database Engineering / Technologies | Supabase |  |
-| L13.3.37 | Database Engineering / Technologies | Cloudflare D1 |  |
+| L13.3.37 | Database Engineering / Technologies | Cloudflare D1 | `docs/research/d1-drizzle.md`; ADR 0001 |
 | L13.3.38 | Database Engineering / Technologies | Redis |  |
-| L13.3.39 | Database Engineering / Technologies | Drizzle ORM |  |
+| L13.3.39 | Database Engineering / Technologies | Drizzle ORM | `docs/research/d1-drizzle.md`; `workers/platform/src/lib/db/schema/` |
 | L13.3.40 | Database Engineering / Technologies | Prisma ORM |  |
 | L13.4.01 | Solana Blockchain Development / Solana Fundamentals | Blockchain architecture |  |
 | L13.4.02 | Solana Blockchain Development / Solana Fundamentals | Solana architecture |  |
 | L13.4.03 | Solana Blockchain Development / Solana Fundamentals | Accounts model |  |
 | L13.4.04 | Solana Blockchain Development / Solana Fundamentals | Account ownership |  |
 | L13.4.05 | Solana Blockchain Development / Solana Fundamentals | Programs |  |
-| L13.4.06 | Solana Blockchain Development / Solana Fundamentals | Instructions |  |
-| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions |  |
-| L13.4.08 | Solana Blockchain Development / Solana Fundamentals | Transaction signatures |  |
-| L13.4.09 | Solana Blockchain Development / Solana Fundamentals | Transaction confirmation |  |
-| L13.4.10 | Solana Blockchain Development / Solana Fundamentals | Transaction finality |  |
+| L13.4.06 | Solana Blockchain Development / Solana Fundamentals | Instructions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts), [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) (instruction data + accounts) |
+| L13.4.07 | Solana Blockchain Development / Solana Fundamentals | Transactions | [note](../research/solana-transactions-and-rpc-history.md) · [decode.ts](../../workers/platform/src/indexer/decode.ts) · recorded devnet txs in [fixtures](../../workers/platform/test/fixtures/indexer-transactions.json) |
+| L13.4.08 | Solana Blockchain Development / Solana Fundamentals | Transaction signatures | [note](../research/solana-transactions-and-rpc-history.md) (signatures as tx ids, `getSignaturesForAddress` paging) · [sync.ts](../../workers/platform/src/indexer/sync.ts) |
+| L13.4.09 | Solana Blockchain Development / Solana Fundamentals | Transaction confirmation | [note](../research/solana-transactions-and-rpc-history.md) (commitment levels) · [ADR 0003](../adr/0003-indexing-strategy.md) (why `confirmed`) |
+| L13.4.10 | Solana Blockchain Development / Solana Fundamentals | Transaction finality | [note](../research/solana-transactions-and-rpc-history.md) (`confirmed` vs `finalized`) · [ADR 0003](../adr/0003-indexing-strategy.md) · [reconcile.ts](../../workers/platform/src/indexer/reconcile.ts) as the safety net |
 | L13.4.11 | Solana Blockchain Development / Solana Fundamentals | Validators |  |
-| L13.4.12 | Solana Blockchain Development / Solana Fundamentals | RPC architecture |  |
-| L13.4.13 | Solana Blockchain Development / Solana Fundamentals | WebSocket subscriptions |  |
+| L13.4.12 | Solana Blockchain Development / Solana Fundamentals | RPC architecture | [note](../research/solana-transactions-and-rpc-history.md) (history methods, credits, Workers get 403 on public devnet) · [rpc.ts](../../workers/platform/src/indexer/rpc.ts) |
+| L13.4.13 | Solana Blockchain Development / Solana Fundamentals | WebSocket subscriptions | [note](../research/solana-transactions-and-rpc-history.md) and [note](../research/helius-webhooks.md) (why the indexer uses a Helius webhook instead of `logsSubscribe`) |
 | L13.4.14 | Solana Blockchain Development / Solana Fundamentals | Clusters |  |
 | L13.4.15 | Solana Blockchain Development / Solana Fundamentals | Devnet |  |
 | L13.4.16 | Solana Blockchain Development / Solana Fundamentals | Testnet |  |
@@ -175,21 +175,21 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.41 | Solana Blockchain Development / Anchor And Program Development | Program state | [upgrades note](../research/anchor-accounts-and-upgrades.md) (account layout); `state.rs` |
 | L13.4.42 | Solana Blockchain Development / Anchor And Program Development | Program deployment | [upgrades note](../research/anchor-accounts-and-upgrades.md); `ops/upgrade-program.mjs` |
 | L13.4.43 | Solana Blockchain Development / Anchor And Program Development | Program upgrades | [upgrades note](../research/anchor-accounts-and-upgrades.md); `programs/safecrack/tests/compat.rs` |
-| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation | [upgrades note](../research/anchor-accounts-and-upgrades.md); `idl/safecrack.json` |
+| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation | [upgrades note](../research/anchor-accounts-and-upgrades.md); `idl/safecrack.json`; [note](../research/solana-transactions-and-rpc-history.md) (Anchor discriminators, events in `Program data:` logs) · [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) decodes straight from `idl/safecrack.json` |
 | L13.4.45 | Solana Blockchain Development / Anchor And Program Development | TypeScript clients | `ops/lib.mjs`, `ops/canary.mjs` (Anchor TS client); `packages/shared/src/chain-events.ts` |
 | L13.4.46 | Solana Blockchain Development / Anchor And Program Development | Smart contract testing | [canary results](../research/chain-v2-canary.md); `programs/safecrack/tests/` (LiteSVM) |
 | L13.4.47 | Solana Blockchain Development / Transaction Engineering | Transaction construction |  |
 | L13.4.48 | Solana Blockchain Development / Transaction Engineering | Transaction signing |  |
 | L13.4.49 | Solana Blockchain Development / Transaction Engineering | Transaction simulation |  |
 | L13.4.50 | Solana Blockchain Development / Transaction Engineering | Transaction submission |  |
-| L13.4.51 | Solana Blockchain Development / Transaction Engineering | Transaction confirmation |  |
+| L13.4.51 | Solana Blockchain Development / Transaction Engineering | Transaction confirmation | [note](../research/solana-transactions-and-rpc-history.md) · [ADR 0003](../adr/0003-indexing-strategy.md) |
 | L13.4.52 | Solana Blockchain Development / Transaction Engineering | Blockhash management |  |
 | L13.4.53 | Solana Blockchain Development / Transaction Engineering | Transaction retries |  |
 | L13.4.54 | Solana Blockchain Development / Transaction Engineering | Priority fees |  |
 | L13.4.55 | Solana Blockchain Development / Transaction Engineering | Compute budget |  |
 | L13.4.56 | Solana Blockchain Development / Transaction Engineering | Versioned transactions |  |
 | L13.4.57 | Solana Blockchain Development / Transaction Engineering | Address Lookup Tables |  |
-| L13.4.58 | Solana Blockchain Development / Transaction Engineering | Transaction status monitoring |  |
+| L13.4.58 | Solana Blockchain Development / Transaction Engineering | Transaction status monitoring | [note](../research/helius-webhooks.md) · [ADR 0003](../adr/0003-indexing-strategy.md) · [sync.ts](../../workers/platform/src/indexer/sync.ts) (forward poll) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
 | L13.4.59 | Solana Blockchain Development / Blockchain Security | Signer validation | [security checklist](../research/program-security-checklist.md) |
 | L13.4.60 | Solana Blockchain Development / Blockchain Security | Account ownership validation | [security checklist](../research/program-security-checklist.md) |
 | L13.4.61 | Solana Blockchain Development / Blockchain Security | PDA validation | [security checklist](../research/program-security-checklist.md) row 3; [PDAs and escrows](../research/pdas-and-escrows.md) |
@@ -318,29 +318,29 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.56 | Cloudflare Engineering / Development | Production deployments |  |
 | L13.7.57 | Cloudflare Engineering / Development | Monitoring |  |
 | L13.7.58 | Cloudflare Engineering / Development | Logging |  |
-| L13.8.01 | Authentication And Wallet Engineering | Authentication versus authorization |  |
+| L13.8.01 | Authentication And Wallet Engineering | Authentication versus authorization | `docs/research/siws-sessions.md`; `workers/platform/src/auth/session.ts` |
 | L13.8.02 | Authentication And Wallet Engineering | Identity management |  |
-| L13.8.03 | Authentication And Wallet Engineering | Session-based authentication |  |
-| L13.8.04 | Authentication And Wallet Engineering | Token-based authentication |  |
-| L13.8.05 | Authentication And Wallet Engineering | JWT |  |
+| L13.8.03 | Authentication And Wallet Engineering | Session-based authentication | `docs/research/siws-sessions.md`; `docs/adr/0002-platform-core.md` section 2 |
+| L13.8.04 | Authentication And Wallet Engineering | Token-based authentication | `docs/research/siws-sessions.md` (session token vs JWT) |
+| L13.8.05 | Authentication And Wallet Engineering | JWT | `docs/research/siws-sessions.md` (why not JWT) |
 | L13.8.06 | Authentication And Wallet Engineering | OAuth 2.0 |  |
-| L13.8.07 | Authentication And Wallet Engineering | Passwordless authentication |  |
+| L13.8.07 | Authentication And Wallet Engineering | Passwordless authentication | `docs/research/siws-sessions.md` (wallet signature instead of a password) |
 | L13.8.08 | Authentication And Wallet Engineering | Social login |  |
 | L13.8.09 | Authentication And Wallet Engineering | Account recovery |  |
 | L13.8.10 | Authentication And Wallet Engineering | Multi-factor authentication |  |
-| L13.8.11 | Authentication And Wallet Engineering | Wallet authentication |  |
-| L13.8.12 | Authentication And Wallet Engineering | Message signing |  |
-| L13.8.13 | Authentication And Wallet Engineering | Sign-In with Solana |  |
-| L13.8.14 | Authentication And Wallet Engineering | Signature verification |  |
-| L13.8.15 | Authentication And Wallet Engineering | Nonce generation |  |
-| L13.8.16 | Authentication And Wallet Engineering | Replay attack prevention |  |
-| L13.8.17 | Authentication And Wallet Engineering | Wallet ownership verification |  |
+| L13.8.11 | Authentication And Wallet Engineering | Wallet authentication | `docs/research/siws-sessions.md`; `workers/platform/src/routes/auth.ts` |
+| L13.8.12 | Authentication And Wallet Engineering | Message signing | `docs/research/siws-sessions.md`; `workers/platform/src/auth/siws.ts` |
+| L13.8.13 | Authentication And Wallet Engineering | Sign-In with Solana | `docs/research/siws-sessions.md`; `workers/platform/src/auth/siws.ts` |
+| L13.8.14 | Authentication And Wallet Engineering | Signature verification | `docs/research/siws-sessions.md` (Ed25519 with WebCrypto); `workers/platform/src/auth/siws.ts`; relay co-sign checks in `workers/platform/src/lib/game/tickets.ts` |
+| L13.8.15 | Authentication And Wallet Engineering | Nonce generation | `docs/research/siws-sessions.md`; `workers/platform/src/routes/auth.ts` |
+| L13.8.16 | Authentication And Wallet Engineering | Replay attack prevention | `docs/research/siws-sessions.md`; `workers/platform/test/auth.test.ts` |
+| L13.8.17 | Authentication And Wallet Engineering | Wallet ownership verification | `docs/research/siws-sessions.md` |
 | L13.8.18 | Authentication And Wallet Engineering | Wallet linking |  |
 | L13.8.19 | Authentication And Wallet Engineering | Embedded wallets |  |
-| L13.8.20 | Authentication And Wallet Engineering | Wallet session management |  |
+| L13.8.20 | Authentication And Wallet Engineering | Wallet session management | `docs/research/siws-sessions.md`; `workers/platform/src/auth/session.ts` |
 | L13.8.21 | Authentication And Wallet Engineering / Technologies | Privy |  |
 | L13.8.22 | Authentication And Wallet Engineering / Technologies | Dynamic |  |
-| L13.8.23 | Authentication And Wallet Engineering / Technologies | Solana Wallet Standard |  |
+| L13.8.23 | Authentication And Wallet Engineering / Technologies | Solana Wallet Standard | `docs/research/siws-sessions.md` (`solana:signIn`) |
 | L13.8.24 | Authentication And Wallet Engineering / Technologies | Solana Wallet Adapter |  |
 | L13.9.01 | Social And Community Engineering | Social graph architecture |  |
 | L13.9.02 | Social And Community Engineering | User profiles |  |
@@ -396,20 +396,20 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
 | L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
-| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking |  |
-| L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas |  |
-| L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification |  |
+| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts` |
+| L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas || [analytics-events](../research/analytics-events.md) (event table) |
+| L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |
 | L13.11.04 | Analytics And Data Engineering / Product Analytics | User segmentation |  |
-| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels |  |
+| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels || [analytics-events](../research/analytics-events.md) (the main funnel) |
 | L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis |  |
 | L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis |  |
 | L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis |  |
 | L13.11.09 | Analytics And Data Engineering / Product Analytics | Feature adoption |  |
-| L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys |  |
-| L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay |  |
+| L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys || [analytics-events](../research/analytics-events.md) (the main funnel) |
+| L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay || [analytics-events](../research/analytics-events.md) (privacy: masked inputs) |
 | L13.11.12 | Analytics And Data Engineering / Product Analytics | Heatmaps |  |
 | L13.11.13 | Analytics And Data Engineering / Product Analytics | A/B testing |  |
-| L13.11.14 | Analytics And Data Engineering / Product Analytics | Feature flags |  |
+| L13.11.14 | Analytics And Data Engineering / Product Analytics | Feature flags || [analytics-events](../research/analytics-events.md) (feature flags); `app/src/lib/flags.ts` |
 | L13.11.15 | Analytics And Data Engineering / Product Analytics | Experimentation |  |
 | L13.11.16 | Analytics And Data Engineering / Data Engineering | Data collection |  |
 | L13.11.17 | Analytics And Data Engineering / Data Engineering | Data ingestion |  |

@@ -21,13 +21,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.2.02 | Vault Visual Experience | Dial with 60 ticks | — | existing | shipped |  |  |
 | F2.2.03 | Vault Visual Experience | Five prediction tumbler windows | — | existing | shipped |  |  |
 | F2.2.04 | Vault Visual Experience | Twelve vault bolts | — | existing | shipped |  |  |
-| F2.2.05 | Vault Visual Experience | Brass pointer | W1 | app-foundation | partial |  | pointer is an index triangle + brass ring |
+| F2.2.05 | Vault Visual Experience | Brass pointer | W1 | app-foundation | review | #12 | brass index pointer, larger with an engraved edge (`lib/vault.ts`) |
 | F2.2.06 | Vault Visual Experience | Animated dial progression | — | existing | shipped |  |  |
 | F2.2.07 | Vault Visual Experience | Tumbler results | — | existing | shipped |  |  |
 | F2.2.08 | Vault Visual Experience | Responsive visual detail | — | existing | shipped |  |  |
 | F2.2.09 | Vault Visual Experience | Reduced detail at smaller screen sizes | — | existing | shipped |  |  |
 | F2.3.01 | Ticket Builder | Five YES/NO prediction selections | — | existing | shipped |  |  |
-| F2.3.02 | Ticket Builder | Pin and key selection controls | W1 | app-foundation | partial |  | pin/key controls not confirmed |
+| F2.3.02 | Ticket Builder | Pin and key selection controls | W1 | app-foundation | review | #12 | pins in the dock + Yes/No keys; e2e and unit tests cover them |
 | F2.3.03 | Ticket Builder | Ticket purchase flow | — | existing | shipped |  |  |
 | F2.3.04 | Ticket Builder | Three-second undo period | — | existing | shipped |  |  |
 | F2.3.05 | Ticket Builder | Shorter undo period near the lock | — | existing | shipped |  |  |
@@ -38,17 +38,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.3.10 | Ticket Builder | Not-seen-yet receipt for unconfirmed transactions | — | existing | shipped |  |  |
 | F2.4.01 | Live Pot | Real-time pot display | — | existing | shipped |  |  |
 | F2.4.02 | Live Pot | Pot increment animations | — | existing | shipped |  |  |
-| F2.4.03 | Live Pot | New ticket indicators | W1 | app-foundation | partial |  | only the pot '+' chip, no per-ticket marker |
+| F2.4.03 | Live Pot | New ticket indicators | W1 | app-foundation | review | #12 | "New" marker on tickets that arrive while Tail is open (`features/tail/useFresh.ts`) |
 | F2.4.04 | Live Pot | Screen reader announcements | — | existing | shipped |  |  |
 | F2.4.05 | Live Pot | Controlled accessibility update frequency | — | existing | shipped |  |  |
 | F2.5.01 | Round Management | Round countdown | — | existing | shipped |  |  |
 | F2.5.02 | Round Management | Round status rail | — | existing | shipped |  |  |
 | F2.5.03 | Round Management | Round transitions | — | existing | shipped |  |  |
-| F2.5.04 | Round Management | Handoff animation | W1 | app-foundation | partial |  | handoff timing exists, no animation |
-| F2.5.05 | Round Management | Locking state | W1 | app-foundation | partial |  | last-call colour only, no distinct locking state |
+| F2.5.04 | Round Management | Handoff animation | W1 | app-foundation | review | #12 | vault number slides in and the head flashes when the target rolls to the next vault |
+| F2.5.05 | Round Management | Locking state | W1 | app-foundation | review | #12 | "Locking" chip and timer once a vault is past its lock time |
 | F2.5.06 | Round Management | Round history | — | existing | shipped |  |  |
 | F2.6.01 | Social And Crowd Features | Crowd prediction distribution | — | existing | shipped |  |  |
-| F2.6.02 | Social And Crowd Features | YES/NO participation percentages | W1 | app-foundation | partial |  | percentages not confirmed in UI |
+| F2.6.02 | Social And Crowd Features | YES/NO participation percentages | W1 | app-foundation | review | #12 | Yes N% · No M% per call on Tail (`features/tail/Crowd.tsx`) |
 | F2.6.03 | Social And Crowd Features | Ticket tailing | — | existing | shipped |  |  |
 | F2.6.04 | Social And Crowd Features | Copying another player's ticket | — | existing | shipped |  |  |
 | F2.7.01 | Player Experience | Current tickets | — | existing | shipped |  |  |
@@ -65,7 +65,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.9.01 | Sound And Haptics | Interactive sound effects | — | existing | shipped |  |  |
 | F2.9.02 | Sound And Haptics | Mobile vibration | — | existing | shipped |  |  |
 | F2.9.03 | Sound And Haptics | Sound activation after first user interaction | — | existing | shipped |  |  |
-| F2.9.04 | Sound And Haptics | Sound and haptic settings | W1 | app-foundation | partial |  | one switch for sound and vibration |
+| F2.9.04 | Sound And Haptics | Sound and haptic settings | W1 | app-foundation | review | #12 | separate Sound and Vibration switches on the You tab |
 | F2.10.01 | Visual Design | Light theme | — | existing | shipped |  |  |
 | F2.10.02 | Visual Design | Dark theme | — | existing | shipped |  |  |
 | F2.10.03 | Visual Design | System theme | — | existing | shipped |  |  |
@@ -445,30 +445,30 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | todo |  |  |
 | F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | todo |  |  |
 | F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | todo |  |  |
-| F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | todo |  |  |
-| F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | todo |  |  |
-| F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | todo |  |  |
-| F8.1.04 | Wallet Integrations | Solana Wallet Adapter | W1 | app-foundation | todo |  |  |
-| F8.1.05 | Wallet Integrations | Multiple wallet support | W1 | app-foundation | todo |  |  |
-| F8.1.06 | Wallet Integrations | Wallet authentication | W1 | app-foundation | todo |  |  |
-| F8.1.07 | Wallet Integrations | Wallet ownership verification | W1 | app-foundation | todo |  |  |
-| F8.1.08 | Wallet Integrations | Wallet-linked player profiles | W1 | app-foundation | todo |  |  |
-| F8.1.09 | Wallet Integrations | Wallet transaction history | W1 | app-foundation | todo |  |  |
-| F8.1.10 | Wallet Integrations | Optional embedded wallets | W1 | app-foundation | todo |  |  |
-| F8.1.11 | Wallet Integrations | Wallet session management | W1 | app-foundation | todo |  |  |
-| F8.2.01 | Solana Payment Infrastructure | SOL transaction handling | W1 | platform-core | todo |  |  |
-| F8.2.02 | Solana Payment Infrastructure | SPL token support | W1 | platform-core | todo |  |  |
-| F8.2.03 | Solana Payment Infrastructure | USDC integration | W1 | platform-core | todo |  |  |
-| F8.2.04 | Solana Payment Infrastructure | Associated token accounts | W1 | platform-core | todo |  |  |
-| F8.2.05 | Solana Payment Infrastructure | Token account validation | W1 | platform-core | todo |  |  |
-| F8.2.06 | Solana Payment Infrastructure | Transaction simulation | W1 | platform-core | todo |  |  |
-| F8.2.07 | Solana Payment Infrastructure | Transaction signing | W1 | platform-core | todo |  |  |
-| F8.2.08 | Solana Payment Infrastructure | Transaction confirmation | W1 | platform-core | todo |  |  |
-| F8.2.09 | Solana Payment Infrastructure | Transaction status monitoring | W1 | platform-core | todo |  |  |
-| F8.2.10 | Solana Payment Infrastructure | Failed transaction handling | W1 | platform-core | todo |  |  |
-| F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | todo |  |  |
-| F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | todo |  |  |
-| F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  |  |
+| F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag; Lighthouse checks allowed |
+| F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag |
+| F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | review | #12 | `lib/wallets/standard.ts`; docs/research/wallet-standard.md |
+| F8.1.04 | Wallet Integrations | Solana Wallet Adapter | W1 | app-foundation | review | #12 | covered by the Wallet Standard (the old per-wallet adapters are deprecated); see research note |
+| F8.1.05 | Wallet Integrations | Multiple wallet support | W1 | app-foundation | review | #12 | any registered Standard wallet + the burner; switch on the You tab |
+| F8.1.06 | Wallet Integrations | Wallet authentication | W1 | app-foundation | review | #12 | SIWS against /api/v1/auth (`lib/auth.ts`), behind `sign-in` flag |
+| F8.1.07 | Wallet Integrations | Wallet ownership verification | W1 | app-foundation | review | #12 | server verifies the SIWS signature; burner link verified with two ed25519 checks |
+| F8.1.08 | Wallet Integrations | Wallet-linked player profiles | W1 | app-foundation | review | #12 | burner ↔ wallet link signed by both, local for now (`wallet-link` flag); server link endpoint later |
+| F8.1.09 | Wallet Integrations | Wallet transaction history | W1 | app-foundation | review | #12 | "View on explorer" link for the wallet in use |
+| F8.1.10 | Wallet Integrations | Optional embedded wallets | W1 | app-foundation | review | #12 | the burner is the embedded wallet (default) |
+| F8.1.11 | Wallet Integrations | Wallet session management | W1 | app-foundation | review | #12 | silent reconnect of the last wallet; HttpOnly session via /me and logout |
+| F8.2.01 | Solana Payment Infrastructure | SOL transaction handling | W1 | platform-core | review | #11 | relayer (platform hot key) pays fees and ticket rent; ADR 0002 |
+| F8.2.02 | Solana Payment Infrastructure | SPL token support | W1 | platform-core | review | #11 | faucet sends play-USDC with transferChecked, never mints |
+| F8.2.03 | Solana Payment Infrastructure | USDC integration | W1 | platform-core | review | #11 | play-USDC faucet and balance in /state `me.usdc` |
+| F8.2.04 | Solana Payment Infrastructure | Associated token accounts | W1 | platform-core | review | #11 | faucet creates the player's ATA idempotently; /state derives it from mint+owner |
+| F8.2.05 | Solana Payment Infrastructure | Token account validation | W1 | platform-core | review | #11 | ATAs derived server-side, not taken from the client; balance check before faucet |
+| F8.2.06 | Solana Payment Infrastructure | Transaction simulation | W1 | platform-core | review | #11 | preflight simulation on send; program errors passed through as readable messages |
+| F8.2.07 | Solana Payment Infrastructure | Transaction signing | W1 | platform-core | review | #11 | server co-signs only after checkRelayTx and verifying every signature |
+| F8.2.08 | Solana Payment Infrastructure | Transaction confirmation | W1 | platform-core | review | #11 | confirmSignature polls to confirmed (20 s) |
+| F8.2.09 | Solana Payment Infrastructure | Transaction status monitoring | W1 | platform-core | partial | #11 | confirmation polling only; history and status views come from the indexer |
+| F8.2.10 | Solana Payment Infrastructure | Failed transaction handling | W1 | platform-core | review | #11 | simulation and program errors returned in the shared error shape; tests cover RPC down |
+| F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | review | #11 | 20k µlamports on our txs; relayed priority fee capped at 200k |
+| F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | review | #11 | SetComputeUnitLimit ≤ 400k enforced by the relayer |
+| F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  | indexer workstream's ticket history API |
 | F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | todo |  |  |
 | F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | todo |  |  |
 | F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | todo |  |  |
@@ -479,15 +479,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
 | F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
 | F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
-| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | todo |  |  |
-| F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | todo |  |  |
-| F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | todo |  |  |
-| F8.4.04 | Blockchain Infrastructure | WebSocket subscriptions | W1 | indexer | todo |  |  |
-| F8.4.05 | Blockchain Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
-| F8.4.06 | Blockchain Infrastructure | Transaction indexing | W1 | indexer | todo |  |  |
-| F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | todo |  |  |
-| F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | todo |  |  |
-| F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | todo |  |  |
+| F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H5). ADR 0003 |
+| F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | partial | #13 | Not used: ADR 0001 picked Helius free; the Rpc interface takes any URL |
+| F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | review | #13 | rpc.ts: getSignaturesForAddress, getTransaction, getMultipleAccounts, 429 backoff |
+| F8.4.04 | Blockchain Infrastructure | WebSocket subscriptions | W1 | indexer | review | #13 | Webhook + 1-min poll instead of logsSubscribe (Workers can't hold sockets); see research note |
+| F8.4.05 | Blockchain Infrastructure | Transaction monitoring | W1 | indexer | review | #13 | Forward poll + webhook; reconcile every 10 min logs drift; /indexer/status per source |
+| F8.4.06 | Blockchain Infrastructure | Transaction indexing | W1 | indexer | review | #13 | D1 read model (migration 0003); live devnet rebuild matched chain: 247 txs, 34 rounds, 35 tickets |
+| F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | review | #13 | IDL-driven decoder + order-free apply; events → safecrack-events queue + VaultRoom |
+| F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | review | #13 | Cursor backfill in the cron + scripts/reindex.mjs (full rebuild + verify) |
+| F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | review | #13 | POST /api/v1/internal/helius, constant-time secret check, dedupe by signature |
 | F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
 | F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | todo |  |  |
 | F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | todo |  |  |
@@ -614,30 +614,30 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | todo |  |  |
 | F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | todo |  |  |
 | F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | todo |  |  |
-| F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | todo |  |  |
-| F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | todo |  |  |
-| F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | todo |  |  |
-| F10.5.04 | Product Analytics | First ticket completion | W1 | app-foundation | todo |  |  |
-| F10.5.05 | Product Analytics | Ticket submission conversion | W1 | app-foundation | todo |  |  |
-| F10.5.06 | Product Analytics | Repeat participation | W1 | app-foundation | todo |  |  |
-| F10.5.07 | Product Analytics | Vault participation frequency | W1 | app-foundation | todo |  |  |
-| F10.5.08 | Product Analytics | Daily active users | W1 | app-foundation | todo |  |  |
-| F10.5.09 | Product Analytics | Weekly active users | W1 | app-foundation | todo |  |  |
-| F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | todo |  |  |
-| F10.5.11 | Product Analytics | Retention | W1 | app-foundation | todo |  |  |
-| F10.5.12 | Product Analytics | Churn | W1 | app-foundation | todo |  |  |
-| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  |  |
-| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  |  |
-| F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | todo |  |  |
-| F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | todo |  |  |
-| F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | todo |  |  |
-| F11.1.03 | Cloudflare Workers | Authentication checks | W1 | platform-core | todo |  |  |
-| F11.1.04 | Cloudflare Workers | API middleware | W1 | platform-core | todo |  |  |
-| F11.1.05 | Cloudflare Workers | Business logic | W1 | platform-core | todo |  |  |
-| F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | todo |  |  |
-| F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | todo |  |  |
-| F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  |  |
-| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | todo |  |  |
+| F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | review | #12 | `landing_viewed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | review | #12 | `practice_started`/`practice_completed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | review | #12 | `wallet_connected`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.04 | Product Analytics | First ticket completion | W1 | app-foundation | review | #12 | `ticket_built` → `ticket_confirmed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.05 | Product Analytics | Ticket submission conversion | W1 | app-foundation | review | #12 | `ticket_submitted`/`ticket_confirmed`/`ticket_failed(reason)`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.06 | Product Analytics | Repeat participation | W1 | app-foundation | review | #12 | identify by wallet; repeat `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.07 | Product Analytics | Vault participation frequency | W1 | app-foundation | review | #12 | `ticket_submitted.round` per player; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.08 | Product Analytics | Daily active users | W1 | app-foundation | review | #12 | identified persons per day; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.09 | Product Analytics | Weekly active users | W1 | app-foundation | review | #12 | identified persons per week; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | review | #12 | identified persons per month; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.11 | Product Analytics | Retention | W1 | app-foundation | review | #12 | PostHog retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.12 | Product Analytics | Churn | W1 | app-foundation | review | #12 | inverse of retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  | needs communities first; add events there using analytics-events.md |
+| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  | needs tournaments first; add events there using analytics-events.md |
+| F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | review | #12 | `share_clicked` → `ticket_tailed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | review | #11 | Hono /api/v1 |
+| F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | review | #11 | request ids, body limit, JSON logs |
+| F11.1.03 | Cloudflare Workers | Authentication checks | W1 | platform-core | review | #11 | SIWS + requireSession |
+| F11.1.04 | Cloudflare Workers | API middleware | W1 | platform-core | review | #11 | log, CORS on /game only, validation, errors |
+| F11.1.05 | Cloudflare Workers | Business logic | W1 | platform-core | review | #11 | src/lib/game (reads, tickets, faucet) |
+| F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | review | #11 | chain account decoders in packages/shared |
+| F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | review | #11 | Solana RPC (RPC_URL required), Turnstile siteverify |
+| F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  | Wave 6 developer platform |
+| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | partial | #11 | used nonces and expired sessions pruned during sign-ins; cron belongs to the indexer |
 | F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | VaultRoom DO, one per pool (ADR 0005) |
 | F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot, rounds, tickets, crowd kept in DO SQLite; replay ring of 256 |
 | F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | hibernating WebSockets at /api/v1/vaults/:pool/live |
@@ -647,28 +647,28 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.2.07 | Cloudflare Durable Objects | Chat rooms | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); ChatRoom is Wave 3 chat |
 | F11.2.08 | Cloudflare Durable Objects | Multiplayer state | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); multiplayer state comes with Wave 4 rooms |
 | F11.2.09 | Cloudflare Durable Objects | Tournament coordination | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); TournamentRoom is Wave 4 tournaments |
-| F11.3.01 | Cloudflare D1 | Player records | W1 | platform-core | todo |  |  |
-| F11.3.02 | Cloudflare D1 | Application metadata | W1 | platform-core | todo |  |  |
-| F11.3.03 | Cloudflare D1 | Tournament information | W1 | platform-core | todo |  |  |
-| F11.3.04 | Cloudflare D1 | Achievement records | W1 | platform-core | todo |  |  |
-| F11.3.05 | Cloudflare D1 | Community information | W1 | platform-core | todo |  |  |
-| F11.3.06 | Cloudflare D1 | Partner information | W1 | platform-core | todo |  |  |
-| F11.4.01 | Cloudflare Kv | Cached application information | W1 | platform-core | todo |  |  |
-| F11.4.02 | Cloudflare Kv | Frequently accessed configuration | W1 | platform-core | todo |  |  |
-| F11.4.03 | Cloudflare Kv | Lightweight key-value storage | W1 | platform-core | todo |  |  |
-| F11.4.04 | Cloudflare Kv | Temporary lookup information | W1 | platform-core | todo |  |  |
-| F11.5.01 | Cloudflare R2 | Profile images | W1 | platform-core | todo |  |  |
-| F11.5.02 | Cloudflare R2 | Achievement graphics | W1 | platform-core | todo |  |  |
-| F11.5.03 | Cloudflare R2 | Social sharing cards | W1 | platform-core | todo |  |  |
-| F11.5.04 | Cloudflare R2 | Community images | W1 | platform-core | todo |  |  |
-| F11.5.05 | Cloudflare R2 | Tournament artwork | W1 | platform-core | todo |  |  |
-| F11.5.06 | Cloudflare R2 | Data exports | W1 | platform-core | todo |  |  |
-| F11.6.01 | Cloudflare Queues | Ticket processing events | W1 | platform-core | todo |  |  |
-| F11.6.02 | Cloudflare Queues | Statistics updates | W1 | platform-core | todo |  |  |
-| F11.6.03 | Cloudflare Queues | Notification jobs | W1 | platform-core | todo |  |  |
-| F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  |  |
-| F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  |  |
-| F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  |  |
+| F11.3.01 | Cloudflare D1 | Player records | W1 | platform-core | review | #11 | players table |
+| F11.3.02 | Cloudflare D1 | Application metadata | W1 | platform-core | review | #11 | sessions, auth_nonces, feedback |
+| F11.3.03 | Cloudflare D1 | Tournament information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.3.04 | Cloudflare D1 | Achievement records | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.3.05 | Cloudflare D1 | Community information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.3.06 | Cloudflare D1 | Partner information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
+| F11.4.01 | Cloudflare Kv | Cached application information | W1 | platform-core | todo |  | CACHE binding declared, unused: 1k writes/day can't hold a 3 s /state refresh (ADR 0002 §6) |
+| F11.4.02 | Cloudflare Kv | Frequently accessed configuration | W1 | platform-core | todo |  | CACHE binding declared; first user is likely flags/config |
+| F11.4.03 | Cloudflare Kv | Lightweight key-value storage | W1 | platform-core | todo |  | CACHE binding declared, unused so far |
+| F11.4.04 | Cloudflare Kv | Temporary lookup information | W1 | platform-core | todo |  | CACHE binding declared, unused so far |
+| F11.5.01 | Cloudflare R2 | Profile images | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.02 | Cloudflare R2 | Achievement graphics | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.03 | Cloudflare R2 | Social sharing cards | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.04 | Cloudflare R2 | Community images | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.05 | Cloudflare R2 | Tournament artwork | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.5.06 | Cloudflare R2 | Data exports | W1 | platform-core | todo |  | R2 needs a payment method on file even for the free tier; see HUMAN-NEEDED 'Not possible at $0' |
+| F11.6.01 | Cloudflare Queues | Ticket processing events | W1 | platform-core | todo |  | afterTicketRelayed hook is the seam; Queues not needed in W1 |
+| F11.6.02 | Cloudflare Queues | Statistics updates | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.03 | Cloudflare Queues | Notification jobs | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
+| F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
 | F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | todo |  |  |
 | F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | todo |  |  |
 | F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | todo |  |  |
@@ -789,14 +789,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.10.05 | Important Platform Selection Decisions | Durable Objects versus Supabase Realtime or Redis | W0 | adr | evaluate |  |  |
 | F12.10.06 | Important Platform Selection Decisions | Cloudflare Pages versus Vercel | W0 | adr | evaluate |  |  |
 | F12.10.07 | Important Platform Selection Decisions | Privy versus Dynamic | W0 | adr | evaluate |  |  |
-| P01.01 | Safecrack Backend Foundation | Backend application | W1 | platform-core | todo |  |  |
-| P01.02 | Safecrack Backend Foundation | REST APIs | W1 | platform-core | todo |  |  |
-| P01.03 | Safecrack Backend Foundation | Authentication | W1 | platform-core | todo |  |  |
-| P01.04 | Safecrack Backend Foundation | Database connection | W1 | platform-core | todo |  |  |
-| P01.05 | Safecrack Backend Foundation | Request validation | W1 | platform-core | todo |  |  |
-| P01.06 | Safecrack Backend Foundation | Error handling | W1 | platform-core | todo |  |  |
-| P01.07 | Safecrack Backend Foundation | Logging | W1 | platform-core | todo |  |  |
-| P01.08 | Safecrack Backend Foundation | API documentation | W1 | platform-core | todo |  |  |
+| P01.01 | Safecrack Backend Foundation | Backend application | W1 | platform-core | review | #11 | Hono Worker |
+| P01.02 | Safecrack Backend Foundation | REST APIs | W1 | platform-core | review | #11 | /api/v1 + OpenAPI |
+| P01.03 | Safecrack Backend Foundation | Authentication | W1 | platform-core | review | #11 | SIWS cookie sessions |
+| P01.04 | Safecrack Backend Foundation | Database connection | W1 | platform-core | review | #11 | D1 + Drizzle |
+| P01.05 | Safecrack Backend Foundation | Request validation | W1 | platform-core | review | #11 | zod validators |
+| P01.06 | Safecrack Backend Foundation | Error handling | W1 | platform-core | review | #11 | shared error shape with request ids |
+| P01.07 | Safecrack Backend Foundation | Logging | W1 | platform-core | review | #11 | one JSON line per request |
+| P01.08 | Safecrack Backend Foundation | API documentation | W1 | platform-core | review | #11 | /api/v1/openapi.json |
 | P02.01 | Player Identity System | Wallet authentication | W2 | profiles-stats | todo |  |  |
 | P02.02 | Player Identity System | Player profiles | W2 | profiles-stats | todo |  |  |
 | P02.03 | Player Identity System | Profile customization | W2 | profiles-stats | todo |  |  |
@@ -810,14 +810,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P03.05 | Real-Time Vault Infrastructure | Crowd updates | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | crowd messages with pick counts |
 | P03.06 | Real-Time Vault Infrastructure | Live pot updates | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot messages (carry + stakes, delta); app wiring of useVaultRoom is app-foundation |
 | P03.07 | Real-Time Vault Infrastructure | Reconnection handling | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | lastSeq replay, epoch, jittered backoff, heartbeats, offline, onStale |
-| P04.01 | Solana Transaction Infrastructure | Solana wallet integration | W1 | indexer | todo |  |  |
-| P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | todo |  |  |
-| P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | todo |  |  |
-| P04.04 | Solana Transaction Infrastructure | Transaction submission | W1 | indexer | todo |  |  |
-| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | todo |  |  |
-| P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | todo |  |  |
-| P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | todo |  |  |
-| P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | todo |  |  |
+| P04.01 | Solana Transaction Infrastructure | Solana wallet integration | W1 | indexer | review | #13 | Indexer side only: reads wallets' tickets (/players/:wallet/*). Wallet connect is in the app |
+| P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | partial | #13 | Not indexer work: construction is the relay/app's job; the indexer reads what lands |
+| P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | partial | #13 | Not indexer work: simulation belongs to the relay |
+| P04.04 | Solana Transaction Infrastructure | Transaction submission | W1 | indexer | partial | #13 | Not indexer work: submission belongs to the relay |
+| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | review | #13 | Live reads at confirmed; backfill, reconcile and rebuilds at finalized; reconcile never moves a round backwards (ADR 0003) |
+| P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | review | #13 | Helius RPC + webhook, within free credits (~50k/month) |
+| P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | review | #13 | Webhook + poll + reconcile; drift report in /indexer/status |
+| P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | review | #13 | Signature dedupe, column-owned upserts, recomputed counts; duplicate/out-of-order tests |
 | P05.01 | Price Oracle Infrastructure | Pyth integration | W1 | chain-v2 | review | #9 | Pyth push feeds read in `record_price`; unchanged by chain-v2, rerun on the canary pool (docs/research/chain-v2-canary.md) |
 | P05.02 | Price Oracle Infrastructure | SOL price feed | W1 | chain-v2 | review | #9 | SOL/USD feed account in ops/lib.mjs; beginner canary pool uses it |
 | P05.03 | Price Oracle Infrastructure | BTC price feed | W1 | chain-v2 | review | #9 | BTC/USD feed account in ops/lib.mjs; beginner canary pool uses it |
@@ -926,26 +926,26 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | todo |  |  |
 | P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | todo |  |  |
 | P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | todo |  |  |
-| F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | todo |  |  |
-| F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | todo |  |  |
-| F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | todo |  |  |
-| F17.1.04 | Source Of Truth | Analytics data | W1 | platform-core | todo |  |  |
-| F17.1.05 | Source Of Truth | Temporary real-time state | W1 | platform-core | todo |  |  |
-| F17.2.01 | Event-Driven Architecture | TicketSubmitted | W1 | indexer | todo |  |  |
-| F17.2.02 | Event-Driven Architecture | TicketConfirmed | W1 | indexer | todo |  |  |
-| F17.2.03 | Event-Driven Architecture | VaultOpened | W1 | indexer | todo |  |  |
-| F17.2.04 | Event-Driven Architecture | VaultLocked | W1 | indexer | todo |  |  |
-| F17.2.05 | Event-Driven Architecture | PriceSnapshotRecorded | W1 | indexer | todo |  |  |
-| F17.2.06 | Event-Driven Architecture | VaultSettled | W1 | indexer | todo |  |  |
-| F17.2.07 | Event-Driven Architecture | WinnerIdentified | W1 | indexer | todo |  |  |
-| F17.2.08 | Event-Driven Architecture | AchievementUnlocked | W1 | indexer | todo |  |  |
-| F17.2.09 | Event-Driven Architecture | TournamentCompleted | W1 | indexer | todo |  |  |
-| F17.3.01 | Idempotency | Ticket registration | W1 | indexer | todo |  |  |
-| F17.3.02 | Idempotency | Prize distribution | W1 | indexer | todo |  |  |
-| F17.3.03 | Idempotency | Statistics | W1 | indexer | todo |  |  |
-| F17.3.04 | Idempotency | Notifications | W1 | indexer | todo |  |  |
-| F17.3.05 | Idempotency | Webhooks | W1 | indexer | todo |  |  |
-| F17.3.06 | Idempotency | Settlement | W1 | indexer | todo |  |  |
+| F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | review | #11 | chain decides tickets and money; API only reads and relays |
+| F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | review | #11 | D1 holds players, sessions, feedback only |
+| F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | review | #11 | /state 3 s per-isolate cache behind the GameReads seam |
+| F17.1.04 | Source Of Truth | Analytics data | W1 | platform-core | todo |  | app-foundation's PostHog work |
+| F17.1.05 | Source Of Truth | Temporary real-time state | W1 | platform-core | todo |  | realtime's VaultRoom |
+| F17.2.01 | Event-Driven Architecture | TicketSubmitted | W1 | indexer | partial | #13 | Not chain-derived: a submit is a client/relay event. Envelope ready in shared |
+| F17.2.02 | Event-Driven Architecture | TicketConfirmed | W1 | indexer | review | #13 | Emitted on enter, with picks and poster (optional fields added to shared) |
+| F17.2.03 | Event-Driven Architecture | VaultOpened | W1 | indexer | review | #13 | Emitted on open_round |
+| F17.2.04 | Event-Driven Architecture | VaultLocked | W1 | indexer | review | #13 | Emitted by the cron when lock time passes; id <round>:lock:VaultLocked |
+| F17.2.05 | Event-Driven Architecture | PriceSnapshotRecorded | W1 | indexer | review | #13 | Emitted on record_price per feed |
+| F17.2.06 | Event-Driven Architecture | VaultSettled | W1 | indexer | review | #13 | Emitted on settle (+ PrizePoolUpdated); VaultVoided on void_round |
+| F17.2.07 | Event-Driven Architecture | WinnerIdentified | W1 | indexer | review | #13 | Emitted on claim of a settled ticket with payout > 0 (none on devnet yet) |
+| F17.2.08 | Event-Driven Architecture | AchievementUnlocked | W1 | indexer | partial | #13 | Envelope + queue path ready; achievements workstream produces it |
+| F17.2.09 | Event-Driven Architecture | TournamentCompleted | W1 | indexer | partial | #13 | Envelope + queue path ready; tournaments workstream produces it |
+| F17.3.01 | Idempotency | Ticket registration | W1 | indexer | review | #13 | Ticket rows keyed by PDA; enter and claim own separate columns |
+| F17.3.02 | Idempotency | Prize distribution | W1 | indexer | review | #13 | Claim payout from event or token deltas; COALESCE, never double counted |
+| F17.3.03 | Idempotency | Statistics | W1 | indexer | review | #13 | Counts and outcomes recomputed from rows, never incremented; writes guarded so unchanged rows cost nothing; stakes computed on read |
+| F17.3.04 | Idempotency | Notifications | W1 | indexer | review | #13 | chain_events ON CONFLICT DO NOTHING RETURNING: only new events published; consumers dedupe on id |
+| F17.3.05 | Idempotency | Webhooks | W1 | indexer | review | #13 | Helius retries are no-ops (indexed_txs); tested |
+| F17.3.06 | Idempotency | Settlement | W1 | indexer | review | #13 | Settle upsert + derived outcome; reconcile repairs from the Round account |
 | F17.4.01 | Security | Private keys | W7 | security-compliance | todo |  |  |
 | F17.4.02 | Security | Signing secrets | W7 | security-compliance | todo |  |  |
 | F17.4.03 | Security | API secrets | W7 | security-compliance | todo |  |  |
@@ -963,14 +963,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | todo |  |  |
 | F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | todo |  |  |
 | F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | todo |  |  |
-| F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | todo |  |  |
-| F17.6.02 | Data Integrity | Ticket records | W1 | indexer | todo |  |  |
-| F17.6.03 | Data Integrity | Player records | W1 | indexer | todo |  |  |
-| F17.6.04 | Data Integrity | Vault records | W1 | indexer | todo |  |  |
-| F17.6.05 | Data Integrity | Settlement records | W1 | indexer | todo |  |  |
-| F17.6.06 | Data Integrity | Tournament records | W1 | indexer | todo |  |  |
-| F17.6.07 | Data Integrity | Community records | W1 | indexer | todo |  |  |
-| F17.6.08 | Data Integrity | Analytics records | W1 | indexer | todo |  |  |
+| F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | review | #13 | indexed_txs + chain_events with deterministic ids; full rebuild from chain |
+| F17.6.02 | Data Integrity | Ticket records | W1 | indexer | review | #13 | Tickets survive account close (claim closes them); verify vs chain counts |
+| F17.6.03 | Data Integrity | Player records | W1 | indexer | review | #13 | /players/:wallet/tickets and /summary from tickets; profiles workstream adds the rest |
+| F17.6.04 | Data Integrity | Vault records | W1 | indexer | review | #13 | pools + rounds checked against live accounts by reconcile |
+| F17.6.05 | Data Integrity | Settlement records | W1 | indexer | review | #13 | result_mask, pot, winners, carry checked by reconcile; drift repaired and logged |
+| F17.6.06 | Data Integrity | Tournament records | W1 | indexer | partial | #13 | Not built: no tournament accounts yet (Wave 3+) |
+| F17.6.07 | Data Integrity | Community records | W1 | indexer | partial | #13 | Not built: communities are off-chain app data (Wave 3+) |
+| F17.6.08 | Data Integrity | Analytics records | W1 | indexer | partial | #13 | Not built: PostHog is analytics only; stats read model is a later workstream |
 | F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | todo |  |  |
 | F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | todo |  |  |
 | F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | todo |  |  |

@@ -1,12 +1,23 @@
-// Owned by workstream: platform-core. Mount feature routers on `routes` below.
+// Owned by workstream: platform-core. Mount feature routers on `routes` below: one line per
+// router, sorted, each router owning its own path prefix (e.g. game.get("/game/state")).
 import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
+import { describeRoute, openapiDocument } from "../lib/openapi";
+import { auth } from "./auth";
+import { game } from "./game";
+import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
 
-export const VERSION = "0.0.0";
+export const VERSION = "0.1.0";
 
 export const routes = new Hono<AppBindings>();
 
+describeRoute({ method: "get", path: "/api/v1/health", summary: "Liveness", tags: ["meta"] });
 routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
+routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
+routes.route("/", auth);
+routes.route("/", game);
 routes.route("/", realtimeRoutes);
+// Indexer read model + internal endpoints (workstream: indexer).
+routes.route("/", chainRoutes);

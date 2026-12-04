@@ -64,7 +64,9 @@
   --dial-tick: oklch(0.55 0.01 255);
 
   /* depth: a machined edge for raised controls, one floating shadow for the vault card */
-  --edge: inset 0 1px 0 oklch(1 0 0 / 0.9), inset 0 -1px 0 oklch(0.2 0.02 255 / 0.06), 0 0 0 1px var(--line-2), 0 1px 1px oklch(0.2 0.02 255 / 0.05);
+  --edge:
+    inset 0 1px 0 oklch(1 0 0 / 0.9), inset 0 -1px 0 oklch(0.2 0.02 255 / 0.06), 0 0 0 1px var(--line-2),
+    0 1px 1px oklch(0.2 0.02 255 / 0.05);
   --edge-seated: inset 0 1px 2px oklch(0 0 0 / 0.28), 0 0 0 1px var(--ink-1);
   --float: 0 27px 40px -27px oklch(0.3 0.05 255 / 0.32), 0 16px 32px -16px oklch(0 0 0 / 0.1), 0 0 0 1px var(--line-1);
 
@@ -284,7 +286,9 @@ button {
 .btn-primary {
   background: var(--ink-1);
   color: var(--on-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0 0 0 / 0.18);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.14),
+    0 1px 2px oklch(0 0 0 / 0.18);
 }
 .btn-primary:hover:not(:disabled) {
   background: color-mix(in oklab, var(--ink-1), var(--bg-1) 14%);
@@ -370,7 +374,7 @@ kbd {
   border-radius: var(--r-1);
   background: var(--bg-2);
   box-shadow: var(--edge);
-  font: var(--w-medium) 0.6875rem/1.6 var(--mono);
+  font: var(--w-medium) 0.6875rem / 1.6 var(--mono);
   color: var(--ink-2);
   text-align: center;
 }
@@ -387,7 +391,7 @@ kbd {
   width: 22px;
   height: 26px;
   border-radius: var(--r-1);
-  font: var(--w-strong) 0.6875rem/1 var(--mono);
+  font: var(--w-strong) 0.6875rem / 1 var(--mono);
   box-shadow: inset 0 0 0 1px var(--line-3);
   color: var(--ink-2);
   background: transparent;
@@ -557,8 +561,12 @@ kbd {
 .v-grip {
   fill: var(--ink-1);
 }
+/* The brass pointer: the fixed mark the dial scale turns under. */
 .v-index {
   fill: var(--brass);
+  stroke: var(--door-line);
+  stroke-width: 0.75;
+  stroke-linejoin: round;
 }
 .win-frame {
   fill: var(--bg-2);
