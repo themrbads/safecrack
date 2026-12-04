@@ -5,10 +5,6 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
 
 ## Open
 
-- [ ] **H0. Which Cloudflare account? (blocks every deploy).** Wrangler on this machine is logged into **"Info@isaacthecreator.com's Account"**, which is Isaac's. Nothing has been created or deployed there. Pick one:
-  - (a) Use your own free Cloudflare account: run `npx wrangler logout`, then `npx wrangler login` with your own account. About 5 minutes.
-  - (b) Isaac says Safecrack can live on his account. Tell the orchestrator so.
-  Fallback until then: agents build and test locally with `wrangler dev`, and nothing is deployed.
 - [ ] **H1. Free sign-ups and tokens (one sitting, about 30 min).** Skip any service that asks for a card.
   | Service | Why | Where the key goes | Fallback until done |
   |---|---|---|---|
@@ -22,14 +18,7 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
   | npm account (`npm login`) | publish `@safecrack/sdk` (Wave 6) | local npm login | install from GitHub |
   | Privy (optional, free under 500 MAU) | email / Google sign-in with an embedded wallet | `PRIVY_APP_ID` | burner wallet + Phantom/Solflare |
 - [ ] **H2. Devnet SOL top-ups** if `faucet.solana.com` needs a GitHub login or captcha: deployer `23qj8pTtJ3uq7N3P9mV4eLLnUD5adrb9od6GYTzadHgv` and the ops/relayer key. Agents say how much is needed when it comes up.
-- [ ] **H4. Platform hot key and staging setup (about 10 min, after H0).** The platform Worker relays tickets and runs the faucet with its own key, not the crank's (ADR 0002). Agents couldn't do this: it needs the ops key and your Cloudflare login.
-  1. `node scripts/platform-hot-key.mjs` on the machine with the ops key. It creates `~/.config/solana/safecrack-platform-hot.json`, sends it 0.25 devnet SOL and mints 20,000 play-USDC into it. Run it again to top up. The ops key needs about 0.3 SOL (see H2).
-  2. In `workers/platform`: `npx wrangler d1 create safecrack-staging` and `npx wrangler kv namespace create CACHE --env staging`, then put both ids in `wrangler.jsonc` (the staging block).
-  3. `npm run db:migrate:staging`, then `npx wrangler secret put HOT_KEY --env staging < ~/.config/solana/safecrack-platform-hot.json`, then `npx wrangler secret put RPC_URL --env staging` (the Helius URL; **required**, because public devnet refuses requests from Workers), then `openssl rand -hex 32 | npx wrangler secret put NONCE_SECRET --env staging` (required for sign-in; any random value).
-  4. `npm run deploy:staging`, then `node ../../scripts/smoke.mjs https://<staging url>`.
-  Optional on staging: a free Turnstile widget, then `wrangler secret put TURNSTILE_SECRET` (only once the app shows the widget). **Required on production:** with `ENVIRONMENT=production` and no `TURNSTILE_SECRET`, the faucet stays closed. Production also needs its own `HOT_KEY`, `RPC_URL` and `NONCE_SECRET`.
-  Fallback until then: local `wrangler dev` with a public-devnet proxy. Reads, sign-in and building tickets work; the faucet and relayer fail because the local key has no funds. The live game still runs on Railway.
-- [ ] **H5. Helius webhook for the indexer (about 5 min, after H0, H1 and H4).** So vault pages and tickets update within seconds instead of within a minute. In the Helius dashboard: Webhooks → New webhook → type **Raw**, network **Devnet**, transaction type **Any**, account address `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`, webhook URL `https://<your worker>.workers.dev/api/v1/internal/helius`, auth header = a long random string. Put the same string in the Worker with `npx wrangler secret put HELIUS_WEBHOOK_SECRET` (from `workers/platform`). Details: `docs/research/helius-webhooks.md`.
+- [ ] **H5. Helius webhook for the indexer (about 5 min, after H0, H1 and H4).** So vault pages and tickets update within seconds instead of within a minute. In the Helius dashboard: Webhooks → New webhook → type **Raw**, network **Devnet**, transaction type **Any**, account address `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`, webhook URL `https://safecrack-staging.badairoinioluwa578.workers.dev/api/v1/internal/helius`, auth header = the staging value already set on the Worker, saved on this machine in `~/.config/safecrack-cf/secrets/staging-HELIUS_WEBHOOK_SECRET` (copy it from that file into Helius; don't paste it anywhere else). Details: `docs/research/helius-webhooks.md`.
   Fallback until then: the Worker's cron polls the chain every minute (needs `RPC_URL` from H1).
 - [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
 
@@ -42,4 +31,5 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
 
 ## Done
 
-_(nothing yet)_
+- [x] **H0. Cloudflare account** (2026-12-04): Heris's own free account `a833b375…`, logged in under a separate wrangler config (`~/.config/safecrack-cf`, picked up through gitignored `.env` files). The default wrangler login on this machine is Isaac's; never use it for Safecrack.
+- [x] **H4. Platform hot key and staging setup** (2026-12-04): hot key `Gce2z3Hu37x5z8GEe2DJtKx4SdJPA9csAgE69tCokCGv` funded (0.25 SOL, 20,000 play-USDC); staging D1/KV/queue created and migrated (0001–0003); secrets HOT_KEY, NONCE_SECRET, RPC_URL, INDEXER_ADMIN_SECRET, HELIUS_WEBHOOK_SECRET set; `scripts/smoke.mjs` passed against staging. Production resources exist but production isn't deployed yet.
