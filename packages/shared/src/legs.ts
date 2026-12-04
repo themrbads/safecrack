@@ -3,6 +3,7 @@ import {
   ALL_LEGS_MASK,
   LEG_BEATS,
   LEG_MOVES,
+  LEG_OFF,
   LEG_UP,
   LEGS,
   type Leg,
@@ -34,6 +35,7 @@ export function legResult(
     if (!p) throw new Error("BadLeg");
     return p;
   };
+  if (leg.kind === LEG_OFF) return false;
   const sa = scaled(at(start, leg.a));
   const ea = scaled(at(end, leg.a));
   switch (leg.kind) {
@@ -50,6 +52,11 @@ export function legResult(
     default:
       throw new Error("BadLeg");
   }
+}
+
+/** Bits of the legs that are switched off; a ticket's picks must not set any of them. */
+export function offMask(legs: readonly Pick<Leg, "kind">[]): number {
+  return legs.reduce((m, leg, i) => (leg.kind === LEG_OFF ? m | (1 << i) : m), 0);
 }
 
 /** 5-bit mask, bit i set when leg i resolved "yes". */

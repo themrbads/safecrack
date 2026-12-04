@@ -18,6 +18,8 @@ export const LEG_UP = 0;
 export const LEG_BEATS = 1;
 export const LEG_MOVES = 2;
 export const LEG_MANUAL = 3;
+/** Switched-off call (beginner vaults, ADR 0004 A): always resolves "no", tickets must pick "no". */
+export const LEG_OFF = 4;
 
 export interface Leg {
   kind: number;
