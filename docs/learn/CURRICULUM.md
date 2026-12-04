@@ -165,19 +165,19 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.31 | Solana Blockchain Development / Rust | Error handling |  |
 | L13.4.32 | Solana Blockchain Development / Rust | Memory management |  |
 | L13.4.33 | Solana Blockchain Development / Rust | Async fundamentals |  |
-| L13.4.34 | Solana Blockchain Development / Anchor And Program Development | Anchor framework |  |
-| L13.4.35 | Solana Blockchain Development / Anchor And Program Development | Program architecture |  |
-| L13.4.36 | Solana Blockchain Development / Anchor And Program Development | PDAs |  |
-| L13.4.37 | Solana Blockchain Development / Anchor And Program Development | CPIs |  |
-| L13.4.38 | Solana Blockchain Development / Anchor And Program Development | Account validation |  |
-| L13.4.39 | Solana Blockchain Development / Anchor And Program Development | Instruction design |  |
-| L13.4.40 | Solana Blockchain Development / Anchor And Program Development | Account constraints |  |
-| L13.4.41 | Solana Blockchain Development / Anchor And Program Development | Program state |  |
-| L13.4.42 | Solana Blockchain Development / Anchor And Program Development | Program deployment |  |
-| L13.4.43 | Solana Blockchain Development / Anchor And Program Development | Program upgrades |  |
-| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation | [note](../research/solana-transactions-and-rpc-history.md) (Anchor discriminators, events in `Program data:` logs) · [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) decodes straight from `idl/safecrack.json` |
-| L13.4.45 | Solana Blockchain Development / Anchor And Program Development | TypeScript clients |  |
-| L13.4.46 | Solana Blockchain Development / Anchor And Program Development | Smart contract testing |  |
+| L13.4.34 | Solana Blockchain Development / Anchor And Program Development | Anchor framework | [upgrades note](../research/anchor-accounts-and-upgrades.md); [ADR 0004](../adr/0004-chain-v2-escrows-beginner-legs-events.md); `programs/safecrack/src/lib.rs` |
+| L13.4.35 | Solana Blockchain Development / Anchor And Program Development | Program architecture | [ADR 0004](../adr/0004-chain-v2-escrows-beginner-legs-events.md); `programs/safecrack/src/` (lib, state, math, merkle) |
+| L13.4.36 | Solana Blockchain Development / Anchor And Program Development | PDAs | [PDAs and escrows](../research/pdas-and-escrows.md); `state.rs` seeds |
+| L13.4.37 | Solana Blockchain Development / Anchor And Program Development | CPIs | [PDAs and escrows](../research/pdas-and-escrows.md) (token CPIs signed by PDAs); `send_tokens` in `programs/safecrack/src/lib.rs` |
+| L13.4.38 | Solana Blockchain Development / Anchor And Program Development | Account validation | [security checklist](../research/program-security-checklist.md) rows 1-4; `#[derive(Accounts)]` structs in `programs/safecrack/src/lib.rs` |
+| L13.4.39 | Solana Blockchain Development / Anchor And Program Development | Instruction design | [ADR 0004](../adr/0004-chain-v2-escrows-beginner-legs-events.md) (duel and tournament flows); [PDAs and escrows](../research/pdas-and-escrows.md) |
+| L13.4.40 | Solana Blockchain Development / Anchor And Program Development | Account constraints | [PDAs and escrows](../research/pdas-and-escrows.md); [security checklist](../research/program-security-checklist.md) |
+| L13.4.41 | Solana Blockchain Development / Anchor And Program Development | Program state | [upgrades note](../research/anchor-accounts-and-upgrades.md) (account layout); `state.rs` |
+| L13.4.42 | Solana Blockchain Development / Anchor And Program Development | Program deployment | [upgrades note](../research/anchor-accounts-and-upgrades.md); `ops/upgrade-program.mjs` |
+| L13.4.43 | Solana Blockchain Development / Anchor And Program Development | Program upgrades | [upgrades note](../research/anchor-accounts-and-upgrades.md); `programs/safecrack/tests/compat.rs` |
+| L13.4.44 | Solana Blockchain Development / Anchor And Program Development | IDL generation | [upgrades note](../research/anchor-accounts-and-upgrades.md); `idl/safecrack.json`; [note](../research/solana-transactions-and-rpc-history.md) (Anchor discriminators, events in `Program data:` logs) · [idl-coder.ts](../../workers/platform/src/indexer/idl-coder.ts) decodes straight from `idl/safecrack.json` |
+| L13.4.45 | Solana Blockchain Development / Anchor And Program Development | TypeScript clients | `ops/lib.mjs`, `ops/canary.mjs` (Anchor TS client); `packages/shared/src/chain-events.ts` |
+| L13.4.46 | Solana Blockchain Development / Anchor And Program Development | Smart contract testing | [canary results](../research/chain-v2-canary.md); `programs/safecrack/tests/` (LiteSVM) |
 | L13.4.47 | Solana Blockchain Development / Transaction Engineering | Transaction construction |  |
 | L13.4.48 | Solana Blockchain Development / Transaction Engineering | Transaction signing |  |
 | L13.4.49 | Solana Blockchain Development / Transaction Engineering | Transaction simulation |  |
@@ -190,20 +190,20 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.56 | Solana Blockchain Development / Transaction Engineering | Versioned transactions |  |
 | L13.4.57 | Solana Blockchain Development / Transaction Engineering | Address Lookup Tables |  |
 | L13.4.58 | Solana Blockchain Development / Transaction Engineering | Transaction status monitoring | [note](../research/helius-webhooks.md) · [ADR 0003](../adr/0003-indexing-strategy.md) · [sync.ts](../../workers/platform/src/indexer/sync.ts) (forward poll) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
-| L13.4.59 | Solana Blockchain Development / Blockchain Security | Signer validation |  |
-| L13.4.60 | Solana Blockchain Development / Blockchain Security | Account ownership validation |  |
-| L13.4.61 | Solana Blockchain Development / Blockchain Security | PDA validation |  |
-| L13.4.62 | Solana Blockchain Development / Blockchain Security | Access control |  |
-| L13.4.63 | Solana Blockchain Development / Blockchain Security | Arithmetic overflow |  |
-| L13.4.64 | Solana Blockchain Development / Blockchain Security | Integer precision |  |
-| L13.4.65 | Solana Blockchain Development / Blockchain Security | CPI security |  |
-| L13.4.66 | Solana Blockchain Development / Blockchain Security | Account substitution attacks |  |
-| L13.4.67 | Solana Blockchain Development / Blockchain Security | Token authority validation |  |
-| L13.4.68 | Solana Blockchain Development / Blockchain Security | Treasury security |  |
-| L13.4.69 | Solana Blockchain Development / Blockchain Security | Program upgrade authority |  |
-| L13.4.70 | Solana Blockchain Development / Blockchain Security | Smart contract audits |  |
-| L13.4.71 | Solana Blockchain Development / Blockchain Security | Fuzz testing |  |
-| L13.4.72 | Solana Blockchain Development / Blockchain Security | Invariant testing |  |
+| L13.4.59 | Solana Blockchain Development / Blockchain Security | Signer validation | [security checklist](../research/program-security-checklist.md) |
+| L13.4.60 | Solana Blockchain Development / Blockchain Security | Account ownership validation | [security checklist](../research/program-security-checklist.md) |
+| L13.4.61 | Solana Blockchain Development / Blockchain Security | PDA validation | [security checklist](../research/program-security-checklist.md) row 3; [PDAs and escrows](../research/pdas-and-escrows.md) |
+| L13.4.62 | Solana Blockchain Development / Blockchain Security | Access control | [security checklist](../research/program-security-checklist.md) |
+| L13.4.63 | Solana Blockchain Development / Blockchain Security | Arithmetic overflow | [security checklist](../research/program-security-checklist.md) |
+| L13.4.64 | Solana Blockchain Development / Blockchain Security | Integer precision | [security checklist](../research/program-security-checklist.md) |
+| L13.4.65 | Solana Blockchain Development / Blockchain Security | CPI security | [security checklist](../research/program-security-checklist.md) |
+| L13.4.66 | Solana Blockchain Development / Blockchain Security | Account substitution attacks | [security checklist](../research/program-security-checklist.md) |
+| L13.4.67 | Solana Blockchain Development / Blockchain Security | Token authority validation | [security checklist](../research/program-security-checklist.md) |
+| L13.4.68 | Solana Blockchain Development / Blockchain Security | Treasury security | [security checklist](../research/program-security-checklist.md) row 9; [merkle distributors](../research/merkle-distributors.md) |
+| L13.4.69 | Solana Blockchain Development / Blockchain Security | Program upgrade authority | [security checklist](../research/program-security-checklist.md) row 12; [upgrades note](../research/anchor-accounts-and-upgrades.md) |
+| L13.4.70 | Solana Blockchain Development / Blockchain Security | Smart contract audits | [security checklist](../research/program-security-checklist.md) |
+| L13.4.71 | Solana Blockchain Development / Blockchain Security | Fuzz testing | [security checklist](../research/program-security-checklist.md) (fuzz section); `math.rs` tests |
+| L13.4.72 | Solana Blockchain Development / Blockchain Security | Invariant testing | [security checklist](../research/program-security-checklist.md); `money_is_conserved_over_random_rounds` in `tests/features.rs` |
 | L13.5.01 | Oracles And Market Data | Oracle fundamentals |  |
 | L13.5.02 | Oracles And Market Data | On-chain versus off-chain data |  |
 | L13.5.03 | Oracles And Market Data | Price feeds |  |

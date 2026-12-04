@@ -38,6 +38,7 @@ isFollowing(env, a, b): Promise<boolean>;  areFriends(env, a, b): Promise<boolea
 getPrivacy(env, wallet): Promise<{ dm: "everyone"|"requests"|"followers"|"nobody"; approveFollowers: boolean; showFollowers: boolean; showActivity: boolean }>
 recordActivity(env, { actor, kind, ref, payload, dedupeKey }): Promise<void>   // one row in `activities`, feed-worthy kinds only
 ```
+Landed in `src/social/graph.ts` with these additive helpers (no signature above changed): `getPrivacy` also returns `showFollowing` and `appearInSuggestions`; `recordActivity` takes an optional `occurredAt` (unix seconds) and never throws; `followingIds(env, wallet)` (accepted follows, newest first, max 1,000, cached 60 s; for "following" tabs in discussions and communities); `severFollows(env, a, b)` (removes follows and requests both ways and fixes counts; moderation calls it on block); `mutedSet(env, wallet, scope?)` (`"all"` mutes cover replies and notifications, `"feed"` returns every mute); `bellFollowerIds(env, wallet, limit?)` (for notifications' followed-activity pushes); `getPrivacyMany(env, wallets)`. Shared types and `ACTIVITY_KINDS` are in `packages/shared/src/social.ts`. Every helper works with `FEATURE_SOCIAL_GRAPH` off.
 
 ## 4. Chat (chat owns `src/chat/rooms.ts`)
 ```ts
@@ -48,6 +49,7 @@ postSystemMessage(env, roomId, text, opts?: { pinned?: boolean }): Promise<void>
 
 ## 5. Community policy (communities owns `src/communities/policy.ts`)
 Registers the `community` scope policy with contract 1 at load, and exports `communityRole(env, communityId, wallet): Promise<"owner"|"admin"|"mod"|"member"|null>` and `memberIds(env, communityId, limit)`.
+Also exported (additive): `communityIdsOf(env, wallets /* ≤100 */): Promise<Map<wallet, communityId[]>>` (public, live communities only, for follow-based feeds) and `communityAccess(env, communityId, wallet | null)` (visibility, archived, membership status and role in one cached read). Community ids match `/^[a-z0-9_-]{1,64}$/`; the scope key is `community:<id>`. Types, roles, limits and the role matrix for running a community (`canDo`, `canSetRole`) are in `packages/shared/src/communities.ts`.
 
 ## Rules that apply to everyone
 - Every write path calls `canPostIn` or `canInteract` first. Every list path that shows other people's content removes `blockedSet` members.
