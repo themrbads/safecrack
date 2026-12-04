@@ -27,6 +27,8 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  /** "on" serves /insights, /rounds and /exports and runs the crowd rollup (workstream: insights). */
+  FEATURE_INSIGHTS?: string;
 }
 
 export type AppBindings = {

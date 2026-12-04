@@ -36,7 +36,8 @@
   // HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET.
   "vars": {
     "ENVIRONMENT": "production",
-    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    "FEATURE_INSIGHTS": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -85,7 +86,8 @@
       ],
       "vars": {
         "ENVIRONMENT": "staging",
-        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n"
+        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+        "FEATURE_INSIGHTS": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
