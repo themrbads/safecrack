@@ -153,6 +153,9 @@ export const hourOf = (unixSec: number): number => new Date(unixSec * 1000).getU
 // ---------------------------------------------------------------------------------------------
 // Streaks and consistency
 
+/** How many finished streaks `PlayerTotals.streakRuns` keeps. */
+export const STREAK_RUNS_KEPT = 50;
+
 /** A vault counts as a hit for streaks when the player's best ticket in it got this many right. */
 export const STREAK_HIT_SCORE = 3;
 
@@ -276,6 +279,8 @@ export interface PlayerTotals {
   /** Calls by ISO week (Monday `YYYY-MM-DD`). */
   byWeek: Record<string, Tally>;
   streak: { current: number; best: number };
+  /** Finished runs of hits, oldest first, the last STREAK_RUNS_KEPT (streak history). */
+  streakRuns?: number[];
   /** Best vault: most calls right, then biggest payout, then the earliest. */
   bestRound: BestRound | null;
   /** Last vault counted for streaks: lock time and that vault's best score. */
@@ -381,7 +386,11 @@ export function foldFacts(totals: PlayerTotals, facts: readonly TicketFact[]): P
       j++;
     }
     t.vaults += 1;
-    t.streak = nextStreak(t.streak, roundBest >= STREAK_HIT_SCORE);
+    const hit = roundBest >= STREAK_HIT_SCORE;
+    if (!hit && t.streak.current > 0) {
+      t.streakRuns = [...(t.streakRuns ?? []), t.streak.current].slice(-STREAK_RUNS_KEPT);
+    }
+    t.streak = nextStreak(t.streak, hit);
     t.lastRound = { round: first.round, lockTs: first.lockTs, score: roundBest };
     const b = t.bestRound;
     if (!b || roundBest > b.score || (roundBest === b.score && roundPayout > b.payout)) {
