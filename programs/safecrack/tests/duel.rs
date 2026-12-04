@@ -147,11 +147,12 @@ fn settle_waits_for_the_round_and_for_acceptance() {
     env.create_pool(env.oracle_args(0));
     assert_ok(env.open_round(0));
     let (alice, alice_t) = env.user();
-    let (_, bob_t) = env.user();
     let (d, res) = env.create_duel(0, &alice, alice_t, 7, DUEL_STAKE, Pubkey::default());
     assert_ok(res);
     env.finish_round(0, 100.5, 49_900.0);
-    assert_fails(env.settle_duel(&d, bob_t), "DuelNotAccepted");
+    // Nobody accepted, so the opponent is still the default key.
+    let nobody_t = env.token_for(&Pubkey::default(), 0);
+    assert_fails(env.settle_duel(&d, nobody_t), "DuelNotAccepted");
 }
 
 #[test]
