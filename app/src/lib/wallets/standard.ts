@@ -25,6 +25,10 @@ type ConnectFeature = {
   [CONNECT]: { connect(input?: { silent?: boolean }): Promise<{ accounts: readonly WalletAccount[] }> };
 };
 type DisconnectFeature = { [DISCONNECT]?: { disconnect(): Promise<void> } };
+const EVENTS = "standard:events";
+type EventsFeature = {
+  [EVENTS]?: { on(event: "change", listener: (props: { accounts?: readonly WalletAccount[] }) => void): () => void };
+};
 
 /** A wallet we can buy tickets with: it connects and signs Solana transactions. */
 export const usable = (w: Wallet) =>
@@ -53,7 +57,19 @@ export const findWallet = (name: string) =>
 
 export async function connect(wallet: Wallet, silent = false): Promise<WalletAccount | null> {
   const { accounts } = await (wallet.features as ConnectFeature)[CONNECT].connect(silent ? { silent: true } : undefined);
-  return accounts.find((a) => a.chains.some((c) => c.startsWith("solana:"))) ?? accounts[0] ?? null;
+  return solanaAccount(accounts) ?? accounts[0] ?? null;
+}
+
+const solanaAccount = (accounts: readonly WalletAccount[]) => accounts.find((a) => a.chains.some((c) => c.startsWith("solana:"))) ?? null;
+
+/** Hear the player switch account or disconnect inside the wallet. `onChange` gets the new
+ *  account, or null when the wallet no longer shares one. Returns an unsubscribe function. */
+export function watchAccount(wallet: Wallet, onChange: (account: WalletAccount | null) => void): () => void {
+  const events = (wallet.features as EventsFeature)[EVENTS];
+  if (!events) return () => {};
+  return events.on("change", ({ accounts }) => {
+    if (accounts) onChange(solanaAccount(accounts));
+  });
 }
 
 export async function disconnect(wallet: Wallet) {

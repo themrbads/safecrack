@@ -6,7 +6,8 @@ import type { Keypair } from "@solana/web3.js";
 import type { Wallet } from "@wallet-standard/base";
 import type { TicketSigner } from "../lib/chain";
 import { burnerSigner, loadBurner, resetBurner } from "../lib/wallets/burner";
-import { connect, disconnect, findWallet, standardSigner } from "../lib/wallets/standard";
+import type { WalletAccount } from "@wallet-standard/base";
+import { connect, disconnect, findWallet, standardSigner, watchAccount } from "../lib/wallets/standard";
 import { readText, writeText } from "../lib/storage";
 import { track } from "../lib/analytics";
 
@@ -28,6 +29,9 @@ interface WalletState {
 
 const first = loadBurner();
 
+// The connected wallet's account-change listener, replaced on every connect.
+let unwatch = () => {};
+
 export const useWalletStore = create<WalletState>((set, get) => ({
   burner: first.keypair,
   burnerNew: first.created,
@@ -41,7 +45,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       const account = await connect(wallet);
       if (!account) throw new Error(`${wallet.name} has no Solana account`);
       writeText(LAST, wallet.name);
-      set({ connected: { wallet, signer: standardSigner(wallet, account) }, connecting: null });
+      use(wallet, account);
+      set({ connecting: null });
       track("wallet_connected", { kind: "standard", wallet: wallet.name });
     } catch (e) {
       set({ connecting: null, error: (e as Error).message || `${wallet.name} didn't connect` });
@@ -55,7 +60,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     if (!wallet || get().connected) return;
     try {
       const account = await connect(wallet, true);
-      if (account) set({ connected: { wallet, signer: standardSigner(wallet, account) } });
+      if (account) use(wallet, account);
     } catch {
       /* the wallet wants a prompt: stay on the burner until the player connects */
     }
@@ -63,9 +68,13 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
   async switchToBurner() {
     const c = get().connected;
+    unwatch();
     writeText(LAST, null);
     set({ connected: null });
-    if (c) await disconnect(c.wallet);
+    if (c) {
+      track("wallet_connected", { kind: "burner", new: false });
+      await disconnect(c.wallet);
+    }
   },
 
   resetBurner() {
@@ -73,6 +82,24 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     set({ burner: next.keypair, burnerNew: true });
   },
 }));
+
+/** Use `account` of `wallet` for tickets, and follow it when the player switches account in the
+ *  wallet; if the wallet stops sharing an account, go back to the burner. */
+function use(wallet: Wallet, account: WalletAccount) {
+  unwatch();
+  useWalletStore.setState({ connected: { wallet, signer: standardSigner(wallet, account) } });
+  unwatch = watchAccount(wallet, (next) => {
+    const current = useWalletStore.getState().connected;
+    if (current?.wallet !== wallet) return;
+    if (!next) {
+      unwatch();
+      writeText(LAST, null);
+      useWalletStore.setState({ connected: null });
+    } else if (next.address !== current.signer.address) {
+      useWalletStore.setState({ connected: { wallet, signer: standardSigner(wallet, next) } });
+    }
+  });
+}
 
 /** The signer tickets are bought with right now. */
 export function activeSigner(s: Pick<WalletState, "connected" | "burner"> = useWalletStore.getState()): TicketSigner {
