@@ -14,6 +14,7 @@
 import { type SafecrackEvent, safecrackEventSchema } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import { notificationsConsumer } from "../notifications/events";
 import { isLivePool } from "../realtime";
 
 const QUEUE_CHUNK = 100;
@@ -106,7 +107,7 @@ export async function lockDueRounds(db: D1Database, now: number): Promise<Safecr
  * gets every valid event and MUST be idempotent on `event.id`: Queues deliver at least once.
  */
 export type EventConsumer = (events: SafecrackEvent[], env: Env) => Promise<void>;
-export const consumers: EventConsumer[] = [];
+export const consumers: EventConsumer[] = [notificationsConsumer];
 
 export async function handleQueue(
   batch: MessageBatch<{ events: unknown[] }>,

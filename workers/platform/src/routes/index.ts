@@ -7,6 +7,7 @@ import { auth } from "./auth";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { chainRoutes } from "./chain";
+import { notificationRoutes } from "./notifications";
 import { realtimeRoutes } from "./realtime";
 
 export const VERSION = "0.1.0";
@@ -21,6 +22,8 @@ routes.route("/", auth);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
+// Inbox, preferences and Web Push (workstream: notifications).
+routes.route("/", notificationRoutes);
 routes.route("/", realtimeRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);

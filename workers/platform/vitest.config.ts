@@ -37,6 +37,7 @@ export default defineConfig(async () => ({
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
           FEATURE_PROFILES: "on",
+          FEATURE_NOTIFICATIONS: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({
             VAPID_PUBLIC_KEY: k.publicKey,
