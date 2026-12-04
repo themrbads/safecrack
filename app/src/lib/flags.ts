@@ -7,6 +7,7 @@
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
 //   discussions         the /discuss board (posts, threads, reactions, bookmarks, search)
 //   discussions_images  image attach in the discussions composer (needs the Worker's R2 bucket)
+//   insights         /insights (crowd record, compare, history, exports) and the /vault/:roundId page
 //   progression      level chip, /quests challenges, badges and unlock toasts (the Worker also needs FEATURE_PROGRESSION=on)
 
 import { useSyncExternalStore } from "react";
@@ -20,7 +21,8 @@ export type Flag =
   | "realtime_vaults"
   | "progression"
   | "discussions"
-  | "discussions_images";
+  | "discussions_images"
+  | "insights";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

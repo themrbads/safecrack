@@ -135,6 +135,7 @@ export function AppShell() {
   useAutoFund(owner, me);
   const realtime = useFlag("realtime_vaults") && liveOrigin && s;
   const discussOn = useFlag("discussions");
+  const insights = useFlag("insights");
   const progression = useFlag("progression");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
@@ -159,6 +160,12 @@ export function AppShell() {
               <NavLink to="/discuss" className="tab">
                 <Icon name="Discuss" />
                 <span>Discuss</span>
+              </NavLink>
+            )}
+            {insights && (
+              <NavLink to="/insights" className="tab">
+                <Icon name="Insights" />
+                <span>Insights</span>
               </NavLink>
             )}
           </nav>

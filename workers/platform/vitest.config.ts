@@ -27,6 +27,7 @@ export default defineConfig(async () => ({
           INDEXER_ADMIN_SECRET: "test-admin-secret",
           FEATURE_DISCUSSIONS: "on",
           FEATURE_DISCUSSION_IMAGES: "on",
+          FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
           FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
