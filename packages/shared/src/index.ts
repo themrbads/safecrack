@@ -5,6 +5,7 @@ export * from "./events";
 export * from "./legs";
 export * from "./chain-events";
 export * from "./pdas";
+export * from "./profiles";
 export * from "./stats";
 export * from "./modes";
 export * from "./notifications";
