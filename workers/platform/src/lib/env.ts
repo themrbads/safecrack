@@ -41,8 +41,6 @@ export interface Env {
   // Leaderboards (workstream: leaderboards)
   /** "on" serves /api/v1/leaderboards and runs the board job; anything else hides both. */
   FEATURE_LEADERBOARDS?: string;
-  /** Comma-separated wallets allowed to read and review /api/v1/admin/leaderboards/flags. */
-  ADMIN_WALLETS?: string;
   /** "on" turns on the progression API and its cron job (workstream: progression). */
   FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
