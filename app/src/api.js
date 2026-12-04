@@ -26,7 +26,7 @@ export async function call(path, body) {
 
 export const getState = (owner) => call(owner ? `/state?owner=${owner}` : "/state");
 
-export const usdc = (n) => (n / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 });
+export const usdc = (n) => (n / 1e6).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : "");
 export const explorer = (addr, kind = "address") => `https://explorer.solana.com/${kind}/${addr}?cluster=devnet`;
 

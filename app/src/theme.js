@@ -1,4 +1,4 @@
-// Light (the default), dark, or follow the system. The choice is kept per browser and
+// Follow the system (the default), or light, or dark. The choice is kept per browser and
 // shared by the landing page and the app. A small script in each page's <head> applies it before the
 // first paint (so there is no flash of the wrong theme); this module handles changes after
 // that: the player's switch, the system changing (sunset auto-switch), and the other page
@@ -6,7 +6,7 @@
 
 const KEY = "safecrack.theme.v1";
 // Browser chrome colours, the --bg of each theme. Keep in step with the <head> scripts.
-const CHROME = { dark: "#0f131b", light: "#eff3f7" };
+const CHROME = { dark: "#0d1013", light: "#f4f6f8" };
 
 const system = matchMedia("(prefers-color-scheme: light)");
 const listeners = new Set();
@@ -14,9 +14,9 @@ const listeners = new Set();
 function read() {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "dark" || v === "system" ? v : "light";
+    return v === "dark" || v === "light" ? v : "system";
   } catch {
-    return "light";
+    return "system";
   }
 }
 
@@ -51,7 +51,7 @@ function apply(animate) {
 export function setPref(next) {
   pref = next;
   try {
-    if (next === "light") localStorage.removeItem(KEY);
+    if (next === "system") localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, next);
   } catch {
     /* storage blocked: the choice lasts until the page closes */
