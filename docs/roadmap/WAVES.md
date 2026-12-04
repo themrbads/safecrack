@@ -23,7 +23,7 @@ Helius free RPC (+ webhooks) → indexer → D1
 
 | | Local | Staging | Production |
 |---|---|---|---|
-| Worker | `wt run npx wrangler dev` in `workers/platform` (port from `wt`) | `safecrack-staging` on workers.dev | `safecrack` on workers.dev |
+| Worker | `wt run npx wrangler dev` in `workers/platform` (port from `wt`) | https://safecrack-staging.playsafecrack.workers.dev | `safecrack` on workers.dev |
 | D1 | local SQLite (`npm run db:migrate:local -w @safecrack/platform`) | `safecrack-staging` | `safecrack` |
 | Chain | devnet | devnet | devnet (mainnet is not planned) |
 | RPC | `node scripts/devnet-rpc-proxy.mjs` → `RPC_URL=http://127.0.0.1:<port>` in `.dev.vars` (public devnet blocks Workers) | Helius `RPC_URL` secret | Helius `RPC_URL` secret |
@@ -55,6 +55,8 @@ Roadmap saved verbatim, tracker, curriculum map, agent rules, briefs, ADR 0001 (
 
 ## Wave 3: social and community (6)
 `social-graph` · `discussions` · `chat` · `communities` · `moderation` · `notifications` (can start right after `platform-core` merges)
+
+**Start condition:** launch once `platform-core` and `indexer` have merged (done) and `profiles-stats` has merged handles, profile cards and the privacy fields (chat, discussions, communities and social-graph all show people through them). `realtime` must be merged (chat copies `VaultRoom`). Only the community leaderboard (`communities`) waits for `leaderboards`' scope engine; that row can finish last. Six sessions exceed the cap of five at once: start `moderation`, `notifications`, `social-graph`, `chat` and `discussions` first, and `communities` when a slot frees. Each of the first three lands one small contract PR in its first hour; the rest are listed in `briefs/wave3-contracts.md` (read it with your brief). Orchestrator to do before launch: create the R2 bucket `safecrack-files` if allowed (HUMAN-NEEDED H-W3), set `VAPID_*` secrets, and set `FEATURE_*` vars to `off`.
 
 ## Wave 4: competition (4)
 `tournaments` · `head-to-head` · `teams` · `spectator-events`

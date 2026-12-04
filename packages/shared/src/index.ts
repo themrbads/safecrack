@@ -5,3 +5,5 @@ export * from "./events";
 export * from "./legs";
 export * from "./chain-events";
 export * from "./pdas";
+export * from "./stats";
+export * from "./modes";
