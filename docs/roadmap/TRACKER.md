@@ -372,15 +372,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | todo |  |  |
 | F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | todo |  |  |
 | F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | todo |  |  |
-| F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | todo |  |  |
-| F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | todo |  |  |
-| F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | todo |  |  |
-| F6.1.04 | Crowd Sentiment | Sentiment changes before lock | W2 | insights | todo |  |  |
-| F6.1.05 | Crowd Sentiment | Historical crowd consensus | W2 | insights | todo |  |  |
-| F6.1.06 | Crowd Sentiment | Majority versus minority positioning | W2 | insights | todo |  |  |
-| F6.1.07 | Crowd Sentiment | Crowd prediction accuracy | W2 | insights | todo |  |  |
-| F6.1.08 | Crowd Sentiment | Crowd performance by asset | W2 | insights | todo |  |  |
-| F6.1.09 | Crowd Sentiment | Crowd performance by vault type | W2 | insights | todo |  |  |
+| F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | review | #22 | split per call: `/api/v1/rounds/:id` crowd, `/insights` open vault |
+| F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | review | #22 | yes/no % per call; hidden under 3 tickets in the app |
+| F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | review | #22 | 2-minute buckets before lock, curve on `/vault/:roundId` |
+| F6.1.04 | Crowd Sentiment | Sentiment changes before lock | W2 | insights | review | #22 | shift: late (last 15 min) vs early yes share |
+| F6.1.05 | Crowd Sentiment | Historical crowd consensus | W2 | insights | review | #22 | consensus = 70%+; record in `/api/v1/insights/crowd` |
+| F6.1.06 | Crowd Sentiment | Majority versus minority positioning | W2 | insights | review | #22 | majority vs minority, ties counted apart |
+| F6.1.07 | Crowd Sentiment | Crowd prediction accuracy | W2 | insights | review | #22 | majority right per call, per day sparkline, crowd ticket hits |
+| F6.1.08 | Crowd Sentiment | Crowd performance by asset | W2 | insights | review | #22 | SOL, BTC, SOL vs BTC (`legAsset`) |
+| F6.1.09 | Crowd Sentiment | Crowd performance by vault type | W2 | insights | review | #22 | by mode via `modeForPool` (all classic until the registry lands) |
 | F6.2.01 | Player Prediction Intelligence | Personal prediction dashboard | W2 | profiles-stats | todo |  |  |
 | F6.2.02 | Player Prediction Intelligence | Prediction accuracy over time | W2 | profiles-stats | todo |  |  |
 | F6.2.03 | Player Prediction Intelligence | SOL versus BTC performance | W2 | profiles-stats | todo |  |  |
@@ -391,20 +391,20 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F6.2.08 | Player Prediction Intelligence | Consistency analysis | W2 | profiles-stats | todo |  |  |
 | F6.2.09 | Player Prediction Intelligence | Personal strengths | W2 | profiles-stats | todo |  |  |
 | F6.2.10 | Player Prediction Intelligence | Areas for improvement | W2 | profiles-stats | todo |  |  |
-| F6.3.01 | Prediction Comparison | Compare personal predictions against the crowd | W2 | insights | todo |  |  |
-| F6.3.02 | Prediction Comparison | Compare personal predictions against followed players | W2 | insights | todo |  |  |
-| F6.3.03 | Prediction Comparison | Compare community predictions | W2 | insights | todo |  |  |
-| F6.3.04 | Prediction Comparison | Compare tournament participants | W2 | insights | todo |  |  |
-| F6.3.05 | Prediction Comparison | Track consensus accuracy | W2 | insights | todo |  |  |
-| F6.3.06 | Prediction Comparison | Analyze majority and minority outcomes | W2 | insights | todo |  |  |
-| F6.4.01 | Historical Data Explorer | Historical vaults | W2 | insights | todo |  |  |
-| F6.4.02 | Historical Data Explorer | Historical prediction questions | W2 | insights | todo |  |  |
-| F6.4.03 | Historical Data Explorer | Historical crowd distributions | W2 | insights | todo |  |  |
-| F6.4.04 | Historical Data Explorer | Historical price movements | W2 | insights | todo |  |  |
-| F6.4.05 | Historical Data Explorer | Historical outcomes | W2 | insights | todo |  |  |
-| F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | todo |  |  |
-| F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | todo |  |  |
-| F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | todo |  |  |
+| F6.3.01 | Prediction Comparison | Compare personal predictions against the crowd | W2 | insights | review | #22 | `/api/v1/insights/compare?wallet=me` (session) or a public wallet |
+| F6.3.02 | Prediction Comparison | Compare personal predictions against followed players | W2 | insights | review | #22 | coming soon: `against=scope` answers comingSoon until social-graph follows are wired |
+| F6.3.03 | Prediction Comparison | Compare community predictions | W2 | insights | review | #22 | coming soon: needs communities |
+| F6.3.04 | Prediction Comparison | Compare tournament participants | W2 | insights | review | #22 | coming soon: needs tournaments |
+| F6.3.05 | Prediction Comparison | Track consensus accuracy | W2 | insights | review | #22 | consensus calls and how often they were right |
+| F6.3.06 | Prediction Comparison | Analyze majority and minority outcomes | W2 | insights | review | #22 | with vs against the majority, per player and overall |
+| F6.4.01 | Historical Data Explorer | Historical vaults | W2 | insights | review | #22 | `GET /api/v1/rounds` with filters and cursor |
+| F6.4.02 | Historical Data Explorer | Historical prediction questions | W2 | insights | review | #22 | questions from pool leg config on `/rounds/:id` |
+| F6.4.03 | Historical Data Explorer | Historical crowd distributions | W2 | insights | review | #22 | final split + curve per vault; crowd export |
+| F6.4.04 | Historical Data Explorer | Historical price movements | W2 | insights | review | #22 | start/end price and move per feed; prices export |
+| F6.4.05 | Historical Data Explorer | Historical outcomes | W2 | insights | review | #22 | result pattern, winners, pot; outcome filter `Y?N??` |
+| F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | review | #22 | lives in profiles-stats; insights shows your ticket per vault and links, no copy |
+| F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | review | #22 | filters: dates, asset, keyword, outcome, crowd wrong, market |
+| F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | review | #22 | CSV/JSON exports, 5,000 rows, cursor, CC0, ADR 0008 |
 | F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | todo |  |  |
 | F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | todo |  |  |
 | F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | todo |  |  |
