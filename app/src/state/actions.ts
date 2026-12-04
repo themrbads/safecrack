@@ -8,8 +8,9 @@ import * as feel from "../lib/feel";
 import { track } from "../lib/analytics";
 import { reportError } from "../lib/errors";
 import { PROGRAM_ID } from "../lib/program";
-import type { BuyArgs } from "../lib/types";
+import type { BuyArgs, GameState } from "../lib/types";
 import { useClock } from "./clock";
+import { selectedPool } from "../features/modes/store";
 import { currentState, refresh, useExpected } from "./game";
 import { useHistory } from "./history";
 import { useUi } from "./ui";
@@ -36,7 +37,17 @@ const reason = (message: string) =>
         ? "wallet_changed_tx"
         : "error";
 
-export async function buy(args: BuyArgs) {
+/** Why a ticket must not be sent now, or null. `forPool` is the vault the player was looking at
+ *  when they pressed the button; `selected` is the vault this tab shows now (null: the main one).
+ *  Only the main pool's state has no `assets` field (ADR 0012), so a main-pool tab holding a special
+ *  vault's state is caught too. Round ids are per pool, so a mismatch would buy the wrong round. */
+export function poolProblem(s: Pick<GameState, "pool" | "assets">, selected: string | null, forPool: string | null): string | null {
+  if (forPool !== selected) return "You switched vaults, so the ticket was not sent";
+  if (selected ? s.pool.address !== selected : s.assets !== undefined) return "This vault is still loading, so the ticket was not sent";
+  return null;
+}
+
+export async function buy(args: BuyArgs, forPool: string | null = selectedPool()) {
   const s = currentState();
   const ui = useUi.getState();
   if (!s || ui.step) return;
@@ -44,7 +55,11 @@ export async function buy(args: BuyArgs) {
   const props = { round: args.roundId, tail: !!args.poster, wallet: signer.kind };
   try {
     if (s.programId !== PROGRAM_ID) throw new Error("This server runs a different Safecrack program, so tickets can't be bought here");
-    const sig = await buyTicket(signer, args, (step) => useUi.getState().set({ step }));
+    // A special vault: the state on screen must be that vault's, and the ticket goes to its pool.
+    const pool = selectedPool();
+    const problem = poolProblem(s, pool, forPool);
+    if (problem) throw new Error(problem);
+    const sig = await buyTicket(signer, pool ? { ...args, pool } : args, (step) => useUi.getState().set({ step }));
     const entry = { pool: s.pool.address, ...args, sig, at: Date.now() };
     useHistory.getState().add(entry);
     useExpected.getState().add(expectAfterBuy(s, signer.address, { sig, ...args }));
@@ -74,7 +89,8 @@ export function queueBuy(args: BuyArgs, onSent?: () => void) {
   if (ui.queued || !s) return;
   const r = s.taking.find((x) => x.id === args.roundId);
   const wait = Math.min(UNDO_SECS, Math.floor((r?.lock ?? 0) - useClock.getState().now - 8));
-  const send = () => void buy(args).then((ok) => ok && onSent?.());
+  const forPool = selectedPool(); // the vault on screen now, even if the player leaves it during Undo
+  const send = () => void buy(args, forPool).then((ok) => ok && onSent?.());
   if (wait < 1) return send();
   const id = setTimeout(() => {
     useUi.getState().set({ queued: null });

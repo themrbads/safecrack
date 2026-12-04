@@ -72,6 +72,8 @@ export interface GameState {
   programId: string;
   pool: Pool;
   feeds?: Record<Feed, string>;
+  /** Special vaults only: the asset behind each of the pool's feeds, e.g. ["BTC"] (a leg's a/b index it). */
+  assets?: string[];
   prices: Record<Feed, PricePoint | null>;
   /** Vaults taking tickets, next to lock first. */
   taking: Round[];
@@ -95,6 +97,8 @@ export interface HistoryEntry {
 }
 
 export interface BuyArgs {
+  /** A special vault's pool (vault-modes); none means the main pool. */
+  pool?: string;
   roundId: number;
   picks: number;
   poster?: string;

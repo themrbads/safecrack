@@ -1,13 +1,11 @@
 // Thin stand-ins for contracts other Wave 3 / Wave 2 sessions own, with the documented
 // signatures (docs/roadmap/briefs/wave3-contracts.md). Each one goes once its owner merges.
 import type { Env } from "../lib/env";
+import { blockedSet as safetyBlockedSet } from "../safety";
 
-/**
- * Both-direction block list of `wallet` (moderation's `blockedSet`).
- * TODO(safety-stub): switch to `import { blockedSet } from "../safety"` after moderation merges.
- */
-export async function blockedSet(_env: Env, _wallet: string): Promise<Set<string>> {
-  return new Set();
+/** Both-direction block list of `wallet` (moderation's `blockedSet`). */
+export async function blockedSet(env: Env, wallet: string): Promise<Set<string>> {
+  return safetyBlockedSet(env, wallet);
 }
 
 interface ProfileName {

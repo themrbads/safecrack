@@ -198,6 +198,9 @@ export type AppealStatus = (typeof APPEAL_STATUSES)[number];
 /** Bump when the rules text in app/src/features/safety/guidelines.ts changes in substance. */
 export const GUIDELINES_VERSION = 1;
 
+/** An action can be appealed for this long; the removed text is kept the same time. */
+export const APPEAL_WINDOW_DAYS = 30;
+
 export const REPORT_NOTE_MAX = 300;
 export const APPEAL_TEXT_MAX = 500;
 
@@ -216,3 +219,45 @@ export const zAppealBody = z.object({
 export type AppealBody = z.infer<typeof zAppealBody>;
 
 export const zGuidelinesBody = z.object({ version: z.number().int().positive() });
+
+// ---------- moderator API bodies ----------
+
+const zNote = z.string().trim().max(REPORT_NOTE_MAX).optional();
+
+export const zRemoveBody = z.object({
+  targetKind: z.enum(CONTENT_KINDS),
+  targetId: z.string().min(1).max(128),
+  reason: z.enum(REASON_CODES),
+  note: zNote,
+});
+
+const zSanctionFields = z.object({
+  /** Site moderators may name a wallet; everyone else names the thing that was reported. */
+  wallet: z.string().min(32).max(44).optional(),
+  /** "global" (global staff) or a scope key such as "community:abc". With targetKind and targetId the scope comes from the reported thing. */
+  scope: z.string().min(1).max(80).optional(),
+  targetKind: z.enum(CONTENT_KINDS).optional(),
+  targetId: z.string().min(1).max(128).optional(),
+  kind: z.enum(["warn", "mute", "ban"]),
+  reason: z.enum(REASON_CODES),
+  note: zNote,
+  duration: z.enum(["15m", "1h", "24h", "7d"]).optional(),
+  /** Bans only: days until it ends. Leave out for a ban with no end. */
+  banDays: z.number().int().min(1).max(365).optional(),
+});
+export const zSanctionBody = zSanctionFields.refine(
+  (b) => (b.wallet && b.scope) || (b.targetKind && b.targetId),
+  "Name a wallet and scope, or the reported thing",
+);
+
+export const zResolveBody = z.object({
+  status: z.enum(["actioned", "dismissed"]),
+  reason: z.enum(REASON_CODES).or(z.literal("no_violation")),
+});
+
+export const zLiftBody = z.object({ reason: z.string().trim().min(1).max(80) });
+
+export const zAppealDecision = z.object({
+  outcome: z.enum(["upheld", "reversed"]),
+  note: zNote,
+});

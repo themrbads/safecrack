@@ -75,4 +75,10 @@ export async function call<T = Record<string, unknown>>(path: string, body?: unk
   return j as T;
 }
 
-export const getState = (owner?: string | null) => call<GameState>(owner ? `/state?owner=${owner}` : "/state");
+export function getState(owner?: string | null, pool?: string | null) {
+  const q = new URLSearchParams();
+  if (owner) q.set("owner", owner);
+  if (pool) q.set("pool", pool); // a special vault's pool (vault-modes); none means the main pool
+  const qs = q.toString();
+  return call<GameState>(qs ? `/state?${qs}` : "/state");
+}

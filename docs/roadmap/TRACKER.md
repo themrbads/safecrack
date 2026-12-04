@@ -84,18 +84,18 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.13.02 | Landing Page | Game explanation | — | existing | shipped |  |  |
 | F2.13.03 | Landing Page | Practice mode | — | existing | shipped |  |  |
 | F2.13.04 | Landing Page | Practice rounds without requiring a wallet | — | existing | shipped |  |  |
-| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | todo |  |  |
-| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | todo |  |  |
-| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | todo |  |  |
-| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | todo |  |  |
-| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | todo |  |  |
-| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | todo |  |  |
-| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | todo |  |  |
-| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | todo |  |  |
-| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | todo |  |  |
-| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | todo |  |  |
-| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | todo |  |  |
-| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | todo |  |  |
+| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | review | #36 | `sol_only` preset: SOL up + 4 nested move bands at the 25/50/75/90% marks (the builder sets implied bands, ADR 0012 I); crank feeds fixed for 1-feed pools; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | review | #36 | `btc_only` preset, same shape on BTC; game API names the pool's feeds (`assets`) so the calls read right; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | review | #36 | `multi_asset` = SOL+BTC with even calls; 3+ coins need `MAX_FEEDS > 2` (chain-v2b, ADR 0012 A); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | review | #36 | `high_difficulty`: move calls at the median move, valve 12 (game-mode-design.md); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | review | #36 | 3 live calls + 2 LEG_OFF; builder dims and skips off calls, e2e buy at 400/1280 px; chain proven by chain-v2 pool 4; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | review | #36 | weekly UTC schedule Fri 18:00 to Sun 23:59 enforced by the crank (`ops/mode-schedule.mjs`), 1 h rounds, `--fund` seeds the pot; config ready |
+| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | review | #36 | pool with `startsAt`/`endsAt`; crank stops opening after the end, last round settles normally |
+| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | review | #36 | theme = one token accent + plain-text tagline, shown on the card and the vault header |
+| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | review | #36 | same window rules as events; card counts down to open/close |
+| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
+| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
 | F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
 | F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
 | F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
@@ -220,24 +220,24 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
 | F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
 | F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
-| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | todo |  |  |
-| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | todo |  |  |
-| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | todo |  |  |
-| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | todo |  |  |
-| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | todo |  |  |
-| F5.1.06 | Community Discussion System | Comments | W3 | discussions | todo |  |  |
-| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | todo |  |  |
-| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | todo |  |  |
-| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | todo |  |  |
-| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | todo |  |  |
-| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | todo |  |  |
-| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | todo |  |  |
-| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | todo |  |  |
-| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | todo |  |  |
-| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | todo |  |  |
-| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | todo |  |  |
-| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | todo |  |  |
-| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | todo |  |  |
+| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | review | #34 | Also needs R2 (HUMAN-NEEDED H-W3): off until then, text and links work without it |
+| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.06 | Community Discussion System | Comments | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
 | F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
 | F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
 | F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |
@@ -336,19 +336,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
 | F5.7.07 | Community Discovery | Search communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
 | F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
-| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | todo |  |  |
-| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | todo |  |  |
-| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | todo |  |  |
-| F5.8.04 | Community Moderation | Post removal | W3 | moderation | todo |  |  |
-| F5.8.05 | Community Moderation | User warnings | W3 | moderation | todo |  |  |
-| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | todo |  |  |
-| F5.8.07 | Community Moderation | User bans | W3 | moderation | todo |  |  |
-| F5.8.08 | Community Moderation | Reporting | W3 | moderation | todo |  |  |
-| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | todo |  |  |
-| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | todo |  |  |
-| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | todo |  |  |
-| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | todo |  |  |
-| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | todo |  |  |
+| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | review | #38 | roles in scope-policy registry + moderators table (PUT /admin/moderation/moderators) |
+| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | review | #38 | permissionsFor role table, checked server side |
+| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | review | #38 | removeContent via "message" adapter; chat registers it |
+| F5.8.04 | Community Moderation | Post removal | W3 | moderation | review | #38 | removeContent via "post" adapter, tombstone, 10-minute undo |
+| F5.8.05 | Community Moderation | User warnings | W3 | moderation | review | #38 | warn sanction + notice via notify() |
+| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | review | #38 | mute 15m/1h/24h/7d, enforced in canPostIn |
+| F5.8.07 | Community Moderation | User bans | W3 | moderation | review | #38 | ban with optional end, appealable |
+| F5.8.08 | Community Moderation | Reporting | W3 | moderation | review | #38 | POST /reports, dedupe, caps, snapshots, brigading hold, reporter weight |
+| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | review | #38 | heuristic scoreText, 87 tests |
+| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | review | #38 | new-account limits, repeat-text and cross-room checks, mass-removal pause |
+| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | review | #38 | append-only mod_log, GET /admin/moderation/log, /mod log tab |
+| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | review | #38 | appeals, second moderator rule, reversal restores content |
+| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | review | #38 | classifier hook (heuristic now, Wave 5 AI can only raise to hold, daily budget) |
 | F5.9.01 | Community Notifications | New community posts | W3 | notifications | todo |  |  |
 | F5.9.02 | Community Notifications | New comments | W3 | notifications | todo |  |  |
 | F5.9.03 | Community Notifications | Replies | W3 | notifications | todo |  |  |
@@ -971,11 +971,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.6.06 | Data Integrity | Tournament records | W1 | indexer | partial | #13 | Not built: no tournament accounts yet (Wave 3+) |
 | F17.6.07 | Data Integrity | Community records | W1 | indexer | partial | #13 | Not built: communities are off-chain app data (Wave 3+) |
 | F17.6.08 | Data Integrity | Analytics records | W1 | indexer | partial | #13 | Not built: PostHog is analytics only; stats read model is a later workstream |
-| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | todo |  |  |
-| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | todo |  |  |
-| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | todo |  |  |
-| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | todo |  |  |
-| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | todo |  |  |
-| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | todo |  |  |
-| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | todo |  |  |
-| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | todo |  |  |
+| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | review | #38 | sessions list + sign out everywhere, data export, blocks, guidelines; DM/follow privacy toggles come from social-graph |
+| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | review | #38 | ADR 0013 decision 5: server-side protected, not end-to-end; blocked pair answers 404 |
+| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | review | #38 | blocks both ways, hooks sever follows |
+| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | partial | #38 | partial: scope policy registry is live; communities registers its policy |
+| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | review | #38 | report flow end to end (UI, API, queue, e2e) |
+| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | review | #38 | rate limits, new-account limits, heuristics, link checks |
+| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | review | #38 | retention job (reports 180d, removed text 30d, log 1y), data export |
+| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | review | #38 | sessions page, sign out everywhere, rate limits, guidelines |
