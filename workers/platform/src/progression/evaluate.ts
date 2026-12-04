@@ -13,8 +13,10 @@
 // keyed and deterministic, so redoing them changes nothing.
 import {
   type CallAsset,
+  DEFAULT_MODE,
   levelForXp,
   legAsset,
+  modeForPool,
   RULES_VERSION,
   type SafecrackEvent,
 } from "@safecrack/shared";
@@ -138,10 +140,10 @@ async function loadPools(db: D1Database, pools: string[]) {
 }
 
 /**
- * Vault mode of a pool. Everything is classic until vault-modes lands its `modeForPool()`;
- * then this imports it, and "play a special vault" quests unlock.
+ * Any vault mode other than classic counts for "play a special vault". There's no mode
+ * registry in D1 yet, so every pool is classic; pass the index here once it lands.
  */
-export const isSpecialPool = (_pool: string): boolean => false;
+export const isSpecialPool = (pool: string): boolean => modeForPool(pool) !== DEFAULT_MODE;
 
 /** Rounds that need folding: recent ones every tick, plus one crawl page over all rounds. */
 export async function findDirtyRounds(db: D1Database, now: number): Promise<RoundRow[]> {
