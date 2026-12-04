@@ -254,11 +254,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.2.14 | Real-Time Community Chat / Tournament Chat | Player interaction | W3 | chat | review | #37 | same room code as the rest |
 | F5.2.15 | Real-Time Community Chat / Tournament Chat | Live spectator conversations | W3 | chat | review | #37 | spectators read signed out |
 | F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | review | #37 | announce route works for any room kind with a staff check |
-| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | review | #37 | DM rooms, /messages; flag `chat_dms` |
+| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | review | #37 | DM rooms with opaque ids (`dm:<24 hex>`, pair in D1), /messages; flag `chat_dms`; hidden wallets never leave the server |
 | F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | review | #37 | members-only history, never indexed |
 | F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests |
 | F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | review | #37 | `dm_request` and `dm` notifications carry no text |
-| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | review | #37 | block removes the room and closes sockets; report is a shim until moderation's `ReportButton` (PR #31) |
+| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | review | #37 | block removes the room, wipes it and closes sockets; moderation's `canReport` (participant of the room holding the message) and `roleOf` are on the dm and group policies; report is a shim until moderation's `ReportButton` (PR #31) |
 | F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | review | #37 | recipient's `dm` privacy and read-receipt setting decide |
 | F5.2.23 | Real-Time Community Chat / Group Chat | Create private groups | W3 | chat | review | #37 | POST /chat/groups, 5 owned per player; flag `chat_groups` |
 | F5.2.24 | Real-Time Community Chat / Group Chat | Invite players | W3 | chat | review | #37 | invite by wallet or handle, 20 a day |

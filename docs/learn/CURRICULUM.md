@@ -246,8 +246,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.6.10 | Real-Time Systems | Message ordering | [ordering note](../research/realtime-ordering.md) (seq, ring buffer replay, epoch) |
 | L13.6.11 | Real-Time Systems | Event delivery | [delivery note](../research/message-delivery-ordering-unread.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
 | L13.6.12 | Real-Time Systems | State synchronization | [delivery note](../research/message-delivery-ordering-unread.md) (snapshot vs replay); [chat-client.ts](../../packages/shared/src/chat-client.ts) |
-| L13.6.13 | Real-Time Systems | Connection scaling | [chat DO note](../research/chat-on-durable-objects.md) (one object per room, 2,000 sockets); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
-| L13.6.14 | Real-Time Systems | Backpressure | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (frame cap 1009, strikes and cooldown); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.13 | Real-Time Systems | Connection scaling | [chat DO note](../research/chat-on-durable-objects.md) (one object per room, 300 sockets); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.14 | Real-Time Systems | Backpressure | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (frame cap 4 KB closes 1009, strikes, cooldown, daily cap per wallet and room); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
 | L13.6.15 | Real-Time Systems | Rate limiting | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (5 per 10 s, slow mode, 30/min typing); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
 | L13.6.16 | Real-Time Systems | Room-based communication | [chat DO note](../research/chat-on-durable-objects.md); [rooms.ts](../../workers/platform/src/chat/rooms.ts) (`roomIdFor`) |
 | L13.6.17 | Real-Time Systems | Multiplayer architecture |  |

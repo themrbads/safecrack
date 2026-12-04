@@ -1457,7 +1457,8 @@ export class ChatRoom extends DurableObject<Env> {
     const loud = Math.max(this.loudSeq, m.loud ?? 0);
     const stmts: D1PreparedStatement[] = [];
     const db = this.env.DB;
-    const headDue = loud > m.flushedHead && (force || now - m.flushedAt >= CHAT_LIMITS.flushMs);
+    const headEvery = this.membersOnly ? CHAT_LIMITS.flushMs : CHAT_LIMITS.publicFlushMs;
+    const headDue = loud > m.flushedHead && (force || now - m.flushedAt >= headEvery);
     if (headDue) {
       const last = [...this.recentMessages()].reverse().find((x) => !x.q);
       stmts.push(

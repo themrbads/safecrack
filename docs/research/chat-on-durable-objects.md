@@ -35,7 +35,7 @@ So: **messages go to the room's own SQLite; D1 never gets a row per message.** D
 The free plan's 100,000 SQLite rows written per day is shared by every DO in the account (VaultRoom, RateLimiter and ChatRoom). Every index on a table is an extra row write per insert, and deleting old rows is a write too. So the message table is shaped to cost **exactly one row write per message**:
 
 - Public rooms (global, vault, asset, tournament, community) keep a ring: `slot = seq % cap` is the primary key and a new message *overwrites* the oldest slot with `INSERT ... ON CONFLICT(slot) DO UPDATE`. Keeping "the last 300 messages" then needs no deletes at all.
-- DM and group rooms keep full history keyed by `seq` (also one write per message); pruning follows moderation's retention rules.
+- DM and group rooms are rings too (2,000 and 3,000 messages, one write per message), so storage is bounded; pruning of removed and held messages follows moderation's retention rules. Updated after the PR #37 review: public rooms keep no server-side read marker, and a daily cap per wallet and room lives in the object's storage (see ADR 0015).
 - No secondary indexes. The `cid` used to make retries idempotent is checked against the newest messages the room already holds in memory (and, after a wake-up, against the last 50 rows by `seq`, which are cheap reads).
 - `head_seq` is not saved per message: it is `MAX(seq)` of the table, read once when the room wakes.
 

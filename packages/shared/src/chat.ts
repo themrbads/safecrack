@@ -133,6 +133,8 @@ export const CHAT_LIMITS = {
   alarmMs: 30_000,
   /** D1 writes per room (head): at most one per this. */
   flushMs: 30_000,
+  /** Public rooms have no unread, so D1 hears about their head at most this often (and when they empty). */
+  publicFlushMs: 300_000,
   /**
    * Read markers go to D1 only for DMs and groups: when the reader leaves, and at most this often
    * while they stay. Public rooms keep their marker in the browser (no D1 write at all).
