@@ -30,11 +30,11 @@ export function AchievementShelf({ wallet, upcoming = 6 }: { wallet: string; upc
           const def = data.catalog.find((a) => a.id === e.id);
           const proof = e.evidence[e.evidence.length - 1];
           return (
-            <li key={e.id} className={`badge tier-${e.tier}`}>
-              <span className="badge-medal" aria-hidden="true" />
-              <span className="badge-text">
-                <span className="badge-name">{badgeName(e.id)}</span>
-                <span className="badge-desc">
+            <li key={e.id} className={`p-badge tier-${e.tier}`}>
+              <span className="p-badge-medal" aria-hidden="true" />
+              <span className="p-badge-text">
+                <span className="p-badge-name">{badgeName(e.id)}</span>
+                <span className="p-badge-desc">
                   {TIER[e.tier]} · {new Date(e.earnedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                   {proof && (
                     <>
@@ -56,11 +56,11 @@ export function AchievementShelf({ wallet, upcoming = 6 }: { wallet: string; upc
           <h4 className="shelf-sub">Next to aim for</h4>
           <ul className="shelf-list" aria-label="Badges not earned yet">
             {next.slice(0, upcoming).map((a) => (
-              <li key={a.id} className={`badge badge-locked tier-${a.tier}`}>
-                <span className="badge-medal" aria-hidden="true" />
-                <span className="badge-text">
-                  <span className="badge-name">{badgeName(a.id)}</span>
-                  <span className="badge-desc">{a.description}</span>
+              <li key={a.id} className={`p-badge p-badge-locked tier-${a.tier}`}>
+                <span className="p-badge-medal" aria-hidden="true" />
+                <span className="p-badge-text">
+                  <span className="p-badge-name">{badgeName(a.id)}</span>
+                  <span className="p-badge-desc">{a.description}</span>
                 </span>
               </li>
             ))}
