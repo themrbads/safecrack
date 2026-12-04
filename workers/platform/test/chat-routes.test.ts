@@ -1,3 +1,4 @@
+import { dmRef, roomIdFor } from "@safecrack/shared/chat";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { chatRoom } from "../src/chat/access";
@@ -75,9 +76,13 @@ describe("chat routes: flags, access and sockets", () => {
     const res = await connectApi("global", null, { "cf-connecting-ip": "203.0.113.5" });
     expect(res.status).toBe(101);
     wrap(res.webSocket as WebSocket).ws.close();
-    const dm = await connectApi(`dm:${(await user()).wallet}:${(await user()).wallet}`, null, {
-      "cf-connecting-ip": "203.0.113.6",
-    });
+    const dm = await connectApi(
+      roomIdFor("dm", dmRef((await user()).wallet, (await user()).wallet)),
+      null,
+      {
+        "cf-connecting-ip": "203.0.113.6",
+      },
+    );
     expect(dm.status).toBe(401);
     const g = await connectApi("group:abc", null, { "cf-connecting-ip": "203.0.113.7" });
     expect(g.status).toBe(401);

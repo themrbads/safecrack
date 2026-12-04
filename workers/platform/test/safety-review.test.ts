@@ -2,7 +2,8 @@
 // acceptance is never cached as "no", DM privacy, new-account refunds, reportHeld respects
 // closed decisions, and the block cap allows re-blocking.
 import { env } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { dmPolicy, groupPolicy } from "../src/chat/policies";
 import {
   blockedSet,
   canInteract,
@@ -18,7 +19,7 @@ import {
   hasAcceptedGuidelines,
 } from "../src/safety/accounts";
 import { clearBlockCache, MAX_BLOCKS } from "../src/safety/blocks";
-import { scopePolicy } from "../src/safety/registry";
+import { registerScopePolicy, scopePolicy, unregister } from "../src/safety/registry";
 import { clearSanctionCaches } from "../src/safety/sanctions";
 import { clearGraphCache } from "../src/social/graph";
 import { api, randomAddress } from "./helpers";
@@ -37,6 +38,13 @@ afterEach(() => clearGraphCache());
 
 describe("scope policies fail closed for private spaces", () => {
   it("dm and group without a policy refuse; public and tournament stay open", async () => {
+    // chat registers both at import; forget them for this test and put them back after.
+    unregister("dm", "policy");
+    unregister("group", "policy");
+    onTestFinished(() => {
+      registerScopePolicy("dm", dmPolicy);
+      registerScopePolicy("group", groupPolicy);
+    });
     const a = await player();
     expect(await canPostIn(env, a.wallet, { kind: "dm", id: "room1" }, "message")).toEqual({
       ok: false,
