@@ -1,0 +1,243 @@
+// Profile routes: sign-in, handle rules, edits only by the owner, privacy, the feature flag, and
+// profile cards.
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import worker from "../src/index";
+import { clearCardCache, getProfileCards } from "../src/profiles/cards";
+import { clearProfileCache } from "../src/profiles/store";
+import { api, BASE, errorOf, newWallet, signText } from "./helpers";
+
+// biome-ignore lint/suspicious/noExplicitAny: response bodies in tests
+type Json = any;
+
+let ip = 0;
+async function signIn(): Promise<{ wallet: string; cookie: string }> {
+  const w = await newWallet();
+  const n = (await (await api("/api/v1/auth/nonce", { body: { address: w.address } })).json()) as {
+    message: string;
+  };
+  const res = await api("/api/v1/auth/verify", {
+    body: { address: w.address, message: n.message, signature: await signText(w, n.message) },
+    headers: { "cf-connecting-ip": `10.7.0.${++ip}` },
+  });
+  expect(res.status).toBe(200);
+  return { wallet: w.address, cookie: (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "" };
+}
+
+const put = (cookie: string | undefined, body: unknown) =>
+  api("/api/v1/profiles/me", { method: "PUT", body, cookie });
+const get = (path: string, cookie?: string) => api(`/api/v1${path}`, { cookie });
+
+async function withEnv(path: string, overrides: Record<string, string>) {
+  const ctx = createExecutionContext();
+  const res = await worker.fetch(
+    new Request(`${BASE}${path}`) as Parameters<typeof worker.fetch>[0],
+    { ...env, ...overrides },
+    ctx,
+  );
+  await waitOnExecutionContext(ctx);
+  return res;
+}
+
+beforeEach(async () => {
+  await env.DB.prepare("DELETE FROM profiles").run();
+  clearProfileCache();
+  clearCardCache();
+});
+
+describe("own profile", () => {
+  it("rejects unsigned reads and edits with 401", async () => {
+    expect((await get("/profiles/me")).status).toBe(401);
+    const res = await put(undefined, { handle: "nobody_here" });
+    expect(res.status).toBe(401);
+    expect((await errorOf(res)).code).toBe("unauthorized");
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM profiles").first("n")).toBe(0);
+  });
+
+  it("is created on first use, then claims a handle that shows publicly", async () => {
+    const a = await signIn();
+    const me = (await (await get("/profiles/me", a.cookie)).json()) as Json;
+    expect(me.profile).toMatchObject({
+      handle: null,
+      avatar: "ring-0",
+      wallet: a.wallet,
+      isOwner: true,
+    });
+    expect(me.sections).toMatchObject({ level: null, achievements: [], tournaments: [] });
+
+    const res = await put(a.cookie, {
+      handle: "  Vault_Cracker ",
+      displayName: "Vault Cracker",
+      bio: "<b>hi</b>\u0000",
+      avatar: "ring-4",
+    });
+    expect(res.status).toBe(200);
+    const pub = (await (await get("/profiles/vault_cracker")).json()) as Json;
+    expect(pub.profile).toMatchObject({
+      handle: "vault_cracker",
+      displayName: "Vault Cracker",
+      bio: "<b>hi</b>", // stored as plain text; the app escapes it
+      avatar: "ring-4",
+      wallet: a.wallet,
+      isOwner: false,
+    });
+    expect(pub.profile.settings).toBeUndefined();
+    expect((await get("/profiles/VAULT_CRACKER")).status).toBe(200);
+  });
+
+  it("only ever edits the signed-in wallet's own profile", async () => {
+    const a = await signIn();
+    const b = await signIn();
+    await put(a.cookie, { handle: "alice_a", bio: "mine" });
+    await put(b.cookie, { bio: "not yours" });
+    const alice = (await (await get("/profiles/alice_a")).json()) as Json;
+    expect(alice.profile.bio).toBe("mine");
+    // There is no route to edit someone else's profile.
+    const res = await api("/api/v1/profiles/alice_a", {
+      method: "PUT",
+      body: { bio: "x" },
+      cookie: b.cookie,
+    });
+    expect(res.status).toBe(404);
+    // And the body can't name a wallet.
+    expect((await put(b.cookie, { wallet: a.wallet, bio: "x" })).status).toBe(400);
+  });
+});
+
+describe("handle rules", () => {
+  it("refuses reserved, official-looking and wallet-like names", async () => {
+    const a = await signIn();
+    for (const [handle, problem] of [
+      ["admin", "reserved"],
+      ["safecrack_help", "looks_official"],
+      ["4wfxwp5brkrcrd7m", "looks_like_wallet"],
+      ["no", "too_short"],
+    ]) {
+      const res = await put(a.cookie, { handle });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Json).error.details.problem).toBe(problem);
+    }
+  });
+
+  it("one handle per wallet, unique, and changed at most once a week", async () => {
+    const a = await signIn();
+    const b = await signIn();
+    expect((await put(a.cookie, { handle: "first_name" })).status).toBe(200);
+    const taken = await put(b.cookie, { handle: "First_Name" });
+    expect(taken.status).toBe(409);
+    expect(((await taken.json()) as Json).error.details.problem).toBe("taken");
+    // Same handle again is not a change.
+    expect((await put(a.cookie, { handle: "first_name", bio: "x" })).status).toBe(200);
+    const again = await put(a.cookie, { handle: "second_name" });
+    expect(again.status).toBe(429);
+    // A week later it may change, and the old handle is free.
+    await env.DB.prepare(
+      "UPDATE profiles SET handle_changed_at = handle_changed_at - 604800",
+    ).run();
+    expect((await put(a.cookie, { handle: "second_name" })).status).toBe(200);
+    expect((await get("/profiles/first_name")).status).toBe(404);
+  });
+});
+
+describe("privacy", () => {
+  it("a private profile is a 404 to others, everywhere, and visible to its owner", async () => {
+    const a = await signIn();
+    const other = await signIn();
+    await put(a.cookie, { handle: "quiet_one", profileVisibility: "private" });
+    for (const path of [
+      "/profiles/quiet_one",
+      "/profiles/quiet_one/stats",
+      "/profiles/quiet_one/stats/series",
+      "/profiles/quiet_one/history",
+      `/profiles/by-wallet/${a.wallet}`,
+    ]) {
+      expect((await get(path)).status).toBe(404);
+      expect((await get(path, other.cookie)).status).toBe(404);
+    }
+    expect((await get("/profiles/quiet_one", a.cookie)).status).toBe(200);
+    expect((await get("/profiles/me", a.cookie)).status).toBe(200);
+  });
+
+  it("a hidden wallet is left out of the profile and can't be looked up by address", async () => {
+    const a = await signIn();
+    await put(a.cookie, { handle: "masked", walletVisibility: "hidden" });
+    const pub = (await (await get("/profiles/masked")).json()) as Json;
+    expect(pub.profile.wallet).toBeNull();
+    expect(pub.profile.walletHidden).toBe(true);
+    expect((await get(`/profiles/by-wallet/${a.wallet}`)).status).toBe(404);
+    const own = (await (await get(`/profiles/by-wallet/${a.wallet}`, a.cookie)).json()) as Json;
+    expect(own.profile.wallet).toBe(a.wallet);
+  });
+
+  it("FEATURE_PROFILES=off turns the routes into 404s", async () => {
+    const res = await withEnv("/api/v1/profiles/someone", { FEATURE_PROFILES: "off" });
+    expect(res.status).toBe(404);
+    expect((await errorOf(res)).code).toBe("not_found");
+    expect((await withEnv("/api/v1/profiles/me", { FEATURE_PROFILES: "off" })).status).toBe(404);
+  });
+});
+
+describe("profile cards", () => {
+  it("applies each owner's privacy for the viewer, in one lookup", async () => {
+    const a = await signIn();
+    const b = await signIn();
+    const c = await signIn();
+    const stranger = (await newWallet()).address;
+    await put(a.cookie, { handle: "open_book", displayName: "Open Book", avatar: "ring-3" });
+    await put(b.cookie, { handle: "masked_b", walletVisibility: "hidden" });
+    await put(c.cookie, { handle: "quiet_c", profileVisibility: "private", hideFromBoards: true });
+
+    const cards = await getProfileCards(env, [a.wallet, b.wallet, c.wallet, stranger, a.wallet]);
+    expect(cards.size).toBe(4);
+    expect(cards.get(a.wallet)).toEqual({
+      wallet: a.wallet,
+      handle: "open_book",
+      displayName: "Open Book",
+      avatar: "ring-3",
+      walletHidden: false,
+      hideFromBoards: false,
+      href: "/u/open_book",
+    });
+    expect(cards.get(b.wallet)).toMatchObject({
+      wallet: null,
+      handle: "masked_b",
+      walletHidden: true,
+    });
+    expect(cards.get(c.wallet)).toMatchObject({
+      handle: "quiet_c",
+      href: null,
+      hideFromBoards: true,
+    });
+    expect(cards.get(stranger)).toMatchObject({ wallet: stranger, handle: null, avatar: "ring-0" });
+    // The owner sees their own wallet.
+    expect((await getProfileCards(env, [b.wallet], b.wallet)).get(b.wallet)?.wallet).toBe(b.wallet);
+  });
+
+  it("GET /profiles/cards never ties a hidden wallet to its handle", async () => {
+    const a = await signIn();
+    const b = await signIn();
+    await put(a.cookie, { handle: "plain_a" });
+    await put(b.cookie, { handle: "masked_b", walletVisibility: "hidden" });
+    const res = await get(`/profiles/cards?wallets=${a.wallet},${b.wallet}`);
+    expect(res.status).toBe(200);
+    const { cards } = (await res.json()) as Json;
+    expect(cards[a.wallet].handle).toBe("plain_a");
+    expect(cards[b.wallet]).toMatchObject({
+      handle: null,
+      displayName: null,
+      href: `/u/${b.wallet}`,
+    });
+    const own = (await (await get(`/profiles/cards?wallets=${b.wallet}`, b.cookie)).json()) as Json;
+    expect(own.cards[b.wallet].handle).toBe("masked_b");
+    expect((await get("/profiles/cards?wallets=nope")).status).toBe(400);
+    expect((await get("/profiles/cards")).status).toBe(400);
+  });
+
+  it("an edit shows in cards straight away in this isolate", async () => {
+    const a = await signIn();
+    await put(a.cookie, { handle: "before_x" });
+    expect((await getProfileCards(env, [a.wallet])).get(a.wallet)?.handle).toBe("before_x");
+    await put(a.cookie, { displayName: "After" });
+    expect((await getProfileCards(env, [a.wallet])).get(a.wallet)?.displayName).toBe("After");
+  });
+});

@@ -27,6 +27,9 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Profiles (workstream: profiles-stats)
+  /** Var. "off" turns every /api/v1/profiles route into a 404. */
+  FEATURE_PROFILES?: string;
 }
 
 export type AppBindings = {

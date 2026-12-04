@@ -9,6 +9,7 @@ Six sessions build on each other's code. To keep them from blocking, each contra
 | 3 | `social/graph.ts` (follow, friend, privacy reads) and `recordActivity()` | `social-graph` | chat, discussions, communities, notifications |
 | 4 | `chat/rooms.ts` (`roomIdFor`, `ensureRoom`, `postSystemMessage`) | `chat` | communities, later tournaments and teams |
 | 5 | Community role and scope reads (`communityPolicy`) | `communities` | discussions, chat, moderation (through contract 1's registry) |
+| 6 | Profile cards (`getProfileCard(s)`, `ProfileCard`) | `profiles-stats` (Wave 2, landed ahead of its stats work) | all six |
 
 All code lives under `workers/platform/src/<dir>/` with shared types and zod schemas in `packages/shared/src/<file>.ts`.
 
@@ -48,6 +49,18 @@ postSystemMessage(env, roomId, text, opts?: { pinned?: boolean }): Promise<void>
 
 ## 5. Community policy (communities owns `src/communities/policy.ts`)
 Registers the `community` scope policy with contract 1 at load, and exports `communityRole(env, communityId, wallet): Promise<"owner"|"admin"|"mod"|"member"|null>` and `memberIds(env, communityId, limit)`.
+
+## 6. Profile cards (profiles-stats owns `src/profiles/cards.ts`, `packages/shared/src/handles.ts`)
+```ts
+interface ProfileCard { wallet: string | null; handle: string | null; displayName: string | null; avatar: string;   // "ring-0".."ring-11"
+                        walletHidden: boolean; hideFromBoards: boolean; href: string | null }                   // href: "/u/<handle>" or null
+getProfileCard(env, wallet, viewer?): Promise<ProfileCard>
+getProfileCards(env, wallets, viewer?): Promise<Map<string, ProfileCard>>   // one D1 round trip, 30 s isolate cache
+cardName(card): string                                                      // display name, @handle, short wallet, or "Hidden player"
+GET /api/v1/profiles/cards?wallets=a,b   (up to 50)   -> { cards: Record<wallet, ProfileCard> }
+GET /api/v1/profiles/:handle, /api/v1/profiles/by-wallet/:wallet, GET/PUT /api/v1/profiles/me
+```
+`wallet` is null when the owner hid it and the viewer isn't them. Keep wallets server-side and send clients the card: a response that carries both the author's wallet and their card undoes a hidden wallet. `href` is null for a private profile (its page is a 404 to others), but its handle and avatar still show where the person posted. `hideFromBoards` is for leaderboards and any "top members" list. The app draws avatars from the id with `Avatar` in `app/src/features/profiles/` (lands with the profile pages; until then show the handle).
 
 ## Rules that apply to everyone
 - Every write path calls `canPostIn` or `canInteract` first. Every list path that shows other people's content removes `blockedSet` members.
