@@ -436,13 +436,18 @@ interface MyTicketRow {
   result_mask: number | null;
 }
 
-/** A wallet's tickets, newest first (at most EXPORT_MAX_ROWS; one indexed read). */
+/** Rows per personal ticket export; more come with `cursor` (the `next` of the last page). */
+export const MY_TICKETS_PAGE = 500;
+
+/** A wallet's tickets, newest first: one page of MY_TICKETS_PAGE and the cursor after it
+ *  (`entry_slot:address` of the last row). One indexed read on tickets_by_owner_time. */
 export async function myTickets(
   db: D1Database,
   wallet: string,
   from: number | undefined,
   to: number | undefined,
-): Promise<Cell[][]> {
+  after?: [number, string],
+): Promise<{ rows: Cell[][]; next: string | null }> {
   const where = ["t.owner = ?", "t.entry_sig IS NOT NULL"];
   const params: (string | number)[] = [wallet];
   if (from !== undefined) {
@@ -453,7 +458,11 @@ export async function myTickets(
     where.push("t.entry_at < ?");
     params.push(to);
   }
-  const rows = (
+  if (after) {
+    where.push("(t.entry_slot < ? OR (t.entry_slot = ? AND t.address < ?))");
+    params.push(after[0], after[0], after[1]);
+  }
+  const found = (
     await db
       .prepare(
         `SELECT t.address, t.round, r.round_id, t.picks, t.poster, t.entry_sig, t.entry_slot,
@@ -461,38 +470,44 @@ export async function myTickets(
          FROM tickets t LEFT JOIN rounds r ON r.address = t.round
          WHERE ${where.join(" AND ")} ORDER BY t.entry_slot DESC, t.address DESC LIMIT ?`,
       )
-      .bind(...params, EXPORT_MAX_ROWS)
+      .bind(...params, MY_TICKETS_PAGE + 1)
       .all<MyTicketRow>()
   ).results;
-  return rows.map((t) => {
-    const result = t.has_result && t.result_mask !== null ? t.result_mask : null;
-    let score: number | null = null;
-    if (result !== null) {
-      score = 0;
-      for (let i = 0; i < LEGS; i++) if (bit(t.picks, i) === bit(result, i)) score++;
-    }
-    return [
-      t.entry_at,
-      t.address,
-      t.round,
-      t.round_id,
-      pattern(t.picks),
-      result === null ? null : pattern(result),
-      score,
-      t.outcome,
-      t.payout_owner,
-      t.poster,
-      t.entry_sig,
-    ];
-  });
+  const rows = found.slice(0, MY_TICKETS_PAGE);
+  const last = rows[rows.length - 1];
+  const next = found.length > MY_TICKETS_PAGE && last ? `${last.entry_slot}:${last.address}` : null;
+  return { rows: rows.map(ticketCells), next };
+}
+
+function ticketCells(t: MyTicketRow): Cell[] {
+  const result = t.has_result && t.result_mask !== null ? t.result_mask : null;
+  let score: number | null = null;
+  if (result !== null) {
+    score = 0;
+    for (let i = 0; i < LEGS; i++) if (bit(t.picks, i) === bit(result, i)) score++;
+  }
+  return [
+    t.entry_at,
+    t.address,
+    t.round,
+    t.round_id,
+    pattern(t.picks),
+    result === null ? null : pattern(result),
+    score,
+    t.outcome,
+    t.payout_owner,
+    t.poster,
+    t.entry_sig,
+  ];
 }
 
 export const ticketsCsv = (rows: Cell[][]) =>
   csvLine(TICKET_COLUMNS.map((c) => c.name)) + rows.map(csvLine).join("");
 
-export const ticketsJson = (rows: Cell[][], meta: Record<string, unknown>) =>
+export const ticketsJson = (rows: Cell[][], next: string | null, meta: Record<string, unknown>) =>
   JSON.stringify({
     meta: { ...meta, license: DATA_LICENSE, note: DATA_NOTE },
     items: rows.map((r) => objectOf(TICKET_COLUMNS, r)),
     rows: rows.length,
+    next,
   });

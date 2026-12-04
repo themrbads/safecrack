@@ -3,9 +3,10 @@
 // All reads are of precomputed rows (src/insights/rollup.ts); none scans `tickets` per request.
 import { CALL_ASSETS, MARKET_CONDITIONS, MODE_IDS } from "@safecrack/shared";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
+import { getCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { requireSession } from "../auth/session";
+import { hashToken, requireSession, SESSION_COOKIE } from "../auth/session";
 import { parsePattern } from "../insights/crowd";
 import {
   DATASETS,
@@ -13,10 +14,12 @@ import {
   EXPORT_MAX_ROWS,
   FINAL_AFTER_SECS,
   type Format,
+  MY_TICKETS_PAGE,
   myTickets,
   parseExportCursor,
   schemaDocument,
   streamExport,
+  TICKET_COLUMNS,
   ticketsCsv,
   ticketsJson,
 } from "../insights/exports";
@@ -38,8 +41,18 @@ import { queryParams, zAddress } from "../lib/validate";
 
 export const insights = new Hono<AppBindings>();
 
-/** Most wallets one compare call takes. */
-export const COMPARE_MAX_WALLETS = 20;
+/** Most wallets one compare call takes (each reads at most ~400 D1 rows: 200 tickets, 200 vaults). */
+export const COMPARE_MAX_WALLETS = 5;
+/** Lookups of wallets by address: per IP per minute (Durable Object, exact), and multi-wallet
+ *  compares per day for everyone (6 wallets × ~400 rows × 200 ≈ 480k reads, under 10% of 5M). */
+export const COMPARE_PER_IP_PER_MINUTE = 10;
+export const COMPARE_WALLETS_PER_DAY = 200;
+/** Personal ticket export pages per day for everyone (each reads at most ~1,000 rows: 500k a day). */
+export const MY_EXPORTS_PER_DAY = 500;
+/** Bump when the rollup's output changes, so cached and browser-held exports are refetched. */
+const ROLLUP_VERSION = "r2";
+/** /rounds without from or to looks back this far. */
+const HISTORY_DEFAULT_SECS = 30 * 86_400;
 /** Per IP: exports per minute; and uncached exports per day for everyone. A full 5,000-row
  *  prices file reads about 25k D1 rows, so 100 of them stay near half the 5M daily reads (ADR 0008). */
 export const EXPORTS_PER_IP_PER_MINUTE = 6;
@@ -119,7 +132,8 @@ insights.get(
   queryParams(CompareQuery),
   async (c) => {
     const q = c.req.valid("query");
-    const subject = q.wallet === "me" ? (c.get("wallet") as string) : q.wallet;
+    const self = c.get("wallet") as string | undefined;
+    const subject = q.wallet === "me" ? (self as string) : q.wallet;
     const others =
       q.against === "wallets" ? [...new Set((q.wallets ?? "").split(",").filter(Boolean))] : [];
     if (q.against === "wallets") {
@@ -140,15 +154,20 @@ insights.get(
         comingSoon: true,
       });
     }
-    // Anyone may compare their own wallet; other wallets only while their profile is public.
+    // Looking wallets up by address is rate limited; comparing several also spends a daily budget.
+    if (q.wallet !== "me" || others.length) {
+      await rateLimit(c.env, `compare:ip:${ip(c)}`, COMPARE_PER_IP_PER_MINUTE, 60);
+    }
+    if (others.length) await spendBudget(c.env, "compare-wallets", COMPARE_WALLETS_PER_DAY);
+    // Anyone may compare their own wallet. If any other wallet asked for is hidden or private,
+    // the whole call answers 404: no partial result and no count of what was left out.
     const hidden = await hiddenWallets(
       c.env.DB,
-      [subject, ...others].filter((w) => w !== c.get("wallet")),
+      [subject, ...others].filter((w) => w !== self),
     );
-    if (hidden.has(subject)) throw new ApiException("not_found", "This profile is private");
-    const visible = others.filter((w) => !hidden.has(w));
+    if (hidden.size) throw new ApiException("not_found", "Wallet not found");
     const from = nowSecs() - q.days * 86_400;
-    const rows = await ticketsVsCrowd(c.env.DB, [subject, ...visible], from);
+    const rows = await ticketsVsCrowd(c.env.DB, [subject, ...others], from);
     const by = new Map<string, TicketVsCrowd[]>();
     for (const r of rows) by.set(r.owner, [...(by.get(r.owner) ?? []), r]);
     const mine = by.get(subject) ?? [];
@@ -158,11 +177,10 @@ insights.get(
       days: q.days,
       against: q.against,
       ...playerVsCrowd(mine),
-      wallets: visible.map((w) => {
+      wallets: others.map((w) => {
         const theirs = by.get(w) ?? [];
         return { wallet: w, ...playerVsCrowd(theirs), shared: sharedRounds(mine, theirs) };
       }),
-      hidden: others.filter((w) => hidden.has(w)).length,
     });
   },
 );
@@ -197,10 +215,12 @@ insights.get("/rounds", queryParams(RoundsQuery), async (c) => {
   const q = c.req.valid("query");
   const cursor = decodeKey(q.cursor);
   if (cursor === null) throw new ApiException("bad_request", "Bad cursor");
+  // No date given: the last 30 days, so a bare search never walks all of history.
+  const from = q.from ?? (q.to === undefined ? nowSecs() - HISTORY_DEFAULT_SECS : undefined);
   const page = await searchRounds(
     c.env.DB,
     {
-      from: q.from,
+      from,
       to: q.to,
       asset: q.asset,
       mode: q.mode,
@@ -217,17 +237,18 @@ insights.get("/rounds", queryParams(RoundsQuery), async (c) => {
   return c.json(page);
 });
 
-const RoundQuery = z.object({ pool: zAddress.optional(), wallet: zAddress.optional() });
+const RoundQuery = z.object({ pool: zAddress.optional() });
 describeRoute({
   method: "get",
   path: "/api/v1/rounds/{id}",
-  summary: "One vault: questions, price path, crowd split and its curve before lock, outcome",
+  summary:
+    "One vault: questions, price path, crowd split and its curve before lock, outcome; with a session, also your tickets",
   tags: ["insights"],
   query: RoundQuery,
 });
 insights.get("/rounds/:id", queryParams(RoundQuery), async (c) => {
   const id = c.req.param("id");
-  const { pool, wallet } = c.req.valid("query");
+  const { pool } = c.req.valid("query");
   if (!/^\d{1,19}$/.test(id) && !zAddress.safeParse(id).success) {
     throw new ApiException("bad_request", "Use a round address or a numeric round id");
   }
@@ -235,8 +256,16 @@ insights.get("/rounds/:id", queryParams(RoundQuery), async (c) => {
   if (r === "conflict")
     throw new ApiException("conflict", "Several pools have this round id; add ?pool=");
   if (!r) throw new ApiException("not_found", "Vault not found");
-  c.header("cache-control", r.state === 0 ? "public, max-age=5" : "public, max-age=60");
-  return c.json(await roundDetail(c.env.DB, r, wallet));
+  // Your own tickets only, and only with a session: no wallet can be looked up by address here.
+  const viewer = await sessionWallet(c);
+  const detail = await roundDetail(c.env.DB, r, viewer ?? undefined);
+  await hidePosters(c.env.DB, detail.mine, viewer);
+  c.header(
+    "cache-control",
+    viewer ? "private, no-store" : r.state === 0 ? "public, max-age=5" : "public, max-age=60",
+  );
+  c.header("vary", "cookie");
+  return c.json(detail);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -253,11 +282,15 @@ insights.get("/exports/schema", (c) => {
   return c.json(schemaDocument());
 });
 
-const MyExportQuery = z.object({ from: zTime.optional(), to: zTime.optional() });
+const MyExportQuery = z.object({
+  from: zTime.optional(),
+  to: zTime.optional(),
+  cursor: z.string().max(80).optional(),
+});
 describeRoute({
   method: "get",
   path: "/api/v1/exports/me/tickets.csv",
-  summary: "Your tickets as CSV (also .json); newest first, at most 5,000",
+  summary: `Your tickets as CSV (also .json); newest first, ${MY_TICKETS_PAGE} a request, then cursor`,
   tags: ["insights"],
   query: MyExportQuery,
   auth: true,
@@ -268,11 +301,24 @@ insights.get(
   queryParams(MyExportQuery),
   async (c) => {
     const wallet = c.get("wallet") as string;
-    const { from, to } = c.req.valid("query");
+    const { from, to, cursor: raw } = c.req.valid("query");
+    const cursor = parseExportCursor(raw);
+    if (cursor === null) throw new ApiException("bad_request", "cursor is <entry_slot>:<ticket>");
     await rateLimit(c.env, `export:me:${wallet}`, EXPORTS_PER_IP_PER_MINUTE, 60);
-    const rows = await myTickets(c.env.DB, wallet, from, to);
+    await spendBudget(c.env, "exports-me", MY_EXPORTS_PER_DAY);
+    const { rows, next } = await myTickets(c.env.DB, wallet, from, to, cursor);
+    // The poster column names the wallet you tailed: blank it when that wallet is hidden.
+    const posters = rows
+      .map((r) => r[POSTER_COL])
+      .filter((p): p is string => typeof p === "string");
+    const hidden = await hiddenWallets(
+      c.env.DB,
+      posters.filter((p) => p !== wallet),
+    );
+    for (const r of rows) if (hidden.has(r[POSTER_COL] as string)) r[POSTER_COL] = null;
     const csv = c.req.param("file").endsWith(".csv");
     c.header("cache-control", "private, no-store");
+    if (next) c.header("x-next-cursor", next);
     c.header(
       "content-disposition",
       `attachment; filename="safecrack-my-tickets.${csv ? "csv" : "json"}"`,
@@ -282,7 +328,7 @@ insights.get(
       return c.body(ticketsCsv(rows));
     }
     c.header("content-type", "application/json; charset=utf-8");
-    return c.body(ticketsJson(rows, { wallet, builtAt: nowSecs() }));
+    return c.body(ticketsJson(rows, next, { wallet, builtAt: nowSecs() }));
   },
 );
 
@@ -321,14 +367,11 @@ insights.get(
     const cursor = parseExportCursor(q.cursor);
     if (cursor === null) throw new ApiException("bad_request", "cursor is <lock_ts>:<round>");
     const now = nowSecs();
-    const final = q.to <= now - FINAL_AFTER_SECS;
-    const key = await sha256(`v1|${name}|${ext}|${q.from}|${q.to}|${q.limit}|${q.cursor ?? ""}`);
-    const head = await c.env.DB.prepare(
-      "SELECT name, value FROM indexer_cursor WHERE name IN ('head', 'insights_events')",
-    ).all<{ name: string; value: string | null }>();
-    const indexerCursor = head.results.find((r) => r.name === "head")?.value ?? null;
-    const rollupAt = head.results.find((r) => r.name === "insights_events")?.value ?? "";
-    // A finished range only changes on a rebuild; a live one with every new rolled-up event.
+    const key = await sha256(
+      `${ROLLUP_VERSION}|${name}|${ext}|${q.from}|${q.to}|${q.limit}|${q.cursor ?? ""}`,
+    );
+    const { indexerCursor, rollupAt, final } = await rangeState(c.env.DB, q.from, q.to, now);
+    // A final range only changes on a rebuild; a live one with every new rolled-up event.
     const etag = `"${(final ? key : await sha256(`${key}|${rollupAt}`)).slice(0, 32)}"`;
     const type = ext === "csv" ? "text/csv; charset=utf-8" : "application/json; charset=utf-8";
     const dates = `${iso(q.from)}_${iso(q.to)}`;
@@ -404,3 +447,71 @@ async function sha256(s: string): Promise<string> {
 }
 
 const iso = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
+
+/** Column of `poster` in the personal ticket export rows. */
+const POSTER_COL = TICKET_COLUMNS.findIndex((col) => col.name === "poster");
+
+/** The signed-in wallet, or null. Unlike requireSession, no session (or an expired one) is fine. */
+async function sessionWallet(c: Context<AppBindings>): Promise<string | null> {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!token) return null;
+  const row = await c.env.DB.prepare("SELECT wallet FROM sessions WHERE id = ? AND expires_at > ?")
+    .bind(await hashToken(token), nowSecs())
+    .first<{ wallet: string }>();
+  return row?.wallet ?? null;
+}
+
+/** Blank `poster` on tickets whose poster wallet is hidden or private (not the viewer's own). */
+async function hidePosters(
+  db: D1Database,
+  tickets: { poster: string | null }[],
+  viewer: string | null,
+): Promise<void> {
+  const posters = tickets.map((t) => t.poster).filter((p): p is string => !!p && p !== viewer);
+  if (!posters.length) return;
+  const hidden = await hiddenWallets(db, posters);
+  for (const t of tickets) if (t.poster && hidden.has(t.poster)) t.poster = null;
+}
+
+/**
+ * The indexer head for the reproducibility line, the rollup cursor for live ETags, and whether
+ * [from, to) is final: old enough, backfill done, no round in it still open (in rounds or in
+ * round_crowd), and no event the job hasn't rolled up yet touching it. Only final ranges are cached for a day. Every check is an index
+ * seek; the last reads only the events since the job's cursor (usually a handful).
+ */
+async function rangeState(db: D1Database, from: number, to: number, now: number) {
+  const [cur, open] = await db.batch<Record<string, unknown>>([
+    db.prepare(
+      "SELECT name, value FROM indexer_cursor WHERE name IN ('head', 'insights_events', 'insights_backfill')",
+    ),
+    db
+      .prepare(
+        `SELECT
+           EXISTS(SELECT 1 FROM rounds WHERE state = 0 AND lock_ts >= ? AND lock_ts < ?) AS src,
+           EXISTS(SELECT 1 FROM round_crowd WHERE state = 0 AND lock_ts >= ? AND lock_ts < ?) AS roll,
+           EXISTS(SELECT 1 FROM chain_events e JOIN rounds r ON r.address = e.round
+                  WHERE e.rowid > COALESCE((SELECT CAST(value AS INTEGER) FROM indexer_cursor
+                                            WHERE name = 'insights_events'), 0)
+                    AND r.lock_ts >= ? AND r.lock_ts < ?) AS pending`,
+      )
+      .bind(from, to, from, to, from, to),
+  ]);
+  const m = new Map(
+    ((cur?.results ?? []) as { name: string; value: string | null }[]).map((r) => [
+      r.name,
+      r.value,
+    ]),
+  );
+  const o = ((open?.results ?? [])[0] ?? {}) as Record<string, number>;
+  const final =
+    to <= now - FINAL_AFTER_SECS &&
+    m.get("insights_backfill") === "~done" &&
+    !o.src &&
+    !o.roll &&
+    !o.pending;
+  return {
+    indexerCursor: m.get("head") ?? null,
+    rollupAt: m.get("insights_events") ?? "",
+    final,
+  };
+}

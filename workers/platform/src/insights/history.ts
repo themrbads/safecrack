@@ -116,17 +116,31 @@ export function roundItem(r: CrowdListRow) {
   };
 }
 
-/** Pools whose questions match the asset and keyword filters. null = no pool filter needed. */
+type PoolRow = { address: string; kind: number; legs: string };
+/** The pool list changes only when a pool is created; keep it per isolate for a few minutes. */
+const POOLS_TTL_MS = 5 * 60_000;
+let poolCache: { at: number; rows: PoolRow[] } | null = null;
+/** Tests reset the pools table between cases. */
+export const resetPoolCache = () => {
+  poolCache = null;
+};
+
+async function allPools(db: D1Database): Promise<PoolRow[]> {
+  if (poolCache && Date.now() - poolCache.at < POOLS_TTL_MS) return poolCache.rows;
+  const rows = (await db.prepare("SELECT address, kind, legs FROM pools").all<PoolRow>()).results;
+  poolCache = { at: Date.now(), rows };
+  return rows;
+}
+
+/** Pools whose questions match the asset and keyword filters. null = no pool filter needed.
+ *  Pool lists travel as one JSON parameter (json_each), so any number of pools fits in D1's
+ *  100 bound parameters. */
 async function poolFilter(
   db: D1Database,
   f: RoundFilters,
 ): Promise<{ sql: string; params: string[] } | null> {
   if (!f.asset && !f.q) return null;
-  const pools = (
-    await db
-      .prepare("SELECT address, kind, legs FROM pools")
-      .all<{ address: string; kind: number; legs: string }>()
-  ).results;
+  const pools = await allPools(db);
   const matches = (legs: LegConfig[], kind = 0) =>
     legs.some(
       (l) =>
@@ -135,14 +149,13 @@ async function poolFilter(
     );
   const hit = pools.filter((p) => matches(parseLegs(p.legs), p.kind)).map((p) => p.address);
   const all = pools.map((p) => p.address);
+  const inHit = "c.pool IN (SELECT value FROM json_each(?))";
   // Rounds of pools the indexer hasn't stored yet are classic vaults.
-  const classic = matches(CLASSIC_LEGS);
-  const inHit = hit.length ? `c.pool IN (${hit.map(() => "?").join(",")})` : "0";
-  if (!classic) return { sql: inHit, params: hit };
+  if (!matches(CLASSIC_LEGS)) return { sql: inHit, params: [JSON.stringify(hit)] };
   if (!all.length) return null;
   return {
-    sql: `(${inHit} OR c.pool NOT IN (${all.map(() => "?").join(",")}))`,
-    params: [...hit, ...all],
+    sql: `(${inHit} OR c.pool NOT IN (SELECT value FROM json_each(?)))`,
+    params: [JSON.stringify(hit), JSON.stringify(all)],
   };
 }
 
@@ -259,12 +272,23 @@ export async function findRound(
     paid_score, winners, share, tickets, pick_counts, closed_at`;
   let rows: RoundRow[];
   if (/^\d{1,19}$/.test(id)) {
-    const q = pool
-      ? db
-          .prepare(`SELECT ${cols} FROM rounds WHERE round_id = ? AND pool = ?`)
-          .bind(Number(id), pool)
-      : db.prepare(`SELECT ${cols} FROM rounds WHERE round_id = ? LIMIT 5`).bind(Number(id));
-    rows = (await q.all<RoundRow>()).results;
+    // Numeric ids go through round_crowd_by_round_id; rounds itself has no index on round_id.
+    const found = (
+      await (pool
+        ? db
+            .prepare("SELECT round FROM round_crowd WHERE round_id = ? AND pool = ? LIMIT 2")
+            .bind(Number(id), pool)
+        : db.prepare("SELECT round FROM round_crowd WHERE round_id = ? LIMIT 2").bind(Number(id))
+      ).all<{ round: string }>()
+    ).results;
+    if (found.length > 1) return "conflict";
+    if (!found[0]) return null;
+    rows = (
+      await db
+        .prepare(`SELECT ${cols} FROM rounds WHERE address = ?`)
+        .bind(found[0].round)
+        .all<RoundRow>()
+    ).results;
   } else {
     rows = (
       await db.prepare(`SELECT ${cols} FROM rounds WHERE address = ?`).bind(id).all<RoundRow>()

@@ -10,6 +10,7 @@ import { api, BASE, errorOf, randomAddress } from "./helpers";
 import {
   insertPool,
   insertRounds,
+  insertTickets,
   makeRounds,
   POOL,
   ROUND_SECS,
@@ -17,6 +18,7 @@ import {
   rollupSnapshot,
   type SeedRound,
   sessionFor,
+  setProfile,
   T0,
 } from "./insights-helpers";
 
@@ -26,7 +28,7 @@ const NOW = T0 + 40 * 86_400;
 async function settle(db: D1Database = env.DB, now = NOW) {
   for (let i = 0; i < 500; i++) {
     const r = await runCrowdRollup(db, now, { sweep: true });
-    if (r.rounds === 0 && r.backfillDone) return;
+    if (r.rounds === 0 && r.backfillDone && r.daysLeft === 0) return;
   }
   throw new Error("rollup never settled");
 }
@@ -230,6 +232,66 @@ describe("crowd rollup job", () => {
     expect(row?.day).toBe(new Date(round.lockTs * 1000).toISOString().slice(0, 10));
   });
 
+  it("does not rebuild days for events on open vaults", async () => {
+    await insertRounds(closeAll(makeRounds(10, { seed: 3 })));
+    await settle();
+    const open = makeRounds(1, { seed: 5, first: 50 })[0] as SeedRound; // open vault
+    await insertRounds([open]);
+    const r = await runCrowdRollup(env.DB, NOW);
+    expect(r.rounds).toBeGreaterThan(0);
+    expect(r.days).toBe(0);
+    await insertRounds([
+      {
+        ...open,
+        tickets: [...open.tickets, ...(makeRounds(1, { seed: 6 })[0] as SeedRound).tickets],
+      },
+    ]);
+    expect((await runCrowdRollup(env.DB, NOW)).days).toBe(0);
+  });
+
+  it("rebuilds at most 8 days a run, keeps the rest saved and ends equal to a rebuild", async () => {
+    // 20 vaults a day apart, all settled: 20 dirty days.
+    const rounds = closeAll(makeRounds(21, { seed: 12 })).map((r, i) => ({
+      ...r,
+      lockTs: T0 + i * 86_400,
+      state: 1,
+      result: i % 32,
+    }));
+    await insertRounds(rounds.slice(0, 20));
+    const first = await runCrowdRollup(env.DB, NOW);
+    expect(first.days).toBe(8);
+    expect(first.daysLeft).toBeGreaterThan(0);
+    const saved = await env.DB.prepare(
+      "SELECT value FROM indexer_cursor WHERE name = 'insights_days'",
+    ).first<{ value: string }>();
+    expect(JSON.parse(saved?.value ?? "[]")).toHaveLength(first.daysLeft);
+    await settle();
+    const incremental = await rollupSnapshot();
+    await resetCrowdRollup(env.DB);
+    await settle();
+    expect(await rollupSnapshot()).toEqual(incremental);
+  });
+
+  it("keeps the dirty days after a failed run", async () => {
+    await insertRounds(
+      closeAll(makeRounds(12, { seed: 8 })).map((r, i) => ({
+        ...r,
+        lockTs: T0 + i * 86_400,
+        state: 2,
+        result: null,
+      })),
+    );
+    // Days are only dirty for settled vaults; settle some, then run with only 3 rounds a run.
+    await settle();
+    const clean = await rollupSnapshot();
+    await resetCrowdRollup(env.DB);
+    for (let i = 0; i < 50; i++) {
+      const r = await runCrowdRollup(env.DB, NOW, { maxRounds: 3 });
+      if (r.rounds === 0 && r.backfillDone && r.daysLeft === 0) break;
+    }
+    expect(await rollupSnapshot()).toEqual(clean);
+  });
+
   it("counts ties in the daily record but not as majority calls", async () => {
     const lockTs = T0 + 5 * ROUND_SECS;
     const tie: SeedRound = {
@@ -254,6 +316,10 @@ describe("crowd rollup job", () => {
     expect(body.crowd.legs[0]).toMatchObject({ majority: "tie", yesPct: 50 });
   });
 });
+
+/** Settle or void every vault, so none is open. */
+const closeAll = (rounds: SeedRound[]): SeedRound[] =>
+  rounds.map((r) => (r.state === 0 ? { ...r, state: 2, result: null } : r));
 
 async function resetCursors() {
   await env.DB.prepare("DELETE FROM indexer_cursor WHERE name LIKE 'insights_%'").run();
@@ -293,7 +359,11 @@ describe("insights API", () => {
     const rounds = makeRounds(30, { seed: 13 });
     await insertRounds(rounds);
     await settle();
-    const none = await get("/api/v1/rounds?q=dogecoin");
+    const since = "from=2026-10-01";
+    // No range means the last 30 days; these vaults are older than that.
+    const recent = await get("/api/v1/rounds?limit=50");
+    expect(((await recent.json()) as { items: unknown[] }).items).toEqual([]);
+    const none = await get(`/api/v1/rounds?q=dogecoin&${since}`);
     expect(await none.json()).toEqual({ items: [], nextCursor: null });
     const nothingInRange = await get("/api/v1/rounds?from=2020-01-01&to=2020-01-02");
     expect(((await nothingInRange.json()) as { items: unknown[] }).items).toEqual([]);
@@ -301,7 +371,9 @@ describe("insights API", () => {
     const seen: string[] = [];
     let cursor: string | null = "";
     while (cursor !== null) {
-      const res = await get(`/api/v1/rounds?q=btc&limit=7${cursor ? `&cursor=${cursor}` : ""}`);
+      const res = await get(
+        `/api/v1/rounds?q=btc&limit=7&${since}${cursor ? `&cursor=${cursor}` : ""}`,
+      );
       const page = (await res.json()) as {
         items: { address: string }[];
         nextCursor: string | null;
@@ -316,12 +388,14 @@ describe("insights API", () => {
     const pat = [0, 1, 2, 3, 4]
       .map((i) => (((settled.result as number) >> i) & 1 ? "Y" : "N"))
       .join("");
-    const byResult = (await (await get(`/api/v1/rounds?result=${pat}&limit=50`)).json()) as {
+    const byResult = (await (
+      await get(`/api/v1/rounds?result=${pat}&limit=50&${since}`)
+    ).json()) as {
       items: { result: string }[];
     };
     expect(byResult.items.length).toBeGreaterThan(0);
     expect(byResult.items.every((i) => i.result === pat)).toBe(true);
-    const wrong = (await (await get("/api/v1/rounds?crowd=wrong&limit=50")).json()) as {
+    const wrong = (await (await get(`/api/v1/rounds?crowd=wrong&limit=50&${since}`)).json()) as {
       items: { crowdWrong: boolean }[];
     };
     expect(wrong.items.every((i) => i.crowdWrong === true)).toBe(true);
@@ -335,8 +409,10 @@ describe("insights API", () => {
     await insertRounds(rounds);
     await settle();
     const owner = r.tickets[0]?.owner as string;
-    const res = await get(`/api/v1/rounds/${r.roundId}?pool=${POOL}&wallet=${owner}`);
+    const cookie = await sessionFor(owner);
+    const res = await get(`/api/v1/rounds/${r.roundId}?pool=${POOL}`, { cookie });
     expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     const body = (await res.json()) as {
       questions: { label: string; asset: string }[];
       prices: { asset: string; moveBps: number }[];
@@ -351,6 +427,44 @@ describe("insights API", () => {
     expect(body.outcome.result).toMatch(/^[YN]{5}$/);
     expect(body.mine.length).toBe(r.tickets.filter((t) => t.owner === owner).length);
     expect((await get("/api/v1/rounds/99999")).status).toBe(404);
+  });
+
+  it("shows tickets only to their signed-in owner, never by ?wallet=", async () => {
+    const rounds = makeRounds(4, { seed: 4 });
+    const r = rounds.find((x) => x.state === 1 && x.tickets.length > 0) as SeedRound;
+    await insertRounds(rounds);
+    await settle();
+    const owner = r.tickets[0]?.owner as string;
+    // No session: the wallet param is ignored, so nobody can read someone else's picks.
+    const anon = await get(`/api/v1/rounds/${r.address}?wallet=${owner}`);
+    expect(anon.status).toBe(200);
+    expect(((await anon.json()) as { mine: unknown[] }).mine).toEqual([]);
+    // A session for someone else: still only that wallet's own tickets (none here).
+    const other = await get(`/api/v1/rounds/${r.address}?wallet=${owner}`, {
+      cookie: await sessionFor(randomAddress()),
+    });
+    expect(((await other.json()) as { mine: unknown[] }).mine).toEqual([]);
+  });
+
+  it("blanks a poster whose wallet is hidden", async () => {
+    const rounds = makeRounds(4, { seed: 4 });
+    const r = rounds.find((x) => x.state === 1 && x.tickets.length > 0) as SeedRound;
+    await insertRounds(rounds);
+    await settle();
+    const owner = r.tickets[0]?.owner as string;
+    const poster = randomAddress();
+    await env.DB.prepare("UPDATE tickets SET poster = ? WHERE owner = ?").bind(poster, owner).run();
+    const cookie = await sessionFor(owner);
+    const shown = (await (await get(`/api/v1/rounds/${r.address}`, { cookie })).json()) as {
+      mine: { poster: string | null }[];
+    };
+    expect(shown.mine[0]?.poster).toBe(poster);
+    await setProfile(poster, { wallet: "hidden" });
+    const hidden = (await (await get(`/api/v1/rounds/${r.address}`, { cookie })).json()) as {
+      mine: { poster: string | null }[];
+    };
+    expect(hidden.mine.length).toBeGreaterThan(0);
+    expect(hidden.mine.every((t) => t.poster === null)).toBe(true);
   });
 
   it("compares a wallet with the crowd, and with other wallets", async () => {
@@ -388,8 +502,8 @@ describe("insights API", () => {
     expect(body.wallets.find((w) => w.wallet === b)?.shared.rounds).toBeGreaterThan(0);
   });
 
-  it("rejects 21 wallets, and 'me' without a session", async () => {
-    const many = Array.from({ length: 21 }, () => randomAddress()).join(",");
+  it("rejects 6 wallets, and 'me' without a session", async () => {
+    const many = Array.from({ length: 6 }, () => randomAddress()).join(",");
     const res = await get(
       `/api/v1/insights/compare?wallet=${randomAddress()}&against=wallets&wallets=${many}`,
     );
@@ -409,6 +523,47 @@ describe("insights API", () => {
       cookie,
     });
     expect(await scope.json()).toMatchObject({ comingSoon: true });
+  });
+
+  it("answers 404 for a hidden wallet or a private profile, wherever it is asked for", async () => {
+    const a = randomAddress();
+    const hidden = randomAddress();
+    const priv = randomAddress();
+    await insertRounds(makeRounds(8, { seed: 41, wallets: [a, hidden, priv] }));
+    await settle();
+    await setProfile(hidden, { wallet: "hidden" });
+    await setProfile(priv, { profile: "private" });
+    const q = "/api/v1/insights/compare?days=90&wallet=";
+    for (const path of [
+      `${q}${hidden}`,
+      `${q}${priv}`,
+      `${q}${a}&against=wallets&wallets=${hidden}`,
+      `${q}${a}&against=wallets&wallets=${randomAddress()},${priv}`,
+    ]) {
+      const res = await get(path);
+      expect(res.status, path).toBe(404);
+      expect((await errorOf(res)).code).toBe("not_found");
+    }
+    const open = await get(`${q}${a}&against=wallets&wallets=${randomAddress()}`);
+    expect(open.status).toBe(200);
+    expect(await open.json()).not.toHaveProperty("hidden");
+    // Your own private profile is still yours to see.
+    const mine = await get(`${q}me`, { cookie: await sessionFor(priv) });
+    expect(mine.status).toBe(200);
+    expect(((await mine.json()) as { you: { total: number } }).you.total).toBeGreaterThan(0);
+  });
+
+  it("treats every wallet as hidden when the privacy check fails", async () => {
+    const a = randomAddress();
+    await insertRounds(makeRounds(4, { seed: 43, wallets: [a] }));
+    await settle();
+    // Without the profiles table the check errors; it must fail closed, not open.
+    await env.DB.prepare("ALTER TABLE profiles RENAME TO profiles_gone").run();
+    try {
+      expect((await get(`/api/v1/insights/compare?days=90&wallet=${a}`)).status).toBe(404);
+    } finally {
+      await env.DB.prepare("ALTER TABLE profiles_gone RENAME TO profiles").run();
+    }
   });
 });
 
@@ -489,7 +644,8 @@ describe("exports", () => {
   });
 
   it("answers 304 to a matching ETag and serves a finished range from the cache", async () => {
-    await insertRounds(makeRounds(8, { seed: 2 }));
+    // makeRounds leaves the last vault open; a range with an open vault is not final, so void it.
+    await insertRounds(closeAll(makeRounds(8, { seed: 2 })));
     await settle();
     const url = `/api/v1/exports/prices.csv?${range}`;
     const first = await get(url);
@@ -507,6 +663,27 @@ describe("exports", () => {
     expect(await (await get(url)).text()).toBe(text);
   });
 
+  it("does not cache or freeze a range that still has an open vault", async () => {
+    await insertRounds(makeRounds(8, { seed: 2 })); // the last vault is open
+    await settle();
+    const url = `/api/v1/exports/rounds.csv?${range}`;
+    const res = await get(url);
+    await res.text();
+    expect(res.headers.get("cache-control")).toContain("max-age=60");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      (await env.DB.prepare("SELECT COUNT(*) AS n FROM export_cache").first<{ n: number }>())?.n,
+    ).toBe(0);
+  });
+
+  it("does not call a range final while the backfill is unfinished", async () => {
+    await insertRounds(closeAll(makeRounds(8, { seed: 2 })));
+    await runCrowdRollup(env.DB, NOW, { maxRounds: 3 }); // first run only: backfill not done
+    const res = await get(`/api/v1/exports/rounds.csv?${range}`);
+    await res.text();
+    expect(res.headers.get("cache-control")).toContain("max-age=60");
+  });
+
   it("exports my tickets only with a session", async () => {
     expect((await get("/api/v1/exports/me/tickets.csv")).status).toBe(401);
     const wallet = randomAddress();
@@ -521,6 +698,52 @@ describe("exports", () => {
       .bind(wallet)
       .first<{ n: number }>();
     expect(lines.length - 1).toBe(count?.n);
+  });
+
+  it("pages my tickets 500 at a time, each exactly once", async () => {
+    const wallet = randomAddress();
+    const [r] = closeAll(makeRounds(1, { seed: 1, maxTickets: 0 }));
+    await insertRounds([r as SeedRound]);
+    await insertTickets(wallet, (r as SeedRound).address, 1203);
+    const cookie = await sessionFor(wallet);
+    const seen: string[] = [];
+    let cursor = "";
+    for (let page = 0; page < 5; page++) {
+      const res = await get(`/api/v1/exports/me/tickets.json${cursor ? `?cursor=${cursor}` : ""}`, {
+        cookie,
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { items: { ticket: string }[]; next: string | null };
+      expect(body.items.length).toBeLessThanOrEqual(500);
+      seen.push(...body.items.map((i) => i.ticket));
+      if (!body.next) break;
+      expect(res.headers.get("x-next-cursor")).toBe(body.next);
+      cursor = body.next;
+    }
+    expect(seen).toHaveLength(1203);
+    expect(new Set(seen).size).toBe(1203);
+    expect((await get("/api/v1/exports/me/tickets.json?cursor=nope", { cookie })).status).toBe(400);
+  });
+
+  it("blanks a hidden poster in my ticket export", async () => {
+    const wallet = randomAddress();
+    const poster = randomAddress();
+    const [r] = closeAll(makeRounds(1, { seed: 1, maxTickets: 0 }));
+    await insertRounds([r as SeedRound]);
+    await insertTickets(wallet, (r as SeedRound).address, 2);
+    await env.DB.prepare("UPDATE tickets SET poster = ? WHERE owner = ?")
+      .bind(poster, wallet)
+      .run();
+    const cookie = await sessionFor(wallet);
+    const shown = (await (await get("/api/v1/exports/me/tickets.json", { cookie })).json()) as {
+      items: { poster: string | null }[];
+    };
+    expect(shown.items.every((i) => i.poster === poster)).toBe(true);
+    await setProfile(poster, { profile: "private" });
+    const hidden = (await (await get("/api/v1/exports/me/tickets.json", { cookie })).json()) as {
+      items: { poster: string | null }[];
+    };
+    expect(hidden.items.every((i) => i.poster === null)).toBe(true);
   });
 
   it("publishes a data dictionary with the licence", async () => {

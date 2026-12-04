@@ -105,8 +105,8 @@ export interface TicketVsCrowd {
   result_mask: number;
 }
 
-/** Most tickets one compare reads per wallet (a heavy player's 90 days). */
-export const COMPARE_TICKETS = 2000;
+/** Most recent tickets one compare reads per wallet (about two days of every vault). */
+export const COMPARE_TICKETS = 200;
 
 /** Settled tickets of `wallets` since `from`, with the crowd of their round. One indexed query. */
 export async function ticketsVsCrowd(
@@ -117,13 +117,17 @@ export async function ticketsVsCrowd(
   const stmts = wallets.map((w) =>
     db
       .prepare(
+        // The newest COMPARE_TICKETS tickets first (an index range on tickets_by_owner_time),
+        // then their rounds by primary key: at most ~2 × COMPARE_TICKETS rows read per wallet.
         `SELECT t.owner, t.round, t.picks, c.majority_mask, c.decided_mask, c.result_mask
-         FROM tickets t JOIN round_crowd c ON c.round = t.round
-         WHERE t.owner = ? AND t.entry_sig IS NOT NULL AND c.state = 1
-           AND c.result_mask IS NOT NULL AND c.lock_ts >= ?
-         ORDER BY t.entry_slot DESC LIMIT ?`,
+         FROM (SELECT owner, round, picks, entry_slot FROM tickets
+               WHERE owner = ? AND entry_sig IS NOT NULL
+               ORDER BY entry_slot DESC, address DESC LIMIT ?) t
+         JOIN round_crowd c ON c.round = t.round
+         WHERE c.state = 1 AND c.result_mask IS NOT NULL AND c.lock_ts >= ?
+         ORDER BY t.entry_slot DESC`,
       )
-      .bind(w, from, COMPARE_TICKETS),
+      .bind(w, COMPARE_TICKETS, from),
   );
   if (stmts.length === 0) return [];
   const res = await db.batch<TicketVsCrowd>(stmts);

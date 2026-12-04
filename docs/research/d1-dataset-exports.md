@@ -28,15 +28,15 @@ R2 has a free tier but needs a card on file to enable, so it's out (AGENTS.md: $
 
 ## Caching without the Cache API
 
-- **HTTP caching first.** The ETag is a SHA-256 of the dataset, format, range, limit and cursor. For a range still inside the last two hours (vaults may still settle), the ETag also includes the rollup cursor, so it changes when new data lands. A matching `If-None-Match` gets a 304 for free: no D1 reads beyond the cursor row. Final ranges get `Cache-Control: public, max-age=86400`, live ones 60 s.
-- **A D1 cache for repeated big ranges.** When a range is final (`to` more than 2 h ago), the finished file is written to `export_cache` after it has been streamed (`waitUntil`, so the user doesn't wait). This only happens if the file is under 1.5 MB. The next identical request reads **one row** instead of thousands. Rows older than 30 days are deleted on write, so the table stays small. That's one write per distinct final export: tiny next to the 100k daily writes.
+- **HTTP caching first.** The ETag is a SHA-256 of the dataset, format, range, limit and cursor. For a range that is not final yet (an open vault, unfinished backfill, or an unrolled event in it), the ETag also includes the rollup cursor, so it changes when new data lands. The rollup version is part of every ETag, so a change to the rollup refetches old files. A matching `If-None-Match` gets a 304 for free: no D1 reads beyond the cursor row. Final ranges get `Cache-Control: public, max-age=86400`, live ones 60 s.
+- **A D1 cache for repeated big ranges.** When a range is final (`to` more than 2 h ago, backfill done, no open or unrolled vault in it), the finished file is written to `export_cache` after it has been streamed (`waitUntil`, so the user doesn't wait). This only happens if the file is under 1.5 MB. The next identical request reads **one row** instead of thousands. Rows older than 30 days are deleted on write, so the table stays small. That's one write per distinct final export: tiny next to the 100k daily writes.
 - **Not cached:** live ranges (they change) and personal ticket exports (private, `no-store`).
 
 ## Abuse limits
 
 - **Per IP:** 6 exports a minute (Durable Object rate limiter, exact across locations).
 - **Everyone together:** 100 uncached exports a day (`spendBudget("exports")`). Cache hits and 304s don't spend it.
-- **Personal ticket export:** needs a session; 6 a minute per wallet.
+- **Personal ticket export:** needs a session; 6 a minute per wallet; 500 rows a page with a cursor; 500 pages a day for everyone (`spendBudget("exports-me")`).
 - **Cheap reads** (`/rounds`, `/insights/*`) have a per-isolate 120 a minute per IP.
 
 ### What a full export costs

@@ -197,6 +197,7 @@ test("vault page: calls, crowd curve, outcome, prices", async ({ page }) => {
   await expect(page.getByText("You had no ticket in this vault.")).toBeVisible();
   const req = seen.find((u) => u.pathname.endsWith("/rounds/41"));
   expect(req?.searchParams.get("pool")).toBe(POOL);
+  expect(req?.searchParams.has("wallet")).toBe(false);
 
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);

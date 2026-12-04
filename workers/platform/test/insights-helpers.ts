@@ -3,6 +3,7 @@
 import { env } from "cloudflare:test";
 import { hashToken } from "../src/auth/session";
 import { CLASSIC_LEGS } from "../src/insights/crowd";
+import { resetPoolCache } from "../src/insights/history";
 import { randomAddress, randomSignature } from "./helpers";
 
 export const POOL = randomAddress();
@@ -44,9 +45,46 @@ export async function resetAll(): Promise<void> {
       "indexer_cursor",
       "sessions",
       "players",
+      "profiles",
       ...ROLLUP_TABLES,
     ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
+  resetPoolCache();
+}
+
+/** A profiles row (profiles-stats' table) with the given visibility switches. */
+export async function setProfile(
+  wallet: string,
+  v: { wallet?: "public" | "hidden"; profile?: "public" | "private" },
+): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    `INSERT OR REPLACE INTO profiles (wallet, wallet_visibility, profile_visibility, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  )
+    .bind(wallet, v.wallet ?? "public", v.profile ?? "public", now, now)
+    .run();
+}
+
+/** `n` settled-looking tickets for one wallet in one round (for export paging). */
+export async function insertTickets(wallet: string, round: string, n: number): Promise<void> {
+  const stmts = Array.from({ length: n }, (_, i) =>
+    env.DB.prepare(
+      `INSERT INTO tickets (address, round, pool, owner, picks, payer, entry_sig, entry_slot, entry_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      randomAddress(),
+      round,
+      POOL,
+      wallet,
+      i % 32,
+      wallet,
+      randomSignature(),
+      5_000 + i,
+      T0 + i,
+    ),
+  );
+  for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
 }
 
 export async function insertPool(): Promise<void> {

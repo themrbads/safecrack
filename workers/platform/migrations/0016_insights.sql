@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS round_crowd (
 );
 CREATE INDEX IF NOT EXISTS round_crowd_by_lock ON round_crowd (lock_ts, round);
 CREATE INDEX IF NOT EXISTS round_crowd_by_day ON round_crowd (day);
+-- /rounds/:id by numeric id; history filtered by pool; "is anything in this range still open?"
+CREATE INDEX IF NOT EXISTS round_crowd_by_round_id ON round_crowd (round_id, pool);
+CREATE INDEX IF NOT EXISTS round_crowd_by_pool_lock ON round_crowd (pool, lock_ts);
+CREATE INDEX IF NOT EXISTS round_crowd_by_state_lock ON round_crowd (state, lock_ts);
 
 -- Tickets per 2-minute bucket before lock (not cumulative: a new ticket rewrites one row).
 -- bucket = minutes before lock rounded up to an even number, capped at 30; 0 = at lock or later.
@@ -67,3 +71,4 @@ CREATE TABLE IF NOT EXISTS export_cache (
   next TEXT,
   created_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS export_cache_by_created ON export_cache (created_at);

@@ -22,7 +22,7 @@ export function RoundPage() {
   }, [id]);
   const q = useQuery({
     queryKey: ["insights", "round", id, s.pool.address, owner],
-    queryFn: () => getRound(id, s.pool.address, owner),
+    queryFn: () => getRound(id, s.pool.address),
     enabled: !!insightsBase && /^\w{1,44}$/.test(id),
     staleTime: 15_000,
   });

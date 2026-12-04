@@ -137,7 +137,8 @@ export const getHistory = (f: HistoryFilters, cursor?: string | null) =>
       cursor,
     })}`,
   );
-export const getRound = (id: string, pool: string, wallet: string) => get<RoundDetail>(`/rounds/${id}${query({ pool, wallet })}`);
+// Your tickets come from the session cookie (same origin), not from a wallet in the URL.
+export const getRound = (id: string, pool: string) => get<RoundDetail>(`/rounds/${id}${query({ pool })}`);
 
 /** Export link for a dataset over the filter's date range (the Worker requires one). */
 export function exportUrl(dataset: "rounds" | "crowd" | "prices", format: "csv" | "json", f: HistoryFilters, today = new Date()): string {
