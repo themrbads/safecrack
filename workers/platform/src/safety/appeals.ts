@@ -6,7 +6,7 @@ import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { rateLimit } from "../lib/rate-limit";
 import { getSanction, liftSanction, logStatement, requirePermission } from "./actions";
-import { notify } from "./notify-shim";
+import { notify } from "../notifications/notify";
 import { decodeCursor, encodeCursor } from "./reports";
 
 export const APPEALS_PER_DAY = 5;
@@ -14,7 +14,12 @@ export const LOG_PAGE = 50;
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
-const PERMISSION_FOR = { remove: "remove_content", warn: "warn", mute: "mute", ban: "ban" } as const;
+const PERMISSION_FOR = {
+  remove: "remove_content",
+  warn: "warn",
+  mute: "mute",
+  ban: "ban",
+} as const;
 
 export async function createAppeal(env: Env, wallet: string, body: AppealBody): Promise<number> {
   const s = await getSanction(env, body.sanctionId);
@@ -41,7 +46,13 @@ export interface AppealView {
   status: string;
   createdAt: number;
   reviewedAt: number | null;
-  sanction: { kind: string; reason: string; issuedBy: string; createdAt: number; snapshot: unknown };
+  sanction: {
+    kind: string;
+    reason: string;
+    issuedBy: string;
+    createdAt: number;
+    snapshot: unknown;
+  };
 }
 
 interface AppealRow {
@@ -91,17 +102,12 @@ export async function listAppeals(
 ): Promise<{ items: AppealView[]; next: string | null }> {
   const after = decodeCursor<{ id: number }>(cursorRaw)?.id ?? 0;
   const stmt = scope
-    ? env.DB.prepare(`${SELECT_APPEAL} WHERE a.status = ?1 AND a.scope = ?2 AND a.id > ?3 ORDER BY a.id LIMIT ?4`).bind(
-        status,
-        scope,
-        after,
-        LOG_PAGE + 1,
-      )
-    : env.DB.prepare(`${SELECT_APPEAL} WHERE a.status = ?1 AND a.id > ?2 ORDER BY a.id LIMIT ?3`).bind(
-        status,
-        after,
-        LOG_PAGE + 1,
-      );
+    ? env.DB.prepare(
+        `${SELECT_APPEAL} WHERE a.status = ?1 AND a.scope = ?2 AND a.id > ?3 ORDER BY a.id LIMIT ?4`,
+      ).bind(status, scope, after, LOG_PAGE + 1)
+    : env.DB.prepare(
+        `${SELECT_APPEAL} WHERE a.status = ?1 AND a.id > ?2 ORDER BY a.id LIMIT ?3`,
+      ).bind(status, after, LOG_PAGE + 1);
   const { results } = await stmt.all<AppealRow>();
   const page = results.slice(0, LOG_PAGE);
   const last = page[page.length - 1];
@@ -113,7 +119,9 @@ export async function listAppeals(
 
 /** The appeals a player filed (their own view on /settings/safety). */
 export async function appealsOf(env: Env, wallet: string): Promise<AppealView[]> {
-  const { results } = await env.DB.prepare(`${SELECT_APPEAL} WHERE a.wallet = ?1 ORDER BY a.id DESC LIMIT 50`)
+  const { results } = await env.DB.prepare(
+    `${SELECT_APPEAL} WHERE a.wallet = ?1 ORDER BY a.id DESC LIMIT 50`,
+  )
     .bind(wallet)
     .all<AppealRow>();
   return results.map(toView);
@@ -126,14 +134,23 @@ export async function decideAppeal(
   outcome: "upheld" | "reversed",
   note?: string,
 ): Promise<void> {
-  const appeal = await env.DB.prepare(`${SELECT_APPEAL} WHERE a.id = ?1`).bind(appealId).first<AppealRow>();
+  const appeal = await env.DB.prepare(`${SELECT_APPEAL} WHERE a.id = ?1`)
+    .bind(appealId)
+    .first<AppealRow>();
   if (!appeal) throw new ApiException("not_found", "No such appeal");
-  await requirePermission(env, actor, appeal.scope, PERMISSION_FOR[appeal.kind as keyof typeof PERMISSION_FOR] ?? "ban");
+  await requirePermission(
+    env,
+    actor,
+    appeal.scope,
+    PERMISSION_FOR[appeal.kind as keyof typeof PERMISSION_FOR] ?? "ban",
+  );
   if (appeal.issued_by === actor) {
     throw new ApiException("forbidden", "Another moderator has to review your own action");
   }
-  if (appeal.wallet === actor) throw new ApiException("forbidden", "You can't review your own appeal");
-  if (appeal.status !== "open") throw new ApiException("conflict", "This appeal was already decided");
+  if (appeal.wallet === actor)
+    throw new ApiException("forbidden", "You can't review your own appeal");
+  if (appeal.status !== "open")
+    throw new ApiException("conflict", "This appeal was already decided");
   const now = nowSecs();
   const changed = await env.DB.prepare(
     "UPDATE appeals SET status = ?2, reviewed_by = ?3, reviewed_at = ?4 WHERE id = ?1 AND status = 'open'",
@@ -202,14 +219,18 @@ export async function listModLog(
   const cols = `id, actor, action, target_kind AS targetKind, target_id AS targetId, target_wallet AS targetWallet,
     scope, reason, note, sanction_id AS sanctionId, undo_of AS undoOf, created_at AS createdAt`;
   const stmt = scope
-    ? env.DB.prepare(`SELECT ${cols} FROM mod_log WHERE scope = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3`).bind(
-        scope,
+    ? env.DB.prepare(
+        `SELECT ${cols} FROM mod_log WHERE scope = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3`,
+      ).bind(scope, before, LOG_PAGE + 1)
+    : env.DB.prepare(`SELECT ${cols} FROM mod_log WHERE id < ?1 ORDER BY id DESC LIMIT ?2`).bind(
         before,
         LOG_PAGE + 1,
-      )
-    : env.DB.prepare(`SELECT ${cols} FROM mod_log WHERE id < ?1 ORDER BY id DESC LIMIT ?2`).bind(before, LOG_PAGE + 1);
+      );
   const { results } = await stmt.all<LogEntry>();
   const page = results.slice(0, LOG_PAGE);
   const last = page[page.length - 1];
-  return { items: page, next: results.length > LOG_PAGE && last ? encodeCursor({ id: last.id }) : null };
+  return {
+    items: page,
+    next: results.length > LOG_PAGE && last ? encodeCursor({ id: last.id }) : null,
+  };
 }

@@ -216,3 +216,38 @@ export const zAppealBody = z.object({
 export type AppealBody = z.infer<typeof zAppealBody>;
 
 export const zGuidelinesBody = z.object({ version: z.number().int().positive() });
+
+// ---------- moderator API bodies ----------
+
+const zNote = z.string().trim().max(REPORT_NOTE_MAX).optional();
+
+export const zRemoveBody = z.object({
+  targetKind: z.enum(CONTENT_KINDS),
+  targetId: z.string().min(1).max(128),
+  reason: z.enum(REASON_CODES),
+  note: zNote,
+});
+
+export const zSanctionBody = z.object({
+  wallet: z.string().min(32).max(44),
+  /** "global" (global staff) or a scope key such as "community:abc". */
+  scope: z.string().min(1).max(80),
+  kind: z.enum(["warn", "mute", "ban"]),
+  reason: z.enum(REASON_CODES),
+  note: zNote,
+  duration: z.enum(["15m", "1h", "24h", "7d"]).optional(),
+  /** Bans only: days until it ends. Leave out for a ban with no end. */
+  banDays: z.number().int().min(1).max(365).optional(),
+});
+
+export const zResolveBody = z.object({
+  status: z.enum(["actioned", "dismissed"]),
+  reason: z.enum(REASON_CODES).or(z.literal("no_violation")),
+});
+
+export const zLiftBody = z.object({ reason: z.string().trim().min(1).max(80) });
+
+export const zAppealDecision = z.object({
+  outcome: z.enum(["upheld", "reversed"]),
+  note: zNote,
+});

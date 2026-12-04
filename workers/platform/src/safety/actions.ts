@@ -18,7 +18,7 @@ import {
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
-import { notify } from "./notify-shim";
+import { notify } from "../notifications/notify";
 import { contentAdapter } from "./registry";
 import { adminWallets, forgetSanctions, globalRole } from "./sanctions";
 import { canModerate, roleIn } from "./index";
@@ -48,7 +48,9 @@ export async function requirePermission(
   scope: ActionScope,
   permission: Permission,
 ): Promise<void> {
-  const pause = await env.DB.prepare("SELECT until FROM mod_pauses WHERE wallet = ?1 AND until > ?2")
+  const pause = await env.DB.prepare(
+    "SELECT until FROM mod_pauses WHERE wallet = ?1 AND until > ?2",
+  )
     .bind(actor, nowSecs())
     .first<{ until: number }>();
   if (pause) {
@@ -59,7 +61,8 @@ export async function requirePermission(
   const ref = scopeRefOf(scope);
   let allowed = false;
   if (ref) allowed = await canModerate(env, actor, ref, permission);
-  else if (scope === GLOBAL_SCOPE) allowed = permissionsFor(await globalRole(env, actor)).includes(permission);
+  else if (scope === GLOBAL_SCOPE)
+    allowed = permissionsFor(await globalRole(env, actor)).includes(permission);
   if (!allowed) throw new ApiException("forbidden", "You can't do that here");
 }
 
@@ -177,7 +180,16 @@ export async function issueSanction(
     `INSERT INTO sanctions (wallet, scope, kind, reason, note, issued_by, created_at, expires_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING id`,
   )
-    .bind(input.wallet, input.scope, input.kind, input.reason, input.note ?? null, input.actor, now, expiresAt)
+    .bind(
+      input.wallet,
+      input.scope,
+      input.kind,
+      input.reason,
+      input.note ?? null,
+      input.actor,
+      now,
+      expiresAt,
+    )
     .first<{ id: number }>();
   const sanctionId = sanction?.id as number;
   const logged = await logStatement(env, {
@@ -213,7 +225,8 @@ export async function removeContent(
   input: RemoveInput,
 ): Promise<{ sanctionId: number; logId: number }> {
   const adapter = contentAdapter(input.kind);
-  if (!adapter) throw new ApiException("bad_request", "This kind of content can't be moderated yet");
+  if (!adapter)
+    throw new ApiException("bad_request", "This kind of content can't be moderated yet");
   const info = await adapter.describe(env, input.id);
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);
   const scope = scopeKey(info.scope);
@@ -226,7 +239,17 @@ export async function removeContent(
     `INSERT INTO sanctions (wallet, scope, kind, reason, note, target_kind, target_id, snapshot, issued_by, created_at)
      VALUES (?1, ?2, 'remove', ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
   )
-    .bind(info.author, scope, input.reason, input.note ?? null, input.kind, input.id, snapshot, input.actor, now)
+    .bind(
+      info.author,
+      scope,
+      input.reason,
+      input.note ?? null,
+      input.kind,
+      input.id,
+      snapshot,
+      input.actor,
+      now,
+    )
     .first<{ id: number }>();
   const sanctionId = sanction?.id as number;
   const [logged] = await env.DB.batch<{ id: number }>([
@@ -294,7 +317,15 @@ async function checkMassRemovals(env: Env, actor: string, now: number): Promise<
     ).bind(actor, now + PAUSE_SECS, now),
     logStatement(
       env,
-      { actor: "system", action: "pause", targetKind: "user", targetId: actor, targetWallet: actor, scope: GLOBAL_SCOPE, reason: "mass_removal" },
+      {
+        actor: "system",
+        action: "pause",
+        targetKind: "user",
+        targetId: actor,
+        targetWallet: actor,
+        scope: GLOBAL_SCOPE,
+        reason: "mass_removal",
+      },
       now,
     ),
   ]);
@@ -402,7 +433,8 @@ export async function undoAction(env: Env, actor: string, logId: number): Promis
     .first<{ id: number; actor: string; sanction_id: number | null; created_at: number }>();
   if (!row?.sanction_id) throw new ApiException("not_found", "Nothing to undo");
   const isAdmin = (await globalRole(env, actor)) === "global_admin";
-  if (row.actor !== actor && !isAdmin) throw new ApiException("forbidden", "Only the moderator who acted can undo");
+  if (row.actor !== actor && !isAdmin)
+    throw new ApiException("forbidden", "Only the moderator who acted can undo");
   if (nowSecs() - row.created_at > UNDO_WINDOW_SECS) {
     throw new ApiException("conflict", "Undo is only possible for 10 minutes");
   }

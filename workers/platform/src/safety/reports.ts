@@ -63,11 +63,20 @@ export async function createReport(
 
   const info = await adapter.describe(env, body.targetId);
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);
-  if (info.author === reporter) throw new ApiException("bad_request", "You can't report your own post");
+  if (info.author === reporter)
+    throw new ApiException("bad_request", "You can't report your own post");
 
-  await rateLimit(env, `reports:${reporter}`, REPORTS_PER_DAY, 86_400, "You've reached today's report limit");
+  await rateLimit(
+    env,
+    `reports:${reporter}`,
+    REPORTS_PER_DAY,
+    86_400,
+    "You've reached today's report limit",
+  );
 
-  const stats = await env.DB.prepare("SELECT actioned, dismissed FROM reporter_stats WHERE wallet = ?1")
+  const stats = await env.DB.prepare(
+    "SELECT actioned, dismissed FROM reporter_stats WHERE wallet = ?1",
+  )
     .bind(reporter)
     .first<{ actioned: number; dismissed: number }>();
   const weight = reporterWeight(stats?.actioned ?? 0, stats?.dismissed ?? 0);
@@ -84,7 +93,17 @@ export async function createReport(
     env.DB.prepare(
       `INSERT INTO reports (reporter, target_kind, target_id, scope, reason, note, snapshot, weight, created_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
-    ).bind(reporter, body.targetKind, body.targetId, scope, body.reason, body.note ?? null, snapshot, weight, now),
+    ).bind(
+      reporter,
+      body.targetKind,
+      body.targetId,
+      scope,
+      body.reason,
+      body.note ?? null,
+      snapshot,
+      weight,
+      now,
+    ),
     env.DB.prepare(
       `INSERT INTO report_targets (target_kind, target_id, scope, author, status, open_reports, weight, snapshot, first_at, last_at)
        VALUES (?1, ?2, ?3, ?4, 'open', 1, ?5, ?6, ?7, ?7)
@@ -97,7 +116,8 @@ export async function createReport(
     ).bind(body.targetKind, body.targetId, scope, info.author, weight, snapshot, now),
   ]);
   const id = inserted?.results[0]?.id as number;
-  if (!info.held && !info.removed) await maybeHoldForBrigading(env, body.targetKind, body.targetId, scope, info.author, now);
+  if (!info.held && !info.removed)
+    await maybeHoldForBrigading(env, body.targetKind, body.targetId, scope, info.author, now);
   return { id, duplicate: false };
 }
 
@@ -119,10 +139,20 @@ async function maybeHoldForBrigading(
   if (!row || row.n < BRIGADE_REPORTS || row.held) return;
   await contentAdapter(kind)?.hold?.(env, id);
   await env.DB.batch([
-    env.DB.prepare("UPDATE report_targets SET held = 1 WHERE target_kind = ?1 AND target_id = ?2").bind(kind, id),
+    env.DB.prepare(
+      "UPDATE report_targets SET held = 1 WHERE target_kind = ?1 AND target_id = ?2",
+    ).bind(kind, id),
     logStatement(
       env,
-      { actor: "system", action: "hold", targetKind: kind, targetId: id, targetWallet: author, scope, reason: "report_burst" },
+      {
+        actor: "system",
+        action: "hold",
+        targetKind: kind,
+        targetId: id,
+        targetWallet: author,
+        scope,
+        reason: "report_burst",
+      },
       now,
     ),
   ]);
@@ -139,7 +169,8 @@ export async function viewableScope(
 ): Promise<string | null> {
   if (await globalRole(env, wallet)) return requested ?? null;
   const ref = requested ? parseScopeKey(requested) : null;
-  if (!ref || ref.kind === "public") throw new ApiException("forbidden", "Pick a community you moderate");
+  if (!ref || ref.kind === "public")
+    throw new ApiException("forbidden", "Pick a community you moderate");
   if (!(await canModerate(env, wallet, ref, "view_reports"))) {
     throw new ApiException("forbidden", "You can't see reports here");
   }
@@ -293,10 +324,20 @@ export async function resolveTarget(
   if (status === "dismissed" && target.held) await contentAdapter(kind)?.restore(env, id);
   await env.DB.batch([
     ...closeReportsStatements(env, kind, id, status, actor, now),
-    env.DB.prepare("UPDATE report_targets SET held = 0 WHERE target_kind = ?1 AND target_id = ?2 AND ?3 = 'dismissed'").bind(kind, id, status),
+    env.DB.prepare(
+      "UPDATE report_targets SET held = 0 WHERE target_kind = ?1 AND target_id = ?2 AND ?3 = 'dismissed'",
+    ).bind(kind, id, status),
     logStatement(
       env,
-      { actor, action: status === "dismissed" ? "dismiss" : "resolve", targetKind: kind, targetId: id, targetWallet: target.author, scope: target.scope, reason },
+      {
+        actor,
+        action: status === "dismissed" ? "dismiss" : "resolve",
+        targetKind: kind,
+        targetId: id,
+        targetWallet: target.author,
+        scope: target.scope,
+        reason,
+      },
       now,
     ),
     // Flag bad-faith reporters among this target's reporters.
@@ -309,7 +350,9 @@ export async function resolveTarget(
 }
 
 /** Flagged reporters (global staff only). */
-export async function flaggedReporters(env: Env): Promise<{ wallet: string; actioned: number; dismissed: number }[]> {
+export async function flaggedReporters(
+  env: Env,
+): Promise<{ wallet: string; actioned: number; dismissed: number }[]> {
   const { results } = await env.DB.prepare(
     "SELECT wallet, actioned, dismissed FROM reporter_stats WHERE flagged = 1 ORDER BY dismissed DESC LIMIT 50",
   ).all<{ wallet: string; actioned: number; dismissed: number }>();
