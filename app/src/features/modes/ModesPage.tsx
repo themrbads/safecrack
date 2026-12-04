@@ -28,6 +28,13 @@ function ModeCard({ m, now }: { m: ModeView; now: number }) {
       <h2>{m.title}</h2>
       <p>{m.theme.tagline ?? m.blurb}</p>
       <span className="mode-when num">{when}</span>
+      {live && (
+        <span className="mode-next num">
+          {m.pool.nextLockAt && m.pool.nextLockAt > now
+            ? `Next vault locks at ${new Date(m.pool.nextLockAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+            : "No vault open yet. The first ticket opens the next one."}
+        </span>
+      )}
       <span className="mode-facts">
         <span>Pot {money(Number(m.pool.pot))}</span>
         <span>{plural(m.pool.liveCalls, "call")}</span>

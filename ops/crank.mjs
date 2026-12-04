@@ -17,7 +17,7 @@ import {
 } from "./lib.mjs";
 import {
   ACTIVITY_LOOKBACK, MAX_LIVE_POOLS, MIN_OPS_SOL,
-  mayOpenRound, modePoolsOf, openablePools, roundAllowed,
+  mayOpenRound, modePoolsOf, openablePools, parseMinOpsSol, roundAllowed,
 } from "./mode-schedule.mjs";
 
 const TICK_MS = 10_000;
@@ -54,11 +54,14 @@ for (const p of modeEntries) {
 const MODE_EVERY_TICKS = 3;
 const REGISTRY_EVERY_MS = 5 * 60_000;
 const LOW_BALANCE_LOG_MS = 10 * 60_000;
-const minOpsSol = Number(process.env.MIN_OPS_SOL ?? MIN_OPS_SOL);
+const minOpsSol = parseMinOpsSol(process.env.MIN_OPS_SOL, MIN_OPS_SOL, (m) => log(m));
 
 // Opening rules for mode pools, refreshed once per mode pass (ADR 0012 D, F).
 const gate = { canOpen: new Set(), lowBalance: false };
-let registry = null; // Map pool address -> status from the Worker, null if it can't be read
+let registry = null; // Map pool address -> status from the Worker; the last good one if a read fails, null before the first
+if (modeEntries.length && !process.env.MODES_STATUS_URL) {
+  log("MODES_STATUS_URL is not set: an admin ending a pool in the registry will not stop the crank, only devnet.json does");
+}
 let registryAt = 0;
 let lowBalanceLoggedAt = 0;
 
@@ -73,8 +76,9 @@ async function refreshRegistry() {
     const { items } = await res.json();
     registry = new Map(items.map((r) => [r.pool, r.status]));
   } catch (e) {
-    log("modes registry unreadable, using devnet.json only:", e.message);
-    registry = null;
+    // Keep the last good answer: an ended pool must not reopen because D1 blinked. Retry in a minute.
+    log(registry ? "modes registry unreadable, keeping the last answer:" : "modes registry unreadable, using devnet.json only:", e.message);
+    registryAt = Date.now() - REGISTRY_EVERY_MS + 60_000;
   }
 }
 
@@ -211,7 +215,14 @@ async function tickPool({ name, address, retired, mode }) {
   const pool = await program.account.pool.fetch(address);
   const oracle = pool.kind === 0;
   const canOpen = !mode || (gate.canOpen.has(address.toBase58()) && !gate.lowBalance);
-  if (oracle && !retired) await openDueRounds(address, pool, mode, canOpen);
+  if (oracle && !retired) {
+    // Opening is the part that can fail on a bad config; settling and refunds below must still run.
+    try {
+      await openDueRounds(address, pool, mode, canOpen);
+    } catch (e) {
+      log(name, "could not open rounds, still settling:", errName(e));
+    }
+  }
 
   const rounds = await openRounds(address, pool);
   const t = now();

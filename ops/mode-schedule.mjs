@@ -33,6 +33,19 @@ export const MAX_LIVE_POOLS = 3;
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const STATUSES = new Set(["draft", "live", "ended"]);
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const okPoint = (x) => x && Number.isInteger(x.day) && x.day >= 0 && x.day <= 6 && typeof x.time === "string" && TIME.test(x.time);
+const okTs = (t) => t == null || (Number.isInteger(t) && t >= 0);
+
+/** Why a schedule can't be used by `roundAllowed`, or null. No schedule means always open. */
+export function badSchedule(schedule) {
+  if (schedule == null || schedule.type === "always") return null;
+  if (schedule.type !== "weekly") return `schedule type "${schedule.type}" is not always or weekly`;
+  if (!Array.isArray(schedule.windows) || schedule.windows.length === 0) return "weekly schedule has no windows";
+  if (!schedule.windows.every((w) => w && okPoint(w.from) && okPoint(w.to))) return "a weekly window needs from and to as { day 0-6, time HH:MM }";
+  return null;
+}
+
 /** Why a `modePools` entry can't be used, or null when it is fine. */
 export function badModePool(p) {
   if (!p || typeof p !== "object") return "not an object";
@@ -41,7 +54,9 @@ export function badModePool(p) {
   if (!Number.isInteger(p.poolId) || p.poolId < 0) return "poolId is not a whole number";
   if (typeof p.mode !== "string" || !p.mode) return "mode is missing";
   if (!STATUSES.has(p.status)) return `status "${p.status}" is not draft, live or ended`;
-  return null;
+  if (!okTs(p.startsAt) || !okTs(p.endsAt)) return "startsAt and endsAt must be unix seconds or null";
+  if (p.startsAt != null && p.endsAt != null && p.endsAt <= p.startsAt) return "endsAt is not after startsAt";
+  return badSchedule(p.schedule);
 }
 
 /**
@@ -88,6 +103,16 @@ export const ROUND_RENT_SOL = 0.0031;
 export const MIN_OPS_SOL = 2; // below this the crank opens no mode rounds (the classic game comes first)
 export const IDLE_GAP_SECS = 2 * 3600; // an empty, unfunded pool offers one round per 2 hours
 export const FUNDED_GAP_SECS = 3600; // a funded but unplayed pool offers one per hour
+/** MIN_OPS_SOL from the environment: a positive number, else `fallback`. "", "0", "2 SOL" would otherwise switch the floor off. */
+export function parseMinOpsSol(raw, fallback = MIN_OPS_SOL, warn = () => {}) {
+  if (raw == null) return fallback;
+  const n = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(n) || n <= 0) {
+    warn(`MIN_OPS_SOL="${raw}" is not a positive number, using ${fallback}`);
+    return fallback;
+  }
+  return n;
+}
 export const ACTIVITY_LOOKBACK = 4; // rounds looked at for "did anyone play"
 
 /**

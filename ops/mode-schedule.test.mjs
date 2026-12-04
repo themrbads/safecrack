@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  FUNDED_GAP_SECS, IDLE_GAP_SECS, MAX_LIVE_POOLS, badModePool, mayOpenRound, modePoolsOf,
-  openablePools, rentPerDay,
+  FUNDED_GAP_SECS, IDLE_GAP_SECS, MAX_LIVE_POOLS, MIN_OPS_SOL, badModePool, badSchedule, mayOpenRound,
+  modePoolsOf, openablePools, parseMinOpsSol, rentPerDay, roundAllowed,
 } from "./mode-schedule.mjs";
 
 const K = (n) => String(n).padStart(32, "1").slice(0, 32); // 32 chars of the base58 alphabet
@@ -74,4 +74,38 @@ test("an idle 15-minute pool costs a fraction of an active one, in SOL of round 
   assert.ok(Math.abs(active - 0.2976) < 0.001);
   assert.ok(idle < active / 7);
   assert.ok(rentPerDay(300) * 3 > 2.6, "three active 5-minute pools are the worst case");
+});
+
+test("MIN_OPS_SOL: only a positive number counts, anything else falls back to the default", () => {
+  const warnings = [];
+  const w = (m) => warnings.push(m);
+  assert.equal(parseMinOpsSol(undefined, MIN_OPS_SOL, w), 2);
+  assert.equal(parseMinOpsSol("5", MIN_OPS_SOL, w), 5);
+  assert.equal(parseMinOpsSol("0.5", MIN_OPS_SOL, w), 0.5);
+  assert.equal(warnings.length, 0);
+  for (const bad of ["", "  ", "0", "-1", "2 SOL", "abc", "NaN", "Infinity"]) {
+    assert.equal(parseMinOpsSol(bad, MIN_OPS_SOL, w), 2, JSON.stringify(bad));
+  }
+  assert.equal(warnings.length, 8);
+});
+
+test("an entry with a broken schedule or dates is skipped, so it can't throw inside openDueRounds", () => {
+  const weekly = (windows) => ({ type: "weekly", windows });
+  const w = { from: { day: 5, time: "18:00" }, to: { day: 0, time: "23:59" } };
+  assert.equal(badSchedule(undefined), null);
+  assert.equal(badSchedule({ type: "always" }), null);
+  assert.equal(badSchedule(weekly([w])), null);
+  for (const bad of [{ type: "weekly" }, weekly([]), weekly([{ ...w, from: { day: 7, time: "18:00" } }]), weekly([{ ...w, to: { day: 0, time: "24:00" } }]), weekly([null]), { type: "monthly" }]) {
+    assert.ok(badSchedule(bad), JSON.stringify(bad));
+  }
+  const warnings = [];
+  const out = modePoolsOf(
+    { modePools: [{ ...entry(1), schedule: { type: "weekly" } }, { ...entry(2), startsAt: "soon" }, { ...entry(3), startsAt: 200, endsAt: 100 }, { ...entry(4), schedule: weekly([w]), startsAt: 100, endsAt: 200 }] },
+    (m) => warnings.push(m),
+  );
+  assert.deepEqual(out.map((p) => p.poolId), [4]);
+  assert.equal(warnings.length, 3);
+  // The one that passes can be evaluated without throwing.
+  assert.doesNotThrow(() => roundAllowed(out[0].schedule, out[0].startsAt, out[0].endsAt, 150));
+  assert.throws(() => roundAllowed({ type: "weekly" }, null, null, 150), "what the check protects against");
 });

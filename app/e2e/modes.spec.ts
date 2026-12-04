@@ -57,7 +57,7 @@ const modeList = () => ({
       closesAt: null,
       tag: null,
       sponsor: null,
-      pool: { address: BEGINNER, stake: "1000000", roundSecs: 300, liveCalls: 3, pot: "12000000" },
+      pool: { address: BEGINNER, stake: "1000000", roundSecs: 300, liveCalls: 3, pot: "12000000", nextLockAt: null },
     },
     {
       id: "Mega111111111111111111111111111111111111111",
@@ -71,7 +71,14 @@ const modeList = () => ({
       closesAt: null,
       tag: null,
       sponsor: null,
-      pool: { address: "Mega111111111111111111111111111111111111111", stake: "5000000", roundSecs: 3600, liveCalls: 5, pot: "0" },
+      pool: {
+        address: "Mega111111111111111111111111111111111111111",
+        stake: "5000000",
+        roundSecs: 3600,
+        liveCalls: 5,
+        pot: "0",
+        nextLockAt: null,
+      },
     },
   ],
 });

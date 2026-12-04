@@ -34,7 +34,7 @@ function mode(over: Partial<ModeView>): ModeView {
     closesAt: null,
     tag: null,
     sponsor: null,
-    pool: { address: POOL_B, stake: "1000000", roundSecs: 300, liveCalls: 3, pot: "12000000" },
+    pool: { address: POOL_B, stake: "1000000", roundSecs: 300, liveCalls: 3, pot: "12000000", nextLockAt: null },
     ...over,
   };
 }
@@ -91,7 +91,7 @@ describe("/modes shelf", () => {
           phase: "upcoming",
           opensAt: NOW + 3 * 86_400 + 3600,
           sponsor: { wallet: "W", name: "Acme", url: "https://acme.example", funded: "10000000" },
-          pool: { address: POOL_S, stake: "5000000", roundSecs: 900, liveCalls: 5, pot: "10000000" },
+          pool: { address: POOL_S, stake: "5000000", roundSecs: 900, liveCalls: 5, pot: "10000000", nextLockAt: null },
         }),
       ],
     };
@@ -104,6 +104,21 @@ describe("/modes shelf", () => {
     expect(screen.getAllByText(/Pot funded by/)).toHaveLength(1);
     // Only a live vault offers tickets.
     expect(screen.getAllByRole("link", { name: "Play this vault" })).toHaveLength(1);
+  });
+
+  it("says when the next vault locks, or that the first ticket opens one", async () => {
+    setFlagOverrides({ vault_modes: true });
+    const soon = NOW + 600;
+    modes = {
+      enabled: true,
+      items: [
+        mode({ pool: { ...mode({}).pool, nextLockAt: soon } }),
+        mode({ id: POOL_S, pool: { ...mode({}).pool, address: POOL_S, nextLockAt: null } }),
+      ],
+    };
+    open("/modes");
+    await screen.findByText(/Next vault locks at/);
+    expect(screen.getAllByText(/No vault open yet/)).toHaveLength(1);
   });
 
   it("server with modes off shows classic only", async () => {

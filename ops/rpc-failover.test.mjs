@@ -64,3 +64,16 @@ test("when every endpoint is limited, the caller sees the last 429 and the error
   dead.close();
   await assert.rejects(failoverFetch([url], { log: () => {} })("x", post));
 });
+
+test("a malformed second endpoint is logged without throwing, and without printing the string (it may hold a key)", async () => {
+  const a = await serve(429);
+  const logs = [];
+  const f = failoverFetch([a.url, "not a url?api-key=SECRET"], { log: (m) => logs.push(m) });
+  try {
+    assert.equal((await f("x", post)).status, 429); // the bad endpoint fails, the last real answer surfaces
+    assert.ok(logs.some((m) => m.includes("endpoint 2")));
+    assert.ok(logs.every((m) => !m.includes("SECRET")));
+  } finally {
+    a.close();
+  }
+});

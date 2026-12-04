@@ -4,6 +4,15 @@
 
 const SKIP = (status) => status === 429 || status === 403 || status >= 500;
 
+/** For logs: the host only. A malformed entry is named by position, never printed (it may carry an api key). */
+function label(url, i) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return `endpoint ${i + 1}`;
+  }
+}
+
 /**
  * @param urls     endpoints, preferred first
  * @param opts.cooldownMs  how long a failed endpoint is tried last (default 60 s)
@@ -31,10 +40,10 @@ export function failoverFetch(urls, opts = {}) {
         const res = await real(urls[i], init);
         if (!SKIP(res.status)) return res;
         lastRes = res;
-        log(`rpc ${new URL(urls[i]).host} answered ${res.status}, trying the next endpoint`);
+        log(`rpc ${label(urls[i], i)} answered ${res.status}, trying the next endpoint`);
       } catch (e) {
         lastErr = e;
-        log(`rpc ${new URL(urls[i]).host} failed (${e?.cause?.code ?? e?.message}), trying the next endpoint`);
+        log(`rpc ${label(urls[i], i)} failed (${e?.cause?.code ?? e?.message}), trying the next endpoint`);
       }
       coolUntil[i] = clock() + cooldown;
     }

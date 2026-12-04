@@ -190,6 +190,33 @@ describe("GET /api/v1/modes", () => {
     expect((await call(`/api/v1/modes/${pool}`)).status).toBe(404);
   });
 
+  it("shows when the soonest open vault locks, and null when none is open", async () => {
+    const [a, b] = [randomAddress(), randomAddress()];
+    await addPool(a);
+    await addPool(b);
+    await addMode(a);
+    await addMode(b);
+    const t = now();
+    for (const [pool, lock, state] of [
+      [a, t + 900, 0],
+      [a, t + 300, 0],
+      [a, t - 100, 0], // already locked
+      [b, t + 100, 1], // settled
+    ] as const) {
+      await env.DB.prepare(
+        `INSERT INTO rounds (address, pool, round_id, state, lock_ts, end_ts, tickets) VALUES (?, ?, ?, ?, ?, ?, 0)`,
+      )
+        .bind(randomAddress(), pool, Math.floor(Math.random() * 1e6), state, lock, lock + 300)
+        .run();
+    }
+    const body = (await (await call("/api/v1/modes", ON)).json()) as ModesBody;
+    const next = (id: string) =>
+      (body.items.find((i) => i.id === id) as unknown as { pool: { nextLockAt: number | null } })
+        .pool.nextLockAt;
+    expect(next(a)).toBe(t + 300);
+    expect(next(b)).toBeNull();
+  });
+
   it("GET /modes/status lists every row's status for the crank, flag or no flag", async () => {
     const a = randomAddress();
     const b = randomAddress();

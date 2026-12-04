@@ -25,7 +25,7 @@ Transactions per pool: a 15-minute pool sends about 4 a round (open, start price
 
 ### SOL: the rent of an open round is the real cost (added after review, 2026-12-04)
 
-A `Round` account is 317 bytes plus the 8-byte discriminator, so `open_round` costs **about 0.0031 SOL of rent** (`getMinimumBalanceForRentExemption(325)`), and the program never closes rounds, so it is never returned. Fees (about 4 transactions at 5,000 lamports) are under 5% of that.
+A `Round` account is 317 bytes including the 8-byte discriminator, so `open_round` costs **about 0.0031 SOL of rent** (`getMinimumBalanceForRentExemption(317)`), and the program never closes rounds, so it is never returned. Fees (about 4 transactions at 5,000 lamports) are under 5% of that.
 
 | Pool | Rounds a day | SOL a day | SOL a month |
 |---|---:|---:|---:|

@@ -51,6 +51,8 @@ interface PoolNumbers {
   carry: number;
   legs: string;
   open_stakes: number;
+  /** Lock time of the soonest open round that has not locked yet, as of the snapshot. */
+  next_lock: number | null;
 }
 
 export interface Snapshot {
@@ -70,7 +72,7 @@ export function resetModesCache(): void {
 /** Rows plus the numbers the API shows, one D1 batch per isolate per minute. */
 export function snapshot(env: Env, now = Date.now()): Promise<Snapshot> {
   if (cache && now - cache.at < CACHE_MS) return cache.snap;
-  const snap = readSnapshot(env);
+  const snap = readSnapshot(env, now);
   cache = { at: now, snap };
   snap.catch(() => {
     if (cache?.snap === snap) cache = null;
@@ -78,7 +80,7 @@ export function snapshot(env: Env, now = Date.now()): Promise<Snapshot> {
   return snap;
 }
 
-async function readSnapshot(env: Env): Promise<Snapshot> {
+async function readSnapshot(env: Env, now: number): Promise<Snapshot> {
   // One batch = one subrequest. The pool and sponsor reads join on the registry in SQL, so
   // they only ever touch mode pools.
   const [rows, pools, funded] = await env.DB.batch([
@@ -86,9 +88,11 @@ async function readSnapshot(env: Env): Promise<Snapshot> {
     env.DB.prepare(
       `SELECT p.address, p.stake, p.round_secs, p.carry, p.legs,
          COALESCE((SELECT SUM(r.tickets) FROM rounds r WHERE r.pool = p.address AND r.state = 0), 0)
-           * p.stake AS open_stakes
+           * p.stake AS open_stakes,
+         (SELECT MIN(r.lock_ts) FROM rounds r
+           WHERE r.pool = p.address AND r.state = 0 AND r.lock_ts > ?) AS next_lock
        FROM pools p JOIN vault_modes m ON m.pool = p.address`,
-    ),
+    ).bind(Math.floor(now / 1000)),
     env.DB.prepare(
       `SELECT e.pool, json_extract(e.envelope, '$.data.funder') AS funder,
          SUM(CAST(json_extract(e.envelope, '$.data.amount') AS INTEGER)) AS amount
@@ -153,6 +157,8 @@ export interface ModeView {
     liveCalls: number;
     /** Carry plus stakes in open rounds: what the next perfect ticket(s) can win. */
     pot: string;
+    /** When the soonest open vault locks (unix seconds), or null if none is open: an idle pool opens rounds only now and then (ADR 0012 F). */
+    nextLockAt: number | null;
   };
 }
 
@@ -216,6 +222,7 @@ export function view(snap: Snapshot, row: ModeRow, nowSecs: number): ModeView | 
       roundSecs: pool.round_secs,
       liveCalls: LEGS - legs.filter((l) => l.kind === LEG_OFF).length,
       pot: String(Number(pool.carry) + Number(pool.open_stakes)),
+      nextLockAt: pool.next_lock ?? null,
     },
   };
 }

@@ -121,3 +121,7 @@
   margin: 0 0 var(--s-2);
   font-size: var(--fs-h2);
 }
+.mode-card .mode-next {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}

@@ -20,7 +20,7 @@ export interface ModeView {
   tag: string | null;
   /** Only when an indexed PotFunded event proves this wallet funded the pot. */
   sponsor: { wallet: string; name: string; url: string | null; funded: string } | null;
-  pool: { address: string; stake: string; roundSecs: number; liveCalls: number; pot: string };
+  pool: { address: string; stake: string; roundSecs: number; liveCalls: number; pot: string; nextLockAt: number | null };
 }
 
 export interface ModeList {

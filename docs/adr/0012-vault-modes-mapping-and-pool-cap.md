@@ -47,7 +47,7 @@ Every new mode pool starts `draft`, runs `scripts/mode-canary.mjs` (a win with c
 
 ## F. The ops SOL budget: rent, not fees, is what runs out
 
-**Problem.** `open_round` creates a `Round` account (317 bytes plus the 8-byte discriminator, **about 0.0031 SOL of rent**), and the program never closes rounds, so every round the crank opens costs its rent for good. Devnet airdrop is closed, so the ops wallet cannot be refilled, and if it runs dry the classic game stops too. Opening on the clock for every live pool, played or not, burns:
+**Problem.** `open_round` creates a `Round` account (317 bytes including the 8-byte discriminator, **about 0.0031 SOL of rent**), and the program never closes rounds, so every round the crank opens costs its rent for good. Devnet airdrop is closed, so the ops wallet cannot be refilled, and if it runs dry the classic game stops too. Opening on the clock for every live pool, played or not, burns:
 
 | Pool | Rounds a day | SOL a day (rent) | SOL a month |
 |---|---:|---:|---:|
@@ -65,6 +65,8 @@ Transaction fees (about 4 transactions a round at 5,000 lamports) add under 5% o
 2. **Demand gate.** A mode pool opens every round only while it is *played*: some round among the last four opened has a ticket. A pool that is not played but is funded (`carry > 0`, which is where a sponsor's `fund_pot` lands) opens one round an hour. A pool with no tickets and no pot opens one round every 2 hours. The first ticket in an open round makes it played again, and the next tick opens the rounds ahead normally. So an unplayed pool costs at most 0.037 to 0.074 SOL a day, and a played one costs what a full pool costs, which is paid for by real play.
 3. **Balance floor.** Each mode pass reads the ops balance once (`getBalance`). Under `MIN_OPS_SOL` (default 2) the crank opens **no** mode rounds and logs `LOW OPS BALANCE` (at most every 10 minutes). Settling, voiding and refunds still run, so nobody's ticket is stuck. The main pool is never gated.
 
+**An idle pool is hard to play, on purpose.** With no tickets it offers one round every 2 hours (an hour if funded), so a visitor can open a mode vault and find no vault open. The pool card says when the next vault locks, or "No vault open yet. The first ticket opens the next one." **A demo or judging pool must be warmed first:** buy one canary ticket in its open round (`scripts/mode-canary.mjs` does this) so the pool counts as played and keeps opening rounds, and check the card shows a lock time before showing anyone.
+
 The worst case that remains is three played 5-minute pools (2.7 SOL a day), which needs real players on all three; the floor stops it from ever draining the wallet below 2 SOL.
 
 **Follow-up for `chain-v2b`** (the orchestrator decides): a `close_round` instruction (settled round, no unclaimed tickets, rent back to the payer) would turn this cost into a loan. It changes the program, so it is not done here.
@@ -79,7 +81,7 @@ The worst case that remains is three played 5-minute pools (2.7 SOL a day), whic
 - `ops/rpc-failover.mjs` gives the crank a `fetch` that tries `RPC_URLS` in order (public first, Helius second) and moves on at a 429, 403, 5xx or network error; a failed endpoint is tried last for a minute. Only the crank asks for it (`connect(ops, { failover: true })`).
 - `ops/server.mjs` and every other script keep a single `RPC_URL`, so the relayer never shares a rate-limit bucket decision with the crank, and can be given its own endpoint.
 - The soak is `scripts/rpc-soak.mjs` (read-only, no key): it repeats the crank's reads on the crank's tick through the same failover and reports per endpoint. A `--once` loop of the real crank is the second check.
-- **The orchestrator must not change the Railway env (`RPC_URL` or `RPC_URLS`) until this failover is deployed and the soak has passed.** The crank also reads `MODES_STATUS_URL` (section H); unset, it uses devnet.json alone.
+- **The orchestrator must not change the Railway env (`RPC_URL` or `RPC_URLS`) until this failover is deployed and the soak has passed.** The crank also reads `MODES_STATUS_URL` (section H); unset, it uses devnet.json alone and logs that at startup. The crank keeps the last good registry answer if a read fails, so a D1 blip never reopens an ended pool, and a `MIN_OPS_SOL` that is not a positive number falls back to 2.
 
 ## H. One list decides what runs; the registry can only stop it
 

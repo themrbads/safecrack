@@ -56,8 +56,11 @@ describeRoute({
 });
 modes.get("/modes/status", async (c) => {
   c.header("cache-control", "public, max-age=30");
-  const { rows } = await snapshot(c.env);
-  return c.json({ items: rows.map((r) => ({ pool: r.pool, status: r.status })) });
+  // Two columns of a tiny table, whatever FEATURE_MODES says: the crank must hear "ended" either way.
+  const { results } = await c.env.DB.prepare(
+    `SELECT pool, status FROM vault_modes ORDER BY created_at, pool LIMIT 200`,
+  ).all<{ pool: string; status: string }>();
+  return c.json({ items: results });
 });
 
 describeRoute({
