@@ -109,10 +109,14 @@ async function ingest(
 
   const decoded: DecodedTx[] = [];
   const writes: D1PreparedStatement[] = [];
+  const recovered: D1PreparedStatement[] = [];
+  const clearMissing = (signature: string) =>
+    recovered.push(db.prepare("DELETE FROM indexer_missing WHERE signature = ?").bind(signature));
   let consumed = 0;
   let error: unknown;
   for (const s of sigs) {
     if (known.has(s.signature)) {
+      if (missing.has(s.signature)) clearMissing(s.signature);
       consumed++;
       continue;
     }
@@ -142,11 +146,7 @@ async function ingest(
     }
     if (tx) {
       decoded.push(decodeTransaction(tx, programId));
-      if (missing.has(s.signature)) {
-        writes.push(
-          db.prepare("DELETE FROM indexer_missing WHERE signature = ?").bind(s.signature),
-        );
-      }
+      if (missing.has(s.signature)) clearMissing(s.signature);
       consumed++;
       continue;
     }
@@ -170,6 +170,14 @@ async function ingest(
   }
   if (writes.length) await db.batch(writes);
   const r = await applyTransactions(db, decoded, source);
+  if (recovered.length) {
+    try {
+      await db.batch(recovered);
+    } catch (err) {
+      if (!isSubrequestLimit(err)) throw err;
+      error ??= err;
+    }
+  }
   return { applied: r.applied, newEvents: r.newEvents, consumed, error };
 }
 
@@ -194,12 +202,18 @@ export async function retryMissing(
   const newEvents: SafecrackEvent[] = [];
   for (const row of rows.results) {
     const sig = { signature: row.signature, slot: row.slot, err: null, blockTime: row.block_time };
-    const r = await ingest(deps.db, deps.rpc, [sig], "poll", deps.programId, "finalized", now);
+    let r: Ingested;
+    try {
+      r = await ingest(deps.db, deps.rpc, [sig], "poll", deps.programId, "finalized", now);
+    } catch (err) {
+      if (isSubrequestLimit(err)) return { retried, applied, newEvents, deferred: true };
+      throw err;
+    }
+    applied += r.applied;
+    newEvents.push(...r.newEvents);
     if (isSubrequestLimit(r.error)) return { retried, applied, newEvents, deferred: true };
     if (r.error) throw r.error;
     retried++;
-    applied += r.applied;
-    newEvents.push(...r.newEvents);
   }
   return { retried, applied, newEvents };
 }

@@ -72,5 +72,6 @@ describe("scheduled budget", () => {
     expect(at(5)).toEqual([]);
     expect(at(6)).toEqual(["progression"]);
     expect(at(7)).toEqual(["insights.crowd"]);
+    expect(at(17)).toEqual([]);
   });
 });

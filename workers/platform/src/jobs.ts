@@ -35,8 +35,8 @@ export const jobs: Job[] = [
       await progressionTick(env, t);
     },
   },
-  { ...crowdRollupJob, due: (minute) => minute % 5 === 2 },
-  { ...leaderboardsJob, due: (minute) => minute === 0 || minute % 5 === 3 },
+  crowdRollupJob,
+  leaderboardsJob,
   notificationsJob,
   vaultRoomsJob,
   retentionJob,

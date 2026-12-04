@@ -9,6 +9,7 @@ export const isSweepTick = (at: number) => new Date(at).getUTCMinutes() % 10 ===
 
 export const crowdRollupJob: Job = {
   name: "insights.crowd",
+  due: (minute) => minute !== 17 && minute % 5 === 2,
   async run(env, _ctx, at) {
     if (!insightsOn(env)) return;
     const r = await runCrowdRollup(env.DB, Math.floor(at / 1000), { sweep: isSweepTick(at) });

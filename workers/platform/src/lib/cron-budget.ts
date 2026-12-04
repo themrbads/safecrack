@@ -29,5 +29,8 @@ export class CronBudget {
 }
 
 export function isSubrequestLimit(error: unknown): boolean {
-  return error instanceof CronBudgetExceeded || /too many subrequests/i.test(String(error));
+  return (
+    error instanceof CronBudgetExceeded ||
+    /too many subrequests|too many API requests by single Worker invocation/i.test(String(error))
+  );
 }

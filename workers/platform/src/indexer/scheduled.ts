@@ -16,6 +16,9 @@ import { retryMissing, syncStep } from "./sync";
  * 10 keeps a cold isolate under the 10 ms CPU limit (see the research note's measurements).
  */
 const STEP_MAX_TX = 10;
+// A recovered transaction uses more D1 calls than one transaction in the batched poll.
+// Keep reconciliation below the 50-query limit and leave room for lock publication.
+const RECONCILE_MAX_RETRIES = 2;
 
 export const isReconcileTick = (scheduledTime: number) =>
   new Date(scheduledTime).getUTCMinutes() % 10 === 5;
@@ -41,14 +44,14 @@ export async function scheduled(
   const rpc = httpRpc(env.RPC_URL, { fetch: budget?.fetch });
   const deps = { db: env.DB, rpc, programId: env.PROGRAM_ID };
   if (isReconcileTick(controller.scheduledTime)) {
-    // ~1 getMultipleAccounts per 100 accounts + up to 5 retried transactions.
+    // ~1 getMultipleAccounts per 100 accounts, then bounded D1 recovery work.
     try {
       await reconcile(env.DB, rpc);
     } catch (err) {
       logCronError("reconcile", err);
     }
     try {
-      const r = await retryMissing(deps);
+      const r = await retryMissing(deps, RECONCILE_MAX_RETRIES);
       await publish(env, r.newEvents);
       if (r.deferred) log("warn", "indexer.deferred", { step: "retry_missing" });
       if (r.retried)
