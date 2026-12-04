@@ -120,11 +120,12 @@ export function outcome(entry: HistoryEntry, s: GameState): Outcome {
   return { kind: "lost", back: 0, score: sc, round: r };
 }
 
-export function legHelp(leg: Leg) {
+/** `assets` names the pool's feeds (special vaults); the main pool's are SOL then BTC. */
+export function legHelp(leg: Leg, assets: readonly string[] = FEEDS) {
   if (leg.kind === LEG_OFF) return "This call is off in this vault. Every ticket says no to it, so it never decides a win.";
-  const a = FEEDS[leg.a];
+  const a = assets[leg.a];
   if (leg.kind === 0) return `Yes if ${a} is higher when the vault settles than at the lock.`;
-  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to settle is bigger than ${FEEDS[leg.b]}'s.`;
+  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to settle is bigger than ${assets[leg.b]}'s.`;
   if (leg.kind === 2) return `Yes if ${a} moves more than ${(leg.bps / 100).toFixed(2)}% between lock and settle, up or down.`;
   return "Yes or no is set when the vault settles.";
 }

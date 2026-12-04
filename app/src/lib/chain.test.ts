@@ -68,6 +68,12 @@ describe("preparedProblem", () => {
   it("accepts a ticket for these calls, paid for by the relayer", () => {
     expect(preparedProblem(asked(), OWNER, 0b10101)).toBeNull();
   });
+  it("in a special vault, refuses a ticket that enters any other pool", () => {
+    const ix = enter();
+    const pool = ix.keys[0]!.pubkey.toBase58();
+    expect(preparedProblem(asked(ix), OWNER, 0b10101, null, pool)).toBeNull();
+    expect(preparedProblem(asked(enter()), OWNER, 0b10101, null, pool)).toMatch(/unexpected transaction/);
+  });
   it("ignores whatever program the server claims and refuses any other program", () => {
     // A server reached through ?api= says programId is the Token or System program.
     const token = new TransactionInstruction({

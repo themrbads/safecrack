@@ -192,7 +192,7 @@ export function Builder({
                 </span>
                 <div className="call-q">
                   <b>Off in this vault</b>
-                  <p className="help">{legHelp(leg)}</p>
+                  <p className="help">{legHelp(leg, s.assets)}</p>
                 </div>
               </li>
             );
@@ -225,7 +225,7 @@ export function Builder({
                 </div>
                 {help === i && (
                   <p className="help" id={`help-${i}`}>
-                    {legHelp(leg)}
+                    {legHelp(leg, s.assets)}
                   </p>
                 )}
               </div>

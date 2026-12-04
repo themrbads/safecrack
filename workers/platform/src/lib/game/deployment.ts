@@ -7,10 +7,27 @@ export const PROGRAM_ID: Address = address(deployment.programId);
 export const MINT: Address = address(deployment.mint);
 export const CRYPTO_POOL: Address = address(deployment.cryptoPool.address);
 export const CRYPTO_VAULT: Address = address(deployment.cryptoPool.vault);
-/** Pools the relayer pays tickets for (same set as ops/server.mjs). */
+/** Live vault-mode pools from deployments/devnet.json `modePools` (vault-modes, ADR 0012). Draft
+ *  pools belong to the canary script and ended pools take no new tickets, so only "live" ones. */
+interface ModePoolEntry {
+  mode: string;
+  address: string;
+  vault: string;
+  status: string;
+}
+export const MODE_POOLS: readonly ModePoolEntry[] = (
+  (deployment as { modePools?: ModePoolEntry[] }).modePools ?? []
+).filter((p) => p.status === "live");
+/** Pools the game API reads and prepares tickets for, with their vaults: main pool first. */
+export const GAME_POOLS: ReadonlyMap<string, Address> = new Map([
+  [CRYPTO_POOL as string, CRYPTO_VAULT],
+  ...MODE_POOLS.map((p) => [p.address, address(p.vault)] as const),
+]);
+/** Pools the relayer pays tickets for (same set as ops/server.mjs, plus live mode pools). */
 export const RELAY_POOLS: ReadonlySet<string> = new Set([
   deployment.cryptoPool.address,
   deployment.sportsPool.address,
+  ...MODE_POOLS.map((p) => p.address),
 ]);
 
 /** Pyth push-feed price accounts on devnet (ops/lib.mjs PYTH). */

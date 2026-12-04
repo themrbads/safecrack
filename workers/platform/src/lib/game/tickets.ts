@@ -34,11 +34,11 @@ import {
 } from "@solana/kit";
 import { ApiException } from "../errors";
 import { memoAsync } from "../memo";
-import { cryptoRoundAddress, ownerTokenAccount } from "./reads";
+import { ownerTokenAccount, roundAddress } from "./reads";
 import {
   CRYPTO_POOL,
-  CRYPTO_VAULT,
   ENTER_DISCRIMINATOR,
+  GAME_POOLS,
   IDX,
   MINT,
   PROGRAM_ID,
@@ -70,6 +70,8 @@ const ticketAddress = memoAsync(2_000, (key: string) => {
 });
 
 export interface PrepareInput {
+  /** Defaults to the main pool; others must be in GAME_POOLS (the route checks). */
+  pool?: Address;
   owner: Address;
   roundId: number;
   picks: number;
@@ -115,15 +117,18 @@ export async function prepareTicketTx(
   relayer: Address,
   blockhash: { blockhash: Blockhash; lastValidBlockHeight: bigint },
 ): Promise<string> {
-  const round = await cryptoRoundAddress(input.roundId);
+  const pool = input.pool ?? CRYPTO_POOL;
+  const vault = GAME_POOLS.get(pool);
+  if (!vault) throw new ApiException("not_found", "No such vault");
+  const round = await roundAddress(pool, input.roundId);
   const ix = enterInstruction({
-    pool: CRYPTO_POOL,
+    pool,
     round,
     ticket: await ticketAddress(`${round}:${input.owner}:${input.picks}`),
     owner: input.owner,
     payer: relayer,
     ownerToken: await ownerTokenAccount(input.owner),
-    vault: CRYPTO_VAULT,
+    vault,
     picks: input.picks,
     poster: input.poster ?? DEFAULT_PUBKEY,
   });

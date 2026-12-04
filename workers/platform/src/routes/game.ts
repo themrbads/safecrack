@@ -14,7 +14,7 @@ import { z } from "zod";
 import { getDb, nowSecs, schema } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { deployment } from "../lib/game/deployment";
+import { deployment, GAME_POOLS } from "../lib/game/deployment";
 import { runFaucet } from "../lib/game/faucet";
 import { afterTicketRelayed } from "../lib/game/hooks";
 import { getGameReads } from "../lib/game/reads";
@@ -75,7 +75,12 @@ const ticketView = z.object({
   poster: z.string().nullable(),
   roundId: z.number().optional(),
 });
-const StateQuery = z.object({ owner: zAddress.optional() });
+const StateQuery = z.object({
+  owner: zAddress.optional(),
+  pool: zAddress
+    .optional()
+    .meta({ description: "A live mode vault's pool; default the main pool" }),
+});
 const StateResponse = z.object({
   now: z.number(),
   programId: z.string(),
@@ -100,6 +105,7 @@ const StateResponse = z.object({
     ),
   }),
   feeds: z.object({ SOL: z.string(), BTC: z.string() }),
+  assets: z.array(z.string()).optional(),
   prices: z.object({ SOL: price, BTC: price }),
   taking: z.array(roundView),
   running: roundView.nullable(),
@@ -110,6 +116,7 @@ const StateResponse = z.object({
     .optional(),
 });
 const PrepareBody = z.object({
+  pool: zAddress.optional(),
   owner: zAddress,
   roundId: z.number().int().min(0),
   picks: z.number().int().min(0).max(31),
@@ -172,11 +179,15 @@ describeRoute({
   response: StateResponse,
 });
 game.get("/game/state", queryParams(StateQuery), async (c) => {
-  const { owner } = c.req.valid("query");
+  const { owner, pool } = c.req.valid("query");
+  if (pool && !GAME_POOLS.has(pool)) throw new ApiException("not_found", "No such vault");
   // The shared part is cached; ?owner= costs two RPC reads per call, so it is limited per IP.
   if (owner) localLimit(`state:ip:${ip(c)}`, STATE_OWNER_PER_IP_PER_MINUTE, 60);
   try {
-    return c.json(await getGameReads(c.env).state(owner ? address(owner) : undefined));
+    const reads = getGameReads(c.env);
+    return c.json(
+      await reads.state(owner ? address(owner) : undefined, pool ? address(pool) : undefined),
+    );
   } catch (err) {
     if (err instanceof ApiException) throw err;
     log("warn", "state failed", { requestId: c.get("requestId"), err: String(err) });
@@ -194,6 +205,7 @@ describeRoute({
 });
 game.post("/game/prepare", jsonBody(PrepareBody), async (c) => {
   const body = c.req.valid("json");
+  if (body.pool && !GAME_POOLS.has(body.pool)) throw new ApiException("not_found", "No such vault");
   const hot = await getHotKey(c.env);
   if (body.owner === hot.address) throw new ApiException("bad_request", "bad owner");
   const rpc = getRpc(c.env);
@@ -201,6 +213,7 @@ game.post("/game/prepare", jsonBody(PrepareBody), async (c) => {
   const blockhash = await latestBlockhash(rpc);
   const tx = await prepareTicketTx(
     {
+      pool: body.pool ? address(body.pool) : undefined,
       owner: address(body.owner),
       roundId: body.roundId,
       picks: body.picks,

@@ -10,6 +10,7 @@ import { reportError } from "../lib/errors";
 import { PROGRAM_ID } from "../lib/program";
 import type { BuyArgs } from "../lib/types";
 import { useClock } from "./clock";
+import { selectedPool } from "../features/modes/store";
 import { currentState, refresh, useExpected } from "./game";
 import { useHistory } from "./history";
 import { useUi } from "./ui";
@@ -44,7 +45,10 @@ export async function buy(args: BuyArgs) {
   const props = { round: args.roundId, tail: !!args.poster, wallet: signer.kind };
   try {
     if (s.programId !== PROGRAM_ID) throw new Error("This server runs a different Safecrack program, so tickets can't be bought here");
-    const sig = await buyTicket(signer, args, (step) => useUi.getState().set({ step }));
+    // A special vault: the state on screen must be that vault's, and the ticket goes to its pool.
+    const pool = selectedPool();
+    if (pool && s.pool.address !== pool) throw new Error("This vault is still loading, so the ticket was not sent");
+    const sig = await buyTicket(signer, pool ? { ...args, pool } : args, (step) => useUi.getState().set({ step }));
     const entry = { pool: s.pool.address, ...args, sig, at: Date.now() };
     useHistory.getState().add(entry);
     useExpected.getState().add(expectAfterBuy(s, signer.address, { sig, ...args }));
