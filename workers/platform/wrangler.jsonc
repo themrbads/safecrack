@@ -38,6 +38,8 @@
     "ENVIRONMENT": "production",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
     "FEATURE_PROFILES": "off",
+    "FEATURE_INSIGHTS": "off",
+    "FEATURE_PROGRESSION": "off",
     // Communities: the routes and the cron job. Anything but "on" fails closed.
     "FEATURE_COMMUNITIES": "off"
   },
@@ -90,6 +92,8 @@
         "ENVIRONMENT": "staging",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
         "FEATURE_PROFILES": "on",
+        "FEATURE_INSIGHTS": "off",
+        "FEATURE_PROGRESSION": "on",
         "FEATURE_COMMUNITIES": "on"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
