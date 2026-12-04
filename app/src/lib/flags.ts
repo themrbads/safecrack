@@ -25,7 +25,6 @@ export type Flag =
   | "chat"
   | "chat_dms"
   | "chat_groups";
-export type Flag = "wallet-connect" | "wallet-link" | "sign-in" | "turnstile" | "realtime_vaults" | "insights" | "progression";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));
