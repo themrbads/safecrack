@@ -6,15 +6,25 @@
   "scripts": {
     "dev": "wrangler dev",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
+    "db:migrate:production": "wrangler d1 migrations apply DB --remote",
+    "deploy:staging": "wrangler deploy --env staging",
+    "deploy:production": "wrangler deploy"
   },
   "dependencies": {
     "@safecrack/shared": "*",
-    "hono": "4.13.23"
+    "@solana-program/compute-budget": "0.20.0",
+    "@solana-program/token": "0.18.0",
+    "@solana/kit": "8.6.0",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.23",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "0.23.0",
+    "@cloudflare/vitest-plugin": "1.0.0",
     "@cloudflare/workers-types": "5.20260819.1",
-    "wrangler": "4.124.0"
+    "wrangler": "4.125.0"
   }
 }
