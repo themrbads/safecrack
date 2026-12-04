@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
+import { communities } from "./communities";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
@@ -24,6 +25,7 @@ routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", auth);
+routes.route("/", communities);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);

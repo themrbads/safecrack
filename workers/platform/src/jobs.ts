@@ -5,6 +5,7 @@
 // Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
 // indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
 // pages and keep a cursor so the next tick carries on.
+import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
@@ -28,6 +29,9 @@ export const jobs: Job[] = [
   crowdRollupJob,
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   retentionJob,
+  // Last: its notifications are the one part of a tick whose size varies, so they only use what
+  // the others left of the 50 subrequests.
+  communitiesJob,
 ];
 
 export async function runJobs(

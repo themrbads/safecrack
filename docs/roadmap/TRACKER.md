@@ -268,35 +268,35 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.2.28 | Real-Time Community Chat / Group Chat | Group administrators | W3 | chat | todo |  |  |
 | F5.2.29 | Real-Time Community Chat / Group Chat | Group moderation | W3 | chat | todo |  |  |
 | F5.2.30 | Real-Time Community Chat / Group Chat | Group-specific competitions | W3 | chat | todo |  |  |
-| F5.3.01 | Community Groups | SOL Community | W3 | communities | todo |  |  |
-| F5.3.02 | Community Groups | BTC Community | W3 | communities | todo |  |  |
-| F5.3.03 | Community Groups | Safecrack Beginners | W3 | communities | todo |  |  |
-| F5.3.04 | Community Groups | Technical Analysis Community | W3 | communities | todo |  |  |
-| F5.3.05 | Community Groups | Competitive Prediction Players | W3 | communities | todo |  |  |
-| F5.3.06 | Community Groups | Nigerian Safecrack Community | W3 | communities | todo |  |  |
-| F5.3.07 | Community Groups | DeFi Community | W3 | communities | todo |  |  |
-| F5.3.08 | Community Groups | Solana Ecosystem Community | W3 | communities | todo |  |  |
-| F5.3.09 | Community Groups | Tournament Players | W3 | communities | todo |  |  |
-| F5.3.10 | Community Groups | Creator Communities | W3 | communities | todo |  |  |
-| F5.3.11 | Community Groups | Community name | W3 | communities | todo |  |  |
-| F5.3.12 | Community Groups | Community description | W3 | communities | todo |  |  |
-| F5.3.13 | Community Groups | Community image | W3 | communities | todo |  |  |
-| F5.3.14 | Community Groups | Public or private visibility | W3 | communities | todo |  |  |
-| F5.3.15 | Community Groups | Community membership | W3 | communities | todo |  |  |
-| F5.3.16 | Community Groups | Community administrators | W3 | communities | todo |  |  |
-| F5.3.17 | Community Groups | Moderators | W3 | communities | todo |  |  |
-| F5.3.18 | Community Groups | Community rules | W3 | communities | todo |  |  |
-| F5.3.19 | Community Groups | Community posts | W3 | communities | todo |  |  |
-| F5.3.20 | Community Groups | Community chat | W3 | communities | todo |  |  |
-| F5.3.21 | Community Groups | Community announcements | W3 | communities | todo |  |  |
-| F5.3.22 | Community Groups | Community events | W3 | communities | todo |  |  |
-| F5.3.23 | Community Groups | Community tournaments | W3 | communities | todo |  |  |
-| F5.3.24 | Community Groups | Community leaderboard | W3 | communities | todo |  |  |
-| F5.3.25 | Community Groups | Community statistics | W3 | communities | todo |  |  |
-| F5.3.26 | Community Groups | Member discovery | W3 | communities | todo |  |  |
-| F5.3.27 | Community Groups | Community invitations | W3 | communities | todo |  |  |
-| F5.3.28 | Community Groups | Community reporting | W3 | communities | todo |  |  |
-| F5.3.29 | Community Groups | Community moderation tools | W3 | communities | todo |  |  |
+| F5.3.01 | Community Groups | SOL Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.02 | Community Groups | BTC Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.03 | Community Groups | Safecrack Beginners | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.04 | Community Groups | Technical Analysis Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.05 | Community Groups | Competitive Prediction Players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.06 | Community Groups | Nigerian Safecrack Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.07 | Community Groups | DeFi Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.08 | Community Groups | Solana Ecosystem Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.09 | Community Groups | Tournament Players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.10 | Community Groups | Creator Communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.11 | Community Groups | Community name | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.12 | Community Groups | Community description | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.13 | Community Groups | Community image | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.14 | Community Groups | Public or private visibility | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.15 | Community Groups | Community membership | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.16 | Community Groups | Community administrators | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.17 | Community Groups | Moderators | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.18 | Community Groups | Community rules | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.19 | Community Groups | Community posts | W3 | communities | partial | #35 | Posts tab shows announcements; member posts arrive with discussions (scope policy and stats hooks are ready) |
+| F5.3.20 | Community Groups | Community chat | W3 | communities | partial | #35 | Chat room per community is created and announcements are pinned in it; the chat UI tab opens when chat ships |
+| F5.3.21 | Community Groups | Community announcements | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.22 | Community Groups | Community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.23 | Community Groups | Community tournaments | W3 | communities | partial | #35 | Tournament event kind is refused until Wave 4 (tournament_id column is ready) |
+| F5.3.24 | Community Groups | Community leaderboard | W3 | communities | partial | #35 | Weekly board feeder is built (50 rebuilds a day cap); the rebuild call is a stub until leaderboards merges |
+| F5.3.25 | Community Groups | Community statistics | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.26 | Community Groups | Member discovery | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.27 | Community Groups | Community invitations | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.28 | Community Groups | Community reporting | W3 | communities | partial | #35 | Community content adapter registered; reports flow through moderation once it merges |
+| F5.3.29 | Community Groups | Community moderation tools | W3 | communities | partial | #35 | Role-based team tools are built; remove, mute and warn come from moderation once it merges |
 | F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | review | #24 | global boards: day/week/month/all, 7 metrics, Wilson + 20-call minimum, wash-tail flags with appeal, privacy via profile cards, review fixes |
 | F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
@@ -320,22 +320,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | todo |  |  |
 | F5.5.13 | Community Challenges | Final results | W4 | spectator-events | todo |  |  |
 | F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | todo |  |  |
-| F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | todo |  |  |
-| F5.6.02 | Community Events | Special prediction events | W3 | communities | todo |  |  |
-| F5.6.03 | Community Events | Live discussion events | W3 | communities | todo |  |  |
-| F5.6.04 | Community Events | Community competitions | W3 | communities | todo |  |  |
-| F5.6.05 | Community Events | Sponsored community events | W3 | communities | todo |  |  |
-| F5.6.06 | Community Events | Creator-hosted events | W3 | communities | todo |  |  |
-| F5.6.07 | Community Events | Special vault announcements | W3 | communities | todo |  |  |
-| F5.6.08 | Community Events | Community participation campaigns | W3 | communities | todo |  |  |
-| F5.7.01 | Community Discovery | Discover communities | W3 | communities | todo |  |  |
-| F5.7.02 | Community Discovery | Trending communities | W3 | communities | todo |  |  |
-| F5.7.03 | Community Discovery | Recommended communities | W3 | communities | todo |  |  |
-| F5.7.04 | Community Discovery | Popular communities | W3 | communities | todo |  |  |
-| F5.7.05 | Community Discovery | Communities based on interests | W3 | communities | todo |  |  |
-| F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | todo |  |  |
-| F5.7.07 | Community Discovery | Search communities | W3 | communities | todo |  |  |
-| F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | todo |  |  |
+| F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | partial | #35 | Needs Wave 4 tournaments; kind is reserved and refused for now |
+| F5.6.02 | Community Events | Special prediction events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.03 | Community Events | Live discussion events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.04 | Community Events | Community competitions | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.05 | Community Events | Sponsored community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.06 | Community Events | Creator-hosted events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.07 | Community Events | Special vault announcements | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.08 | Community Events | Community participation campaigns | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.01 | Community Discovery | Discover communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.02 | Community Discovery | Trending communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.03 | Community Discovery | Recommended communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.04 | Community Discovery | Popular communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.05 | Community Discovery | Communities based on interests | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.07 | Community Discovery | Search communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
 | F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | review | #38 | roles in scope-policy registry + moderators table (PUT /admin/moderation/moderators) |
 | F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | review | #38 | permissionsFor role table, checked server side |
 | F5.8.03 | Community Moderation | Message deletion | W3 | moderation | review | #38 | removeContent via "message" adapter; chat registers it |
@@ -855,22 +855,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P09.05 | Social System | Direct messages | W3 | social-graph | todo |  |  |
 | P09.06 | Social System | Notifications | W3 | social-graph | todo |  |  |
 | P09.07 | Social System | Shareable prediction cards | W3 | social-graph | todo |  |  |
-| P10.01 | Community Platform | Community creation | W3 | communities | todo |  |  |
-| P10.02 | Community Platform | Community discovery | W3 | communities | todo |  |  |
-| P10.03 | Community Platform | Public communities | W3 | communities | todo |  |  |
-| P10.04 | Community Platform | Private communities | W3 | communities | todo |  |  |
-| P10.05 | Community Platform | Community memberships | W3 | communities | todo |  |  |
-| P10.06 | Community Platform | Community roles | W3 | communities | todo |  |  |
-| P10.07 | Community Platform | Community discussion feed | W3 | communities | todo |  |  |
-| P10.08 | Community Platform | Community chat | W3 | communities | todo |  |  |
-| P10.09 | Community Platform | Group chat | W3 | communities | todo |  |  |
-| P10.10 | Community Platform | Vault-specific chat | W3 | communities | todo |  |  |
-| P10.11 | Community Platform | Community announcements | W3 | communities | todo |  |  |
-| P10.12 | Community Platform | Community tournaments | W3 | communities | todo |  |  |
-| P10.13 | Community Platform | Community leaderboards | W3 | communities | todo |  |  |
-| P10.14 | Community Platform | Community events | W3 | communities | todo |  |  |
-| P10.15 | Community Platform | Moderation tools | W3 | communities | todo |  |  |
-| P10.16 | Community Platform | Reporting and blocking | W3 | communities | todo |  |  |
+| P10.01 | Community Platform | Community creation | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.02 | Community Platform | Community discovery | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.03 | Community Platform | Public communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.04 | Community Platform | Private communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.05 | Community Platform | Community memberships | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.06 | Community Platform | Community roles | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.07 | Community Platform | Community discussion feed | W3 | communities | partial | #35 | Needs discussions; scope policy and stats hooks are ready |
+| P10.08 | Community Platform | Community chat | W3 | communities | partial | #35 | Room and pinned announcements done; chat UI tab opens when chat ships |
+| P10.09 | Community Platform | Group chat | W3 | communities | partial | #35 | Group chat is the chat workstream; communities link to it by room id |
+| P10.10 | Community Platform | Vault-specific chat | W3 | communities | partial | #35 | SOL and BTC starters expose assetRoomId; the vault chat UI is chat's |
+| P10.11 | Community Platform | Community announcements | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.12 | Community Platform | Community tournaments | W3 | communities | partial | #35 | Needs Wave 4 tournaments |
+| P10.13 | Community Platform | Community leaderboards | W3 | communities | partial | #35 | Feeder built; rebuild is a stub until leaderboards merges |
+| P10.14 | Community Platform | Community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.15 | Community Platform | Moderation tools | W3 | communities | partial | #35 | Role tools built; remove, mute and warn come from moderation once it merges |
+| P10.16 | Community Platform | Reporting and blocking | W3 | communities | partial | #35 | Reporting through the content adapter; blocking is the social graph's |
 | P11.01 | Notification Infrastructure | In-app notifications | W3 | notifications | todo |  |  |
 | P11.02 | Notification Infrastructure | Browser push notifications | W3 | notifications | todo |  |  |
 | P11.03 | Notification Infrastructure | PWA notifications | W3 | notifications | todo |  |  |

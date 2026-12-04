@@ -43,6 +43,8 @@
     "FEATURE_DISCUSSION_IMAGES": "off",
     "FEATURE_INSIGHTS": "off",
     "FEATURE_PROGRESSION": "off",
+    // Communities: the routes and the cron job. Anything but "on" fails closed.
+    "FEATURE_COMMUNITIES": "off",
     "FEATURE_MODES": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -99,6 +101,7 @@
         "FEATURE_DISCUSSION_IMAGES": "off",
         "FEATURE_INSIGHTS": "off",
         "FEATURE_PROGRESSION": "on",
+        "FEATURE_COMMUNITIES": "on",
         "FEATURE_MODES": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

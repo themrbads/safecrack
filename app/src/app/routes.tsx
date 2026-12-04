@@ -3,6 +3,10 @@
 
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { CommunitiesPage } from "../features/communities/CommunitiesPage";
+import { CommunityPage } from "../features/communities/CommunityPage";
+import { CreateCommunity } from "../features/communities/CreateCommunity";
+import { useFlag } from "../lib/flags";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
@@ -15,6 +19,10 @@ import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
 import { AppShell } from "./AppShell";
 
+/** Communities screens show only with the `communities` flag on; otherwise the old placeholder. */
+function Flagged({ title, children }: { title: string; children: React.ReactNode }) {
+  return useFlag("communities") ? children : <Placeholder title={title} what="Communities" />;
+}
 // Safety screens load on demand: they pull in the shared zod schemas the vault screen doesn't need.
 const ModPage = lazy(() => import("../features/safety/ModPage").then((m) => ({ default: m.ModPage })));
 const SafetySettings = lazy(() => import("../features/safety/SafetySettings").then((m) => ({ default: m.SafetySettings })));
@@ -50,7 +58,30 @@ export const routes: RouteObject[] = [
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
-      { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
+      {
+        path: "communities",
+        element: (
+          <Flagged title="Communities">
+            <CommunitiesPage />
+          </Flagged>
+        ),
+      },
+      {
+        path: "communities/new",
+        element: (
+          <Flagged title="Communities">
+            <CreateCommunity />
+          </Flagged>
+        ),
+      },
+      {
+        path: "c/:community",
+        element: (
+          <Flagged title="Community">
+            <CommunityPage />
+          </Flagged>
+        ),
+      },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
       { path: "mod", element: later(<ModPage />) },
       { path: "mod/try", element: later(<ReportDemo />) },
