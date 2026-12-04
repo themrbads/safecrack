@@ -9,10 +9,11 @@ import { describe, expect, it, vi } from "vitest";
 import { chatRoom } from "../src/chat/access";
 import { notifier, safety } from "../src/chat/deps";
 import { dmRoomFor } from "../src/chat/dm-pairs";
-import { dmPolicy, groupPolicy } from "../src/chat/policies";
+import { dmPolicy, groupPolicy, messageAdapter } from "../src/chat/policies";
 import { KIND_RULES } from "../src/chat/rules";
 import { MAX_NEW_ROOMS, syncVaultRooms } from "../src/chat/vault";
 import type { ChatRoom } from "../src/realtime/chat-room";
+import { createReport } from "../src/safety/reports";
 import { clearGraphCache } from "../src/social/graph";
 import { api, randomAddress } from "./helpers";
 import { connectApi, connectRoom, say, until, user, wrap, type User } from "./chat-helpers";
@@ -429,6 +430,31 @@ describe("vault room sync is bounded per tick (should-fix 14)", () => {
 });
 
 describe("moderation's policy hooks (the #38 review)", () => {
+  it("refuses disabled, nonexistent and private messages before contacting a room", async () => {
+    const owner = await user();
+    const outsider = await user();
+    const { room } = await group(owner);
+    const describe = vi.spyOn(messageAdapter, "describe");
+    const report = (bindings: typeof env, reporter: string, targetId: string) =>
+      createReport(bindings, reporter, { targetKind: "message", targetId, reason: "spam" });
+    try {
+      await expect(
+        report({ ...env, FEATURE_CHAT: "off" }, owner.wallet, messageId(room, 1)),
+      ).rejects.toMatchObject({ code: "not_found" });
+      await expect(
+        report(env, owner.wallet, messageId(roomIdFor("vault", randomAddress()), 1)),
+      ).rejects.toMatchObject({
+        code: "not_found",
+      });
+      await expect(report(env, outsider.wallet, messageId(room, 1))).rejects.toMatchObject({
+        code: "not_found",
+      });
+      expect(describe).not.toHaveBeenCalled();
+    } finally {
+      describe.mockRestore();
+    }
+  });
+
   it("canReport: a participant can report a DM message, a non-participant can't", async () => {
     const a = randomAddress();
     const b = randomAddress();
@@ -457,7 +483,14 @@ describe("moderation's policy hooks (the #38 review)", () => {
       .run();
     expect(await dmPolicy.canReport(env, b, undefined, id)).toBe(false);
     // A public-room id isn't a DM message.
-    expect(await dmPolicy.canReport(env, a, undefined, messageId("asset:SOL", 1))).toBe(false);
+    expect(
+      await dmPolicy.canReport(
+        env,
+        a,
+        undefined,
+        messageId(roomIdFor("vault", randomAddress()), 1),
+      ),
+    ).toBe(false);
     expect(await dmPolicy.canReport(env, a, undefined, "garbage")).toBe(false);
     // Nobody holds a role in a DM.
     expect(await dmPolicy.roleOf(env, a, undefined)).toBeNull();
