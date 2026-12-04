@@ -293,6 +293,7 @@ export async function runBoardFeeder(env: Env, now: number): Promise<string[]> {
 
 async function markBoard(env: Pick<Env, "DB">, id: string, now: number) {
   await env.DB.prepare(
+    // computed_at 0 marks a row the rollup hasn't filled yet; the page treats it as "no stats".
     `INSERT INTO community_stats (community_id, board_rebuilt_at, computed_at) VALUES (?1, ?2, 0)
      ON CONFLICT (community_id) DO UPDATE SET board_rebuilt_at = ?2`,
   )

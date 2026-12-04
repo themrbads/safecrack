@@ -21,10 +21,12 @@ export interface Job {
 }
 
 export const jobs: Job[] = [
-  communitiesJob,
   leaderboardsJob,
   crowdRollupJob,
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
+  // Last: its notifications are the one part of a tick whose size varies, so they only use what
+  // the others left of the 50 subrequests.
+  communitiesJob,
 ];
 
 export async function runJobs(

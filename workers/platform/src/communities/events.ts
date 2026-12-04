@@ -11,9 +11,15 @@ import type { ProfileCard } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
-import { ensureRoom, getProfileCards, notify, postSystemMessage, roomIdFor } from "./deps";
+import {
+  deliverNotification,
+  ensureRoom,
+  getProfileCards,
+  postSystemMessage,
+  roomIdFor,
+} from "./deps";
 import { eventRoomRef } from "./policy";
-import { readJobState, setState } from "./stats";
+import { setState } from "./stats";
 import { type CommunityRow, notAvailable } from "./store";
 
 interface EventRow {
@@ -215,12 +221,12 @@ export async function setRsvp(
 // ---------- reminders (jobs.ts) ----------
 
 /**
- * Every notify() costs 3 to 4 subrequests (D1 reads and writes) and a Worker invocation on the
- * free plan gets 50, so one cron tick sends at most this many community notifications, shared
- * between reminders and announcements. The cursor is written after every page, so a tick that
+ * Every notify() costs 4 or more subrequests (D1 reads and writes) and a Worker invocation on
+ * the free plan gets 50 for the indexer and every job together, so one cron tick sends at most
+ * this many community notifications, shared between reminders and announcements. The cursor is written after every page, so a tick that
  * dies still moves forward.
  */
-export const NOTIFY_PER_TICK = 8;
+export const NOTIFY_PER_TICK = 2;
 
 /**
  * Community fan-out also shares one daily budget (UTC day, in community_job_state). Past it,
@@ -228,27 +234,38 @@ export const NOTIFY_PER_TICK = 8;
  * chat. ADR 0018.
  */
 export const NOTIFY_DAILY_BUDGET = 2_000;
+const dayKey = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 
-async function notifyBudget(env: Env, now: number): Promise<number> {
-  const day = new Date(now * 1000).toISOString().slice(0, 10);
-  const state = await readJobState(env);
+export async function notifyBudget(env: Env, now: number): Promise<number> {
+  const day = dayKey(now);
+  const { results } = await env.DB.prepare(
+    "SELECT name, value FROM community_job_state WHERE name IN ('notify:day', 'notify:used')",
+  ).all<{ name: string; value: string }>();
+  const state = new Map(results.map((r) => [r.name, r.value]));
   const used = state.get("notify:day") === day ? Number(state.get("notify:used") ?? 0) : 0;
   return Math.max(0, NOTIFY_DAILY_BUDGET - used);
 }
 
+/** One batch (one subrequest): the day marker is written after the counter reads it. */
 async function spendNotifyBudget(env: Env, now: number, n: number) {
   if (!n) return;
-  const day = new Date(now * 1000).toISOString().slice(0, 10);
-  await env.DB.prepare(
-    `INSERT INTO community_job_state (name, value, updated_at) VALUES ('notify:used', ?2, ?3)
-     ON CONFLICT (name) DO UPDATE SET
-       value = CASE WHEN (SELECT value FROM community_job_state WHERE name = 'notify:day') = ?1
-                    THEN CAST(value AS INTEGER) + ?2 ELSE ?2 END,
-       updated_at = ?3`,
-  )
-    .bind(day, n, now)
-    .run();
-  await setState(env.DB, "notify:day", day, now).run();
+  const day = dayKey(now);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO community_job_state (name, value, updated_at) VALUES ('notify:used', ?2, ?3)
+       ON CONFLICT (name) DO UPDATE SET
+         value = CASE WHEN (SELECT value FROM community_job_state WHERE name = 'notify:day') = ?1
+                      THEN CAST(value AS INTEGER) + ?2 ELSE ?2 END,
+         updated_at = ?3`,
+    ).bind(day, n, now),
+    setState(env.DB, "notify:day", day, now),
+  ]);
+}
+
+/** How many notifications this tick may send: the per-tick cap, held to what's left today. */
+async function roomFor(env: Env, now: number, cap: number | undefined): Promise<number> {
+  if (cap !== undefined) return Math.max(0, cap);
+  return Math.min(NOTIFY_PER_TICK, await notifyBudget(env, now));
 }
 
 /**
@@ -257,17 +274,13 @@ async function spendNotifyBudget(env: Env, now: number, n: number) {
  * time with a cursor on the event row, so a big event finishes over many ticks. dedupeKey
  * `event:<id>:15m` makes a retry harmless.
  */
-export async function runEventReminders(
-  env: Env,
-  now: number,
-  cap: number = NOTIFY_PER_TICK,
-): Promise<number> {
-  const room = Math.min(cap, await notifyBudget(env, now));
+export async function runEventReminders(env: Env, now: number, cap?: number): Promise<number> {
+  const room = await roomFor(env, now, cap);
   if (room < 1) return 0;
   const ev = await env.DB.prepare(
     `SELECT e.id, e.title, e.starts_at, e.reminder_cursor, c.slug, c.name, c.id AS community_id
        FROM community_events e JOIN communities c ON c.id = e.community_id
-      WHERE e.status = 'scheduled' AND e.reminded_at IS NULL
+      WHERE e.status = 'scheduled' AND e.reminded_at IS NULL AND c.archived_at IS NULL
         AND e.starts_at <= ?1 AND e.starts_at > ?2
       ORDER BY e.starts_at LIMIT 1`,
   )
@@ -291,8 +304,12 @@ export async function runEventReminders(
   )
     .bind(ev.id, ev.reminder_cursor ?? "", ev.community_id)
     .all<{ wallet: string }>();
+  // notify() never throws; it answers "error" when its writes failed. Stop there and leave the
+  // cursor on the last good wallet, so the next tick retries from the failure.
+  let sent = 0;
+  let failed = false;
   for (const { wallet } of results) {
-    await notify(env, {
+    const outcome = await deliverNotification(env, {
       kind: "system",
       to: wallet,
       ref: { type: "community_event", id: String(ev.id) },
@@ -304,15 +321,20 @@ export async function runEventReminders(
         community: ev.slug,
       },
     });
+    if (outcome === "error") {
+      failed = true;
+      break;
+    }
+    sent += 1;
   }
-  const done = results.length < room;
+  const done = !failed && results.length < room;
   await env.DB.prepare(
     "UPDATE community_events SET reminder_cursor = ?2, reminded_at = ?3 WHERE id = ?1",
   )
-    .bind(ev.id, results.at(-1)?.wallet ?? ev.reminder_cursor, done ? now : null)
+    .bind(ev.id, results[sent - 1]?.wallet ?? ev.reminder_cursor, done ? now : null)
     .run();
-  await spendNotifyBudget(env, now, results.length);
-  return results.length;
+  await spendNotifyBudget(env, now, sent);
+  return sent;
 }
 
 // ---------- announcements ----------
@@ -362,24 +384,18 @@ export async function listAnnouncements(env: Pick<Env, "DB">, communityId: strin
   }));
 }
 
-const dayKey = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
-
 /**
  * Pages announcement notifications to opted-in members (notify_pref all or announcements),
  * `cap` a tick, inside the daily budget. The dedupeKey is per community per UTC day, so a member gets
  * at most one announcement notification per community per day however many are posted.
  */
-export async function runAnnouncementFanout(
-  env: Env,
-  now: number,
-  cap: number = NOTIFY_PER_TICK,
-): Promise<number> {
-  const room = Math.min(cap, await notifyBudget(env, now));
+export async function runAnnouncementFanout(env: Env, now: number, cap?: number): Promise<number> {
+  const room = await roomFor(env, now, cap);
   if (room < 1) return 0;
   const a = await env.DB.prepare(
     `SELECT a.id, a.community_id, a.author, a.text, a.created_at, a.notify_cursor, c.slug, c.name
        FROM community_announcements a JOIN communities c ON c.id = a.community_id
-      WHERE a.notified_at IS NULL ORDER BY a.id LIMIT 1`,
+      WHERE a.notified_at IS NULL AND c.archived_at IS NULL ORDER BY a.id LIMIT 1`,
   ).first<{
     id: number;
     community_id: string;
@@ -398,8 +414,10 @@ export async function runAnnouncementFanout(
   )
     .bind(a.community_id, a.notify_cursor ?? "")
     .all<{ wallet: string }>();
+  let sent = 0;
+  let failed = false;
   for (const { wallet } of results) {
-    await notify(env, {
+    const outcome = await deliverNotification(env, {
       kind: "community_announcement",
       to: wallet,
       actor: a.author,
@@ -413,13 +431,18 @@ export async function runAnnouncementFanout(
         text: a.text.slice(0, 200),
       },
     });
+    if (outcome === "error") {
+      failed = true;
+      break;
+    }
+    sent += 1;
   }
-  const done = results.length < room;
+  const done = !failed && results.length < room;
   await env.DB.prepare(
     "UPDATE community_announcements SET notify_cursor = ?2, notified_at = ?3 WHERE id = ?1",
   )
-    .bind(a.id, results.at(-1)?.wallet ?? a.notify_cursor, done ? now : null)
+    .bind(a.id, results[sent - 1]?.wallet ?? a.notify_cursor, done ? now : null)
     .run();
-  await spendNotifyBudget(env, now, results.length);
-  return results.length;
+  await spendNotifyBudget(env, now, sent);
+  return sent;
 }

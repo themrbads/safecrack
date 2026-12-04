@@ -298,6 +298,7 @@ export async function updateCommunity(
       now,
     )
     .run();
+  if (body.visibility === "private" && row.visibility !== "private") await dropBoard(env, row.id);
   forgetAccess(row.id);
 }
 
@@ -318,9 +319,23 @@ export async function setRules(
   return r?.rules_version ?? row.rules_version + 1;
 }
 
-/** Archive or restore (owner, or moderation through the content adapter). */
 /** Counts toward the 3-owned limit: live communities, and anything moderation took down. */
 export const OWNED = "(archived_at IS NULL OR removed_at IS NOT NULL)";
+
+/**
+ * A community that stops being public, or goes away, must not leave a readable board behind:
+ * drop its rows (the feeder rebuilds them if it becomes public and live again).
+ */
+export async function dropBoard(env: Pick<Env, "DB">, id: string): Promise<void> {
+  const scope = `community:${id}`;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM board_entries WHERE scope = ?1").bind(scope),
+    env.DB.prepare("DELETE FROM board_meta WHERE scope = ?1").bind(scope),
+    env.DB.prepare(
+      "UPDATE community_stats SET board_rebuilt_at = NULL WHERE community_id = ?1",
+    ).bind(id),
+  ]);
+}
 
 /** The owner archives or restores their community. A moderation takedown stays down. */
 export async function setArchived(env: Pick<Env, "DB">, c: CommunityRow, archived: boolean) {
@@ -344,6 +359,7 @@ export async function setArchived(env: Pick<Env, "DB">, c: CommunityRow, archive
   if (!archived && !r.meta.changes && c.archived_at !== null) {
     throw new ApiException("conflict", `You already run ${COMMUNITY_LIMITS.ownedMax} communities.`);
   }
+  if (archived) await dropBoard(env, c.id);
   forgetAccess(c.id);
 }
 
@@ -352,12 +368,16 @@ export async function setRemoved(env: Pick<Env, "DB">, id: string, removed: bool
   const now = nowSecs();
   await env.DB.prepare(
     removed
-      ? `UPDATE communities SET archived_at = COALESCE(archived_at, ?2), removed_at = COALESCE(removed_at, ?2),
-           removed_by = 'moderation', updated_at = ?2 WHERE id = ?1`
-      : `UPDATE communities SET archived_at = NULL, removed_at = NULL, removed_by = NULL,
-           updated_at = ?2 WHERE id = ?1`,
+      ? // remember_archived keeps the owner's own archive, if there was one, across the takedown
+        `UPDATE communities SET removed_at = COALESCE(removed_at, ?2), removed_by = 'moderation',
+           takedown_archived = CASE WHEN removed_at IS NULL THEN (archived_at IS NOT NULL) ELSE takedown_archived END,
+           archived_at = COALESCE(archived_at, ?2), updated_at = ?2 WHERE id = ?1`
+      : `UPDATE communities SET removed_at = NULL, removed_by = NULL,
+           archived_at = CASE WHEN takedown_archived = 1 THEN archived_at ELSE NULL END,
+           takedown_archived = 0, updated_at = ?2 WHERE id = ?1`,
   )
     .bind(id, now)
     .run();
+  if (removed) await dropBoard(env, id);
   forgetAccess(id);
 }

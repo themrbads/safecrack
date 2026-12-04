@@ -27,6 +27,7 @@ import {
   zWalletBody,
   COMMUNITY_LIMITS,
 } from "@safecrack/shared/communities";
+import { handleKey } from "@safecrack/shared/handles";
 import type { ProfileCard } from "@safecrack/shared";
 import { isAddress } from "@solana/kit";
 import { and, eq, gt } from "drizzle-orm";
@@ -37,12 +38,14 @@ import { hashToken, requireSession, SESSION_COOKIE } from "../auth/session";
 import "../communities";
 import {
   assertAllowed,
+  blockedSet,
   canPostIn,
   checkContent,
   getProfileCards,
   roomIdFor,
   walletForHandle,
 } from "../communities/deps";
+import { viewerOf } from "../communities/viewer";
 import { discover, interestTags, myCommunities, setInterestTags } from "../communities/discovery";
 import {
   announce,
@@ -105,19 +108,6 @@ communities.use("/communities", flag);
 communities.use("/communities/*", flag);
 communities.use("/discover/communities", flag);
 
-/** The signed-in wallet if there is a valid session cookie, else null (never throws). */
-async function viewerOf(c: C): Promise<string | null> {
-  const token = getCookie(c, SESSION_COOKIE);
-  if (!token) return null;
-  const s = await getDb(c.env).query.sessions.findFirst({
-    where: and(
-      eq(schema.sessions.id, await hashToken(token)),
-      gt(schema.sessions.expiresAt, nowSecs()),
-    ),
-  });
-  return s?.wallet ?? null;
-}
-
 const me = (c: C) => c.get("wallet") as string;
 const ip = (c: C) => c.req.header("cf-connecting-ip") ?? "local";
 
@@ -140,10 +130,18 @@ async function roleIn(c: C, row: CommunityRow, wallet: string | null) {
 }
 
 async function requireAction(c: C, row: CommunityRow, action: CommunityAction) {
+  // A moderation takedown freezes the community for its team too (restore is moderation's).
+  if (row.removed_at !== null && action !== "archive") notAvailable();
   const { role } = await roleIn(c, row, me(c));
   if (!canDo(role, action))
     throw new ApiException("forbidden", "Only the community's team can do that.");
   return role;
+}
+
+/** Active member of a live community, or the same 404 an outsider gets (banned, private, removed). */
+async function requireLiveMember(c: C, row: CommunityRow) {
+  const access = await communityAccess(c.env, row.id, me(c));
+  if (!access.exists || access.archived || access.role === null) notAvailable();
 }
 
 async function canSee(c: C, row: CommunityRow, wallet: string | null) {
@@ -265,22 +263,23 @@ communities.get("/communities/:slug", async (c) => {
     ],
     viewer ?? undefined,
   );
-  const stats: CommunityStats | null = statsRow
-    ? {
-        members: row.member_count,
-        joined7d: Number(statsRow.joined_7d ?? 0),
-        active7d: Number(statsRow.active_7d ?? 0),
-        posts7d: Number(statsRow.posts_7d ?? 0),
-        eventsUpcoming: Number(statsRow.events_upcoming ?? 0),
-        attended7d: Number(statsRow.attended_7d ?? 0),
-        topContributors: top.map((t) => ({
-          card: cards.get(t.wallet) as ProfileCard,
-          score: t.score,
-        })),
-        boardRebuiltAt: (statsRow.board_rebuilt_at as number | null) ?? null,
-        computedAt: Number(statsRow.computed_at ?? 0),
-      }
-    : null;
+  const stats: CommunityStats | null =
+    Number(statsRow?.computed_at ?? 0) > 0 && statsRow
+      ? {
+          members: row.member_count,
+          joined7d: Number(statsRow.joined_7d ?? 0),
+          active7d: Number(statsRow.active_7d ?? 0),
+          posts7d: Number(statsRow.posts_7d ?? 0),
+          eventsUpcoming: Number(statsRow.events_upcoming ?? 0),
+          attended7d: Number(statsRow.attended_7d ?? 0),
+          topContributors: top.map((t) => ({
+            card: cards.get(t.wallet) as ProfileCard,
+            score: t.score,
+          })),
+          boardRebuiltAt: (statsRow.board_rebuilt_at as number | null) ?? null,
+          computedAt: Number(statsRow.computed_at ?? 0),
+        }
+      : null;
   // Outsiders of a private community get its card only: no rules, member count or chat room.
   // (Joining with a code returns the rules in the 409 so they can be accepted.)
   const page: CommunityPage & { restricted: boolean } = {
@@ -430,6 +429,7 @@ const zMembersQuery = z.object({
     .optional(),
 });
 const MEMBERS_PAGE = 30;
+const SEARCH_CAP = 20;
 
 /**
  * List rows with cards. The team gets a `ref` on every row to act on (accept, ban, role); the
@@ -474,6 +474,8 @@ communities.get("/communities/:slug/members", queryParams(zMembersQuery), async 
   if (!(await canSee(c, row, viewer))) notAvailable();
   await rateLimit(c.env, `communities:members:${viewer ?? ip(c)}`, 60, 60);
   const q = c.req.valid("query");
+  // Handle search is the costly path: a tighter limit per wallet (or address) on top.
+  if (q.q) await rateLimit(c.env, `communities:member-search:${viewer ?? ip(c)}`, 20, 60);
   const { role: viewerRole } = await roleIn(c, row, viewer);
   const staff =
     viewerRole === "owner" ||
@@ -493,25 +495,32 @@ communities.get("/communities/:slug/members", queryParams(zMembersQuery), async 
     where += ` AND m.role = ?${binds.length}`;
   }
   if (search) {
-    binds.push(`${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
-    where += ` AND p.handle LIKE ?${binds.length} ESCAPE '\\'`;
+    // An indexed range on profiles.handle_key (the folded handle), not a LIKE scan. Folding is
+    // per character, so a prefix of the key is the key of a prefix.
+    const key = handleKey(search);
+    if (key.length < 2) return c.json({ members: [], nextCursor: null });
+    binds.push(key, `${key}\uffff`);
+    where += ` AND m.wallet IN (SELECT wallet FROM profiles
+                                WHERE handle_key >= ?${binds.length - 1} AND handle_key < ?${binds.length})`;
   }
   // Members who turned off "appear in suggestions" are left out for everyone but the team.
   const { results } = await c.env.DB.prepare(
     `SELECT m.rowid AS rid, m.wallet, m.role, m.joined_at, ${orderCol} AS k
        FROM community_members m
        LEFT JOIN privacy_settings ps ON ps.wallet = m.wallet
-       ${search ? "LEFT JOIN profiles p ON p.wallet = m.wallet" : ""}
      WHERE m.community_id = ?1 AND m.status = ?6
        AND (${orderCol} > ?2 OR (${orderCol} = ?2 AND m.rowid > ?3))
        AND (?5 = 1 OR m.wallet = ?4 OR COALESCE(ps.appear_in_suggestions, 1) = 1)
        ${where}
-     ORDER BY ${orderCol}, m.rowid LIMIT ${MEMBERS_PAGE + 1}`,
+     ORDER BY ${orderCol}, m.rowid LIMIT ${(search ? SEARCH_CAP : MEMBERS_PAGE) + 1}`,
   )
     .bind(...binds)
     .all<{ rid: number; wallet: string; role: CommunityRole; joined_at: number; k: number }>();
-  const page = results.slice(0, MEMBERS_PAGE);
-  const last = page.at(-1);
+  const cap = search ? SEARCH_CAP : MEMBERS_PAGE;
+  const blocked = viewer ? await blockedSet(c.env, viewer) : new Set<string>();
+  const kept = results.slice(0, cap);
+  const last = kept.at(-1);
+  const page = kept.filter((r) => !blocked.has(r.wallet));
   const members = await memberRows(
     c,
     row.id,
@@ -521,7 +530,7 @@ communities.get("/communities/:slug/members", queryParams(zMembersQuery), async 
   );
   return c.json({
     members,
-    nextCursor: results.length > MEMBERS_PAGE && last ? `${last.k}:${last.rid}` : null,
+    nextCursor: !search && results.length > cap && last ? `${last.k}:${last.rid}` : null,
   });
 });
 
@@ -807,8 +816,7 @@ communities.delete("/communities/:slug/events/:id{[0-9]+}", requireSession, asyn
 doc("put", "/communities/{slug}/events/{id}/rsvp", "RSVP to an event (members)", { auth: true });
 communities.put("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, async (c) => {
   const row = await load(c);
-  const access = await communityAccess(c.env, row.id, me(c));
-  if (access.role === null) notAvailable();
+  await requireLiveMember(c, row);
   await rateLimit(c.env, `communities:rsvp:${me(c)}`, 60, 3600);
   return c.json({
     event: await setRsvp(c.env, row.id, Number(c.req.param("id")), me(c), true, nowSecs()),
@@ -816,6 +824,7 @@ communities.put("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, as
 });
 communities.delete("/communities/:slug/events/:id{[0-9]+}/rsvp", requireSession, async (c) => {
   const row = await load(c);
+  await requireLiveMember(c, row);
   await rateLimit(c.env, `communities:rsvp:${me(c)}`, 60, 3600);
   return c.json({
     event: await setRsvp(c.env, row.id, Number(c.req.param("id")), me(c), false, nowSecs()),

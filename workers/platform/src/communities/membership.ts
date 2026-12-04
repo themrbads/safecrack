@@ -173,6 +173,10 @@ export async function join(
       invite.expires_at > now &&
       invite.uses < invite.max_uses;
     if (!ok) throw new ApiException("bad_request", "That invite has expired or was used up.");
+    // An invite is only as good as the person who made it: demoted or gone, it stops working.
+    if (invite && !(await onTeam(env, c, invite.created_by))) {
+      throw new ApiException("bad_request", "That invite has expired or was used up.");
+    }
   }
 
   const activate = Boolean(invite) || me?.status === "invited" || c.join_mode === "open";
@@ -234,6 +238,7 @@ export async function join(
 
   // request mode
   if (me?.status === "pending") return { status: "pending", role: null };
+  await checkRequester(env, c, wallet, now);
   // Someone who was turned down (or left) can ask again, but only a few times a day.
   if (me?.status === "left") {
     await rateLimit(
@@ -252,6 +257,48 @@ export async function join(
   await env.DB.batch(moveStatements(env.DB, c.id, wallet, me?.status ?? null, "pending", now));
   forgetAccess(c.id, wallet);
   return { status: "pending", role: null };
+}
+
+/** Wallets younger than this, with no ticket yet, can't ask to join (anti-spam). */
+export const REQUEST_MIN_AGE_SECS = 86_400;
+/** Pending requests one wallet can have open across all communities. */
+export const REQUEST_PENDING_MAX = 5;
+
+/** The owner, or an active admin: the people whose invites still count. */
+async function onTeam(env: Env, c: CommunityRow, wallet: string): Promise<boolean> {
+  if (wallet === c.owner) return true;
+  const m = await membershipOf(env, c.id, wallet);
+  return m?.status === "active" && (m.role === "admin" || m.role === "owner");
+}
+
+/**
+ * Who may ask to join a request-mode community: not sanctioned site-wide, has played (a ticket)
+ * or has been here a day, and doesn't spray requests (5 open at once, across communities).
+ */
+async function checkRequester(env: Env, c: CommunityRow, wallet: string, now: number) {
+  if (isAdminWallet(env, wallet)) return;
+  const v = await canInteract(env, wallet, c.owner, "invite");
+  if (!v.ok) notAvailable();
+  const r = await env.DB.prepare(
+    `SELECT (SELECT created_at FROM players WHERE wallet = ?1) AS createdAt,
+            EXISTS (SELECT 1 FROM tickets WHERE owner = ?1) AS hasTicket,
+            (SELECT COUNT(*) FROM community_members WHERE wallet = ?1 AND status = 'pending') AS pending`,
+  )
+    .bind(wallet)
+    .first<{ createdAt: number | null; hasTicket: number; pending: number }>();
+  const aged = r?.createdAt != null && now - r.createdAt >= REQUEST_MIN_AGE_SECS;
+  if (!aged && !r?.hasTicket) {
+    throw new ApiException("forbidden", "Play a round or come back tomorrow to ask to join.", {
+      problem: "new_account",
+    });
+  }
+  if ((r?.pending ?? 0) >= REQUEST_PENDING_MAX) {
+    throw new ApiException(
+      "conflict",
+      `You have ${REQUEST_PENDING_MAX} requests waiting. Wait for an answer or withdraw one.`,
+      { problem: "pending_cap" },
+    );
+  }
 }
 
 /** Leave (idempotent). Pending requests and invites are withdrawn the same way. Owners transfer first. */
@@ -377,10 +424,28 @@ export async function unban(env: Env, c: CommunityRow, target: string, now: numb
 
 export const TRANSFER_TTL_SECS = 7 * 86_400;
 
+/** Throws when `wallet` already runs the maximum (taken-down communities still count). */
+async function assertRoomToOwn(env: Env, wallet: string) {
+  if (isAdminWallet(env, wallet)) return;
+  const owned = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM communities WHERE owner = ?1 AND ${OWNED}`,
+  )
+    .bind(wallet)
+    .first<{ n: number }>();
+  if ((owned?.n ?? 0) >= COMMUNITY_LIMITS.ownedMax) {
+    throw new ApiException("conflict", `You already run ${COMMUNITY_LIMITS.ownedMax} communities.`);
+  }
+}
+
 export async function offerTransfer(env: Env, c: CommunityRow, to: string, now: number) {
+  // A community that is archived or taken down has no one to hand over to.
+  if (c.removed_at !== null) notAvailable();
+  if (c.archived_at !== null)
+    throw new ApiException("conflict", "Restore it before handing it over.");
   if (to === c.owner) throw new ApiException("bad_request", "You already own it.");
   const t = await membershipOf(env, c.id, to);
   if (t?.status !== "active") throw new ApiException("not_found", "Not a member");
+  await assertRoomToOwn(env, to);
   await env.DB.prepare(
     `INSERT INTO community_transfers (community_id, from_wallet, to_wallet, created_at, expires_at)
      VALUES (?1, ?2, ?3, ?4, ?5)
@@ -406,25 +471,14 @@ export async function pendingTransfer(
 
 /** The new owner accepts: they become owner, the old owner becomes an admin. */
 export async function acceptTransfer(env: Env, c: CommunityRow, wallet: string, now: number) {
+  if (c.removed_at !== null || c.archived_at !== null) notAvailable();
   const offer = await pendingTransfer(env, c.id, now);
   if (!offer || offer.to_wallet !== wallet || offer.from_wallet !== c.owner) {
     throw new ApiException("not_found", "No ownership offer for you here.");
   }
   const me = await membershipOf(env, c.id, wallet);
   if (me?.status !== "active") throw new ApiException("not_found", "Not a member");
-  if (!isAdminWallet(env, wallet)) {
-    const owned = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM communities WHERE owner = ?1 AND ${OWNED}`,
-    )
-      .bind(wallet)
-      .first<{ n: number }>();
-    if ((owned?.n ?? 0) >= COMMUNITY_LIMITS.ownedMax) {
-      throw new ApiException(
-        "conflict",
-        `You already run ${COMMUNITY_LIMITS.ownedMax} communities.`,
-      );
-    }
-  }
+  await assertRoomToOwn(env, wallet);
   await env.DB.batch([
     env.DB.prepare("UPDATE communities SET owner = ?2, updated_at = ?3 WHERE id = ?1").bind(
       c.id,

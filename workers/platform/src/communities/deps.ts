@@ -28,7 +28,7 @@ export { NOT_AVAILABLE as NOT_AVAILABLE_TEXT } from "@safecrack/shared/safety";
 
 // ---------- notifications (contract 2, merged) ----------
 
-export { notify } from "../notifications/notify";
+export { deliverNotification, notify } from "../notifications/notify";
 
 // ---------- profiles-stats (contract 6, merged) ----------
 

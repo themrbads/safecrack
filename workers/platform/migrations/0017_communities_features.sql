@@ -12,6 +12,7 @@ CREATE UNIQUE INDEX idx_communities_slug_key ON communities (slug_key);
 -- still have room under the 3-owned limit).
 ALTER TABLE communities ADD COLUMN removed_at INTEGER;
 ALTER TABLE communities ADD COLUMN removed_by TEXT;
+ALTER TABLE communities ADD COLUMN takedown_archived INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE community_invites (
   code TEXT PRIMARY KEY,                       -- 10 random base32 chars, /c/<slug>?invite=<code>

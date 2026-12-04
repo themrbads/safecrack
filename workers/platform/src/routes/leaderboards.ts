@@ -13,9 +13,11 @@
 // row is "you" is the /me rank, matched by the page; the shared (cached) board never carries a
 // per-viewer flag.
 import { LEGS } from "@safecrack/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { requireSession } from "../auth/session";
+import { canReadAccess, communityAccess } from "../communities/policy";
+import { viewerOf } from "../communities/viewer";
 import { walletStatement } from "../leaderboards/aggregate";
 import { daysOfPairs } from "../leaderboards/flags";
 import { enabled } from "../leaderboards/job";
@@ -84,6 +86,22 @@ function boardArgs(c: {
     throw new ApiException("bad_request", "improved needs a day, week or month");
   }
   return { scope, period, metric };
+}
+
+/**
+ * Boards of a community (scope `community:<id>`) follow the community's own read rule: public
+ * and live ones are open, private and archived ones only for their members and team. Anyone else
+ * gets the same 404 as for a board nobody built. (Communities workstream.)
+ */
+async function assertBoardReadable(
+  c: Context<AppBindings>,
+  scope: string,
+  wallet: string | null,
+): Promise<void> {
+  if (!scope.startsWith("community:")) return;
+  const access = await communityAccess(c.env, scope.slice("community:".length), wallet);
+  if (!canReadAccess(access)) throw new ApiException("not_found", "Not available");
+  if (access.visibility !== "public") c.header("cache-control", "private, no-store");
 }
 
 const META_SQL = `SELECT computed_at, row_count, players, eligible, tickets, calls, correct,
@@ -191,6 +209,7 @@ describeRoute({
 });
 leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   const { scope, period, metric } = boardArgs(c);
+  await assertBoardReadable(c, scope, scope.startsWith("community:") ? await viewerOf(c) : null);
   const limit = Number(c.req.query("limit") ?? 50);
   const after = decodeCursor(c.req.query("cursor"));
   if (!Number.isInteger(limit) || limit < 1 || limit > TOP_N || after === null) {
@@ -200,7 +219,9 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   const now = nowSecs();
   const ifNoneMatch = c.req.header("if-none-match");
   // Browsers may keep a board no longer than a privacy change takes to spread.
-  c.header("cache-control", `public, max-age=${PRIVACY_LAG_MS / 1000}`);
+  if (!c.res.headers.has("cache-control")) {
+    c.header("cache-control", `public, max-age=${PRIVACY_LAG_MS / 1000}`);
+  }
   let got = cache.get(key);
   if (!got || Date.now() - got.at >= got.ttl) {
     got = await readBoard(c.env.DB, scope, period, metric, limit, after, now);
@@ -336,6 +357,7 @@ describeRoute({
 leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) => {
   const { scope, period, metric } = boardArgs(c);
   const wallet = c.get("wallet") as string;
+  await assertBoardReadable(c, scope, wallet);
   await rateLimit(c.env, `lb-me:${wallet}`, ME_PER_MINUTE, 60, "Too many rank lookups");
   const db = c.env.DB;
   const now = nowSecs();
