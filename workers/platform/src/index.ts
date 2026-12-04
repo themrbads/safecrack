@@ -7,8 +7,8 @@ import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { requestLog } from "./lib/log";
 import { routes } from "./routes";
 
-export { VaultRoom } from "./realtime/vault-room";
 export { RateLimiter } from "./lib/rate-limit";
+export { VaultRoom } from "./realtime";
 
 const app = new Hono<AppBindings>();
 

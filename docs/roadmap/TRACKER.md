@@ -638,15 +638,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | review | #11 | Solana RPC (RPC_URL required), Turnstile siteverify |
 | F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  | Wave 6 developer platform |
 | F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | partial | #11 | expired nonces/sessions pruned during sign-ins; cron belongs to the indexer |
-| F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | todo |  |  |
-| F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | todo |  |  |
-| F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | todo |  |  |
-| F11.2.04 | Cloudflare Durable Objects | Live participant tracking | W1 | realtime | todo |  |  |
-| F11.2.05 | Cloudflare Durable Objects | Crowd updates | W1 | realtime | todo |  |  |
-| F11.2.06 | Cloudflare Durable Objects | Real-time broadcasting | W1 | realtime | todo |  |  |
-| F11.2.07 | Cloudflare Durable Objects | Chat rooms | W1 | realtime | todo |  |  |
-| F11.2.08 | Cloudflare Durable Objects | Multiplayer state | W1 | realtime | todo |  |  |
-| F11.2.09 | Cloudflare Durable Objects | Tournament coordination | W1 | realtime | todo |  |  |
+| F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | VaultRoom DO, one per pool (ADR 0005) |
+| F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot, rounds, tickets, crowd kept in DO SQLite; replay ring of 256 |
+| F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | hibernating WebSockets at /api/v1/vaults/:pool/live |
+| F11.2.04 | Cloudflare Durable Objects | Live participant tracking | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | presence (watcher count), throttled to 5 s |
+| F11.2.05 | Cloudflare Durable Objects | Crowd updates | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | crowd messages: pick counts per round; yesPercents() on client |
+| F11.2.06 | Cloudflare Durable Objects | Real-time broadcasting | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | seq-ordered broadcast to all watchers; indexer + relay publish via publishVaultEvent |
+| F11.2.07 | Cloudflare Durable Objects | Chat rooms | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); ChatRoom is Wave 3 chat |
+| F11.2.08 | Cloudflare Durable Objects | Multiplayer state | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); multiplayer state comes with Wave 4 rooms |
+| F11.2.09 | Cloudflare Durable Objects | Tournament coordination | W1 | realtime | partial | https://github.com/themrbads/safecrack/pull/10 | room template ready (ADR 0005); TournamentRoom is Wave 4 tournaments |
 | F11.3.01 | Cloudflare D1 | Player records | W1 | platform-core | review | #11 | players table |
 | F11.3.02 | Cloudflare D1 | Application metadata | W1 | platform-core | review | #11 | sessions, auth_nonces, feedback |
 | F11.3.03 | Cloudflare D1 | Tournament information | W1 | platform-core | todo |  | tables come with their wave; conventions in ADR 0002 |
@@ -803,13 +803,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P02.04 | Player Identity System | Player statistics | W2 | profiles-stats | todo |  |  |
 | P02.05 | Player Identity System | Historical activity | W2 | profiles-stats | todo |  |  |
 | P02.06 | Player Identity System | Profile privacy controls | W2 | profiles-stats | todo |  |  |
-| P03.01 | Real-Time Vault Infrastructure | WebSocket infrastructure | W1 | realtime | todo |  |  |
-| P03.02 | Real-Time Vault Infrastructure | Vault-specific rooms | W1 | realtime | todo |  |  |
-| P03.03 | Real-Time Vault Infrastructure | Live participants | W1 | realtime | todo |  |  |
-| P03.04 | Real-Time Vault Infrastructure | Real-time events | W1 | realtime | todo |  |  |
-| P03.05 | Real-Time Vault Infrastructure | Crowd updates | W1 | realtime | todo |  |  |
-| P03.06 | Real-Time Vault Infrastructure | Live pot updates | W1 | realtime | todo |  |  |
-| P03.07 | Real-Time Vault Infrastructure | Reconnection handling | W1 | realtime | todo |  |  |
+| P03.01 | Real-Time Vault Infrastructure | WebSocket infrastructure | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | WebSocket + polling fallback (/snapshot, edge-cached) |
+| P03.02 | Real-Time Vault Infrastructure | Vault-specific rooms | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | one VaultRoom per pool; only deployed pools get rooms |
+| P03.03 | Real-Time Vault Infrastructure | Live participants | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | presence; 2,000 sockets max per room |
+| P03.04 | Real-Time Vault Infrastructure | Real-time events | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | ticket / pot / crowd / round messages; pending tickets from /relay |
+| P03.05 | Real-Time Vault Infrastructure | Crowd updates | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | crowd messages with pick counts |
+| P03.06 | Real-Time Vault Infrastructure | Live pot updates | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot messages (carry + stakes, delta); app wiring of useVaultRoom is app-foundation |
+| P03.07 | Real-Time Vault Infrastructure | Reconnection handling | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | lastSeq replay, epoch, jittered backoff, heartbeats, offline, onStale |
 | P04.01 | Solana Transaction Infrastructure | Solana wallet integration | W1 | indexer | todo |  |  |
 | P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | todo |  |  |
 | P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | todo |  |  |

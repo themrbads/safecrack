@@ -28,5 +28,6 @@ export default defineConfig(async () => ({
       },
     }),
   ],
-  test: { setupFiles: ["./test/setup.ts"] },
+  // The first test in a file pays for the workerd cold start (~4 s on a slow machine).
+  test: { setupFiles: ["./test/setup.ts"], testTimeout: 20_000 },
 }));
