@@ -1,0 +1,11 @@
+# Cloudflare Workers scheduled job budgets
+
+The platform Worker uses one trigger per minute. Its scheduled handler checks the chain first, then runs application jobs. Simultaneous peaks in those jobs can exhaust the CPU time of the invocation and delay downstream updates.
+
+On Workers Free, Cloudflare gives each scheduled invocation 10 ms of CPU, 50 external subrequests and 1,000 subrequests to Cloudflare services. Waiting for a network response uses wall time. A followed redirect consumes another subrequest. D1, Queues and Durable Objects still have their own daily account limits.
+
+One fetch wrapper counts external requests from the indexer and the cron Web Push fallback, including RPC retries. It prevents redirects from adding uncounted requests. The indexer spends first. A fallback push batch waits if its requests will not fit. Database-heavy jobs use distinct minutes while retaining their page limits. Progression and crowd data can update up to five minutes after becoming eligible.
+
+A separate trigger or queue could isolate heavy work in its own invocation. That costs trigger slots or daily queue operations and introduces delivery and retry behavior. The current changes use the existing trigger, job cursors and retry paths. Staging Worker metrics are needed to validate CPU under representative traffic before enabling the heavy jobs in production.
+
+Sources checked 2026-12-04. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).

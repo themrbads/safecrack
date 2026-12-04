@@ -12,6 +12,7 @@
 // fetches at most `maxTx` transactions, which keeps it inside the Worker limits (50
 // subrequests, 10 ms CPU). The backfill reads `finalized`; the live forward poll `confirmed`.
 import type { SafecrackEvent } from "@safecrack/shared";
+import { isSubrequestLimit } from "../lib/cron-budget";
 import { log } from "../lib/log";
 import { applyTransactions, chunks, type Source } from "./apply";
 import { type DecodedTx, decodeTransaction, type RawTx } from "./decode";
@@ -27,6 +28,7 @@ export interface StepResult {
   forward: { pending: number; applied: number };
   backfill: { applied: number; done: boolean };
   newEvents: SafecrackEvent[];
+  deferred?: boolean;
   cursor: Cursor;
 }
 
@@ -178,7 +180,7 @@ async function ingest(
 export async function retryMissing(
   deps: { db: D1Database; rpc: Rpc; programId: string },
   limit = 5,
-): Promise<{ retried: number; applied: number; newEvents: SafecrackEvent[] }> {
+): Promise<{ retried: number; applied: number; newEvents: SafecrackEvent[]; deferred?: boolean }> {
   const rows = await deps.db
     .prepare(
       `SELECT signature, slot, block_time FROM indexer_missing WHERE skipped = 1
@@ -188,15 +190,18 @@ export async function retryMissing(
     .all<{ signature: string; slot: number; block_time: number | null }>();
   const now = Math.floor(Date.now() / 1000);
   let applied = 0;
+  let retried = 0;
   const newEvents: SafecrackEvent[] = [];
   for (const row of rows.results) {
     const sig = { signature: row.signature, slot: row.slot, err: null, blockTime: row.block_time };
     const r = await ingest(deps.db, deps.rpc, [sig], "poll", deps.programId, "finalized", now);
+    if (isSubrequestLimit(r.error)) return { retried, applied, newEvents, deferred: true };
     if (r.error) throw r.error;
+    retried++;
     applied += r.applied;
     newEvents.push(...r.newEvents);
   }
-  return { retried: rows.results.length, applied, newEvents };
+  return { retried, applied, newEvents };
 }
 
 export async function syncStep(
@@ -254,6 +259,7 @@ export async function syncStep(
       cursor.head = (take[r.consumed - 1] as SignatureInfo).signature;
       await writeCursor(db, cursor);
     }
+    if (isSubrequestLimit(r.error)) return { ...result, deferred: true };
     if (r.error) throw r.error;
     if (r.consumed < take.length) return result; // waiting on one signature
     budget -= take.length;
@@ -262,17 +268,24 @@ export async function syncStep(
   // Backfill: older than backfillBefore, one finalized page per step, newest first so the
   // cursor can stop part-way.
   if (opts.backfill !== false && !cursor.backfillDone && budget > 0) {
-    const page = await rpc.getSignatures(programId, {
-      before: cursor.backfillBefore ?? undefined,
-      limit: budget,
-      commitment: "finalized",
-    });
+    let page: SignatureInfo[];
+    try {
+      page = await rpc.getSignatures(programId, {
+        before: cursor.backfillBefore ?? undefined,
+        limit: budget,
+        commitment: "finalized",
+      });
+    } catch (error) {
+      if (isSubrequestLimit(error)) return { ...result, deferred: true };
+      throw error;
+    }
     const r = await ingest(db, rpc, page, "backfill", programId, "finalized", opts.now);
     result.backfill.applied += r.applied;
     if (r.consumed) cursor.backfillBefore = (page[r.consumed - 1] as SignatureInfo).signature;
     if (r.consumed === page.length && page.length < budget) cursor.backfillDone = true;
     result.backfill.done = cursor.backfillDone;
     await writeCursor(db, cursor);
+    if (isSubrequestLimit(r.error)) return { ...result, deferred: true };
     if (r.error) throw r.error;
   }
   return result;

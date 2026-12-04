@@ -3,6 +3,7 @@
 // a transaction, and it also walks the backfill a page at a time until it reaches the deploy.
 // Every tenth minute (:05, :15, ...) runs reconcile and the skipped-signature retry instead of
 // the sync step, so no single invocation does both.
+import { isSubrequestLimit, type CronBudget } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { lockDueRounds, publish } from "./publish";
@@ -19,36 +20,47 @@ const STEP_MAX_TX = 10;
 export const isReconcileTick = (scheduledTime: number) =>
   new Date(scheduledTime).getUTCMinutes() % 10 === 5;
 
+function logCronError(step: string, error: unknown): void {
+  if (isSubrequestLimit(error)) {
+    log("warn", "indexer.deferred", { step });
+    return;
+  }
+  log("error", `indexer.${step}_failed`, { err: String(error) });
+}
+
 export async function scheduled(
   controller: ScheduledController,
   env: Env,
   _ctx: ExecutionContext,
+  budget?: CronBudget,
 ): Promise<void> {
   if (!env.RPC_URL) {
     log("warn", "indexer.no_rpc", { hint: "wrangler secret put RPC_URL (Helius devnet URL)" });
     return;
   }
-  const rpc = httpRpc(env.RPC_URL);
+  const rpc = httpRpc(env.RPC_URL, { fetch: budget?.fetch });
   const deps = { db: env.DB, rpc, programId: env.PROGRAM_ID };
   if (isReconcileTick(controller.scheduledTime)) {
     // ~1 getMultipleAccounts per 100 accounts + up to 5 retried transactions.
     try {
       await reconcile(env.DB, rpc);
     } catch (err) {
-      log("error", "indexer.reconcile_failed", { err: String(err) });
+      logCronError("reconcile", err);
     }
     try {
       const r = await retryMissing(deps);
       await publish(env, r.newEvents);
+      if (r.deferred) log("warn", "indexer.deferred", { step: "retry_missing" });
       if (r.retried)
         log("info", "indexer.retry_missing", { retried: r.retried, applied: r.applied });
     } catch (err) {
-      log("error", "indexer.retry_missing_failed", { err: String(err) });
+      logCronError("retry_missing", err);
     }
   } else {
     try {
       const step = await syncStep(deps, { maxTx: STEP_MAX_TX });
       await publish(env, step.newEvents);
+      if (step.deferred) log("warn", "indexer.deferred", { step: "step" });
       if (step.forward.applied || step.backfill.applied) {
         log("info", "indexer.step", {
           forward: step.forward,
@@ -58,12 +70,12 @@ export async function scheduled(
       }
     } catch (err) {
       // The cursor moved past everything that was applied, so the next tick carries on.
-      log("error", "indexer.step_failed", { err: String(err) });
+      logCronError("step", err);
     }
   }
   try {
     await publish(env, await lockDueRounds(env.DB, Math.floor(controller.scheduledTime / 1000)));
   } catch (err) {
-    log("error", "indexer.lock_failed", { err: String(err) });
+    logCronError("lock", err);
   }
 }

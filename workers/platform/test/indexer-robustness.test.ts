@@ -8,6 +8,7 @@ import { PROGRAM_ID } from "../src/indexer/idl-coder";
 import { reconcile } from "../src/indexer/reconcile";
 import { accountsRpc } from "../src/indexer/rpc";
 import { MISSING_MIN_AGE_SECS, readCursor, retryMissing, syncStep } from "../src/indexer/sync";
+import { CronBudgetExceeded } from "../src/lib/cron-budget";
 import { WEBHOOK_MAX_TXS } from "../src/routes/chain";
 import { ACCOUNTS, fakeRpc, resetDb, sigOf, snapshot, TXS } from "./indexer-helpers";
 
@@ -171,6 +172,29 @@ describe("the cron keeps going", () => {
     while (!(await syncStep(deps(rpc), { maxTx: 10 })).backfill.done) {}
     const { chain_events: _e2, ...synced } = await snapshot();
     expect(synced).toEqual(direct);
+  });
+
+  it("returns live events already applied before the shared fetch budget runs out", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    const getTransaction = rpc.getTransaction;
+    let remaining = 2;
+    const capped = {
+      ...rpc,
+      async getTransaction(...args: Parameters<typeof getTransaction>) {
+        if (remaining-- === 0) throw new CronBudgetExceeded();
+        return getTransaction(...args);
+      },
+    };
+    const first = await syncStep(deps(capped), { maxTx: 10 });
+    expect(first.deferred).toBe(true);
+    expect(first.forward.applied).toBe(2);
+    expect(first.newEvents.length).toBeGreaterThan(0);
+    expect(await count("SELECT COUNT(*) n FROM indexer_missing")).toBe(0);
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[21] as RawTx));
+    const next = await syncStep(deps(rpc), { maxTx: 40 });
+    expect(next.forward.applied).toBe(bySlot.length - 22);
   });
 
   it("waits for a signature it can't fetch, then skips it, and a retry applies it later", async () => {

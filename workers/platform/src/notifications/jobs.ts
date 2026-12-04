@@ -356,13 +356,13 @@ export async function retentionStep(
  */
 export const notificationsJob: Job = {
   name: "notifications",
-  async run(env, _ctx, scheduledTime) {
+  async run(env, _ctx, scheduledTime, cronBudget) {
     if (env.FEATURE_NOTIFICATIONS !== "on") return;
     const now = Math.floor(scheduledTime / 1000);
     const minute = Math.floor(scheduledTime / 60_000);
     const total = new Budget(NOTIFY_CALLS);
     const outbox = async () => {
-      await pushOutboxJob(env, now, total.share(CRON_OUTBOX_CALLS));
+      await pushOutboxJob(env, now, total.share(CRON_OUTBOX_CALLS), cronBudget);
       return false;
     };
     const housekeeping: [string, () => Promise<boolean>][] = [

@@ -1,16 +1,12 @@
-// Cron job registry. Every Wave 2+ workstream that needs periodic work adds ONE line to `jobs`
-// (keep it sorted by name). The Worker's minute cron runs the indexer step first, then each job
-// in order, each in its own try/catch so one failing job never stops the others.
-//
-// Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
-// indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
-// pages and keep a cursor so the next tick carries on.
+// The minute cron runs the indexer first. Jobs share its external request budget and
+// stagger heavier database/CPU work across the hour. Each job resumes from its own cursor.
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
 // (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
 import { crowdRollupJob } from "./insights/job";
+import { CronBudget, isSubrequestLimit } from "./lib/cron-budget";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { notificationsJob } from "./notifications/jobs";
@@ -21,16 +17,26 @@ export interface Job {
   /** Short stable name, used in logs. */
   name: string;
   /** `scheduledTime` is the cron's ms timestamp (use it, not Date.now(), for "which tick is this"). */
-  run(env: Env, ctx: ExecutionContext, scheduledTime: number): Promise<void>;
+  /** UTC minute within the hour. Omit for a job that runs on every tick. */
+  due?(minute: number): boolean;
+  run(env: Env, ctx: ExecutionContext, scheduledTime: number, budget?: CronBudget): Promise<void>;
 }
 
 export const jobs: Job[] = [
   mediaCleanupJob,
   trendingJob,
-  leaderboardsJob,
-  crowdRollupJob,
+  // Progression follows settlement. Keep it away from reconciliation (:05, :15, …) and
+  // the insights sweep (:07, :17, …). Preserve the leaderboard's hourly prune at :00.
+  {
+    name: "progression",
+    due: (minute) => minute % 5 === 1,
+    run: async (env, _ctx, t) => {
+      await progressionTick(env, t);
+    },
+  },
+  { ...crowdRollupJob, due: (minute) => minute % 5 === 2 },
+  { ...leaderboardsJob, due: (minute) => minute === 0 || minute % 5 === 3 },
   notificationsJob,
-  { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   retentionJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
@@ -42,12 +48,19 @@ export async function runJobs(
   ctx: ExecutionContext,
   scheduledTime: number,
   list: readonly Job[] = jobs,
+  budget = new CronBudget(),
 ): Promise<void> {
+  const minute = new Date(scheduledTime).getUTCMinutes();
   for (const job of list) {
+    if (job.due && !job.due(minute)) continue;
     try {
-      await job.run(env, ctx, scheduledTime);
+      await job.run(env, ctx, scheduledTime, budget);
     } catch (err) {
-      log("error", "job.failed", { job: job.name, err: String(err) });
+      if (isSubrequestLimit(err)) {
+        log("warn", "job.deferred", { job: job.name });
+      } else {
+        log("error", "job.failed", { job: job.name, err: String(err) });
+      }
     }
   }
 }
