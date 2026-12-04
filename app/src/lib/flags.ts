@@ -5,6 +5,8 @@
 //   sign-in          Sign In With Solana with the wallet in use (needs the Worker to serve the app)
 //   turnstile        Turnstile check before the faucet (when the Worker enforces it)
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
+//   notifications    the bell, the inbox (/notifications) and settings (/settings/notifications)
+//   web_push         the "Turn on alerts" switch (the Worker has its own FEATURE_PUSH too)
 //   communities      discover, community pages, create and manage (needs the Worker; FEATURE_COMMUNITIES there)
 //   moderation_tools the /mod console for moderators (the server checks the role again)
 //   discussions         the /discuss board (posts, threads, reactions, bookmarks, search)
@@ -30,7 +32,9 @@ export type Flag =
   | "leaderboards"
   | "insights"
   | "moderation_tools"
-  | "progression";
+  | "progression"
+  | "notifications"
+  | "web_push";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

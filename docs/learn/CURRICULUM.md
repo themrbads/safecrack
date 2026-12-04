@@ -35,7 +35,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.1.28 | Advanced Frontend Engineering | WCAG |  |
 | L13.1.29 | Advanced Frontend Engineering | Keyboard navigation |  |
 | L13.1.30 | Advanced Frontend Engineering | Screen reader support |  |
-| L13.1.31 | Advanced Frontend Engineering | PWA architecture |  |
+| L13.1.31 | Advanced Frontend Engineering | PWA architecture | [web-push-vapid](../research/web-push-vapid.md) (service worker `push` and `notificationclick`, permission flow, iOS install rule); [sw.js](../../app/public/sw.js); [usePush.ts](../../app/src/features/notifications/usePush.ts) |
 | L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
 | L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
 | L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
@@ -288,9 +288,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms) |
 | L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control | [DO note](../research/durable-objects-realtime.md) (input/output gates, shared in-flight poll) |
 | L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (room-per-vault template for chat and tournaments) |
-| L13.7.29 | Cloudflare Engineering / Queues | Message producers |  |
-| L13.7.30 | Cloudflare Engineering / Queues | Message consumers |  |
-| L13.7.31 | Cloudflare Engineering / Queues | Message batching |  |
+| L13.7.29 | Cloudflare Engineering / Queues | Message producers | [notification-architecture](../research/notification-architecture.md) (fan-out plans); [events.ts](../../workers/platform/src/notifications/events.ts) `enqueueFanout`; [ADR 0014](../adr/0014-notification-channels.md) |
+| L13.7.30 | Cloudflare Engineering / Queues | Message consumers | [notification-architecture](../research/notification-architecture.md) (at-least-once, idempotent consumer); [events.ts](../../workers/platform/src/notifications/events.ts) `notificationsConsumer`; [notify.test.ts](../../workers/platform/test/notify.test.ts) |
+| L13.7.31 | Cloudflare Engineering / Queues | Message batching | [notification-architecture](../research/notification-architecture.md) (pages of 5 under the shared 50-subrequest limit); [ADR 0014](../adr/0014-notification-channels.md) §8; [jobs.ts](../../workers/platform/src/notifications/jobs.ts) |
 | L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees |  |
 | L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
 | L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
@@ -372,7 +372,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.28 | Social And Community Engineering | Reporting systems | [moderation-systems](../research/moderation-systems.md) (reports); `workers/platform/src/safety/reports.ts`, `app/src/features/safety/ReportButton.tsx` |
 | L13.9.29 | Social And Community Engineering | Content moderation | [ADR 0013](../adr/0013-safety-model.md) decision 3; `workers/platform/src/safety/index.ts` (`checkContent`), `classifier.ts` |
 | L13.9.30 | Social And Community Engineering | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts`, `test/safety-heuristics.test.ts` |
-| L13.9.31 | Social And Community Engineering | Notification systems |  |
+| L13.9.31 | Social And Community Engineering | Notification systems | [notification-architecture](../research/notification-architecture.md); [web-push-vapid](../research/web-push-vapid.md); [ADR 0014](../adr/0014-notification-channels.md); [notify.ts](../../workers/platform/src/notifications/notify.ts) |
 | L13.9.32 | Social And Community Engineering | Social sharing |  |
 | L13.9.33 | Social And Community Engineering | Deep linking |  |
 | L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts`; [game-mode-design](../research/game-mode-design.md) (one loop, twelve variations); `scripts/create-mode-pool.mjs` presets |

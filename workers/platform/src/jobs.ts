@@ -9,9 +9,11 @@ import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
+// (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
 import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
+import { notificationsJob } from "./notifications/jobs";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 
@@ -27,6 +29,7 @@ export const jobs: Job[] = [
   trendingJob,
   leaderboardsJob,
   crowdRollupJob,
+  notificationsJob,
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   retentionJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
