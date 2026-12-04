@@ -26,6 +26,7 @@ import {
   legAsset,
   type MarketCondition,
   marketCondition,
+  modeForPool,
   type PlayerTotals,
   ROUND_SETTLED,
   ROUND_VOID,
@@ -34,7 +35,6 @@ import {
 } from "@safecrack/shared";
 import { chunks } from "../indexer/apply";
 import { log } from "../lib/log";
-import { modeForPool } from "./mode";
 import { buildSummary } from "./summary";
 
 const CURSOR = "rollup";

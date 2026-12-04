@@ -50,12 +50,16 @@ export const emptySections = (): ProfileSections => ({
   challenges: [],
 });
 
+export type ServedSections = Omit<ProfileSections, "achievements"> & {
+  achievements: (Achievement & { verified: boolean })[];
+};
+
 /** Sections as served: achievements get `verified` only when they carry a signature. */
 export async function loadSections(
   env: Env,
   wallet: string,
   providers = sectionProviders,
-): Promise<ProfileSections & { achievements: (Achievement & { verified: boolean })[] }> {
+): Promise<ServedSections> {
   const out = emptySections();
   for (const p of providers) {
     try {
