@@ -814,7 +814,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P04.02 | Solana Transaction Infrastructure | Transaction construction | W1 | indexer | partial | #13 | Not indexer work: construction is the relay/app's job; the indexer reads what lands |
 | P04.03 | Solana Transaction Infrastructure | Transaction simulation | W1 | indexer | partial | #13 | Not indexer work: simulation belongs to the relay |
 | P04.04 | Solana Transaction Infrastructure | Transaction submission | W1 | indexer | partial | #13 | Not indexer work: submission belongs to the relay |
-| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | review | #13 | Reads at confirmed; reconcile checks against live accounts (ADR 0003) |
+| P04.05 | Solana Transaction Infrastructure | Transaction confirmation | W1 | indexer | review | #13 | Live reads at confirmed; backfill, reconcile and rebuilds at finalized; reconcile never moves a round backwards (ADR 0003) |
 | P04.06 | Solana Transaction Infrastructure | Helius integration | W1 | indexer | review | #13 | Helius RPC + webhook, within free credits (~50k/month) |
 | P04.07 | Solana Transaction Infrastructure | Transaction monitoring | W1 | indexer | review | #13 | Webhook + poll + reconcile; drift report in /indexer/status |
 | P04.08 | Solana Transaction Infrastructure | Idempotent event processing | W1 | indexer | review | #13 | Signature dedupe, column-owned upserts, recomputed counts; duplicate/out-of-order tests |
@@ -942,7 +942,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.2.09 | Event-Driven Architecture | TournamentCompleted | W1 | indexer | partial | #13 | Envelope + queue path ready; tournaments workstream produces it |
 | F17.3.01 | Idempotency | Ticket registration | W1 | indexer | review | #13 | Ticket rows keyed by PDA; enter and claim own separate columns |
 | F17.3.02 | Idempotency | Prize distribution | W1 | indexer | review | #13 | Claim payout from event or token deltas; COALESCE, never double counted |
-| F17.3.03 | Idempotency | Statistics | W1 | indexer | review | #13 | Counts, stakes, outcomes recomputed from rows, never incremented |
+| F17.3.03 | Idempotency | Statistics | W1 | indexer | review | #13 | Counts and outcomes recomputed from rows, never incremented; writes guarded so unchanged rows cost nothing; stakes computed on read |
 | F17.3.04 | Idempotency | Notifications | W1 | indexer | review | #13 | chain_events ON CONFLICT DO NOTHING RETURNING: only new events published; consumers dedupe on id |
 | F17.3.05 | Idempotency | Webhooks | W1 | indexer | review | #13 | Helius retries are no-ops (indexed_txs); tested |
 | F17.3.06 | Idempotency | Settlement | W1 | indexer | review | #13 | Settle upsert + derived outcome; reconcile repairs from the Round account |
