@@ -373,8 +373,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.29 | Social And Community Engineering | Content moderation |  |
 | L13.9.30 | Social And Community Engineering | Spam detection |  |
 | L13.9.31 | Social And Community Engineering | Notification systems |  |
-| L13.9.32 | Social And Community Engineering | Social sharing |  |
-| L13.9.33 | Social And Community Engineering | Deep linking |  |
+| L13.9.32 | Social And Community Engineering | Social sharing | [open-graph-unfurling](../research/open-graph-unfurling.md), [workers-image-generation](../research/workers-image-generation.md); [ADR 0007](../adr/0007-sharing-and-referrals.md); `workers/platform/src/share/og.ts`, `cards.ts`, `app/src/features/share/` |
+| L13.9.33 | Social And Community Engineering | Deep linking | [open-graph-unfurling](../research/open-graph-unfurling.md) (deep links), [solana-actions-blinks](../research/solana-actions-blinks.md); `packages/shared/src/share.ts` (`sharePath`), `workers/platform/src/share/actions.ts` |
 | L13.10.01 | Gamification And Competitive Systems | Game loops |  |
 | L13.10.02 | Gamification And Competitive Systems | Progression systems |  |
 | L13.10.03 | Gamification And Competitive Systems | Experience points |  |
@@ -526,9 +526,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
-| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance |  |
+| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance | [referral-sybil-abuse](../research/referral-sybil-abuse.md); [ADR 0007](../adr/0007-sharing-and-referrals.md) (decision 2); `workers/platform/src/share/referrals.ts` (`flagIfSuspicious`, IP buckets) |
 | L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse |  |
-| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
+| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse | [referral-sybil-abuse](../research/referral-sybil-abuse.md); `workers/platform/src/share/referrals.ts` (`claimReferral`), `workers/platform/test/referrals.test.ts` |
 | L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming |  |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse |  |

@@ -1,0 +1,74 @@
+# 0007. Sharing and referrals: cards rendered once in the Worker, referrals that pay XP after a real ticket, view-first Blinks
+
+- Status: proposed (2026-12-04)
+- Decides: brief `sharing-growth` (TRACKER F5.10.01–13, F10.2.01–08); three decisions in one record, because `wt claim adr` gives one number per task
+- Deciders: sharing-growth agent; reviewed by the orchestrator
+- Research: [open-graph-unfurling](../research/open-graph-unfurling.md), [workers-image-generation](../research/workers-image-generation.md), [solana-actions-blinks](../research/solana-actions-blinks.md), [referral-sybil-abuse](../research/referral-sybil-abuse.md)
+
+## Context
+
+Growth comes from players sharing tickets, wins and vaults, and from invites. Everything must be $0 and fit the free limits: 10 ms CPU per request, D1 100k writes a day, DO 100k requests a day. There's no R2, because it needs a payment method. Money and results stay on chain (roadmap 17.1): a share or a referral must never decide who gets paid.
+
+## Decision 1: share cards and link previews
+
+- **Preview tags.** The Worker serves `/play/{vault,u,t,c,r}/*` itself and rewrites the app shell's `<head>` with HTMLRewriter: title, description, `og:*`, `twitter:card=summary_large_image`. All values are escaped. Unknown, malformed or private targets get the default tags. Links are built from the request's origin.
+- **Cards.** These are 1200×630 PNGs drawn by our own code: pre-extracted IBM Plex outlines → palette canvas → hand-written fixed-Huffman deflate. Measured in Node: warm 5–8 ms, 33–49 KB. For comparison, RGB + `CompressionStream` took ~40 ms and 68 KB, and zlib alone 13 ms. Satori/resvg is far over budget.
+- **Render once.** A card is stored in D1 `share_cards` under `<card id>:<hash of version, host and model>`:
+  - at most 60 KB each and 2,000 rows, oldest pruned;
+  - `?v=<hash>` URLs are immutable, others cached 5 minutes, with ETag/304;
+  - new renders are capped at 20 per IP a minute and 3,000 a day.
+- **Fallback.** The static `/og.png` is used whenever a card can't be made (over a cap, an unknown card, an error). A share never fails because of its picture.
+- **Sharing UI.** Share intents only: X intent, Telegram share URL, "copy text + link" for Discord, Web Share on phones, copy link. Each tap tracks `share_clicked {kind, channel}`. Posting through the X API isn't free.
+
+## Decision 2: referral rules
+
+- **Links and attribution.**
+  - Links are `/play/r/<8-char code>`; each wallet gets one everyday code plus one per campaign.
+  - The code is kept for 30 days in an `sc_ref` cookie and in localStorage. The first touch wins.
+  - Attribution happens **once, at the first SIWS sign-in**, and is never overwritten.
+- **Rejected at claim, and recorded with a reason:** self-referral, linked wallet, existing player (first sign-in over an hour ago, or a ticket before it), or the same IP bucket (HMAC of the /24 or /48; raw IPs are never stored).
+- **Caps** (429 or 409, nothing stored):
+  - per referrer: 1 a minute and 20 a day;
+  - per campaign: daily and total caps, plus start and end dates.
+- **Bot check.** The shared Turnstile check uses action `referral`.
+- **Qualification.** A referral counts only when the indexer holds a ticket owned by the referred wallet (chain-derived). It's checked by the `TicketConfirmed` queue consumer, by a lazy check on `/referrals/me`, and by a cron every 10 minutes.
+- **Reward.** It's XP and badges only, never money. There's one reward row per referred wallet (`referral:<wallet>`), sent as the `ReferralQualified` event for progression to apply. Unsent rewards are retried by the cron, and consumers must be idempotent.
+- **Abuse review.** A referrer with 3 or more qualified players who share one IP bucket or one funding wallet gets a flag. Admins (`ADMIN_WALLETS`) review it and mark it `ok` or `abuse`. There are no automatic bans.
+- **Campaigns** are created and ended with `workers/platform/scripts/referral-campaign.mjs`. It prints SQL and runs it only with `--local`. The orchestrator runs it against staging.
+
+## Decision 3: Blink scope
+
+- `/actions.json` maps `/play/vault/*` to `/api/v1/actions/vault/*`, using Actions spec 2.4 headers and the devnet chain id.
+- **Default (`FEATURE_SHARE=on`): view only.** The GET shows the vault card and an "Open in Safecrack" button (an external link to the deep link).
+- **`FEATURE_BLINK_BUY=on`:**
+  - It adds "Tail this ticket" and a five-call form.
+  - POST builds the same ticket buy as the app and runs it through the relay's `checkRelayTx`, also requiring that the ticket owner is the requesting account. Only then is it co-signed by the relayer.
+  - Before that, the request must pass the relay spend guard, rate limits (10 a minute per IP, 6 per account) and a play-USDC balance check. A vault that is closed or locks within 30 s is refused.
+- X unfurling of Blinks needs Dialect's registry, which is a human step. Until then Blinks work on dial.to and the deep link works everywhere.
+
+## Flags
+
+| Where | Flag | Default |
+|---|---|---|
+| Worker var | `FEATURE_SHARE` (tags, cards, actions) | off |
+| Worker var | `FEATURE_REFERRALS` (cookie, API, consumer, cron) | off |
+| Worker var | `FEATURE_BLINK_BUY` (Blink buys) | off |
+| Worker var | `ADMIN_WALLETS` (comma-separated) | empty |
+| PostHog | `sharing` (share sheet) | off |
+| PostHog | `referrals` (invite pages, claim after sign-in) | off |
+
+## Consequences
+
+- Cold isolates can spend 20–50 ms on a first render. Storing the card and the caps keep that rare. If Cloudflare flags overruns, the fallback image takes over.
+- D1 holds up to ~100 MB of cards. That's fine within 5 GB, but if more space is needed, R2 is the place.
+- Turnstile has no app widget yet. Referrals work on staging, but production needs the widget first (HUMAN-NEEDED H-W2S).
+- Sybil farming with many IPs and separately funded wallets still works, but it pays only capped XP. We accept that rather than wrongly rejecting real friends.
+- Tournament and community share cards use sample data until those workstreams ship their tables. `modelFor` is the seam to wire them.
+
+## Alternatives rejected
+
+- Satori/resvg-wasm or Browser Rendering for cards: too slow for the free CPU limit.
+- Storing cards in R2: needs a payment method.
+- Last-touch attribution, or attribution at ticket time: easier to steal, and harder to explain.
+- Token or play-USDC referral rewards: an open invitation to farms, and it would put money decisions off chain.
+- Blink buys on by default: they spend relayer SOL on links anyone can post, so they stay behind a flag until there's traffic data.

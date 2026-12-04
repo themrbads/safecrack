@@ -23,6 +23,11 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
 - [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
 
 - [ ] **H-W3. Wave 3 setup (about 10 min, orchestrator or Heris).** (1) R2 bucket `safecrack-files` for discussion images (10 GB free, but R2 may ask for a payment method on file: only do it if Heris agrees; see the R2 note below). Fallback: `discussions_images` stays off and posts are text and links only. (2) Web Push keys: run `node scripts/gen-vapid.mjs` (written by the `notifications` session) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` as Worker secrets for staging and production. Fallback: in-app inbox only, no push.
+- [ ] **H-W2S. Sharing and referrals checks (about 15 min, orchestrator or Heris, after deploying the sharing PR).**
+  1. Turn on `FEATURE_SHARE=on` on staging.
+  2. Paste a vault link, for example `https://safecrack-staging.playsafecrack.workers.dev/play/vault/1`, into X's composer, Telegram (or @WebpageBot) and Discord. Check that the picture and title show. Fallback if a platform shows text only: the link still opens the right vault.
+  3. Blinks on X: apply to Dialect's registry for `safecrack-staging.playsafecrack.workers.dev` (https://docs.dialect.to/blinks/blinks-provider/registry). Fallback: Blinks work on `https://dial.to/?action=solana-action:<url>` and the deep link works everywhere.
+  4. Referrals in production need the Turnstile widget in the app (an agent task, no human step), plus a `TURNSTILE_SECRET` with the site key in the app build. Until then keep `FEATURE_REFERRALS` on staging only, where claims work without the check.
 
 ## Not possible at $0 (decided, fallbacks in place)
 
