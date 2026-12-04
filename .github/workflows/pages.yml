@@ -34,9 +34,9 @@ jobs:
           BASE: /safecrack/
           VITE_API_URL: ${{ vars.API_URL }}
           VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
-      # Pages has no SPA fallback: unknown paths (/safecrack/play/tail, ...) get 404.html,
-      # so make that the app. Its asset URLs are absolute, so it loads from any path.
-      - run: cp app/dist/play/index.html app/dist/404.html
+      # Pages has no rewrites: copy the app to play/{tail,you,live}.html (deep links answer 200)
+      # and 404.html (every other path). Its asset URLs are absolute, so it loads from any path.
+      - run: node app/scripts/pages-dist.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
