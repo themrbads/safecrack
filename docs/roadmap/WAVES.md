@@ -36,6 +36,8 @@ Roadmap saved verbatim, tracker, curriculum map, agent rules, briefs, ADR 0001 (
 ## Wave 2: player and game layer (6)
 `profiles-stats` · `progression` · `leaderboards` · `vault-modes` · `insights` · `sharing-growth`
 
+**Start condition:** launch once `platform-core` and `indexer` have merged (profiles, leaderboards, progression and insights read the indexer's tables). `vault-modes` also needs `chain-v2`; `sharing-growth` needs only `platform-core` but fills its cards from the indexer. Land `packages/shared/src/stats.ts` (profiles-stats), `modes.ts` (vault-modes) and the `jobs.ts` cron registry first, in small PRs. Briefs: `briefs/<workstream>.md`.
+
 ## Wave 3: social and community (6)
 `social-graph` · `discussions` · `chat` · `communities` · `moderation` · `notifications` (can start right after `platform-core` merges)
 
