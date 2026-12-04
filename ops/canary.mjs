@@ -18,7 +18,7 @@ import {
 } from "@solana/spl-token";
 import anchor from "@anchor-lang/core";
 import {
-  BN, PYTH, LEG, ROOT, PROGRAM_ID, USDC, connect, opsKeypair, loadDeployment, saveDeployment,
+  BN, PYTH, LEG, ROUND, NONE, ROOT, PROGRAM_ID, USDC, connect, opsKeypair, loadDeployment, saveDeployment,
   poolPda, vaultPda, roundPda, ticketPda, ticketsOfRound, label, send, now, log,
 } from "./lib.mjs";
 import { leaf, build } from "./merkle.mjs";
@@ -62,9 +62,24 @@ async function eventsOf(sig) {
   return [];
 }
 
+const offline = (e) => /fetch failed|EAI_AGAIN|ECONNRESET|ETIMEDOUT|socket hang up/.test(`${e?.message} ${e?.cause?.code}`);
+
+/** Retries a call while the network is down (devnet RPC or DNS blips killed two runs). */
+async function retry(fn) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!offline(e) || i >= 12) throw e;
+      log("network down, retrying in 10 s");
+      await sleep(10_000);
+    }
+  }
+}
+
 async function step(name, ixs, signers = []) {
-  const sig = await send(provider, ixs, signers);
-  const events = await eventsOf(sig);
+  const sig = await retry(() => send(provider, ixs, signers));
+  const events = await retry(() => eventsOf(sig));
   results.steps.push({ name, sig, events, at: new Date().toISOString() });
   save();
   log(name, sig.slice(0, 16), events.join(" "));
@@ -87,6 +102,113 @@ async function mustFail(name, ixs, signers, expected) {
 
 const M = program.methods;
 
+const pool = poolPda(ops.publicKey, POOL_ID);
+let firstLock; // set when the pool is created, or read back from it
+const lockOf = (id) => firstLock + id * ROUND_SECS;
+const roundKey = (id) => roundPda(pool, id);
+const openIx = (id) =>
+  M.openRound(new BN(id), new BN(0), new BN(0))
+    .accountsPartial({ pool, round: roundKey(id), payer: ops.publicKey, authority: ops.publicKey })
+    .instruction();
+const enterIx = (id, k, picks) =>
+  M.enter(picks, PublicKey.default)
+    .accountsPartial({
+      pool, round: roundKey(id), ticket: ticketPda(roundKey(id), k.publicKey, picks), owner: k.publicKey,
+      payer: ops.publicKey, ownerToken: ata(k.publicKey), vault: vaultPda(pool), mint,
+    })
+    .instruction();
+const recordIx = (id, phase) =>
+  M.recordPrice(phase).accountsPartial({ pool, round: roundKey(id), feed0: PYTH.SOL.account, feed1: PYTH.BTC.account }).instruction();
+
+const stored = (points) => points.slice(0, 2).every((p) => p.publishTs.toNumber() !== 0);
+
+/** Retry record_price until both feeds have a price inside the window. One call can
+ * store one feed and miss the other (Pyth devnet updates each feed on its own clock). */
+async function recordPrice(id, phase) {
+  const boundary = phase === 0 ? lockOf(id) : lockOf(id) + ROUND_SECS;
+  await waitUntil(boundary + 1);
+  while (now() <= boundary + WINDOW) {
+    const r = await retry(() => program.account.round.fetch(roundKey(id)));
+    if (stored(phase === 0 ? r.start : r.end)) return true;
+    try {
+      await step(`round ${id}: ${phase === 0 ? "start" : "end"} price`, [await recordIx(id, phase)]);
+    } catch (e) {
+      if (errName(e) !== "NoValidPrice") log(`round ${id} price:`, errName(e));
+      await sleep(8_000);
+    }
+  }
+  return false;
+}
+
+async function payTickets(id) {
+  const round = await program.account.round.fetch(roundKey(id));
+  for (const { publicKey, account: t } of await ticketsOfRound(program, roundKey(id))) {
+    const name = `round ${id}: claim ticket ${t.picks.toString(2).padStart(5, "0")}`;
+    try {
+      await step(name, [
+        await M.claim()
+          .accountsPartial({
+            pool, round: roundKey(id), ticket: publicKey, rentPayer: t.rentPayer, vault: vaultPda(pool), mint,
+            ownerToken: ata(t.owner), posterToken: null,
+          })
+          .instruction(),
+      ]);
+    } catch (e) {
+      // The Railway crank's sweep pays any finished round's tickets, canary pools included.
+      if (errName(e) !== "AccountNotInitialized") throw e;
+      results.steps.push({ name, paidBy: "crank sweep (ticket already closed)" });
+      log(name, "already paid by the crank");
+    }
+  }
+  return round;
+}
+
+/** Pay every ticket of a closed round, then note how the round ended. */
+async function closeOut(id) {
+  const r = await payTickets(id);
+  const p = await program.account.pool.fetch(pool);
+  results.rounds[id] = {
+    address: roundKey(id).toBase58(),
+    state: ["open", "settled", "void"][r.state],
+    resultMask: r.resultMask.toString(2).padStart(5, "0"),
+    tickets: r.tickets,
+    pot: r.pot.toNumber() / USDC,
+    winners: r.winners,
+    share: r.share.toNumber() / USDC,
+    carryAfter: p.carry.toNumber() / USDC,
+  };
+  save();
+}
+
+const duelAccounts = (duel, round, challenger, opponent) => ({
+  duel, round, escrow: escrowPda(duel), rentPayer: ops.publicKey,
+  challengerToken: ata(challenger), opponentToken: ata(opponent), mint,
+});
+
+/** Settle every duel in the results that is accepted and still open. */
+async function settleOpenDuels() {
+  for (const [name, address] of Object.entries(results.duels)) {
+    const duel = new PublicKey(address);
+    const state = await retry(() => program.account.duel.fetchNullable(duel));
+    if (!state || state.state !== 1) continue; // closed already (settled or cancelled)
+    const round = await retry(() => program.account.round.fetch(state.round));
+    await step(`duel ${name}: settle (round ${round.id} ${round.state === ROUND.VOID ? "voided" : "settled"})`, [
+      await M.settleDuel().accountsPartial(duelAccounts(duel, state.round, state.challenger, state.opponent)).instruction(),
+    ]);
+  }
+}
+
+async function finalReport(players) {
+  const balances = {};
+  for (const [n, k] of Object.entries(players)) balances[n] = Number((await connection.getTokenAccountBalance(ata(new PublicKey(k)))).value.amount) / USDC;
+  const vault = Number((await connection.getTokenAccountBalance(vaultPda(pool))).value.amount) / USDC;
+  const p = await program.account.pool.fetch(pool);
+  results.final = { balances, vault, carry: p.carry.toNumber() / USDC, vaultEqualsCarry: vault === p.carry.toNumber() / USDC };
+  save();
+  log("final", JSON.stringify(results.final));
+}
+
+
 if (process.argv[2] === "reclaim") {
   const t = new PublicKey(results.tournament.address);
   const state = await program.account.tournament.fetch(t);
@@ -99,6 +221,89 @@ if (process.argv[2] === "reclaim") {
   const after = await program.account.tournament.fetch(t);
   results.tournament.reclaimed = after.reclaimed;
   save();
+  process.exit(0);
+}
+
+// After a resume died between settling its last round and the duels:
+//   node canary.mjs finish <round id>...
+if (process.argv[2] === "finish") {
+  firstLock = (await retry(() => program.account.pool.fetch(pool))).firstLockTs.toNumber();
+  for (const id of process.argv.slice(3).map(Number)) await retry(() => closeOut(id));
+  await settleOpenDuels();
+  await retry(() => finalReport(results.players));
+  process.exit(0);
+}
+
+// A run that died part way. The players' keys are gone, but every step left is
+// permissionless or signed by ops: close the open rounds in order (voiding those
+// that missed a price window) and settle every duel still open. Then add two new
+// rounds with new players: one ticket (likely a rollover) and every live
+// combination (a sure winner) with a duel that settles on a real result.
+// CANARY_KEYS=<file outside the repo> keeps the new players' keys for another resume.
+if (process.argv[2] === "resume") {
+  const ps = await retry(() => program.account.pool.fetch(pool));
+  firstLock = ps.firstLockTs.toNumber();
+  results.rounds ??= {};
+  const [dave, erin] = [Keypair.generate(), Keypair.generate()];
+  if (process.env.CANARY_KEYS) {
+    const keys = { dave: [...dave.secretKey], erin: [...erin.secretKey] };
+    writeFileSync(process.env.CANARY_KEYS, JSON.stringify(keys), { mode: 0o600 });
+  }
+  const ixs = [];
+  for (const k of [dave, erin]) {
+    ixs.push(createAssociatedTokenAccountIdempotentInstruction(ops.publicKey, ata(k.publicKey), k.publicKey, mint));
+    ixs.push(createMintToInstruction(mint, ata(k.publicKey), ops.publicKey, 100 * USDC));
+  }
+  await step("resume: two new players get 100 play-USDC", ixs);
+  const tag = Object.keys(results.players).length;
+  results.players = { ...results.players, [`dave${tag}`]: dave.publicKey.toBase58(), [`erin${tag}`]: erin.publicKey.toBase58() };
+
+  // The next rounds whose lock is at least 2.5 minutes away, so tickets fit before it.
+  let x1 = ps.lastOpened.toNumber() + 1;
+  while (lockOf(x1) < now() + 150) x1++;
+  const x2 = x1 + 1;
+  await step(`round ${x1}: open`, [await openIx(x1)]);
+  await step(`round ${x1}: ticket 00101`, [await enterIx(x1, erin, 0b00101)], [erin]);
+  await waitUntil(lockOf(x2) - 2 * ROUND_SECS + 5);
+  await step(`round ${x2}: open`, [await openIx(x2)]);
+  for (let picks = 0; picks < 8; picks++) await step(`round ${x2}: ticket ${picks.toString(2).padStart(5, "0")}`, [await enterIx(x2, dave, picks)], [dave]);
+  await step(`round ${x2}: ticket 00110`, [await enterIx(x2, erin, 0b00110)], [erin]);
+  const rx = roundKey(x2);
+  const duelD = duelPda(rx, dave.publicKey, 1);
+  await step(`duel ${tag}: dave challenges erin for 10 on round ${x2}, both link`, [
+    await M.createDuel(new BN(1), new BN(10 * USDC), erin.publicKey)
+      .accountsPartial({ pool, round: rx, duel: duelD, escrow: escrowPda(duelD), challenger: dave.publicKey, payer: ops.publicKey, challengerToken: ata(dave.publicKey), mint })
+      .instruction(),
+    await M.acceptDuel().accountsPartial({ duel: duelD, escrow: escrowPda(duelD), opponent: erin.publicKey, opponentToken: ata(erin.publicKey), mint }).instruction(),
+    await M.linkDuelTicket().accountsPartial({ duel: duelD, round: rx, ticket: ticketPda(rx, dave.publicKey, 0b00111), player: dave.publicKey }).instruction(),
+    await M.linkDuelTicket().accountsPartial({ duel: duelD, round: rx, ticket: ticketPda(rx, erin.publicKey, 0b00110), player: erin.publicKey }).instruction(),
+  ], [dave, erin]);
+  results.duels = { ...results.duels, [`D${tag}`]: duelD.toBase58() };
+  save();
+
+  // Every open round, oldest first: prices are recorded side by side, rounds close in order.
+  const open = [];
+  for (let id = ps.lastClosed.eq(NONE) ? 0 : ps.lastClosed.toNumber() + 1; id <= x2; id++) {
+    const r = await retry(() => program.account.round.fetchNullable(roundKey(id)));
+    if (r?.state === ROUND.OPEN) open.push(id);
+  }
+  const priced = open.map(async (id) => (await recordPrice(id, 0)) && (await recordPrice(id, 1)));
+  for (const [i, id] of open.entries()) {
+    if (await priced[i]) {
+      await waitUntil(lockOf(id) + ROUND_SECS);
+      await step(`round ${id}: settle`, [await M.settle().accountsPartial({ pool, round: roundKey(id) }).instruction()]);
+    } else {
+      const r = await retry(() => program.account.round.fetch(roundKey(id)));
+      await waitUntil((stored(r.start) ? lockOf(id) + ROUND_SECS : lockOf(id)) + WINDOW + 2);
+      await step(`round ${id}: void (${stored(r.start) ? "end" : "start"} price missed its window)`, [
+        await M.voidRound().accountsPartial({ pool, round: roundKey(id), authority: ops.publicKey }).instruction(),
+      ]);
+    }
+    await retry(() => closeOut(id));
+  }
+
+  await settleOpenDuels();
+  await retry(() => finalReport(results.players));
   process.exit(0);
 }
 
@@ -117,8 +322,7 @@ results.players = Object.fromEntries(Object.entries(players).map(([n, k]) => [n,
 
 // --- the beginner pool -----------------------------------------------------
 const leg = (kind, a, b, bps, text) => ({ kind, a, b, bps, label: label(text) });
-const firstLock = Math.ceil((now() + 180) / 60) * 60;
-const pool = poolPda(ops.publicKey, POOL_ID);
+firstLock = Math.ceil((now() + 180) / 60) * 60;
 await step("create beginner canary pool (3 live calls, 2 off, 5-minute rounds)", [
   await M.createPool({
     poolId: POOL_ID,
@@ -150,52 +354,6 @@ saveDeployment(d);
 results.pool = d.canaryPool;
 save();
 
-const lockOf = (id) => firstLock + id * ROUND_SECS;
-const roundKey = (id) => roundPda(pool, id);
-const openIx = (id) =>
-  M.openRound(new BN(id), new BN(0), new BN(0))
-    .accountsPartial({ pool, round: roundKey(id), payer: ops.publicKey, authority: ops.publicKey })
-    .instruction();
-const enterIx = (id, k, picks) =>
-  M.enter(picks, PublicKey.default)
-    .accountsPartial({
-      pool, round: roundKey(id), ticket: ticketPda(roundKey(id), k.publicKey, picks), owner: k.publicKey,
-      payer: ops.publicKey, ownerToken: ata(k.publicKey), vault: vaultPda(pool), mint,
-    })
-    .instruction();
-const recordIx = (id, phase) =>
-  M.recordPrice(phase).accountsPartial({ pool, round: roundKey(id), feed0: PYTH.SOL.account, feed1: PYTH.BTC.account }).instruction();
-
-/** Retry record_price until a price inside the window lands (Pyth devnet updates every few seconds to a minute). */
-async function recordPrice(id, phase) {
-  const boundary = phase === 0 ? lockOf(id) : lockOf(id) + ROUND_SECS;
-  await waitUntil(boundary + 1);
-  while (now() <= boundary + WINDOW) {
-    try {
-      return await step(`round ${id}: ${phase === 0 ? "start" : "end"} price`, [await recordIx(id, phase)]);
-    } catch (e) {
-      if (errName(e) !== "NoValidPrice") log(`round ${id} price:`, errName(e));
-      await sleep(8_000);
-    }
-  }
-  throw new Error(`round ${id}: no price inside the window`);
-}
-
-async function payTickets(id) {
-  const round = await program.account.round.fetch(roundKey(id));
-  for (const { publicKey, account: t } of await ticketsOfRound(program, roundKey(id))) {
-    await step(`round ${id}: claim ticket ${t.picks.toString(2).padStart(5, "0")}`, [
-      await M.claim()
-        .accountsPartial({
-          pool, round: roundKey(id), ticket: publicKey, rentPayer: t.rentPayer, vault: vaultPda(pool), mint,
-          ownerToken: ata(t.owner), posterToken: null,
-        })
-        .instruction(),
-    ]);
-  }
-  return round;
-}
-
 function deferred() {
   let resolve;
   const promise = new Promise((r) => (resolve = r));
@@ -216,24 +374,15 @@ async function lifecycle(id, buyers, { void_ = false } = {}) {
       await M.voidRound().accountsPartial({ pool, round: roundKey(id), authority: ops.publicKey }).instruction(),
     ]);
   } else {
-    await recordPrice(id, 0);
-    await recordPrice(id, 1);
+    const ok = (await recordPrice(id, 0)) && (await recordPrice(id, 1));
     if (id > 0) await closed[id - 1].promise;
-    await step(`round ${id}: settle`, [await M.settle().accountsPartial({ pool, round: roundKey(id) }).instruction()]);
+    if (ok) await step(`round ${id}: settle`, [await M.settle().accountsPartial({ pool, round: roundKey(id) }).instruction()]);
+    else {
+      await waitUntil(lockOf(id) + ROUND_SECS + WINDOW + 2);
+      await step(`round ${id}: void (a price never landed)`, [await M.voidRound().accountsPartial({ pool, round: roundKey(id), authority: ops.publicKey }).instruction()]);
+    }
   }
-  const r = await payTickets(id);
-  const p = await program.account.pool.fetch(pool);
-  results.rounds[id] = {
-    address: roundKey(id).toBase58(),
-    state: ["open", "settled", "void"][r.state],
-    resultMask: r.resultMask.toString(2).padStart(5, "0"),
-    tickets: r.tickets,
-    pot: r.pot.toNumber() / USDC,
-    winners: r.winners,
-    share: r.share.toNumber() / USDC,
-    carryAfter: p.carry.toNumber() / USDC,
-  };
-  save();
+  await closeOut(id);
   closed[id].resolve();
 }
 
@@ -331,15 +480,7 @@ await step("tournament: bob claims 10", [await claimIx(bob, 10 * USDC, tree.proo
 // --- finish rounds, then the duel -------------------------------------------
 await rounds;
 await step("duel A: settle from round 1's result", [
-  await M.settleDuel()
-    .accountsPartial({ duel: duelA, round: r1, escrow: escrowPda(duelA), rentPayer: ops.publicKey, challengerToken: ata(alice.publicKey), opponentToken: ata(bob.publicKey), mint })
-    .instruction(),
+  await M.settleDuel().accountsPartial(duelAccounts(duelA, r1, alice.publicKey, bob.publicKey)).instruction(),
 ]);
-const balances = {};
-for (const [n, k] of Object.entries(players)) balances[n] = Number((await connection.getTokenAccountBalance(ata(k.publicKey))).value.amount) / USDC;
-const vault = Number((await connection.getTokenAccountBalance(vaultPda(pool))).value.amount) / USDC;
-const p = await program.account.pool.fetch(pool);
-results.final = { balances, vault, carry: p.carry.toNumber() / USDC, vaultEqualsCarry: vault === p.carry.toNumber() / USDC };
-save();
-log("final", JSON.stringify(results.final));
+await finalReport(results.players);
 process.exit(0);
