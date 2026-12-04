@@ -135,7 +135,10 @@ export interface Access {
 export async function accessFor(env: Env, room: RoomRow, wallet: string | null): Promise<Access> {
   const member = wallet ? await memberOf(env, room.id, wallet) : null;
   const scope = scopeFor(room.kind, room.ref);
-  const policy = scope.kind === "community" || scope.kind === "tournament" ? safety.scopePolicy(scope.kind) : undefined;
+  const policy =
+    scope.kind === "community" || scope.kind === "tournament"
+      ? safety.scopePolicy(scope.kind)
+      : undefined;
   let policyRead: boolean | undefined;
   let policyWrite: boolean | undefined;
   let staff = !!wallet && adminWallets(env).has(wallet);
@@ -174,4 +177,5 @@ export async function accessFor(env: Env, room: RoomRow, wallet: string | null):
 }
 
 /** Rooms whose history and socket are public (no cookie needed), so responses can be cached. */
-export const publicKind = (kind: RoomKind): boolean => KIND_RULES[kind].readPublic && kind !== "community";
+export const publicKind = (kind: RoomKind): boolean =>
+  KIND_RULES[kind].readPublic && kind !== "community";

@@ -45,13 +45,17 @@ async function actor(env: Env, groupId: string, wallet: string, roles: MemberRol
   const room = roomIdFor("group", groupId);
   const m = await memberOf(env, room, wallet);
   if (m?.status !== "active") throw new GroupRefused("not_found", "Not available");
-  if (!roles.includes(m.role)) throw new GroupRefused("forbidden", "Only the group's admins can do that");
+  if (!roles.includes(m.role))
+    throw new GroupRefused("forbidden", "Only the group's admins can do that");
   return { room, member: m };
 }
 
 const newGroupId = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(9));
-  return [...bytes].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 14);
+  return [...bytes]
+    .map((b) => b.toString(36).padStart(2, "0"))
+    .join("")
+    .slice(0, 14);
 };
 
 export async function createGroup(
@@ -143,7 +147,12 @@ export async function invite(env: Env, by: string, groupId: string, who: string)
 }
 
 /** The invitee accepts or declines. */
-export async function respond(env: Env, me: string, groupId: string, accept: boolean): Promise<void> {
+export async function respond(
+  env: Env,
+  me: string,
+  groupId: string,
+  accept: boolean,
+): Promise<void> {
   const room = roomIdFor("group", groupId);
   const m = await memberOf(env, room, me);
   if (m?.status !== "invited") throw new GroupRefused("not_found", "Not available");
@@ -235,7 +244,8 @@ export async function setRole(
 ): Promise<void> {
   const { room } = await actor(env, groupId, by, ["owner"]);
   const t = await memberOf(env, room, target);
-  if (t?.status !== "active" || t.role === "owner") throw new GroupRefused("not_found", "Not in the group");
+  if (t?.status !== "active" || t.role === "owner")
+    throw new GroupRefused("not_found", "Not in the group");
   await env.DB.prepare(
     "UPDATE chat_members SET role = ?, updated_at = ? WHERE room_id = ? AND wallet = ?",
   )
@@ -245,7 +255,12 @@ export async function setRole(
 }
 
 /** Owner hands the group to an active member; the old owner stays as an admin. */
-export async function transfer(env: Env, by: string, groupId: string, target: string): Promise<void> {
+export async function transfer(
+  env: Env,
+  by: string,
+  groupId: string,
+  target: string,
+): Promise<void> {
   const { room } = await actor(env, groupId, by, ["owner"]);
   const t = await memberOf(env, room, target);
   if (t?.status !== "active") throw new GroupRefused("not_found", "Not in the group");

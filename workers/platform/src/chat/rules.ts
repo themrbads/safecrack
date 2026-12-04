@@ -143,7 +143,10 @@ export function receiptsOn(kind: RoomKind, members: number): boolean {
 }
 
 /** The moderation scope for a room. DM ids are too long for scope ids; all DMs share "dm". */
-export function scopeFor(kind: RoomKind, ref?: string | null): { kind: KindRules["scope"]; id?: string } {
+export function scopeFor(
+  kind: RoomKind,
+  ref?: string | null,
+): { kind: KindRules["scope"]; id?: string } {
   const scope = KIND_RULES[kind].scope;
   if (scope === "public" || scope === "dm" || !ref) return { kind: scope };
   return { kind: scope, id: ref };

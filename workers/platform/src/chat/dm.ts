@@ -32,7 +32,9 @@ export class DmRefused extends Error {
 }
 
 async function rows(env: Env, room: string): Promise<Map<string, string>> {
-  const { results } = await env.DB.prepare("SELECT wallet, status FROM chat_members WHERE room_id = ?")
+  const { results } = await env.DB.prepare(
+    "SELECT wallet, status FROM chat_members WHERE room_id = ?",
+  )
     .bind(room)
     .all<{ wallet: string; status: string }>();
   return new Map(results.map((r) => [r.wallet, r.status]));
@@ -98,7 +100,12 @@ export async function resolveDm(env: Env, me: string, other: string): Promise<Dm
  * Sends the one message of a new request. Limits: 10 new requests a day per sender, 3 per pair
  * ever. Notifies the recipient once (`dm_request`).
  */
-export async function sendRequest(env: Env, me: string, other: string, text: string): Promise<DmResult> {
+export async function sendRequest(
+  env: Env,
+  me: string,
+  other: string,
+  text: string,
+): Promise<DmResult> {
   const { state, room } = await resolveDm(env, me, other);
   if (state === "open" || state === "request_received") return { room, state };
   if (state === "request_sent") throw new DmRefused("request_pending");
@@ -113,10 +120,12 @@ export async function sendRequest(env: Env, me: string, other: string, text: str
       "SELECT 1 AS n, attempts, status FROM chat_requests WHERE sender = ? AND recipient = ?",
     ).bind(me, other),
   ]);
-  if ((today?.results[0]?.n ?? 0) >= CHAT_LIMITS.requestsPerDay) throw new DmRefused("request_limit");
+  if ((today?.results[0]?.n ?? 0) >= CHAT_LIMITS.requestsPerDay)
+    throw new DmRefused("request_limit");
   const prev = pair?.results[0];
   if (prev?.status === "pending") throw new DmRefused("request_pending");
-  if ((prev?.attempts ?? 0) >= CHAT_LIMITS.requestsPerPairEver) throw new DmRefused("request_limit");
+  if ((prev?.attempts ?? 0) >= CHAT_LIMITS.requestsPerPairEver)
+    throw new DmRefused("request_limit");
 
   await ensureRoom(env, { kind: "dm", ref: dmRef(me, other) });
   const member = env.DB.prepare(
@@ -163,7 +172,12 @@ export async function listRequests(env: Env, me: string) {
 }
 
 /** Accept or decline a request I received. Decline is silent: the sender is never told. */
-export async function answerRequest(env: Env, me: string, room: string, accept: boolean): Promise<void> {
+export async function answerRequest(
+  env: Env,
+  me: string,
+  room: string,
+  accept: boolean,
+): Promise<void> {
   const m = await memberOf(env, room, me);
   if (m?.status !== "request") throw new DmRefused("not_available");
   const req = await env.DB.prepare(
@@ -173,7 +187,8 @@ export async function answerRequest(env: Env, me: string, room: string, accept: 
     .first<{ sender: string }>();
   if (!req) throw new DmRefused("not_available");
   if (accept) {
-    if (!(await safety.canInteract(env, me, req.sender, "reply")).ok) throw new DmRefused("not_available");
+    if (!(await safety.canInteract(env, me, req.sender, "reply")).ok)
+      throw new DmRefused("not_available");
     await openRoom(env, room, me, req.sender);
     return;
   }

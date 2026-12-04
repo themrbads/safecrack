@@ -41,15 +41,19 @@ export function vaultRoomState(r: RoundRow, now: number): VaultRoomState {
       ? { status: "closed", readOnly: true, closesAt }
       : { status: "open", readOnly: false, closesAt };
   }
-  if (r.lock_ts !== null && now >= r.lock_ts) return { status: "locked", readOnly: true, closesAt: null };
+  if (r.lock_ts !== null && now >= r.lock_ts)
+    return { status: "locked", readOnly: true, closesAt: null };
   return { status: "open", readOnly: false, closesAt: null };
 }
 
 /** System line for a change, or null. */
 function note(from: RoomStatus | null, to: VaultRoomState, round: RoundRow): string | null {
-  if (to.status === "locked" && from === "open") return "Vault locked. Calls are in, waiting for results.";
+  if (to.status === "locked" && from === "open")
+    return "Vault locked. Calls are in, waiting for results.";
   if (to.status === "open" && from === "locked")
-    return round.state === 1 ? "Results are in. This room closes in 10 minutes." : "Round voided. This room closes in 10 minutes.";
+    return round.state === 1
+      ? "Results are in. This room closes in 10 minutes."
+      : "Round voided. This room closes in 10 minutes.";
   return null;
 }
 
@@ -78,10 +82,10 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
       "SELECT id, status, read_only, closes_at FROM chat_rooms WHERE kind = 'vault' AND status != 'closed' LIMIT 200",
     ),
   ]);
-  const existing = new Map((rooms?.results as RoomRow[]).map((r) => [r.id, r]));
+  const existing = new Map(((rooms?.results ?? []) as RoomRow[]).map((r) => [r.id, r]));
   let changed = 0;
   const seen = new Set<string>();
-  for (const round of rounds?.results as RoundRow[]) {
+  for (const round of (rounds?.results ?? []) as RoundRow[]) {
     if (!isLivePool(env, round.pool)) continue;
     const id = roomIdFor("vault", round.address);
     seen.add(id);
@@ -112,7 +116,12 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
     try {
       const stub = chatRoom(env, id);
       if (want.status === "closed") await stub.clear();
-      else await stub.setState(want.status, want.readOnly, note(have.status, want, round) ?? undefined);
+      else
+        await stub.setState(
+          want.status,
+          want.readOnly,
+          note(have.status, want, round) ?? undefined,
+        );
     } catch (err) {
       log("warn", "chat.vault_room_failed", { room: id, err: String(err) });
       continue; // D1 keeps the old state, so the next tick tries again
@@ -133,7 +142,9 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
       log("warn", "chat.vault_room_failed", { room: room.id, err: String(err) });
       continue;
     }
-    await env.DB.prepare("UPDATE chat_rooms SET status = 'closed', read_only = 1, updated_at = ? WHERE id = ?")
+    await env.DB.prepare(
+      "UPDATE chat_rooms SET status = 'closed', read_only = 1, updated_at = ? WHERE id = ?",
+    )
       .bind(now, room.id)
       .run();
     changed++;

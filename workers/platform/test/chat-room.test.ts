@@ -1,4 +1,4 @@
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { CHAT_LIMITS } from "@safecrack/shared/chat";
 import { describe, expect, it, vi } from "vitest";
@@ -8,7 +8,6 @@ import type { ChatRoom } from "../src/realtime/chat-room";
 import { randomAddress } from "./helpers";
 import { cid, connectRoom, say, until } from "./chat-helpers";
 
-const room = (n: string) => `asset:${n}`;
 let k = 0;
 /** A public room of its own (any 2 to 10 char symbol is a valid asset ref for the object). */
 const fresh = () => `asset:T${++k}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
@@ -139,12 +138,18 @@ describe("ChatRoom: resume and history", () => {
   it("pages history backwards and forwards", async () => {
     const { r } = await seeded(70);
     const stub = chatRoom(env, r);
-    const last = (await (await stub.fetch("https://chat-room/history")).json()) as { messages: { seq: number }[] };
+    const last = (await (await stub.fetch("https://chat-room/history")).json()) as {
+      messages: { seq: number }[];
+    };
     expect(last.messages.map((m) => m.seq)[0]).toBe(21);
     expect(last.messages).toHaveLength(50);
-    const older = (await (await stub.fetch("https://chat-room/history?before_seq=21")).json()) as { messages: { seq: number }[] };
+    const older = (await (await stub.fetch("https://chat-room/history?before_seq=21")).json()) as {
+      messages: { seq: number }[];
+    };
     expect(older.messages.map((m) => m.seq)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
-    const after = (await (await stub.fetch("https://chat-room/history?after_seq=65")).json()) as { messages: { seq: number }[] };
+    const after = (await (await stub.fetch("https://chat-room/history?after_seq=65")).json()) as {
+      messages: { seq: number }[];
+    };
     expect(after.messages.map((m) => m.seq)).toEqual([66, 67, 68, 69, 70]);
   });
 
@@ -157,7 +162,10 @@ describe("ChatRoom: resume and history", () => {
       state.storage.sql.exec("SELECT COUNT(*) AS n FROM msgs").one(),
     );
     expect(rows.n).toBe(CHAT_LIMITS.publicKeep);
-    const res = (await (await chatRoom(env, r).fetch("https://chat-room/history")).json()) as { head_seq: number; messages: { seq: number }[] };
+    const res = (await (await chatRoom(env, r).fetch("https://chat-room/history")).json()) as {
+      head_seq: number;
+      messages: { seq: number }[];
+    };
     expect(res.head_seq).toBe(CHAT_LIMITS.publicKeep + 40);
     expect(res.messages.at(-1)?.seq).toBe(CHAT_LIMITS.publicKeep + 40);
   });
@@ -268,10 +276,17 @@ describe("ChatRoom: zombies, presence, D1 batches", () => {
 
   it("writes head_seq to D1 once per flush, not per message, and retries when D1 fails", async () => {
     const r = fresh();
-    await env.DB.prepare("INSERT OR IGNORE INTO chat_rooms (id, kind, ref, created_at, updated_at) VALUES (?, 'asset', ?, 1, 1)").bind(r, r.slice(6)).run();
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO chat_rooms (id, kind, ref, created_at, updated_at) VALUES (?, 'asset', ?, 1, 1)",
+    )
+      .bind(r, r.slice(6))
+      .run();
     const ca = await connectRoom(r, randomAddress());
     await ca.resume();
-    const head = () => env.DB.prepare("SELECT head_seq FROM chat_rooms WHERE id = ?").bind(r).first<{ head_seq: number }>();
+    const head = () =>
+      env.DB.prepare("SELECT head_seq FROM chat_rooms WHERE id = ?")
+        .bind(r)
+        .first<{ head_seq: number }>();
     const spy = vi.spyOn(env.DB, "batch").mockRejectedValueOnce(new Error("d1 down"));
     for (let i = 0; i < 3; i++) say(ca, `m${i}`);
     await until(() => ca.of("msg").length === 3); // live delivery doesn't depend on D1
@@ -303,7 +318,11 @@ describe("ChatRoom: zombies, presence, D1 batches", () => {
     ca.ws.close();
     await until(() => ca.closed() !== null);
     await new Promise((x) => setTimeout(x, 50));
-    const row = await env.DB.prepare("SELECT last_read_seq FROM chat_members WHERE room_id = ? AND wallet = ?").bind(r, a).first<{ last_read_seq: number }>();
+    const row = await env.DB.prepare(
+      "SELECT last_read_seq FROM chat_members WHERE room_id = ? AND wallet = ?",
+    )
+      .bind(r, a)
+      .first<{ last_read_seq: number }>();
     expect(row?.last_read_seq).toBe(2);
   });
 });
@@ -316,7 +335,9 @@ describe("ChatRoom: safety", () => {
     const cb = await connectRoom(r, randomAddress());
     await ca.resume();
     await cb.resume();
-    const check = vi.spyOn(safety, "checkContent").mockResolvedValueOnce({ verdict: "hold", labels: ["spam"], score: 0.5 });
+    const check = vi
+      .spyOn(safety, "checkContent")
+      .mockResolvedValueOnce({ verdict: "hold", labels: ["spam"], score: 0.5 });
     const held = vi.spyOn(safety, "reportHeld");
     say(ca, "buy my coin");
     await until(() => ca.of("held").length === 1);
@@ -338,7 +359,9 @@ describe("ChatRoom: safety", () => {
     const r = fresh();
     const ca = await connectRoom(r, randomAddress());
     await ca.resume();
-    const check = vi.spyOn(safety, "checkContent").mockResolvedValueOnce({ verdict: "block", labels: [], score: 0.9 });
+    const check = vi
+      .spyOn(safety, "checkContent")
+      .mockResolvedValueOnce({ verdict: "block", labels: [], score: 0.9 });
     say(ca, "nope");
     await until(() => ca.of("error").length === 1);
     expect(ca.of("error")[0].code).toBe("blocked_content");
@@ -348,7 +371,9 @@ describe("ChatRoom: safety", () => {
   it("a sanctioned wallet can't post", async () => {
     const ca = await connectRoom(fresh(), randomAddress());
     await ca.resume();
-    const p = vi.spyOn(safety, "canPostIn").mockResolvedValueOnce({ ok: false, reason: "sanctioned" });
+    const p = vi
+      .spyOn(safety, "canPostIn")
+      .mockResolvedValueOnce({ ok: false, reason: "sanctioned" });
     say(ca, "hi");
     await until(() => ca.of("error").length === 1);
     expect(ca.of("error")[0].code).toBe("sanctioned");
@@ -365,7 +390,9 @@ describe("ChatRoom: safety", () => {
     expect(await stub.remove(1)).toBe(true);
     await until(() => ca.of("del").length === 1);
     expect(ca.of("del")[0]).toMatchObject({ seq: 1 });
-    const h = (await (await stub.fetch("https://chat-room/history")).json()) as { messages: { text: string; deleted?: boolean }[] };
+    const h = (await (await stub.fetch("https://chat-room/history")).json()) as {
+      messages: { text: string; deleted?: boolean }[];
+    };
     expect(h.messages[0]).toMatchObject({ text: "", deleted: true });
     expect(await stub.remove(1)).toBe(true); // idempotent
     await stub.restore(1);
@@ -375,8 +402,15 @@ describe("ChatRoom: safety", () => {
 
   it("read-only and locked rooms refuse sends; staff can still post in read-only", async () => {
     const r = fresh();
-    const staff = await connectRoom(r, randomAddress(), { "x-chat-readonly": "1", "x-chat-staff": "1", "x-chat-write": "read_only" });
-    const user = await connectRoom(r, randomAddress(), { "x-chat-readonly": "1", "x-chat-write": "" });
+    const staff = await connectRoom(r, randomAddress(), {
+      "x-chat-readonly": "1",
+      "x-chat-staff": "1",
+      "x-chat-write": "read_only",
+    });
+    const user = await connectRoom(r, randomAddress(), {
+      "x-chat-readonly": "1",
+      "x-chat-write": "",
+    });
     await staff.resume();
     await user.resume();
     say(user, "hi");

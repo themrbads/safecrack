@@ -225,7 +225,10 @@ chatRoutes.get("/chat/rooms/:roomId/history", async (c) => {
   const cacheable = publicKind(a.room.kind);
   const hit = cacheable ? historyCache.get(key) : undefined;
   if (hit && Date.now() - hit.at < HISTORY_CACHE_MS)
-    return c.body(hit.body, 200, { "content-type": "application/json", "cache-control": "no-store" });
+    return c.body(hit.body, 200, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    });
   const res = await chatRoom(c.env, a.room.id).fetch(`https://chat-room/history?${qs}`);
   const body = await res.text();
   if (cacheable && res.ok) {
@@ -256,7 +259,8 @@ chatRoutes.get("/chat/rooms/:roomId/ws", async (c) => {
   if (a instanceof Response) return a;
   // The room trusts these headers; anything a client sent under x-chat-* is dropped first.
   const headers = new Headers();
-  for (const [k, v] of c.req.raw.headers) if (!k.toLowerCase().startsWith("x-chat-")) headers.set(k, v);
+  for (const [k, v] of c.req.raw.headers)
+    if (!k.toLowerCase().startsWith("x-chat-")) headers.set(k, v);
   if (a.wallet) headers.set("x-chat-wallet", a.wallet);
   headers.set("x-chat-write", a.refusal ?? "");
   headers.set("x-chat-status", a.room.status);
@@ -270,7 +274,9 @@ chatRoutes.get("/chat/rooms/:roomId/ws", async (c) => {
       on = receiptsOn("group", g?.member_count ?? 0);
     }
     if (on) {
-      const pref = await c.env.DB.prepare("SELECT read_receipts FROM chat_settings WHERE wallet = ?")
+      const pref = await c.env.DB.prepare(
+        "SELECT read_receipts FROM chat_settings WHERE wallet = ?",
+      )
         .bind(a.wallet)
         .first<{ read_receipts: number }>();
       on = pref?.read_receipts !== 0;
@@ -314,14 +320,19 @@ describeRoute({
   summary: "Post an announcement as the room (staff, group owners and admins, community mods)",
   tags: ["chat"],
 });
-chatRoutes.post("/chat/rooms/:roomId/announce", requireSession, jsonBody(announceBody), async (c) => {
-  const a = await roomAccess(c, true);
-  if (a instanceof Response) return a;
-  if (!a.staff) return errorResponse(c, "forbidden", "Only the room's admins can announce");
-  const { text, pinned } = c.req.valid("json");
-  await postSystemMessage(c.env, a.room.id, text, { pinned });
-  return c.json({ ok: true });
-});
+chatRoutes.post(
+  "/chat/rooms/:roomId/announce",
+  requireSession,
+  jsonBody(announceBody),
+  async (c) => {
+    const a = await roomAccess(c, true);
+    if (a instanceof Response) return a;
+    if (!a.staff) return errorResponse(c, "forbidden", "Only the room's admins can announce");
+    const { text, pinned } = c.req.valid("json");
+    await postSystemMessage(c.env, a.room.id, text, { pinned });
+    return c.json({ ok: true });
+  },
+);
 
 describeRoute({
   method: "delete",
@@ -353,7 +364,12 @@ describeRoute({
 });
 chatRoutes.get("/chat/unread", requireSession, async (c) => {
   const me = c.var.wallet as string;
-  const [rooms, reqs] = await c.env.DB.batch<{ room_id?: string; kind?: string; unread?: number; n?: number }>([
+  const [rooms, reqs] = await c.env.DB.batch<{
+    room_id?: string;
+    kind?: string;
+    unread?: number;
+    n?: number;
+  }>([
     c.env.DB.prepare(
       `SELECT m.room_id, r.kind, r.head_seq - m.last_read_seq AS unread
          FROM chat_members m JOIN chat_rooms r ON r.id = m.room_id
@@ -435,19 +451,25 @@ describeRoute({
   summary: "Send a message request (one message, up to 300 characters)",
   tags: ["chat"],
 });
-chatRoutes.post("/chat/dm/:wallet/request", dmGuard, requireSession, jsonBody(dmRequestBody), async (c) => {
-  try {
-    const out = await sendRequest(
-      c.env,
-      c.var.wallet as string,
-      c.req.param("wallet"),
-      c.req.valid("json").text,
-    );
-    return c.json(out);
-  } catch (err) {
-    return dmError(c, err);
-  }
-});
+chatRoutes.post(
+  "/chat/dm/:wallet/request",
+  dmGuard,
+  requireSession,
+  jsonBody(dmRequestBody),
+  async (c) => {
+    try {
+      const out = await sendRequest(
+        c.env,
+        c.var.wallet as string,
+        c.req.param("wallet"),
+        c.req.valid("json").text,
+      );
+      return c.json(out);
+    } catch (err) {
+      return dmError(c, err);
+    }
+  },
+);
 
 chatRoutes.get("/chat/requests", dmGuard, requireSession, async (c) =>
   c.json({ requests: await listRequests(c.env, c.var.wallet as string) }),
@@ -459,7 +481,12 @@ for (const [path, accept] of [
 ] as const) {
   chatRoutes.post(`/chat/requests/:roomId/${path}`, dmGuard, requireSession, async (c) => {
     try {
-      await answerRequest(c.env, c.var.wallet as string, decodeURIComponent(c.req.param("roomId")), accept);
+      await answerRequest(
+        c.env,
+        c.var.wallet as string,
+        decodeURIComponent(c.req.param("roomId")),
+        accept,
+      );
       return c.json({ ok: true });
     } catch (err) {
       return dmError(c, err);
@@ -518,7 +545,12 @@ chatRoutes.get("/chat/groups/:id", groupGuard, requireSession, async (c) => {
 
 chatRoutes.post("/chat/groups/:id/invite", groupGuard, requireSession, jsonBody(inviteBody), (c) =>
   groupCall(c, async () => ({
-    invited: await invite(c.env, c.var.wallet as string, c.req.param("id"), c.req.valid("json").who),
+    invited: await invite(
+      c.env,
+      c.var.wallet as string,
+      c.req.param("id"),
+      c.req.valid("json").who,
+    ),
   })),
 );
 chatRoutes.post("/chat/groups/:id/accept", groupGuard, requireSession, (c) =>
@@ -540,7 +572,13 @@ chatRoutes.post(
   jsonBody(memberRoleBody),
   (c) =>
     groupCall(c, () =>
-      setRole(c.env, c.var.wallet as string, c.req.param("id"), c.req.param("wallet"), c.req.valid("json").role),
+      setRole(
+        c.env,
+        c.var.wallet as string,
+        c.req.param("id"),
+        c.req.param("wallet"),
+        c.req.valid("json").role,
+      ),
     ),
 );
 chatRoutes.post("/chat/groups/:id/transfer/:wallet", groupGuard, requireSession, (c) =>

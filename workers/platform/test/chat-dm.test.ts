@@ -1,0 +1,263 @@
+import { env } from "cloudflare:workers";
+import { dmRef, roomIdFor } from "@safecrack/shared/chat";
+import { describe, expect, it, vi } from "vitest";
+import { chatRoom } from "../src/chat/access";
+import { onBlock } from "../src/chat/policies";
+import { notifier, safety } from "../src/chat/deps";
+import { clearGraphCache } from "../src/social/graph";
+import { api } from "./helpers";
+import { connectApi, say, until, user, wrap, type User } from "./chat-helpers";
+
+async function setDm(w: string, dm: string) {
+  await env.DB.prepare(
+    "INSERT INTO privacy_settings (wallet, dm, updated_at) VALUES (?, ?, 1) ON CONFLICT (wallet) DO UPDATE SET dm = ?2",
+  )
+    .bind(w, dm)
+    .run();
+  clearGraphCache();
+}
+async function follow(a: string, b: string) {
+  await env.DB.prepare(
+    "INSERT INTO follows (follower, followee, status, notify_bell, created_at) VALUES (?, ?, 'active', 0, 1)",
+  )
+    .bind(a, b)
+    .run();
+  clearGraphCache();
+}
+const open = (me: User, other: string) => api(`/api/v1/chat/dm/${other}`, { cookie: me.cookie });
+const request = (me: User, other: string, text: string) =>
+  api(`/api/v1/chat/dm/${other}/request`, { cookie: me.cookie, body: { text } });
+let ip = 100;
+const sock = async (room: string, u: User) => {
+  const res = await connectApi(room, u, { "cf-connecting-ip": `203.0.114.${++ip % 250}` });
+  expect(res.status).toBe(101);
+  const c = wrap(res.webSocket as WebSocket);
+  await c.resume();
+  return c;
+};
+
+describe("DM matrix", () => {
+  it("everyone: opens straight away and both can chat live", async () => {
+    const a = await user();
+    const b = await user();
+    await setDm(b.wallet, "everyone");
+    const res = await open(a, b.wallet);
+    const body = (await res.json()) as { room: string; state: string };
+    expect(body).toEqual({ room: roomIdFor("dm", dmRef(a.wallet, b.wallet)), state: "open" });
+    const ca = await sock(body.room, a);
+    const cb = await sock(body.room, b);
+    say(ca, "hey");
+    await until(() => cb.of("msg").length === 1);
+    say(cb, "hi back");
+    await until(() => ca.of("msg").length === 2);
+    expect(ca.of("msg").map((m) => m.text)).toEqual(["hey", "hi back"]);
+  });
+
+  it("followers: a follower opens it, a stranger gets the generic 404", async () => {
+    const a = await user();
+    const stranger = await user();
+    const b = await user();
+    await setDm(b.wallet, "followers");
+    await follow(a.wallet, b.wallet);
+    expect(((await (await open(a, b.wallet)).json()) as { state: string }).state).toBe("open");
+    expect((await open(stranger, b.wallet)).status).toBe(404);
+  });
+
+  it("nobody: refused for everyone, even followers", async () => {
+    const a = await user();
+    const b = await user();
+    await setDm(b.wallet, "nobody");
+    await follow(a.wallet, b.wallet);
+    expect((await open(a, b.wallet)).status).toBe(404);
+  });
+
+  it("self, bad wallet and a blocked pair look the same: 404", async () => {
+    const a = await user();
+    const b = await user();
+    expect((await open(a, a.wallet)).status).toBe(404);
+    expect((await open(a, "not-a-wallet")).status).toBe(404);
+    const spy = vi.spyOn(safety, "canInteract").mockResolvedValue({ ok: false, reason: "blocked" });
+    expect((await open(a, b.wallet)).status).toBe(404);
+    spy.mockRestore();
+  });
+
+  it("requests (default): stranger sends one 300-char message; recipient sees it, accepts, then both chat", async () => {
+    const a = await user();
+    const b = await user();
+    expect(((await (await open(a, b.wallet)).json()) as { state: string }).state).toBe(
+      "request_new",
+    );
+    const notify = vi.spyOn(notifier, "notify");
+    expect((await request(a, b.wallet, "x".repeat(301))).status).toBe(400);
+    const res = await request(a, b.wallet, "hi, want to talk strategy?");
+    expect(res.status).toBe(200);
+    const { room, state } = (await res.json()) as { room: string; state: string };
+    expect(state).toBe("request_sent");
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]?.[1]).toMatchObject({ kind: "dm_request", to: b.wallet });
+    expect(JSON.stringify(notify.mock.calls[0]?.[1])).not.toContain("strategy");
+    notify.mockRestore();
+
+    // The recipient sees it in the inbox and can read, but not write.
+    const inbox = (await (await api("/api/v1/chat/requests", { cookie: b.cookie })).json()) as {
+      requests: { from: string; room: string }[];
+    };
+    expect(inbox.requests).toEqual([expect.objectContaining({ from: a.wallet, room })]);
+    const cb = await sock(room, b);
+    expect(cb.of("hello")[0].can_write).toBe(false);
+    expect(cb.of("snapshot")[0]?.messages ?? cb.of("msg")).toHaveLength(1);
+    say(cb, "can i answer?");
+    await until(() => cb.of("error").length === 1);
+    expect(cb.of("error")[0].code).toBe("read_only");
+
+    // The sender's second message waits for acceptance.
+    const ca = await sock(room, a);
+    say(ca, "hello??");
+    await until(() => ca.of("error").length === 1);
+    expect(ca.of("error")[0].code).toBe("request_pending");
+    expect(((await (await open(a, b.wallet)).json()) as { state: string }).state).toBe(
+      "request_sent",
+    );
+    expect((await request(a, b.wallet, "again")).status).toBe(409);
+
+    // Accept: normal chat, live, no reconnect needed.
+    expect(
+      (
+        await api(`/api/v1/chat/requests/${encodeURIComponent(room)}/accept`, {
+          cookie: b.cookie,
+          body: {},
+        })
+      ).status,
+    ).toBe(200);
+    await until(() => cb.of("hello").length === 2);
+    expect(cb.of("hello")[1].can_write).toBe(true);
+    say(cb, "sure, go");
+    await until(() => ca.of("msg").some((m) => m.text === "sure, go"));
+    say(ca, "great");
+    await until(() => cb.of("msg").some((m) => m.text === "great"));
+    const after = (await (await api("/api/v1/chat/requests", { cookie: b.cookie })).json()) as {
+      requests: unknown[];
+    };
+    expect(after.requests).toEqual([]);
+  });
+
+  it("decline is silent: the sender still sees 'sent', the recipient loses access", async () => {
+    const a = await user();
+    const b = await user();
+    const { room } = (await (await request(a, b.wallet, "hello")).json()) as { room: string };
+    const dec = await api(`/api/v1/chat/requests/${encodeURIComponent(room)}/decline`, {
+      cookie: b.cookie,
+      body: {},
+    });
+    expect(dec.status).toBe(200);
+    expect(((await (await open(a, b.wallet)).json()) as { state: string }).state).toBe(
+      "request_sent",
+    );
+    expect(
+      (await api(`/api/v1/chat/rooms/${encodeURIComponent(room)}/history`, { cookie: b.cookie }))
+        .status,
+    ).toBe(404);
+    // Only the recipient can answer.
+    expect(
+      (
+        await api(`/api/v1/chat/requests/${encodeURIComponent(room)}/accept`, {
+          cookie: a.cookie,
+          body: {},
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("limits: 3 requests to one person ever, 10 new requests a day", async () => {
+    const a = await user();
+    const b = await user();
+    for (let i = 0; i < 3; i++) {
+      const { room } = (await (await request(a, b.wallet, `try ${i}`)).json()) as { room: string };
+      await api(`/api/v1/chat/requests/${encodeURIComponent(room)}/decline`, {
+        cookie: b.cookie,
+        body: {},
+      });
+      // A silent decline keeps the pair "sent" for the sender, so reset it the way a re-request would arrive.
+      await env.DB.prepare(
+        "UPDATE chat_members SET status = 'declined' WHERE room_id = ? AND wallet = ?",
+      )
+        .bind(room, b.wallet)
+        .run();
+      await env.DB.prepare(
+        "UPDATE chat_members SET status = 'removed' WHERE room_id = ? AND wallet = ?",
+      )
+        .bind(room, a.wallet)
+        .run();
+    }
+    const fourth = await request(a, b.wallet, "once more");
+    expect(fourth.status).toBe(429);
+
+    const c = await user();
+    const targets = await Promise.all(Array.from({ length: 10 }, () => user()));
+    for (const t of targets) expect((await request(c, t.wallet, "hi")).status).toBe(200);
+    expect((await request(c, (await user()).wallet, "hi")).status).toBe(429);
+  });
+
+  it("blocking removes the room for both and closes their sockets", async () => {
+    const a = await user();
+    const b = await user();
+    await setDm(b.wallet, "everyone");
+    const { room } = (await (await open(a, b.wallet)).json()) as { room: string };
+    const ca = await sock(room, a);
+    await onBlock(env, b.wallet, a.wallet);
+    await until(() => ca.closed() !== null);
+    expect(ca.closed()).toBe(4003);
+    for (const u of [a, b])
+      expect(
+        (await api(`/api/v1/chat/rooms/${encodeURIComponent(room)}/history`, { cookie: u.cookie }))
+          .status,
+      ).toBe(404);
+    await onBlock(env, b.wallet, a.wallet); // idempotent
+  });
+
+  it("a normal DM notifies only an absent recipient, once per 5 minutes, without the text", async () => {
+    const a = await user();
+    const b = await user();
+    await setDm(b.wallet, "everyone");
+    const { room } = (await (await open(a, b.wallet)).json()) as { room: string };
+    const notify = vi.spyOn(notifier, "notify").mockResolvedValue();
+    const ca = await sock(room, a);
+    say(ca, "secret plans");
+    say(ca, "more secret plans");
+    await until(() => ca.of("msg").length === 2);
+    await new Promise((r) => setTimeout(r, 30));
+    const calls = notify.mock.calls.map((c) => c[1]);
+    expect(calls.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(calls.map((c) => c.dedupeKey)).size).toBe(1);
+    expect(calls[0]).toMatchObject({ kind: "dm", to: b.wallet });
+    expect(JSON.stringify(calls)).not.toContain("secret");
+    notify.mockClear();
+    const cb = await sock(room, b); // recipient is here now: no notification
+    say(ca, "while you watch");
+    await until(() => cb.of("msg").some((m) => m.text === "while you watch"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(notify).not.toHaveBeenCalled();
+    notify.mockRestore();
+  });
+
+  it("a block mid-conversation is noticed within 20 messages", async () => {
+    const a = await user();
+    const b = await user();
+    await setDm(b.wallet, "everyone");
+    const { room } = (await (await open(a, b.wallet)).json()) as { room: string };
+    const ca = await sock(room, a);
+    // Nineteen messages in: no check yet. The 20th since the last check asks moderation again.
+    await chatRoom(env, room).system("seed"); // seq 1
+    for (let n = 2; n <= 19; n++) await chatRoom(env, room).system(`seed ${n}`);
+    const spy = vi.spyOn(safety, "canInteract").mockResolvedValue({ ok: false, reason: "blocked" });
+    say(ca, "still fine");
+    await until(() => ca.of("msg").some((m) => m.text === "still fine"));
+    expect(spy).not.toHaveBeenCalled();
+    await chatRoom(env, room).system("seed 21");
+    say(ca, "this one is checked");
+    await until(() => ca.closed() !== null, 5000);
+    expect(ca.closed()).toBe(4003);
+    expect(ca.of("msg").some((m) => m.text === "this one is checked")).toBe(false);
+    spy.mockRestore();
+  });
+});

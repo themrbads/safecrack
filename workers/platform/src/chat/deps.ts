@@ -20,12 +20,26 @@ export type ScopeRef = {
 export type Verdict =
   | { ok: true }
   | { ok: false; reason: "blocked" | "sanctioned" | "privacy" | "rate" | "held" | "guidelines" };
-export type ContentVerdict = { verdict: "allow" | "hold" | "block"; labels: string[]; score: number };
+export type ContentVerdict = {
+  verdict: "allow" | "hold" | "block";
+  labels: string[];
+  score: number;
+};
 
 export interface ScopePolicy {
   canRead(env: Env, wallet: string | null, scopeId: string | undefined): Promise<boolean>;
-  canPost(env: Env, wallet: string, scopeId: string | undefined, kind: "post" | "reply" | "message"): Promise<Verdict>;
-  canModerate(env: Env, wallet: string, scopeId: string | undefined, permission: string): Promise<boolean>;
+  canPost(
+    env: Env,
+    wallet: string,
+    scopeId: string | undefined,
+    kind: "post" | "reply" | "message",
+  ): Promise<Verdict>;
+  canModerate(
+    env: Env,
+    wallet: string,
+    scopeId: string | undefined,
+    permission: string,
+  ): Promise<boolean>;
 }
 
 export interface ContentInfo {
@@ -94,7 +108,12 @@ export const safety = {
   },
 
   /** Sanctions, guidelines and the scope's own policy. The shim only asks the policy. */
-  async canPostIn(env: Env, actor: string, scope: ScopeRef, kind: "post" | "reply" | "message"): Promise<Verdict> {
+  async canPostIn(
+    env: Env,
+    actor: string,
+    scope: ScopeRef,
+    kind: "post" | "reply" | "message",
+  ): Promise<Verdict> {
     const p = policyFor(scope.kind);
     return p ? p.canPost(env, actor, scope.id, kind) : OK;
   },
@@ -109,12 +128,24 @@ export const safety = {
   /** Puts held content in the moderator queue. Shim: logs only. */
   async reportHeld(
     _env: Env,
-    held: { kind: "message"; id: string; scope: ScopeRef; author: string; text: string; labels: string[] },
+    held: {
+      kind: "message";
+      id: string;
+      scope: ScopeRef;
+      author: string;
+      text: string;
+      labels: string[];
+    },
   ): Promise<void> {
     log("info", "chat.held", { id: held.id, labels: held.labels });
   },
 
-  async canModerate(env: Env, wallet: string, scope: ScopeRef, permission: string): Promise<boolean> {
+  async canModerate(
+    env: Env,
+    wallet: string,
+    scope: ScopeRef,
+    permission: string,
+  ): Promise<boolean> {
     if (adminWallets(env).has(wallet)) return true;
     const p = policyFor(scope.kind);
     return p ? p.canModerate(env, wallet, scope.id, permission) : false;

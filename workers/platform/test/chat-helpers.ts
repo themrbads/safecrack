@@ -18,7 +18,9 @@ export async function user(wallet = randomAddress()): Promise<User> {
   const now = Math.floor(Date.now() / 1000);
   const token = `tok-${crypto.randomUUID()}`;
   await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO players (wallet, created_at, last_seen) VALUES (?, ?, ?)").bind(wallet, now, now),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO players (wallet, created_at, last_seen) VALUES (?, ?, ?)",
+    ).bind(wallet, now, now),
     env.DB.prepare(
       "INSERT INTO sessions (id, wallet, created_at, expires_at, last_seen) VALUES (?, ?, ?, ?, ?)",
     ).bind(await hashToken(token), wallet, now, now + 3600, now),
@@ -91,7 +93,11 @@ export async function connectRoom(
 }
 
 /** Connect through the Worker (origin, session and access checks included). */
-export async function connectApi(roomId: string, u: User | null, headers: Record<string, string> = {}) {
+export async function connectApi(
+  roomId: string,
+  u: User | null,
+  headers: Record<string, string> = {},
+) {
   const res = await api(`/api/v1/chat/rooms/${encodeURIComponent(roomId)}/ws`, {
     cookie: u?.cookie,
     headers: { Upgrade: "websocket", ...headers },

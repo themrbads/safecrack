@@ -109,15 +109,21 @@ export class ChatRoom extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const sql = ctx.storage.sql;
+    this.initSchema();
+    // Heartbeats are answered by the runtime without waking the room.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(CHAT_PING, CHAT_PONG));
+  }
+
+  private initSchema(): void {
+    const sql = this.ctx.storage.sql;
     sql.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
     sql.exec(
       "CREATE TABLE IF NOT EXISTS msgs (slot INTEGER PRIMARY KEY, seq INTEGER NOT NULL, body TEXT NOT NULL)",
     );
     sql.exec("CREATE TABLE IF NOT EXISTS held (n INTEGER PRIMARY KEY, body TEXT NOT NULL)");
-    sql.exec("CREATE TABLE IF NOT EXISTS cooldown (wallet TEXT PRIMARY KEY, until INTEGER NOT NULL)");
-    // Heartbeats are answered by the runtime without waking the room.
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(CHAT_PING, CHAT_PONG));
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS cooldown (wallet TEXT PRIMARY KEY, until INTEGER NOT NULL)",
+    );
   }
 
   // ------------------------------------------------------------------ identity
@@ -272,6 +278,7 @@ export class ChatRoom extends DurableObject<Env> {
     for (const ws of this.sockets()) this.close(ws, 1000, "room closed");
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    this.initSchema(); // closing sockets still run their close handlers
     this.meta = null;
     this.headSeq = null;
     this.recent = null;
@@ -489,8 +496,11 @@ export class ChatRoom extends DurableObject<Env> {
 
   private hello(ws: WebSocket, att: Att): void {
     const m = this.state();
-    const canWrite = !!att.w && (att.cw === "" || (att.cw === "read_only" && !!att.st)) &&
-      m.status === "open" && (!m.readOnly || !!att.st);
+    const canWrite =
+      !!att.w &&
+      (att.cw === "" || (att.cw === "read_only" && !!att.st)) &&
+      m.status === "open" &&
+      (!m.readOnly || !!att.st);
     this.send(ws, {
       t: "hello",
       room: this.roomId,
@@ -589,7 +599,14 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** A limit hit: an error frame; the third in five minutes disconnects for 60 s. */
-  private strike(ws: WebSocket, att: Att, now: number, code: ChatErrorCode, cid?: string, retryMs?: number) {
+  private strike(
+    ws: WebSocket,
+    att: Att,
+    now: number,
+    code: ChatErrorCode,
+    cid?: string,
+    retryMs?: number,
+  ) {
     att.k = [...att.k.filter((t) => now - t < CHAT_LIMITS.strikeWindowMs), now];
     ws.serializeAttachment(att);
     if (att.k.length >= CHAT_LIMITS.strikesMax && att.w) {
@@ -665,7 +682,13 @@ export class ChatRoom extends DurableObject<Env> {
       const v = await safety.canPostIn(this.env, wallet, scope, replyTo ? "reply" : "message");
       if (!v.ok) {
         return err(
-          v.reason === "sanctioned" ? "sanctioned" : v.reason === "guidelines" ? "guidelines" : v.reason === "rate" ? "rate" : "not_available",
+          v.reason === "sanctioned"
+            ? "sanctioned"
+            : v.reason === "guidelines"
+              ? "guidelines"
+              : v.reason === "rate"
+                ? "rate"
+                : "not_available",
         );
       }
       if (this.kind === "dm") {
@@ -687,7 +710,14 @@ export class ChatRoom extends DurableObject<Env> {
         this.send(ws, { t: "held", id: h.id, cid, text: h.text, at: h.at });
         this.ctx.waitUntil(
           safety
-            .reportHeld(this.env, { kind: "message", id: h.id, scope, author: wallet, text, labels: check.labels })
+            .reportHeld(this.env, {
+              kind: "message",
+              id: h.id,
+              scope,
+              author: wallet,
+              text,
+              labels: check.labels,
+            })
             .catch((e) => log("warn", "chat.report_held_failed", { err: String(e) })),
         );
         return;
@@ -860,7 +890,13 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** Numbers, stores (one row write) and returns a new message. Throws if storage fails. */
-  private store(input: { from: string; text: string; reply_to?: number; cid?: string; pinned?: boolean }): StoredMessage {
+  private store(input: {
+    from: string;
+    text: string;
+    reply_to?: number;
+    cid?: string;
+    pinned?: boolean;
+  }): StoredMessage {
     const seq = this.head() + 1;
     const msg: StoredMessage = {
       seq,
@@ -876,12 +912,18 @@ export class ChatRoom extends DurableObject<Env> {
     this.headSeq = seq;
     const recent = this.recentMessages();
     if (recent.at(-1)?.seq !== seq) recent.push(msg);
-    if (recent.length > CHAT_LIMITS.pageSize) recent.splice(0, recent.length - CHAT_LIMITS.pageSize);
+    if (recent.length > CHAT_LIMITS.pageSize)
+      recent.splice(0, recent.length - CHAT_LIMITS.pageSize);
     if (seq - this.state().head >= HEAD_CHECKPOINT) this.saveMeta();
     return msg;
   }
 
-  private storeHeld(input: { from: string; text: string; reply_to?: number; cid?: string }): StoredMessage {
+  private storeHeld(input: {
+    from: string;
+    text: string;
+    reply_to?: number;
+    cid?: string;
+  }): StoredMessage {
     const m = this.state();
     m.heldN += 1;
     const msg: StoredMessage = {
@@ -893,7 +935,11 @@ export class ChatRoom extends DurableObject<Env> {
       held: true,
     };
     if (input.reply_to) msg.reply_to = input.reply_to;
-    this.ctx.storage.sql.exec("INSERT INTO held (n, body) VALUES (?, ?)", m.heldN, JSON.stringify(msg));
+    this.ctx.storage.sql.exec(
+      "INSERT INTO held (n, body) VALUES (?, ?)",
+      m.heldN,
+      JSON.stringify(msg),
+    );
     this.saveMeta();
     return msg;
   }
@@ -945,7 +991,10 @@ export class ChatRoom extends DurableObject<Env> {
     this.saveMeta();
   }
 
-  private readStatements(reads: { wallet: string; upto: number }[], now: number): D1PreparedStatement[] {
+  private readStatements(
+    reads: { wallet: string; upto: number }[],
+    now: number,
+  ): D1PreparedStatement[] {
     const t = Math.floor(now / 1000);
     const membersOnly = KIND_RULES[this.kind].membersOnly;
     return reads.map((r) =>
