@@ -3,6 +3,7 @@ import { env } from "cloudflare:test";
 import { wilsonLowerBound } from "@safecrack/shared/stats";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createExecutionContext } from "cloudflare:test";
+import { forgetCard } from "../src/profiles/cards";
 import { clearBoardCache } from "../src/routes/leaderboards";
 import { jobs } from "../src/jobs";
 import {
@@ -100,25 +101,50 @@ describe("ranking math", () => {
         prevCorrect: 15,
       }),
     );
+    const metrics = [
+      "accuracy",
+      "perfect",
+      "correct",
+      "volume",
+      "streak",
+      "improved",
+      "tailed",
+    ] as const;
     const run = () => {
-      const t = performance.now();
-      for (const m of [
-        "accuracy",
-        "perfect",
-        "correct",
-        "volume",
-        "streak",
-        "improved",
-        "tailed",
-      ] as const)
-        rankAll(m, wallets).slice(0, 200);
-      return performance.now() - t;
+      for (const m of metrics) rankAll(m, wallets).slice(0, 200);
     };
-    // The ranking is the only JS work in a rebuild (D1 does the adding up). One warm-up run, then
-    // the best of seven keeps a busy machine and a coarse timer from failing it; the Worker's
-    // limit is 10 ms for the whole tick, and a tick rebuilds one board (MAX_REBUILDS).
-    run();
-    expect(Math.min(...Array.from({ length: 7 }, run))).toBeLessThan(5);
+    // The ranking is the only JS work in a rebuild (D1 does the adding up). workerd's clock only
+    // moves when I/O happens, so time alone could pass vacuously: count the comparisons too (the
+    // work the CPU does) and time a loop of rebuilds with Date.now.
+    let compares = 0;
+    const realSort = Array.prototype.sort;
+    Array.prototype.sort = function (this: unknown[], cmp?: (a: never, b: never) => number) {
+      const counted = cmp
+        ? (x: never, y: never) => {
+            compares++;
+            return cmp(x, y);
+          }
+        : undefined;
+      return realSort.call(this, counted as never);
+    } as typeof Array.prototype.sort;
+    try {
+      run();
+    } finally {
+      Array.prototype.sort = realSort;
+    }
+    // Measured 19,240 for 7 boards x 500 wallets (about 5.5 per wallet per board, n log n).
+    expect(compares).toBeGreaterThan(7 * 500);
+    expect(compares).toBeLessThan(30_000);
+    // Best of five batches keeps a busy machine from failing the time check; the comparison
+    // count above is the exact one.
+    run(); // warm up the JIT
+    const batches = Array.from({ length: 5 }, () => {
+      const t = Date.now();
+      for (let i = 0; i < 10; i++) run();
+      return (Date.now() - t) / 10;
+    });
+    const perRebuild = Math.min(...batches);
+    expect(perRebuild).toBeLessThan(5);
   });
 
   it("improved counts only new players who got better", () => {
@@ -673,6 +699,48 @@ describe("leaderboard API", () => {
     expect(again.status).toBe(304);
   });
 
+  it("pages through tied rows with a cursor that carries no wallet", async () => {
+    const ws = Array.from({ length: 5 }, randomAddress);
+    for (const [i, w] of ws.entries()) await play(w, 4, 4, T0 + i * 10);
+    // The row page one ends on is a hidden wallet, then a private profile.
+    await profile(ws[1] as string, { handle: "ghost", walletHidden: true });
+    await profile(ws[3] as string, { handle: "secret", private: true });
+    await build(DAY, NOW);
+    const seen: number[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 6; page++) {
+      const body: Awaited<ReturnType<typeof board>> = await board(
+        `global/${DAY.key}?limit=2${cursor ? `&cursor=${cursor}` : ""}`,
+      );
+      seen.push(...body.items.map((r) => r.rank as number));
+      cursor = body.nextCursor;
+      if (cursor) {
+        const decoded = atob(cursor.replace(/-/g, "+").replace(/_/g, "/"));
+        for (const w of ws) expect(decoded).not.toContain(w);
+        expect(JSON.parse(decoded)).toHaveLength(3);
+      } else break;
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("shows a privacy change at once, not after the board cache expires", async () => {
+    const a = randomAddress();
+    await play(a, 4, 5, T0);
+    await build(DAY, NOW);
+    expect((await board(`global/${DAY.key}`)).items[0]).toMatchObject({ wallet: a });
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO profiles (wallet, handle, handle_key, wallet_visibility, profile_visibility, hide_from_boards, created_at, updated_at) VALUES (?, 'ace', 'ace', 'hidden', 'private', 0, 1, 2)",
+    )
+      .bind(a)
+      .run();
+    forgetCard(a); // what the profile routes do on a save
+    const after = (await board(`global/${DAY.key}`)).items[0];
+    expect(after).toMatchObject({ wallet: null, handle: null, href: null });
+    await env.DB.prepare("UPDATE profiles SET hide_from_boards = 1 WHERE wallet = ?").bind(a).run();
+    forgetCard(a);
+    expect((await board(`global/${DAY.key}`)).items).toHaveLength(0);
+  });
+
   it("flags a stale snapshot", async () => {
     await play(randomAddress(), 4, 5, T0);
     await build(DAY, NOW);
@@ -789,6 +857,18 @@ describe("my rank", () => {
           i < 3 ? 10 : 18,
         ),
       ),
+      // Tied with me (12/20, 4 tickets): two with an earlier last ticket are ahead, one later is behind.
+      ...[
+        [0, "tie-a"],
+        [0, "tie-b"],
+        [99_999_999_999, "tie-c"],
+      ].map(([slot, w]) =>
+        env.DB.prepare("INSERT INTO board_daily VALUES (?, ?, 4, 12, 0, ?, 4, 0, 0, 0)").bind(
+          w,
+          day,
+          slot,
+        ),
+      ),
       env.DB.prepare(
         "INSERT INTO board_meta (scope, period_key, computed_at, row_count, eligible) VALUES ('global', ?, ?, 200, 206)",
       ).bind(DAY.key, NOW),
@@ -801,8 +881,19 @@ describe("my rank", () => {
       beyond: 200,
       outOf: 206,
     });
-    // 202 wallets with 18/20 beat 12/20; the 3 with 10/20 and the opted-out one don't count.
-    expect(await me(mine)).toMatchObject({ rank: 203, approx: false, inTop: false });
+    // 202 wallets with 18/20 beat 12/20, and so do the 2 tied ones whose last ticket came first.
+    // The 3 with 10/20, the later tie and the opted-out one don't count.
+    expect(await me(mine)).toMatchObject({ rank: 205, approx: false, inTop: false });
+  });
+
+  it("limits how often one wallet can ask", async () => {
+    const w = randomAddress();
+    const cookie = await sessionFor(w);
+    const codes: number[] = [];
+    for (let i = 0; i < 32; i++)
+      codes.push((await lb(`/api/v1/leaderboards/global/${DAY.key}/me`, { cookie })).status);
+    expect(codes.slice(0, 30).every((c) => c === 200)).toBe(true);
+    expect(codes.slice(30)).toEqual([429, 429]);
   });
 
   it("lists flagged tails and takes an appeal from the flagged wallet only", async () => {
@@ -816,6 +907,8 @@ describe("my rank", () => {
     const flags = mine.excludedTails as { id: number; reason: string }[];
     expect(flags).toHaveLength(1);
     expect(flags[0]).toMatchObject({ reason: "single_poster", status: "open" });
+    // Never the other wallet: it may have hidden itself.
+    expect(JSON.stringify(mine.excludedTails)).not.toContain(p);
     const url = `/api/v1/leaderboards/flags/${flags[0]?.id}/appeal`;
     expect((await lb(url, { cookie: await sessionFor(other), body: { note: "hi" } })).status).toBe(
       404,

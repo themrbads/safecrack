@@ -206,7 +206,8 @@ export function walletStatement(
   return db
     .prepare(
       `SELECT COALESCE(SUM(tickets), 0) AS tickets, COALESCE(SUM(correct), 0) AS correct,
-              COALESCE(SUM(perfect), 0) AS perfect
+              COALESCE(SUM(perfect), 0) AS perfect,
+              COALESCE(MAX(last_slot), 0) AS last_slot
        FROM board_daily WHERE wallet = ? AND day >= ? AND day < ?`,
     )
     .bind(wallet, from, to);

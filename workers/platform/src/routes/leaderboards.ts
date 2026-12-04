@@ -28,7 +28,7 @@ import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
 import { rateLimit } from "../lib/rate-limit";
 import { jsonBody } from "../lib/validate";
-import { getProfileCards } from "../profiles/cards";
+import { getProfileCards, PRIVACY_LAG_MS } from "../profiles/cards";
 
 export const leaderboards = new Hono<AppBindings>();
 
@@ -38,6 +38,8 @@ const CACHE_MS = 15_000;
 /** A board nobody has built yet (unknown scope, a day nobody played) is remembered this long. */
 const EMPTY_CACHE_MS = 60_000;
 const CACHE_MAX = 200;
+/** Rank lookups a wallet may make a minute (the page asks once per board it shows). */
+const ME_PER_MINUTE = 30;
 const ABOVE_CACHE_MS = 60_000;
 const ABOVE_CACHE_MAX = 500;
 
@@ -105,8 +107,20 @@ function summary(m: Meta | null, now: number) {
   };
 }
 
-// The last answer per URL, per isolate: popular boards cost no D1 reads in between.
-const cache = new Map<string, { at: number; ttl: number; etag: string; body: unknown }>();
+// The last D1 read per URL, per isolate: popular boards cost no D1 reads in between. Only raw
+// rows are kept. Names, wallets and privacy come from the profile cards on every request, so a
+// privacy change shows as soon as the card cache lets it (PRIVACY_LAG_MS, immediately in the
+// isolate that took the change), not after the board cache expires.
+interface Cached {
+  at: number;
+  ttl: number;
+  head: Record<string, unknown>;
+  rows: EntryRow[];
+  startRank: number;
+  /** Cursor for the page after this one; carries no wallet. */
+  next: Cursor | null;
+}
+const cache = new Map<string, Cached>();
 export const clearBoardCache = () => {
   cache.clear();
   aboveCache.clear();
@@ -121,35 +135,41 @@ async function etagOf(body: unknown): Promise<string> {
 
 // Board order: score, tickets (more first), last slot (earlier first), wallet. A rank is the
 // number of rows at or before a row in this order (idx_board_entries_order), counted when read.
-interface BoardKey {
-  score: number;
-  tickets: number;
-  slot: number;
-  wallet: string;
-}
 /** SQL: row `a` sorts strictly after the key (k = score, tickets, slot, wallet expressions). */
 const sortsAfter = (a: string, k: readonly [string, string, string, string]) =>
   `(${a}.score < ${k[0]} OR (${a}.score = ${k[0]} AND (${a}.tickets < ${k[1]} OR (${a}.tickets = ${k[1]}
     AND (${a}.last_slot > ${k[2]} OR (${a}.last_slot = ${k[2]} AND ${a}.wallet > ${k[3]}))))))`;
 const ORDER = "ORDER BY e.score DESC, e.tickets DESC, e.last_slot ASC, e.wallet ASC";
 
+/**
+ * Page cursor: the score and tickets of the last row served and how many rows of that tie group
+ * were served. No wallet and no slot, so a cursor says nothing a page didn't already show. The
+ * page after a cursor starts at the first row not strictly before (score, tickets), skipping
+ * `skip` rows. Rows that arrive or leave in a rebuild shift a tie group by at most their count.
+ */
+interface Cursor {
+  score: number;
+  tickets: number;
+  skip: number;
+}
 const b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = (s: string) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-const encodeCursor = (k: BoardKey) => b64(JSON.stringify([k.score, k.tickets, k.slot, k.wallet]));
-function decodeCursor(raw: string | undefined): BoardKey | null | undefined {
+export const encodeCursor = (k: Cursor) => b64(JSON.stringify([k.score, k.tickets, k.skip]));
+function decodeCursor(raw: string | undefined): Cursor | null | undefined {
   if (raw === undefined || raw === "") return undefined;
   try {
     const v: unknown = JSON.parse(unb64(raw));
     if (
       Array.isArray(v) &&
-      v.length === 4 &&
+      v.length === 3 &&
       typeof v[0] === "number" &&
+      Number.isFinite(v[0]) &&
       Number.isInteger(v[1]) &&
       Number.isInteger(v[2]) &&
-      typeof v[3] === "string" &&
-      v[3].length <= 64
+      v[2] >= 0 &&
+      v[2] <= TOP_N
     ) {
-      return { score: v[0], tickets: v[1], slot: v[2], wallet: v[3] };
+      return { score: v[0], tickets: v[1], skip: v[2] };
     }
   } catch {
     // fall through
@@ -179,14 +199,39 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   const key = `${scope}|${period.key}|${metric}|${limit}|${c.req.query("cursor") ?? ""}`;
   const now = nowSecs();
   const ifNoneMatch = c.req.header("if-none-match");
-  c.header("cache-control", "public, max-age=15");
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < hit.ttl) {
-    c.header("etag", hit.etag);
-    if (ifNoneMatch === hit.etag) return c.body(null, 304);
-    return c.json(hit.body);
+  // Browsers may keep a board no longer than a privacy change takes to spread.
+  c.header("cache-control", `public, max-age=${PRIVACY_LAG_MS / 1000}`);
+  let got = cache.get(key);
+  if (!got || Date.now() - got.at >= got.ttl) {
+    got = await readBoard(c.env.DB, scope, period, metric, limit, after, now);
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+    cache.set(key, got);
   }
-  const db = c.env.DB;
+  const cards = await getProfileCards(
+    c.env,
+    got.rows.map((r) => r.wallet),
+  );
+  const items = got.rows.flatMap((r, i) => {
+    const card = cards.get(r.wallet);
+    if (!card || card.hideFromBoards) return []; // opted out: the rank is skipped, not reused
+    return [publicRow(r, got.startRank + i, card)];
+  });
+  const body = { ...got.head, items, nextCursor: got.next ? encodeCursor(got.next) : null };
+  const etag = await etagOf(body);
+  c.header("etag", etag);
+  if (ifNoneMatch === etag) return c.body(null, 304);
+  return c.json(body);
+});
+
+async function readBoard(
+  db: D1Database,
+  scope: string,
+  period: ReturnType<typeof boardArgs>["period"],
+  metric: Metric,
+  limit: number,
+  after: Cursor | undefined,
+  now: number,
+): Promise<Cached> {
   const meta = await db.prepare(META_SQL).bind(scope, period.key).first<Meta>();
   const head = {
     scope,
@@ -195,69 +240,56 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
     minCalls: MIN_CALLS,
     ...summary(meta, now),
   };
-  let body: unknown = { ...head, items: [], nextCursor: null };
-  if (meta?.computed_at) {
-    const base = [scope, period.key, metric] as const;
-    const k = after ? ([after.score, after.tickets, after.slot, after.wallet] as const) : null;
-    const [rowsRes, aheadRes] = await db.batch([
-      db
-        .prepare(
-          `SELECT e.wallet, e.score, e.calls, e.correct, e.tickets, e.perfect, e.streak, e.last_slot
-           FROM board_entries e WHERE e.scope = ?1 AND e.period_key = ?2 AND e.metric = ?3
-           ${k ? `AND ${sortsAfter("e", ["?4", "?5", "?6", "?7"])}` : ""}
-           ${ORDER} LIMIT ${k ? "?8" : "?4"}`,
-        )
-        .bind(...base, ...(k ?? []), limit + 1),
-      // Rows at or before the cursor: how many ranks the page starts after.
-      k
-        ? db
-            .prepare(
-              `SELECT COUNT(*) AS n FROM board_entries e
-               WHERE e.scope = ?1 AND e.period_key = ?2 AND e.metric = ?3
-                 AND NOT ${sortsAfter("e", ["?4", "?5", "?6", "?7"])}`,
-            )
-            .bind(...base, ...k)
-        : db.prepare("SELECT 0 AS n"),
-    ]);
-    const raw = (rowsRes?.results ?? []) as EntryRow[];
-    const first = raw.slice(0, limit);
-    const startRank = ((aheadRes?.results?.[0] as { n: number } | undefined)?.n ?? 0) + 1;
-    const cards = await getProfileCards(
-      c.env,
-      first.map((r) => r.wallet),
-    );
-    const items = first.flatMap((r, i) => {
-      const card = cards.get(r.wallet);
-      if (!card || card.hideFromBoards) return []; // opted out: the rank is skipped, not reused
-      return [publicRow(r, startRank + i, card)];
-    });
-    const last = first[first.length - 1];
-    body = {
-      ...head,
-      items,
-      nextCursor:
-        raw.length > limit && last
-          ? encodeCursor({
-              score: last.score,
-              tickets: last.tickets,
-              slot: last.last_slot,
-              wallet: last.wallet,
-            })
-          : null,
-    };
+  const empty = { at: Date.now(), ttl: EMPTY_CACHE_MS, head, rows: [], startRank: 1, next: null };
+  if (!meta?.computed_at) return empty;
+  const base = [scope, period.key, metric] as const;
+  // Rows not strictly before the cursor's (score, tickets), skipping the ones already served.
+  const NOT_BEFORE = "(e.score < ?4 OR (e.score = ?4 AND e.tickets <= ?5))";
+  const BEFORE = "(e.score > ?4 OR (e.score = ?4 AND e.tickets > ?5))";
+  const [rowsRes, aheadRes] = await db.batch([
+    db
+      .prepare(
+        `SELECT e.wallet, e.score, e.calls, e.correct, e.tickets, e.perfect, e.streak, e.last_slot
+         FROM board_entries e WHERE e.scope = ?1 AND e.period_key = ?2 AND e.metric = ?3
+         ${after ? `AND ${NOT_BEFORE}` : ""}
+         ${ORDER} LIMIT ${after ? "?6 OFFSET ?7" : "?4"}`,
+      )
+      .bind(
+        ...base,
+        ...(after ? [after.score, after.tickets] : []),
+        limit + 1,
+        ...(after ? [after.skip] : []),
+      ),
+    after
+      ? db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM board_entries e
+             WHERE e.scope = ?1 AND e.period_key = ?2 AND e.metric = ?3 AND ${BEFORE}`,
+          )
+          .bind(...base, after.score, after.tickets)
+      : db.prepare("SELECT 0 AS n"),
+  ]);
+  const raw = (rowsRes?.results ?? []) as EntryRow[];
+  const rows = raw.slice(0, limit);
+  const before = (aheadRes?.results?.[0] as { n: number } | undefined)?.n ?? 0;
+  const last = rows[rows.length - 1];
+  let next: Cursor | null = null;
+  if (raw.length > limit && last) {
+    const sameAsLast = (r: { score: number; tickets: number }) =>
+      r.score === last.score && r.tickets === last.tickets;
+    const served = rows.filter(sameAsLast).length;
+    const carried = after && sameAsLast(after) ? after.skip : 0;
+    next = { score: last.score, tickets: last.tickets, skip: carried + served };
   }
-  const etag = await etagOf(body);
-  c.header("etag", etag);
-  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-  cache.set(key, {
+  return {
     at: Date.now(),
-    ttl: meta?.computed_at ? CACHE_MS : EMPTY_CACHE_MS,
-    etag,
-    body,
-  });
-  if (ifNoneMatch === etag) return c.body(null, 304);
-  return c.json(body);
-});
+    ttl: CACHE_MS,
+    head,
+    rows,
+    startRank: before + (after?.skip ?? 0) + 1,
+    next,
+  };
+}
 
 interface EntryRow {
   wallet: string;
@@ -304,6 +336,7 @@ describeRoute({
 leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) => {
   const { scope, period, metric } = boardArgs(c);
   const wallet = c.get("wallet") as string;
+  await rateLimit(c.env, `lb-me:${wallet}`, ME_PER_MINUTE, 60, "Too many rank lookups");
   const db = c.env.DB;
   const now = nowSecs();
   const [entryRes, metaRes, mineRes, flagRes] = await db.batch([
@@ -320,7 +353,7 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
     walletStatement(db, period, wallet),
     db
       .prepare(
-        `SELECT id, related, reason, status, appealed_at FROM board_flags
+        `SELECT id, reason, status, appealed_at FROM board_flags
          WHERE wallet = ? AND status <> 'cleared' ORDER BY id LIMIT 20`,
       )
       .bind(wallet),
@@ -337,10 +370,11 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
         streak: number;
       }
     | undefined;
-  const mine = (mineRes?.results?.[0] ?? { tickets: 0, correct: 0, perfect: 0 }) as {
+  const mine = (mineRes?.results?.[0] ?? { tickets: 0, correct: 0, perfect: 0, last_slot: 0 }) as {
     tickets: number;
     correct: number;
     perfect: number;
+    last_slot: number;
   };
   const calls = mine.tickets * LEGS;
   const base = {
@@ -381,7 +415,10 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
   const countable =
     scope === GLOBAL && ["accuracy", "correct", "perfect", "volume"].includes(metric);
   if (countable && score !== null) {
-    const rank = await countAbove(db, period, metric, score, wallet);
+    const rank = await countAbove(db, period, metric, score, wallet, {
+      tickets: mine.tickets,
+      slot: mine.last_slot,
+    });
     return c.json({ ...base, rank, score, inTop: rank <= TOP_N, approx: false });
   }
   return c.json({
@@ -397,15 +434,20 @@ leaderboards.get("/leaderboards/:scope/:period/me", requireSession, async (c) =>
 
 const aboveCache = new Map<string, { at: number; rank: number }>();
 
-/** 1 + wallets whose period numbers (board_daily) beat `score` on `metric`. Cached 60 s per wallet. */
+/**
+ * 1 + wallets ahead of this one in board order, counted from board_daily: a better score, or the
+ * same score (within the 1e-12 the board rounds to) and more tickets, an earlier last ticket, or
+ * a smaller wallet. Cached 60 s per wallet.
+ */
 async function countAbove(
   db: D1Database,
   period: Parameters<typeof dayRange>[0],
   metric: Metric,
   score: number,
   wallet: string,
+  tie: { tickets: number; slot: number },
 ): Promise<number> {
-  const key = `${period.key}|${metric}|${wallet}|${score}`;
+  const key = `${period.key}|${metric}|${wallet}|${score}|${tie.tickets}|${tie.slot}`;
   const hit = aboveCache.get(key);
   if (hit && Date.now() - hit.at < ABOVE_CACHE_MS) return hit.rank;
   const z = 1.96;
@@ -425,13 +467,14 @@ async function countAbove(
     .prepare(
       `SELECT COUNT(*) AS above FROM (
          SELECT wallet, SUM(tickets) * ${LEGS} AS c, SUM(correct) AS k, SUM(perfect) AS p,
-                SUM(tickets) AS n
+                SUM(tickets) AS n, MAX(last_slot) AS sl
          FROM board_daily WHERE day >= ? AND day < ? AND wallet <> ?
            AND wallet NOT IN (SELECT wallet FROM profiles WHERE hide_from_boards = 1)
          GROUP BY wallet HAVING c >= ?)
-       WHERE ${expr} > ?`,
+       WHERE ${expr} > ?5 + 1e-12
+          OR (${expr} >= ?5 - 1e-12 AND (n > ?6 OR (n = ?6 AND (sl < ?7 OR (sl = ?7 AND wallet < ?8)))))`,
     )
-    .bind(from, to, wallet, MIN_CALLS, score + 1e-12)
+    .bind(from, to, wallet, MIN_CALLS, score, tie.tickets, tie.slot, wallet)
     .first<{ above: number }>();
   const rank = (row?.above ?? 0) + 1;
   if (aboveCache.size >= ABOVE_CACHE_MAX)

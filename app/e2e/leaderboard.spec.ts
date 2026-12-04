@@ -41,7 +41,7 @@ async function seed(page: Page, opts: { empty?: boolean; stale?: boolean; me?: b
           tickets: 8,
           minCalls: 20,
           callsNeeded: 0,
-          excludedTails: [{ id: 7, related: "P1", reason: "single_poster", status: "open", appealed_at: null }],
+          excludedTails: [{ id: 7, reason: "single_poster", status: "open", appealed_at: null }],
         },
       });
     }

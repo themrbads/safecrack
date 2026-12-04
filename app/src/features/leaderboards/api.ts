@@ -65,7 +65,6 @@ export interface Board {
 
 export interface ExcludedTail {
   id: number;
-  related: string;
   reason: string;
   status: string;
   appealed_at: number | null;
