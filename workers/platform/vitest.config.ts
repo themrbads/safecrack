@@ -41,6 +41,7 @@ export default defineConfig(async () => ({
           FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
           FEATURE_NOTIFICATIONS: "on",
+          FEATURE_COMMUNITIES: "on",
           FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({

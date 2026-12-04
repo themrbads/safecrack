@@ -48,6 +48,8 @@
     // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
     "FEATURE_NOTIFICATIONS": "off",
     "FEATURE_PUSH": "off",
+    // Communities: the routes and the cron job. Anything but "on" fails closed.
+    "FEATURE_COMMUNITIES": "off",
     "FEATURE_MODES": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -109,6 +111,7 @@
         // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
         "FEATURE_NOTIFICATIONS": "off",
         "FEATURE_PUSH": "off",
+        "FEATURE_COMMUNITIES": "on",
         "FEATURE_MODES": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

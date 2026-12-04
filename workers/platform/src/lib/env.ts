@@ -38,6 +38,9 @@ export interface Env {
   FEATURE_INSIGHTS?: string;
   /** "cached" serves only exports already in export_cache (when D1 reads run low, ADR 0008). */
   EXPORTS_MODE?: string;
+  // Communities (workstream: communities)
+  /** Var. Only "on" serves /api/v1/communities, /discover/communities and runs the cron job. */
+  FEATURE_COMMUNITIES?: string;
   // Profiles (workstream: profiles-stats)
   /** Var. "off" turns every /api/v1/profiles route into a 404. */
   FEATURE_PROFILES?: string;

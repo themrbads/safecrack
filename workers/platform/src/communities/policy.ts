@@ -6,7 +6,7 @@
 // isolate for a few seconds because chat and discussions ask on every message and post.
 // Global staff (ADMIN_WALLETS, moderators table) are checked by moderation before this policy.
 import type { CommunityRole, MemberStatus } from "@safecrack/shared/communities";
-import { COMMUNITY_LIMITS } from "@safecrack/shared/communities";
+import { COMMUNITY_LIMITS, EVENT_LIMITS } from "@safecrack/shared/communities";
 import type { Env } from "../lib/env";
 import { permissionsFor } from "@safecrack/shared/safety";
 import { registerScopePolicy, type ScopePolicy } from "../safety";
@@ -140,6 +140,42 @@ export async function communityIdsOf(
   return out;
 }
 
+/** Chat room ref of a live discussion event: `<communityId>--ev<eventId>` (ids never hold "--"). */
+export const eventRoomRef = (communityId: string, eventId: number) =>
+  `${communityId}--ev${eventId}`;
+
+/** Splits a scope id into the community and, for event rooms, the event. */
+export function parseCommunityScope(
+  scopeId: string | undefined,
+): { communityId: string; eventId: number | null } | null {
+  if (!scopeId) return null;
+  const m = /^([a-z0-9_-]+?)--ev(\d+)$/.exec(scopeId);
+  return m
+    ? { communityId: m[1] as string, eventId: Number(m[2]) }
+    : { communityId: scopeId, eventId: null };
+}
+
+/** Is a live discussion room open for posting? From 10 minutes before the start to the end. */
+export async function eventRoomOpen(
+  env: Pick<Env, "DB">,
+  communityId: string,
+  eventId: number,
+  now = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  const r = await env.DB.prepare(
+    `SELECT starts_at, ends_at, status FROM community_events
+     WHERE id = ?1 AND community_id = ?2 AND kind = 'discussion'`,
+  )
+    .bind(eventId, communityId)
+    .first<{ starts_at: number; ends_at: number; status: string }>();
+  return (
+    !!r &&
+    r.status === "scheduled" &&
+    now >= r.starts_at - EVENT_LIMITS.roomEarlySecs &&
+    now <= r.ends_at
+  );
+}
+
 /** Read: public communities always; private ones (and archived ones) only for their members. */
 export function canReadAccess(a: Access): boolean {
   if (!a.exists) return false;
@@ -148,22 +184,30 @@ export function canReadAccess(a: Access): boolean {
 }
 
 export const communityPolicy: ScopePolicy = {
+  // Event rooms ("<id>--ev<n>") read like their community and take posts only while open.
   async canRead(env, wallet, scopeId) {
-    return canReadAccess(await communityAccess(env, scopeId, wallet));
+    const s = parseCommunityScope(scopeId);
+    return canReadAccess(await communityAccess(env, s?.communityId, wallet));
   },
   // Moderation checks sanctions (mutes, bans) and guidelines before this; here only membership.
   async canPost(env, wallet, scopeId) {
-    const a = await communityAccess(env, scopeId, wallet);
+    const s = parseCommunityScope(scopeId);
+    const a = await communityAccess(env, s?.communityId, wallet);
     if (a.status === "banned") return { ok: false, reason: "sanctioned" };
-    if (!a.exists || a.archived || a.role === null) return { ok: false, reason: "privacy" };
+    if (!s || !a.exists || a.archived || a.role === null) return { ok: false, reason: "privacy" };
+    if (s.eventId !== null && !(await eventRoomOpen(env, s.communityId, s.eventId))) {
+      return { ok: false, reason: "privacy" };
+    }
     return { ok: true };
   },
   async canModerate(env, wallet, scopeId, permission) {
-    const a = await communityAccess(env, scopeId, wallet);
+    const s = parseCommunityScope(scopeId);
+    const a = await communityAccess(env, s?.communityId, wallet);
     return a.exists && permissionsFor(a.role).includes(permission);
   },
   async roleOf(env, wallet, scopeId) {
-    return scopeId ? communityRole(env, scopeId, wallet) : null;
+    const s = parseCommunityScope(scopeId);
+    return s ? communityRole(env, s.communityId, wallet) : null;
   },
 };
 
