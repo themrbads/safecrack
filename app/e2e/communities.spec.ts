@@ -135,3 +135,49 @@ test("with the flag off the community link shows the placeholder", async ({ page
   await page.goto("/play/c/sol");
   await expect(page.getByText("Communities is coming soon.")).toBeVisible();
 });
+
+test("a private community's rules come back with the join and are accepted at their version", async ({ page }) => {
+  await new MockApi({ funded: true }).attach(page);
+  await mockCommunities(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/communities/vip", (r) =>
+    r.fulfill({
+      json: {
+        community: pageOf("vip", "VIP crew", {
+          visibility: "private",
+          joinMode: "invite",
+          rules: [],
+          rulesVersion: 0,
+          memberCount: 0,
+          chatRoomId: "",
+          restricted: true,
+        }),
+      },
+    }),
+  );
+  await page.route("**/api/v1/communities/vip/join", (r) => {
+    const body = r.request().postDataJSON() as { rulesVersion?: number };
+    sent.push(body.rulesVersion);
+    if (body.rulesVersion !== 3) {
+      return r.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: "conflict",
+            message: "Read and accept the rules first.",
+            details: { problem: "rules", rules: ["No spoilers."], version: 3 },
+          },
+        },
+      });
+    }
+    return r.fulfill({ json: { status: "active", role: "member" } });
+  });
+  await page.goto("/play/c/vip?invite=abc&flags=communities");
+  await expect(page.getByRole("heading", { name: "VIP crew", level: 2 })).toBeVisible();
+  await expect(page.getByText(/members?$/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Accept invite", exact: true }).click();
+  await expect(page.getByText("No spoilers.")).toBeVisible();
+  await page.getByLabel("I agree to these rules").check();
+  await page.getByRole("button", { name: "Accept invite", exact: true }).click();
+  await expect.poll(() => sent.at(-1)).toBe(3);
+});

@@ -1589,17 +1589,39 @@ a.tab {
   height: 64px;
   font-size: 1.5rem;
 }
-.cm-crest[data-crest="crest-1"] { --crest-h: 40; }
-.cm-crest[data-crest="crest-2"] { --crest-h: 150; }
-.cm-crest[data-crest="crest-3"] { --crest-h: 260; }
-.cm-crest[data-crest="crest-4"] { --crest-h: 320; }
-.cm-crest[data-crest="crest-5"] { --crest-h: 90; }
-.cm-crest[data-crest="crest-6"] { --crest-h: 10; }
-.cm-crest[data-crest="crest-7"] { --crest-h: 220; }
-.cm-crest[data-crest="crest-8"] { --crest-h: 180; }
-.cm-crest[data-crest="crest-9"] { --crest-h: 120; }
-.cm-crest[data-crest="crest-10"] { --crest-h: 290; }
-.cm-crest[data-crest="crest-11"] { --crest-h: 60; }
+.cm-crest[data-crest="crest-1"] {
+  --crest-h: 40;
+}
+.cm-crest[data-crest="crest-2"] {
+  --crest-h: 150;
+}
+.cm-crest[data-crest="crest-3"] {
+  --crest-h: 260;
+}
+.cm-crest[data-crest="crest-4"] {
+  --crest-h: 320;
+}
+.cm-crest[data-crest="crest-5"] {
+  --crest-h: 90;
+}
+.cm-crest[data-crest="crest-6"] {
+  --crest-h: 10;
+}
+.cm-crest[data-crest="crest-7"] {
+  --crest-h: 220;
+}
+.cm-crest[data-crest="crest-8"] {
+  --crest-h: 180;
+}
+.cm-crest[data-crest="crest-9"] {
+  --crest-h: 120;
+}
+.cm-crest[data-crest="crest-10"] {
+  --crest-h: 290;
+}
+.cm-crest[data-crest="crest-11"] {
+  --crest-h: 60;
+}
 .cm-crests,
 .cm-tags,
 .cm-modes {

@@ -8,8 +8,8 @@
 import type { CommunityRole, MemberStatus } from "@safecrack/shared/communities";
 import { COMMUNITY_LIMITS, EVENT_LIMITS } from "@safecrack/shared/communities";
 import type { Env } from "../lib/env";
-// TODO(communities-stub): import these from "../safety" and "@safecrack/shared/safety".
-import { permissionsFor, registerScopePolicy, type ScopePolicy } from "./safety-shim";
+import { permissionsFor } from "@safecrack/shared/safety";
+import { registerScopePolicy, type ScopePolicy } from "../safety";
 
 export interface Access {
   /** False when no such community exists. */

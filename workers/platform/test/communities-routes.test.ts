@@ -3,7 +3,8 @@
 // banned user, flag off).
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { boardEngine, contentAdapters } from "../src/communities/deps";
+import { boardEngine } from "../src/communities/deps";
+import { acceptGuidelines, contentAdapter } from "../src/safety";
 import { communitiesJob } from "../src/communities";
 import { memberRef } from "../src/communities/refs";
 import { skeleton } from "@safecrack/shared/communities";
@@ -32,6 +33,7 @@ async function signIn(opts: { old?: boolean; ticket?: boolean } = {}) {
     headers: { "cf-connecting-ip": `10.9.0.${++ip}` },
   });
   expect(res.status).toBe(200);
+  await acceptGuidelines(env, w.address);
   if (opts.old) {
     await env.DB.prepare("UPDATE players SET created_at = ?2 WHERE wallet = ?1")
       .bind(w.address, nowSecs() - 3 * 86_400)
@@ -815,7 +817,7 @@ describe("review fixes", () => {
   it("an owner can't undo a moderation takedown, and restore respects the 3-owned limit", async () => {
     const owner = await creator();
     const c = await makeCommunity(owner);
-    await contentAdapters.get("community")?.remove(env, c.id, "test");
+    await contentAdapter("community")?.remove(env, c.id, "test");
     const stuck = await call(owner, "DELETE", `/communities/${c.slug}/archive`);
     expect(stuck.status).toBe(403);
     expect(
@@ -825,7 +827,7 @@ describe("review fixes", () => {
           .first<Json>()
       ).removed_by,
     ).toBe("moderation");
-    await contentAdapters.get("community")?.restore(env, c.id);
+    await contentAdapter("community")?.restore(env, c.id);
     expect((await call(owner, "GET", `/communities/${c.slug}`)).status).toBe(200);
 
     // Archive one, fill the other two slots plus a fresh one, then restore: no room.
