@@ -303,7 +303,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery |  |
 | L13.7.42 | Cloudflare Engineering / Storage And Ai | D1 |  |
 | L13.7.43 | Cloudflare Engineering / Storage And Ai | KV |  |
-| L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 |  |
+| L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 | [r2-media-safety](../research/r2-media-safety.md) · [media.ts](../../workers/platform/src/discussions/media.ts) (R2 `FILES`, behind a flag) |
 | L13.7.45 | Cloudflare Engineering / Storage And Ai | Hyperdrive |  |
 | L13.7.46 | Cloudflare Engineering / Storage And Ai | Workers AI |  |
 | L13.7.47 | Cloudflare Engineering / Storage And Ai | Vectorize |  |
@@ -347,12 +347,12 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.03 | Social And Community Engineering | Follow systems |  |
 | L13.9.04 | Social And Community Engineering | Followers and following |  |
 | L13.9.05 | Social And Community Engineering | Activity feeds |  |
-| L13.9.06 | Social And Community Engineering | Content creation |  |
-| L13.9.07 | Social And Community Engineering | Comments |  |
-| L13.9.08 | Social And Community Engineering | Nested replies |  |
-| L13.9.09 | Social And Community Engineering | Likes and reactions |  |
-| L13.9.10 | Social And Community Engineering | Reposts |  |
-| L13.9.11 | Social And Community Engineering | Bookmarks |  |
+| L13.9.06 | Social And Community Engineering | Content creation | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (one post model) · [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [posts.ts](../../workers/platform/src/discussions/posts.ts) `createPost` |
+| L13.9.07 | Social And Community Engineering | Comments | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (counters, thread reads) · [posts.ts](../../workers/platform/src/discussions/posts.ts) `thread`, `replyPage` |
+| L13.9.08 | Social And Community Engineering | Nested replies | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (adjacency list, depth cap 4) · [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [ThreadPage.tsx](../../app/src/features/discussions/ThreadPage.tsx) |
+| L13.9.09 | Social And Community Engineering | Likes and reactions | [trending-ranking](../research/trending-ranking.md) (reaction weights) · [engage.ts](../../workers/platform/src/discussions/engage.ts) `react` |
+| L13.9.10 | Social And Community Engineering | Reposts | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) (public-only reposts and quotes) · [engage.ts](../../workers/platform/src/discussions/engage.ts) `repost` |
+| L13.9.11 | Social And Community Engineering | Bookmarks | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (idempotent set/unset) · [engage.ts](../../workers/platform/src/discussions/engage.ts) `bookmark` (500 cap in SQL) |
 | L13.9.12 | Social And Community Engineering | Direct messaging |  |
 | L13.9.13 | Social And Community Engineering | Group messaging |  |
 | L13.9.14 | Social And Community Engineering | Community chat |  |
@@ -509,8 +509,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies |  |
 | L13.14.09 | Security And Reliability Engineering / Web Security | CSP |  |
 | L13.14.10 | Security And Reliability Engineering / Web Security | CORS |  |
-| L13.14.11 | Security And Reliability Engineering / Web Security | Input validation |  |
-| L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding |  |
+| L13.14.11 | Security And Reliability Engineering / Web Security | Input validation | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) (limits, link rules) · [discussions.ts](../../packages/shared/src/discussions.ts) `checkBody`, zod schemas · [r2-media-safety](../research/r2-media-safety.md) (magic bytes) |
+| L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [Body.tsx](../../app/src/features/discussions/Body.tsx) (escaped text, `rel="noopener noreferrer nofollow ugc"`) · [r2-media-safety](../research/r2-media-safety.md) (nosniff, sandbox CSP) |
 | L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities |  |
 | L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security |  |
 | L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security |  |

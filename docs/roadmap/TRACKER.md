@@ -220,24 +220,24 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
 | F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
 | F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
-| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | todo |  |  |
-| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | todo |  |  |
-| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | todo |  |  |
-| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | todo |  |  |
-| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | todo |  |  |
-| F5.1.06 | Community Discussion System | Comments | W3 | discussions | todo |  |  |
-| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | todo |  |  |
-| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | todo |  |  |
-| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | todo |  |  |
-| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | todo |  |  |
-| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | todo |  |  |
-| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | todo |  |  |
-| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | todo |  |  |
-| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | todo |  |  |
-| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | todo |  |  |
-| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | todo |  |  |
-| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | todo |  |  |
-| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | todo |  |  |
+| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | review | #34 | Also needs R2 (HUMAN-NEEDED H-W3): off until then, text and links work without it |
+| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.06 | Community Discussion System | Comments | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
+| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
+| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
+| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | building | #34 | Moderation contract (PR #31) is still a local stand-in. Set to review once it merges |
 | F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
 | F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
 | F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |
