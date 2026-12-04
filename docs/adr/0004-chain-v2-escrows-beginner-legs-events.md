@@ -1,6 +1,6 @@
 # 0004. Program v2: duels, tournament prizes, beginner legs and event names
 
-- Status: accepted (2026-12-04)
+- Status: accepted (2026-12-04); amended the same day after the independent review (follow-up PR, see "Changes after review" at the end)
 - Decides: the on-chain parts of roadmap 3.1 (beginner and sponsored vaults), 3.2 (tournament rewards), 3.6 (head-to-head), 8.6 (sponsors), and the program side of 17.2 (events)
 - Deciders: chain-v2 workstream, inside the rules of AGENTS.md
 - Code: `programs/safecrack/src/lib.rs`, `state.rs`, `math.rs`, `merkle.rs`; tests in `programs/safecrack/tests/`
@@ -21,11 +21,11 @@ One ADR with four decisions, because they ship in one program upgrade and share 
 
 **Decision.** New account `Duel` at `["duel", round, challenger, duel_id]` with its own token escrow at `["duel_escrow", duel]` (authority: the duel PDA).
 
-1. `create_duel(duel_id, stake, opponent)`: before the round locks; `opponent` may be the default key (open to anyone).
+1. `create_duel(duel_id, stake, opponent)`: before the round locks; `opponent` may be the default key (open to anyone). The stake is at least one whole token (`StakeTooSmall`), so dust duels can't spam events and rent.
 2. `accept_duel`: equal stake, before lock, only the invited wallet if one was named.
-3. `link_duel_ticket`: each player points at one of their own tickets for that round, before lock. The picks are **copied into the duel**, because the crank closes tickets after paying them. Relinking before lock is allowed.
-4. `settle_duel` (anyone, after the round settles): score = calls right; an unlinked side scores -1. Higher score takes the whole escrow, a tie refunds both stakes. A voided round refunds both. Closes the duel and escrow; rent goes back to whoever paid it.
-5. `cancel_duel`: an unaccepted duel, by the challenger any time or by anyone after lock.
+3. `link_duel_ticket`: each player points at one of their own tickets for that round, before lock. The picks are **copied into the duel**, because the crank closes tickets after paying them. Each side links **once** (`AlreadyLinked`).
+4. `settle_duel` (anyone, after the round settles): score = calls right. Higher score takes the whole escrow, a tie refunds both stakes. A voided round refunds both, and so does a duel where **either side never linked**. The event still reports -1 for an unlinked side. Closes the duel and escrow; rent goes back to whoever paid it. Payouts go only to each player's associated token account (`NotAssociatedTokenAccount`).
+5. `cancel_duel`: an unaccepted duel, by the challenger any time or by anyone after lock. The refund goes to the challenger's associated token account.
 
 **Why.** A separate escrow per duel keeps duel money out of the pool vault, so the pot accounting (`vault == carry + open stakes + unclaimed shares`) is untouched; `tests/features.rs` checks this over random rounds that include duels. Linking stops at lock because a player can hold several tickets with different picks; letting them link after the result would let them pick their best ticket.
 
@@ -33,21 +33,39 @@ One ADR with four decisions, because they ship in one program upgrade and share 
 
 **Edge.** Tokens sent straight to an escrow go to the winner (or the challenger on a tie) so the escrow can always close.
 
+**What linking still shows.** Picks are public the moment they are linked (the duel account and the `DuelTicketLinked` event carry them), so whoever links second can see the first side's picks and buy a ticket that differs on purpose. Linking once only stops them doing it over and over. We accept this for play money: the second linker gets information, not money, and still has to beat a real result. A commit-reveal link (hash first, picks after lock) fixes it and is the path if duels ever carry real value.
+
+**Why an unlinked side refunds both.** The first version gave the stake to the side that linked. That rewards a griefing pattern: accept a duel, link, and hope the other side forgets or runs out of time; and it punishes a player whose link transaction failed close to the lock. The program should be fair without trusting the app to link in the same transaction as accept, so a duel nobody fully joined is treated like a duel that never happened.
+
+**Why payouts only go to the ATA.** Before, a payout account only had to be owned by the player. Any caller of `settle_duel` (it is permissionless) could then pick an odd token account the player owns, for example one with a delegate or close authority set, or one the wallet doesn't show. The associated token account is the one every wallet shows, and it is derived, so nobody gets to choose.
+
 ## C. Tournament prizes: merkle root after the window, receipt PDA per claim
 
 **Decision.** New accounts `Tournament` at `["tournament", organizer, id]` with a vault at `["tournament_vault", tournament]`, and `PrizeReceipt` at `["prize", tournament, wallet]`.
 
 1. `create_tournament(id, start, end, claim_deadline, rules_hash)`. The deadline must be at least one hour after `end`, so an organizer cannot end claims the moment prizes appear. `rules_hash` commits to the published scoring script.
-2. `fund_tournament(amount)`: anyone, until prizes are posted.
-3. `post_tournament_root(root, prize_total)`: organizer only, once, after `end`, and `prize_total` cannot exceed the vault.
-4. `claim_prize(amount, proof)`: anyone can submit it; money goes only to a token account owned by the wallet in the leaf. The receipt's `init` makes a second claim fail. Total claims can never pass `prize_total`.
+2. `fund_tournament(amount)`: anyone, until the claim deadline and never after a reclaim (`ClaimsClosed`). Money added after the root is posted only adds to what the organizer reclaims, because claims are capped at `prize_total`.
+3. `post_tournament_root(root, prize_total)`: organizer only, once, after `end`, `prize_total` cannot exceed the vault, and at least `MIN_CLAIM_WINDOW_SECS` (one hour) must be left before the deadline (`ClaimWindowTooShort`). So winners always get the full hour after the prizes appear, not just after the window ends.
+4. `claim_prize(amount, proof)`: anyone can submit it; money goes only to the associated token account of the wallet in the leaf. The receipt's `init` makes a second claim fail. Total claims can never pass `prize_total`.
 5. `reclaim_tournament`: after the deadline the organizer takes what is left (everything, if prizes were never posted) and the vault closes.
 
 Leaf = `sha256(0x00 ‖ tournament ‖ wallet ‖ amount_le)`, node = `sha256(0x01 ‖ min(a,b) ‖ max(a,b))`. See `docs/research/merkle-distributors.md`.
 
 **Why.** Scoring a tournament reads thousands of tickets; doing it on-chain would blow the compute limit. Scores are computed off-chain by a public deterministic script (owned by the `tournaments` workstream) from on-chain tickets, so anyone can rebuild the tree and check the root. This keeps roadmap 17.1: off-chain code proposes the payouts, but anyone can verify them and the program enforces the caps. One small receipt account per winner is simpler and safer than a bitmap (no index to get wrong) and costs about 0.001 SOL of rent each, paid by whoever submits the claim.
 
-**Trust that remains.** The organizer chooses the root. A wrong root cannot pay more than the vault, but it can pay the wrong people. Mitigations: `rules_hash` is public, the root is public before anyone can act on it, and a later version can add a challenge window or a multisig organizer.
+**Trust model.** The program cannot see the prize list, only its root, so it cannot check that the leaves add up to `prize_total`, or that they match the published scoring script. **The organizer is trusted to post a correct root and total.** What each party can rely on:
+
+| Who | Protected by the program | Relies on the organizer for |
+|---|---|---|
+| Winners | the root can't be posted with less than an hour left to claim (M1); a proof can't be replayed in another tournament; one claim per wallet | being in the list with the right amount |
+| Funders | funding stops at the deadline and after a reclaim (M3), so nobody tops up a vault that can no longer pay winners; claims never pass `prize_total`, and `prize_total` never passes the vault | the root paying the people the rules say |
+| Everyone | `rules_hash` and the root are public, so anyone can rerun the script and compare before claiming | posting at all (if no root is posted, the organizer reclaims everything after the deadline) |
+
+If the leaves add up to **less** than `prize_total`, the difference stays in the vault and goes back to the organizer at reclaim. If they add up to **more**, the last claimers hit the cap and get nothing. So the off-chain tool refuses to post a wrong total: `ops/merkle.mjs` `prizeTree()` sums the leaves and rejects duplicate wallets, and `checkPrizeTree()` rebuilds the tree, verifies every proof and throws unless the sum equals `prize_total` exactly. The canary and any scorer must call it before `post_tournament_root`. Ways to remove the trust later: a challenge window before claims open, a multisig organizer, or posting the list itself (or its sum as a second root) to an account anyone can check.
+
+**Accounts kept open.** `PrizeReceipt` accounts are never closed: they are what blocks a second claim, so closing one would let the same proof pay again. They have no payer field, and the layout can't change now that receipts exist on devnet. `Tournament` accounts also stay open after a reclaim: closing one would let the organizer create a new tournament at the same `(organizer, id)` address, where the old receipts would block real winners and the old `claimed` history would vanish. The rent is about 0.0015 SOL per receipt (81 bytes) and 0.0025 SOL per tournament (233 bytes). The tournament vault does close at reclaim and returns its rent to the organizer.
+
+**`start_ts` is informational.** The program only checks `start_ts < end_ts`; nothing on-chain happens at the start. The scorer uses it to pick which rounds count, and it is committed on-chain next to `rules_hash` so the scorer can't move it later. Enforcing it on-chain would need tickets to know about tournaments, which they don't.
 
 **Rejected.** Storing every (wallet, amount) on-chain (account size grows with winners). A bitmap claim index (needs the index in the leaf, easy to get wrong off-chain).
 
@@ -58,3 +76,21 @@ Leaf = `sha256(0x00 ‖ tournament ‖ wallet ‖ amount_le)`, node = `sha256(0x
 **Why.** An Anchor event is identified by `sha256("event:<Name>")[..8]`. Renaming `TicketEntered` to `TicketSubmitted` would give it a new discriminator, and the indexer would need two decoders for one event across the whole history (221 transactions at the time). The orchestrator confirmed the deployed names win.
 
 **Rule for later.** New error codes go at the end of `SafecrackError` (codes are 6000 + position). Never rename or reorder events, errors or accounts.
+
+## Changes after review (same day, follow-up PR)
+
+The independent review of the first upgrade found no theft and no layout break. These fixes came from it, and every one has a LiteSVM test:
+
+| Fix | Rule now | Test |
+|---|---|---|
+| M1 | Root needs at least one hour left before the deadline | `tournament.rs` `root_leaves_the_full_claim_window` |
+| M2 | Off-chain: leaves must add up to `prize_total` or the tool refuses to post | `ops/merkle.test.mjs` |
+| M3 | No funding after the deadline or a reclaim | `funding_stops_at_the_deadline` |
+| N1 | The old 41-byte `enter` and its account order are pinned by hand | `compat.rs` `old_enter_bytes_still_work` |
+| N2 | Each duel side links once | `duel.rs` `each_side_links_once` |
+| N3 | An unlinked side refunds both | `an_unlinked_side_refunds_both` |
+| N4 | Duel and prize payouts only to the owner's ATA; receipts and tournaments stay open (above) | `payouts_only_to_associated_token_accounts`, `prizes_go_only_to_associated_token_accounts` |
+| N5 | `fund_pot` refuses to push `carry` past `u64::MAX / 4` (`PotTooLarge`), so pot math can never get near overflow | `features.rs` `fund_pot_is_capped` |
+| N6 | Duel stake at least one whole token; `start_ts` documented as informational | `stake_is_at_least_one_token` |
+
+New errors (`ClaimWindowTooShort`, `AlreadyLinked`, `NotAssociatedTokenAccount`, `PotTooLarge`, `StakeTooSmall`) are appended, so earlier codes keep their numbers. No account layout, instruction discriminator or argument changed.

@@ -54,6 +54,10 @@ node canary.mjs                    # new beginner pool (CANARY_POOL_ID, default 
 node canary.mjs resume             # close what a dead run left open, add two rounds with a sure winner and a duel
 node canary.mjs finish <round ids> # pay listed rounds, settle open duels, print the final balances
 node canary.mjs reclaim            # after the tournament's claim deadline
+node canary.mjs followup           # the review fixes on the existing pool (after the follow-up upgrade)
+node canary.mjs followup-reclaim   # ~70 min later: funding after the deadline refused, reclaim
 ```
+
+The full run's tournament now gives 65 minutes after its end, because a root must leave at least an hour to claim (ADR 0004 C). Results of the `followup` run go in a section below once the follow-up upgrade is live.
 
 Cost: the ops key went from about 1.90 to 1.62 SOL between 11:57 and 13:40 UTC. That number includes the live Railway crank's own fees over the same 100 minutes, so the canary's share is lower. The canary's rent that stays locked is two pools with vaults, 17 round accounts and seven token accounts; tickets, duels, escrows and the tournament vault gave their rent back. Play-USDC is minted by the ops key.
