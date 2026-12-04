@@ -5,7 +5,7 @@
 //   node canary.mjs              rounds 0-3 (rollover, win + claim, void, settle), duels, tournament claims (~25 min)
 //   node canary.mjs reclaim      after the claim deadline: organizer takes back the rest
 //   node canary.mjs followup     the follow-up fixes on the existing canary pool (~20 min)
-//   node canary.mjs followup-reclaim   about 70 min later: funding after the deadline, reclaim
+//   node canary.mjs followup-reclaim   waits ~2 h: root after the posting grace, funding after the deadline, reclaim
 //
 // Every step's signature and decoded events go to deployments/canary-devnet.json.
 
@@ -51,6 +51,9 @@ const tournamentPda = (organizer, id) => pda([Buffer.from("tournament"), organiz
 const tVaultPda = (t) => pda([Buffer.from("tournament_vault"), t.toBuffer()]);
 const receiptPda = (t, wallet) => pda([Buffer.from("prize"), t.toBuffer(), wallet.toBuffer()]);
 const ata = (owner) => getAssociatedTokenAddressSync(mint, owner, true);
+// Payouts go only to the payee's ATA (ADR 0004 C), so a missing or closed one would
+// block the whole settle, cancel or claim. Create it first; a no-op if it exists.
+const payeeAtas = (...owners) => owners.map((o) => createAssociatedTokenAccountIdempotentInstruction(ops.publicKey, ata(o), o, mint));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const waitUntil = async (ts) => {
   while (now() < ts) await sleep(Math.min(10_000, (ts - now()) * 1000 + 200));
@@ -198,6 +201,7 @@ async function settleOpenDuels() {
     if (!state || state.state !== 1) continue; // closed already (settled or cancelled)
     const round = await retry(() => program.account.round.fetch(state.round));
     await step(`duel ${name}: settle (round ${round.id} ${round.state === ROUND.VOID ? "voided" : "settled"})`, [
+      ...payeeAtas(state.challenger, state.opponent),
       await M.settleDuel().accountsPartial(duelAccounts(duel, state.round, state.challenger, state.opponent)).instruction(),
     ]);
   }
@@ -342,23 +346,28 @@ if (process.argv[2] === "followup") {
   results.followup = { stray: stray.publicKey.toBase58() };
   save();
 
-  // --- tournaments: T1 leaves exactly 1 h after its end, so a root posted after the
-  // end is refused; T2 leaves 65 min and gets a checked prize list.
+  // --- tournaments with the shortest deadline allowed (an hour to post, an hour to
+  // claim). T1 gets no root until followup-reclaim, past the posting grace, where it
+  // is refused; T2 gets a checked prize list right after its window.
   const tEnd = now() + 120;
+  const deadline = tEnd + 7200;
   const tIds = [now(), now() + 1];
   const [t1, t2] = tIds.map((id) => tournamentPda(ops.publicKey, id));
   const rulesHash = createHash("sha256").update("safecrack canary followup: fay 20, gus 10").digest();
-  for (const [t, id, deadline, fund] of [[t1, tIds[0], tEnd + 3600, 5], [t2, tIds[1], tEnd + 3900, 30]]) {
+  const createT = (t, id, end) =>
+    M.createTournament(new BN(id), new BN(now() - 60), new BN(tEnd), new BN(end), Array.from(rulesHash))
+      .accountsPartial({ organizer: ops.publicKey, tournament: t, vault: tVaultPda(t), mint })
+      .instruction();
+  await mustFail("tournament: a deadline under 2 h after the end is refused", [await createT(t1, tIds[0], deadline - 1)], [], "BadTournamentTimes");
+  for (const [t, id, fund] of [[t1, tIds[0], 5], [t2, tIds[1], 30]]) {
     await step(`followup: tournament ${t === t1 ? "T1" : "T2"} created and funded ${fund}`, [
-      await M.createTournament(new BN(id), new BN(now() - 60), new BN(tEnd), new BN(deadline), Array.from(rulesHash))
-        .accountsPartial({ organizer: ops.publicKey, tournament: t, vault: tVaultPda(t), mint })
-        .instruction(),
+      await createT(t, id, deadline),
       await M.fundTournament(new BN(fund * USDC))
         .accountsPartial({ tournament: t, vault: tVaultPda(t), funder: ops.publicKey, funderToken: ata(ops.publicKey), mint })
         .instruction(),
     ]);
   }
-  results.followup.tournaments = { T1: t1.toBase58(), T2: t2.toBase58(), claimDeadline: tEnd + 3900 };
+  results.followup.tournaments = { T1: t1.toBase58(), T2: t2.toBase58(), end: tEnd, claimDeadline: deadline };
   save();
 
   // --- duel E on a fresh round: fay links, gus never does ---------------------------
@@ -393,7 +402,6 @@ if (process.argv[2] === "followup") {
   const tree = prizeTree(t2, prizes);
   const postIx = (t, total) =>
     M.postTournamentRoot(Array.from(tree.root), new BN(total)).accountsPartial({ tournament: t, vault: tVaultPda(t), organizer: ops.publicKey }).instruction();
-  await mustFail("tournament T1: root refused, less than an hour left to claim", [await postIx(t1, 5 * USDC)], [], "ClaimWindowTooShort");
   let refused = "";
   try {
     checkPrizeTree(t2, prizes, tree, 25 * USDC);
@@ -410,6 +418,7 @@ if (process.argv[2] === "followup") {
       .instruction();
   await mustFail("tournament T2: fay's prize to her stray token account", [await claimIx(fay, stray.publicKey, 20 * USDC, tree.proofs[0])], [], "NotAssociatedTokenAccount");
   await step("tournament T2: fay and gus claim to their ATAs", [
+    ...payeeAtas(fay.publicKey, gus.publicKey),
     await claimIx(fay, ata(fay.publicKey), 20 * USDC, tree.proofs[0]),
     await claimIx(gus, ata(gus.publicKey), 10 * USDC, tree.proofs[1]),
   ]);
@@ -430,7 +439,10 @@ if (process.argv[2] === "followup") {
   ], [], "NotAssociatedTokenAccount");
   const bal = async (k) => Number((await connection.getTokenAccountBalance(ata(k.publicKey))).value.amount);
   const before = [await bal(fay), await bal(gus)];
-  await step(`duel E: settle (round ${x} ${results.rounds[x].state}), gus never linked`, [await M.settleDuel().accountsPartial(accountsE).instruction()]);
+  await step(`duel E: settle (round ${x} ${results.rounds[x].state}), gus never linked`, [
+    ...payeeAtas(fay.publicKey, gus.publicKey),
+    await M.settleDuel().accountsPartial(accountsE).instruction(),
+  ]);
   const back = [(await bal(fay)) - before[0], (await bal(gus)) - before[1]].map((v) => v / USDC);
   results.followup.duelE = { refunded: back, bothRefunded: back[0] === 10 && back[1] === 10 };
   save();
@@ -439,20 +451,24 @@ if (process.argv[2] === "followup") {
   process.exit(0);
 }
 
-// About 70 minutes after `followup`: T1's deadline has passed, so funding it is refused,
-// and the organizer takes back T1's 5 (no root) and T2's leftovers (none).
+// Start it any time after `followup`; it waits. Past T1's posting grace (1 h after the
+// end) its root is refused; past the deadline (2 h) funding is refused and the
+// organizer takes back T1's 5 (no root) and T2's leftovers (none).
 if (process.argv[2] === "followup-reclaim") {
-  const { T1, T2, claimDeadline } = results.followup.tournaments;
+  const { T1, T2, end, claimDeadline } = results.followup.tournaments;
   const [t1, t2] = [new PublicKey(T1), new PublicKey(T2)];
-  const t1State = await retry(() => program.account.tournament.fetch(t1));
-  await waitUntil(t1State.claimDeadline.toNumber() + 2);
+  await waitUntil(end + 3600 + 30);
+  const root = Array.from(createHash("sha256").update("any root").digest());
+  await mustFail("tournament T1: root refused after the posting grace (under an hour left to claim)", [
+    await M.postTournamentRoot(root, new BN(5 * USDC)).accountsPartial({ tournament: t1, vault: tVaultPda(t1), organizer: ops.publicKey }).instruction(),
+  ], [], "ClaimWindowTooShort");
+  await waitUntil(claimDeadline + 2);
   const fundT1 = async () =>
     M.fundTournament(new BN(USDC)).accountsPartial({ tournament: t1, vault: tVaultPda(t1), funder: ops.publicKey, funderToken: ata(ops.publicKey), mint }).instruction();
   await mustFail("tournament T1: funding after the deadline", [await fundT1()], [], "ClaimsClosed");
   const reclaimIx = (t) =>
     M.reclaimTournament().accountsPartial({ tournament: t, vault: tVaultPda(t), organizer: ops.publicKey, organizerToken: ata(ops.publicKey), mint }).instruction();
   await step("tournament T1: reclaim its 5", [await reclaimIx(t1)]);
-  await waitUntil(claimDeadline + 2);
   await step("tournament T2: reclaim (all claimed, closes the vault)", [await reclaimIx(t2)]);
   process.exit(0);
 }
@@ -588,6 +604,7 @@ await step("duel A: bob accepts", [
 await step("duel A: both link their round 1 tickets", [await link(duelA, alice, 0b00101), await link(duelA, bob, 0b00010)], [alice, bob]);
 await step("duel B: alice opens a duel to anyone", [await createDuel(2, PublicKey.default)], [alice]);
 await step("duel B: alice cancels it before the lock", [
+  ...payeeAtas(alice.publicKey),
   await M.cancelDuel()
     .accountsPartial({ duel: duelB, escrow: escrowPda(duelB), rentPayer: ops.publicKey, challengerToken: ata(alice.publicKey), mint, authority: alice.publicKey })
     .instruction(),
@@ -599,8 +616,8 @@ const tId = now();
 const tKey = tournamentPda(ops.publicKey, tId);
 const tEnd = now() + 120;
 const rulesHash = createHash("sha256").update("safecrack canary: fixed prizes alice 20, bob 10").digest();
-await step("tournament: create (2-minute window, claims open 65 minutes)", [
-  await M.createTournament(new BN(tId), new BN(now() - 60), new BN(tEnd), new BN(tEnd + 3900), Array.from(rulesHash))
+await step("tournament: create (2-minute window, claims close 2 hours after it)", [
+  await M.createTournament(new BN(tId), new BN(now() - 60), new BN(tEnd), new BN(tEnd + 7200), Array.from(rulesHash))
     .accountsPartial({ organizer: ops.publicKey, tournament: tKey, vault: tVaultPda(tKey), mint })
     .instruction(),
 ]);
@@ -609,7 +626,7 @@ await step("tournament: sponsor funds 30", [
     .accountsPartial({ tournament: tKey, vault: tVaultPda(tKey), funder: ops.publicKey, funderToken: ata(ops.publicKey), mint })
     .instruction(),
 ]);
-results.tournament = { address: tKey.toBase58(), vault: tVaultPda(tKey).toBase58(), id: tId, claimDeadline: tEnd + 3900 };
+results.tournament = { address: tKey.toBase58(), vault: tVaultPda(tKey).toBase58(), id: tId, claimDeadline: tEnd + 7200 };
 save();
 const prizes = [{ wallet: alice.publicKey, amount: 20 * USDC }, { wallet: bob.publicKey, amount: 10 * USDC }];
 const tree = prizeTree(tKey, prizes);
@@ -623,14 +640,15 @@ const postIx = () =>
 await mustFail("tournament: post prizes before the window ends", [await postIx()], [], "TournamentNotEnded");
 await waitUntil(tEnd + 2);
 await step("tournament: organizer posts the merkle root", [await postIx()]);
-await step("tournament: alice claims 20 with her proof", [await claimIx(alice, 20 * USDC, tree.proofs[0])]);
+await step("tournament: alice claims 20 with her proof", [...payeeAtas(alice.publicKey), await claimIx(alice, 20 * USDC, tree.proofs[0])]);
 await mustFail("tournament: alice claims again", [await claimIx(alice, 20 * USDC, tree.proofs[0])], [], "AlreadyInUse");
 await mustFail("tournament: carol claims with bob's proof", [await claimIx(carol, 10 * USDC, tree.proofs[1])], [], "BadProof");
-await step("tournament: bob claims 10", [await claimIx(bob, 10 * USDC, tree.proofs[1])]);
+await step("tournament: bob claims 10", [...payeeAtas(bob.publicKey), await claimIx(bob, 10 * USDC, tree.proofs[1])]);
 
 // --- finish rounds, then the duel -------------------------------------------
 await rounds;
 await step("duel A: settle from round 1's result", [
+  ...payeeAtas(alice.publicKey, bob.publicKey),
   await M.settleDuel().accountsPartial(duelAccounts(duelA, r1, alice.publicKey, bob.publicKey)).instruction(),
 ]);
 await finalReport(results.players);

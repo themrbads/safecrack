@@ -760,7 +760,10 @@ pub mod safecrack {
     }
 
     /// Open a prize escrow for a tournament scored off-chain from on-chain
-    /// tickets. `rules_hash` commits to the published scoring script.
+    /// tickets. `rules_hash` commits to the published scoring script. The
+    /// deadline leaves `POST_GRACE_SECS` to post prizes after the end, then
+    /// `MIN_CLAIM_WINDOW_SECS` to claim them. `start_ts` is informational:
+    /// the scorer uses it to pick rounds, the program only checks the order.
     pub fn create_tournament(
         ctx: Context<CreateTournament>,
         tournament_id: u64,
@@ -770,7 +773,7 @@ pub mod safecrack {
         rules_hash: [u8; 32],
     ) -> Result<()> {
         let earliest_deadline = end_ts
-            .checked_add(MIN_CLAIM_WINDOW_SECS)
+            .checked_add(POST_GRACE_SECS + MIN_CLAIM_WINDOW_SECS)
             .ok_or(SafecrackError::MathOverflow)?;
         require!(
             start_ts < end_ts && claim_deadline >= earliest_deadline,

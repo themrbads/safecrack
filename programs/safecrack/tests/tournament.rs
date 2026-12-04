@@ -73,12 +73,12 @@ fn create_rejects_bad_times() {
         env.create_tournament(&organizer, 1, END, START, DEADLINE),
         "BadTournamentTimes",
     );
-    // Claims must stay open at least an hour after the window.
+    // An hour to post prizes, then an hour to claim them.
     assert_fails(
-        env.create_tournament(&organizer, 1, START, END, END + 3_599),
+        env.create_tournament(&organizer, 1, START, END, END + 7_199),
         "BadTournamentTimes",
     );
-    assert_ok(env.create_tournament(&organizer, 1, START, END, END + 3_600));
+    assert_ok(env.create_tournament(&organizer, 1, START, END, END + 7_200));
 }
 
 #[test]
@@ -326,6 +326,35 @@ fn root_leaves_the_full_claim_window() {
     s.env
         .set_time(DEADLINE - safecrack::state::MIN_CLAIM_WINDOW_SECS);
     assert_ok(s.env.post_root(s.t, &organizer, s.root, 90 * USDC));
+}
+
+/// A tournament with the shortest deadline create allows can still be posted
+/// at any time in the grace after its end, and winners keep the full window.
+#[test]
+fn shortest_deadline_can_be_posted_through_the_grace() {
+    use safecrack::state::{MIN_CLAIM_WINDOW_SECS, POST_GRACE_SECS};
+    assert_eq!(DEADLINE, END + POST_GRACE_SECS + MIN_CLAIM_WINDOW_SECS);
+    for (post_at, ok) in [
+        (END, true),
+        (END + POST_GRACE_SECS / 2, true),
+        (END + POST_GRACE_SECS, true),
+        (END + POST_GRACE_SECS + 1, false),
+    ] {
+        let mut s = funded();
+        let organizer = s.organizer.insecure_clone();
+        s.env.set_time(post_at);
+        let res = s.env.post_root(s.t, &organizer, s.root, 90 * USDC);
+        if !ok {
+            assert_fails(res, "ClaimWindowTooShort");
+            continue;
+        }
+        assert_ok(res);
+        // The last winner can still claim a second before the deadline.
+        s.env.set_time(DEADLINE - 1);
+        let (wallet, token, amount) = (s.winners[2].0.pubkey(), s.winners[2].1, s.winners[2].2);
+        let proof = s.proofs[2].clone();
+        assert_ok(s.env.claim_prize(s.t, &wallet, token, amount, proof));
+    }
 }
 
 /// Funders can't add money that could only ever go back to the organizer.

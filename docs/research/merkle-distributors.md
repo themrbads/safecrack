@@ -35,10 +35,10 @@ A second cap: the program counts `claimed` and refuses anything that would push 
 
 ## Lifecycle in Safecrack
 
-1. `create_tournament`: window, claim deadline (≥ 1 h after the end), `rules_hash` = hash of the published scoring script.
+1. `create_tournament`: window, claim deadline (≥ 2 h after the end: an hour to post, an hour to claim), `rules_hash` = hash of the published scoring script.
 2. `fund_tournament`: sponsors add prize money, until the claim deadline (not after a reclaim).
 3. After the window, the scorer (owned by the `tournaments` workstream) reads on-chain tickets, scores them with the public script, builds the tree with `ops/merkle.mjs` `prizeTree()`, checks it with `checkPrizeTree()` (every proof verifies and the leaves add up to exactly `prize_total`, or it refuses), and the organizer posts the root once, with at least an hour left before the deadline.
-4. Winners (or a crank on their behalf) call `claim_prize(amount, proof)`; money goes only to the associated token account of the wallet in the leaf.
+4. Winners (or a crank on their behalf) call `claim_prize(amount, proof)`; money goes only to the associated token account of the wallet in the leaf (the caller creates it idempotently first, in the same transaction).
 5. After the deadline the organizer reclaims what's left.
 
 Off-chain code and on-chain code must hash identically. `ops/merkle.mjs` and `programs/safecrack/src/merkle.rs` share a known-answer test (same inputs, same root `7fbf763c…cb419`).
