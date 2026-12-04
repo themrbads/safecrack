@@ -36,8 +36,10 @@ export default defineConfig(async () => ({
           NONCE_SECRET: "test-nonce-secret",
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
+          FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
           FEATURE_NOTIFICATIONS: "on",
+          FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({
             VAPID_PUBLIC_KEY: k.publicKey,

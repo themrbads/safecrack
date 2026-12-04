@@ -215,13 +215,13 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.5.09 | Oracles And Market Data | Oracle manipulation |  |
 | L13.5.10 | Oracles And Market Data | Data availability |  |
 | L13.5.11 | Oracles And Market Data | Multiple data sources |  |
-| L13.5.12 | Oracles And Market Data | Historical market data |  |
+| L13.5.12 | Oracles And Market Data | Historical market data || [d1-dataset-exports](../research/d1-dataset-exports.md); prices export `GET /api/v1/exports/prices.csv`; `workers/platform/src/insights/exports.ts` |
 | L13.5.13 | Oracles And Market Data | SOL/USD |  |
 | L13.5.14 | Oracles And Market Data | BTC/USD |  |
 | L13.5.15 | Oracles And Market Data | OHLCV |  |
-| L13.5.16 | Oracles And Market Data | Market volatility |  |
-| L13.5.17 | Oracles And Market Data | Price snapshots |  |
-| L13.5.18 | Oracles And Market Data | Price comparisons |  |
+| L13.5.16 | Oracles And Market Data | Market volatility || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (market: calm, normal, wild); `marketCondition()` in `packages/shared/src/stats.ts` |
+| L13.5.17 | Oracles And Market Data | Price snapshots || `price_snapshots` (indexer, ADR 0003) read by `roundDetail()` in `workers/platform/src/insights/history.ts`; `app/src/features/insights/RoundPage.tsx` |
+| L13.5.18 | Oracles And Market Data | Price comparisons || `signedMoveBps()` in `workers/platform/src/insights/crowd.ts` (SOL and BTC moves side by side); round page prices card |
 | L13.5.19 | Oracles And Market Data | Market data normalization |  |
 | L13.5.20 | Oracles And Market Data | WebSocket market feeds |  |
 | L13.5.21 | Oracles And Market Data | Data validation |  |
@@ -290,7 +290,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (room-per-vault template for chat and tournaments) |
 | L13.7.29 | Cloudflare Engineering / Queues | Message producers | [notification-architecture](../research/notification-architecture.md) (fan-out plans); [events.ts](../../workers/platform/src/notifications/events.ts) `enqueueFanout`; [ADR 0014](../adr/0014-notification-channels.md) |
 | L13.7.30 | Cloudflare Engineering / Queues | Message consumers | [notification-architecture](../research/notification-architecture.md) (at-least-once, idempotent consumer); [events.ts](../../workers/platform/src/notifications/events.ts) `notificationsConsumer`; [notify.test.ts](../../workers/platform/test/notify.test.ts) |
-| L13.7.31 | Cloudflare Engineering / Queues | Message batching | [notification-architecture](../research/notification-architecture.md) (pages of 8 under the 50-subrequest limit); [ADR 0014](../adr/0014-notification-channels.md) §8; [jobs.ts](../../workers/platform/src/notifications/jobs.ts) |
+| L13.7.31 | Cloudflare Engineering / Queues | Message batching | [notification-architecture](../research/notification-architecture.md) (pages of 5 under the shared 50-subrequest limit); [ADR 0014](../adr/0014-notification-channels.md) §8; [jobs.ts](../../workers/platform/src/notifications/jobs.ts) |
 | L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees |  |
 | L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
 | L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
@@ -375,14 +375,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.31 | Social And Community Engineering | Notification systems | [notification-architecture](../research/notification-architecture.md); [web-push-vapid](../research/web-push-vapid.md); [ADR 0014](../adr/0014-notification-channels.md); [notify.ts](../../workers/platform/src/notifications/notify.ts) |
 | L13.9.32 | Social And Community Engineering | Social sharing |  |
 | L13.9.33 | Social And Community Engineering | Deep linking |  |
-| L13.10.01 | Gamification And Competitive Systems | Game loops |  |
-| L13.10.02 | Gamification And Competitive Systems | Progression systems |  |
-| L13.10.03 | Gamification And Competitive Systems | Experience points |  |
-| L13.10.04 | Gamification And Competitive Systems | Achievement systems |  |
-| L13.10.05 | Gamification And Competitive Systems | Streak mechanics |  |
-| L13.10.06 | Gamification And Competitive Systems | Challenge systems |  |
-| L13.10.07 | Gamification And Competitive Systems | Player levels |  |
-| L13.10.08 | Gamification And Competitive Systems | Reward systems |  |
+| L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts` |
+| L13.10.02 | Gamification And Competitive Systems | Progression systems | [progression-xp-curves](../research/progression-xp-curves.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md); `packages/shared/src/progression.ts` |
+| L13.10.03 | Gamification And Competitive Systems | Experience points | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (XP table); [idempotent-ledgers](../research/idempotent-ledgers.md); `XP` in `packages/shared/src/progression.ts` |
+| L13.10.04 | Gamification And Competitive Systems | Achievement systems | [progression-xp-curves](../research/progression-xp-curves.md) (achievement design); `ACHIEVEMENTS` in `packages/shared/src/progression.ts`; `app/src/features/progression/AchievementShelf.tsx` |
+| L13.10.05 | Gamification And Competitive Systems | Streak mechanics | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (streak definitions); `fold.ts`, `liveStreaks` in `workers/platform/src/routes/progression.ts` |
+| L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
+| L13.10.07 | Gamification And Competitive Systems | Player levels | [progression-xp-curves](../research/progression-xp-curves.md) (XP curves); `xpForLevel`/`levelForXp` in `packages/shared/src/progression.ts` |
+| L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
 | L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture |  |
 | L13.10.10 | Gamification And Competitive Systems | Ranking algorithms |  |
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
@@ -393,9 +393,11 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
 | L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems |  |
-| L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
+| L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
 | L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
+| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts`; insights views: `insights_viewed`, `insights_searched`, `round_viewed`, `export_clicked` |
+| L13.10.21 | Gamification And Competitive Systems | Responsible game design | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); calm wording in `app/src/features/progression/logic.ts` |
 | L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts` |
 | L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas || [analytics-events](../research/analytics-events.md) (event table) |
 | L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |
@@ -415,24 +417,24 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.17 | Analytics And Data Engineering / Data Engineering | Data ingestion |  |
 | L13.11.18 | Analytics And Data Engineering / Data Engineering | ETL |  |
 | L13.11.19 | Analytics And Data Engineering / Data Engineering | Data transformation |  |
-| L13.11.20 | Analytics And Data Engineering / Data Engineering | Data pipelines |  |
+| L13.11.20 | Analytics And Data Engineering / Data Engineering | Data pipelines || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (how it fits the limits); [ADR 0008](../adr/0008-insights-exports.md) (decision 1); `workers/platform/src/insights/rollup.ts` |
 | L13.11.21 | Analytics And Data Engineering / Data Engineering | Data validation |  |
 | L13.11.22 | Analytics And Data Engineering / Data Engineering | Data quality |  |
 | L13.11.23 | Analytics And Data Engineering / Data Engineering | Data warehousing |  |
-| L13.11.24 | Analytics And Data Engineering / Data Engineering | Data aggregation |  |
-| L13.11.25 | Analytics And Data Engineering / Data Engineering | Batch processing |  |
+| L13.11.24 | Analytics And Data Engineering / Data Engineering | Data aggregation || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (what we count); `round_crowd`, `crowd_daily` in `workers/platform/migrations/0016_insights.sql` |
+| L13.11.25 | Analytics And Data Engineering / Data Engineering | Batch processing || [ADR 0008](../adr/0008-insights-exports.md) (decision 1: cursor, chunks, resume); `workers/platform/src/insights/rollup.ts`, `src/insights/job.ts` |
 | L13.11.26 | Analytics And Data Engineering / Data Engineering | Stream processing |  |
-| L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets |  |
-| L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries |  |
-| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics |  |
-| L13.11.30 | Analytics And Data Engineering / Statistics | Probability |  |
-| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation |  |
-| L13.11.32 | Analytics And Data Engineering / Statistics | Regression |  |
-| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution |  |
-| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value |  |
-| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance |  |
-| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling |  |
-| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis |  |
+| L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets || [d1-dataset-exports](../research/d1-dataset-exports.md); [ADR 0008](../adr/0008-insights-exports.md) (export format, CC0); `GET /api/v1/exports/schema` |
+| L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries || [d1-dataset-exports](../research/d1-dataset-exports.md) (keyset paging, rows read); `workers/platform/src/insights/history.ts`, `src/insights/summary.ts` |
+| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (what we count: shares, majority, ties); `workers/platform/src/insights/summary.ts` |
+| L13.11.30 | Analytics And Data Engineering / Statistics | Probability || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (the idea: Condorcet jury theorem) |
+| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (correlation and expected value: calls in one vault move together) |
+| L13.11.32 | Analytics And Data Engineering / Statistics | Regression || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (alternatives: logistic regression on the crowd export) |
+| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (split per call, buckets before lock); `splitOf()` in `workers/platform/src/insights/crowd.ts` |
+| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (expected value of the crowd ticket) |
+| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (Wilson lower bound; why we don't claim significance); `wilsonLowerBound` in `packages/shared/src/stats.ts` |
+| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (sampling and the 10-vault check); `workers/platform/test/insights.test.ts` |
+| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (over time, before the lock); `curveOf()`, `shiftOf()` in `workers/platform/src/insights/crowd.ts`; `app/src/features/insights/charts.tsx` |
 | L13.11.38 | Analytics And Data Engineering / Statistics | Model evaluation |  |
 | L13.11.39 | Analytics And Data Engineering / Technologies | PostHog |  |
 | L13.11.40 | Analytics And Data Engineering / Technologies | PostgreSQL |  |

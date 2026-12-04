@@ -14,7 +14,7 @@ import { bellFollowerIds } from "../social/graph";
 import { deliverNotification } from "./notify";
 
 /** Notifications sent per cron tick by the fan-out step. */
-export const FANOUT_PAGE = 8;
+export const FANOUT_PAGE = 5;
 /** Most bell followers one perfect ticket can alert. */
 export const BELL_LIMIT = 500;
 

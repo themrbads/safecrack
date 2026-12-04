@@ -81,14 +81,14 @@ describe("results fan-out", () => {
     return owners;
   }
 
-  it("sends result_ready to every owner in pages of 8, once even if the event repeats", async () => {
+  it("sends result_ready to every owner in pages of 5, once even if the event repeats", async () => {
     const owners = await tickets("roundA", 20);
     const ev = settled("roundA", 0b11110);
     await notificationsConsumer([ev], env);
     await notificationsConsumer([ev], env); // queue delivers twice
     expect(await count("notification_jobs WHERE name LIKE 'fanout:%'")).toBe(1);
     const steps = await drainFanout();
-    expect(steps).toBe(3); // 8 + 8 + 4
+    expect(steps).toBe(5); // four full pages of 5, then an empty one that finishes it
     expect(await count("notifications WHERE kind = 'result_ready'")).toBe(20);
     const row = await env.DB.prepare("SELECT data FROM notifications WHERE wallet = ?")
       .bind(owners[0])

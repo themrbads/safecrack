@@ -1,5 +1,5 @@
 // The notifications cron job: one entry in src/jobs.ts that runs these steps in order. Each tick
-// stays inside the free budget (10 ms CPU, 50 subrequests): fan-out sends a page of 8, the others
+// stays inside the free budget (10 ms CPU, 50 subrequests): fan-out sends a page of 5, the others
 // touch a few rows, and every step starts with one cheap "is there work?" read.
 //   1. fanout    pending event fan-outs (new vault, results, bell followers)
 //   2. outbox    cron fallback for pushes the PushSender alarm missed

@@ -7,11 +7,22 @@
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
 //   notifications    the bell, the inbox (/notifications) and settings (/settings/notifications)
 //   web_push         the "Turn on alerts" switch (the Worker has its own FEATURE_PUSH too)
+//   insights         /insights (crowd record, compare, history, exports) and the /vault/:roundId page
+//   progression      level chip, /quests challenges, badges and unlock toasts (the Worker also needs FEATURE_PROGRESSION=on)
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
 
-export type Flag = "wallet-connect" | "wallet-link" | "sign-in" | "turnstile" | "realtime_vaults" | "notifications" | "web_push";
+export type Flag =
+  | "wallet-connect"
+  | "wallet-link"
+  | "sign-in"
+  | "turnstile"
+  | "realtime_vaults"
+  | "insights"
+  | "progression"
+  | "notifications"
+  | "web_push";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));
