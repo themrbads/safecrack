@@ -93,9 +93,9 @@ export function isOnCurve(bytes: Uint8Array): boolean {
   const u = (y2 - 1n + P) % P;
   const v = (D * y2 + 1n) % P;
   if (u === 0n) return sign === 0; // x = 0
-  // x^2 = u/v has a root iff (u/v)^((p-1)/2) == 1
-  const x2 = (u * modPow(v, P - 2n)) % P;
-  return modPow(x2, (P - 1n) / 2n) === 1n;
+  // x^2 = u/v has a root iff u/v is a square mod p, and u/v = u*v / v^2 is a square iff u*v
+  // is. Euler's criterion on u*v needs one modPow instead of two (no inverse of v).
+  return modPow((u * v) % P, (P - 1n) / 2n) === 1n;
 }
 
 const enc = new TextEncoder();
@@ -123,18 +123,37 @@ function u64le(n: bigint): Uint8Array {
   return b;
 }
 
+/** Somewhere to keep derived addresses across isolates (the VaultRoom passes its SQLite). */
+export interface PdaStore {
+  get(key: string): string | undefined;
+  set(key: string, address: string): void;
+}
+
 const roundPdaCache = new Map<string, string>();
 
-export async function roundPda(pool: string, id: bigint, programId = PROGRAM_ID): Promise<string> {
+/**
+ * A round's address. Deriving costs ~0.4 ms of CPU per bump tried (about 2 on average), so
+ * each one is derived once: kept in isolate memory and, when given, in `store`.
+ */
+export async function roundPda(
+  pool: string,
+  id: bigint,
+  programId = PROGRAM_ID,
+  store?: PdaStore,
+): Promise<string> {
   const key = `${programId}:${pool}:${id}`;
-  const hit = roundPdaCache.get(key);
-  if (hit) return hit;
+  const hit = roundPdaCache.get(key) ?? store?.get(key);
+  if (hit) {
+    roundPdaCache.set(key, hit);
+    return hit;
+  }
   const addr = await findProgramAddress(
     [enc.encode("round"), base58Decode(pool), u64le(id)],
     programId,
   );
   if (roundPdaCache.size > 512) roundPdaCache.clear();
   roundPdaCache.set(key, addr);
+  store?.set(key, addr);
   return addr;
 }
 
@@ -310,7 +329,11 @@ export interface ChainSource {
 /** How many unclosed rounds to read at most (normally 1 to 3 are open). */
 const MAX_ROUNDS = 6;
 
-export function rpcChainSource(rpcUrl: string, programId = PROGRAM_ID): ChainSource {
+export function rpcChainSource(
+  rpcUrl: string,
+  programId = PROGRAM_ID,
+  store?: PdaStore,
+): ChainSource {
   return {
     async readVault(pool, extraRoundIds) {
       const info = await rpc<{ value: AccountInfo }>(rpcUrl, "getAccountInfo", [
@@ -326,7 +349,7 @@ export function rpcChainSource(rpcUrl: string, programId = PROGRAM_ID): ChainSou
           ids.add(id);
       }
       const list = [...ids].slice(0, MAX_ROUNDS + extraRoundIds.length);
-      const addrs = await Promise.all(list.map((id) => roundPda(pool, id, programId)));
+      const addrs = await Promise.all(list.map((id) => roundPda(pool, id, programId, store)));
       const rounds = new Map<string, ChainRound>();
       if (addrs.length) {
         const res = await rpc<{ value: AccountInfo[] }>(rpcUrl, "getMultipleAccounts", [
@@ -342,7 +365,7 @@ export function rpcChainSource(rpcUrl: string, programId = PROGRAM_ID): ChainSou
       return { pool: p, rounds };
     },
     async ticketsOfRound(pool, roundId) {
-      const round = await roundPda(pool, BigInt(roundId), programId);
+      const round = await roundPda(pool, BigInt(roundId), programId, store);
       const res = await rpc<{ pubkey: string; account: { data: [string, string] } }[]>(
         rpcUrl,
         "getProgramAccounts",

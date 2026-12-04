@@ -39,6 +39,10 @@ export const LIMITS = {
   presenceThrottleMs: 5_000,
   /** A pending (relayed, not yet on chain) ticket is dropped after this long. */
   pendingTtlMs: 90_000,
+  /** A socket silent this long (no message, no auto-answered ping) is closed by the room. */
+  socketIdleMs: 90_000,
+  /** New sockets one IP may open per room per minute; past it the upgrade gets 429. */
+  connectsPerIpPerMinute: 30,
 } as const;
 
 const u64 = z.string().regex(/^\d+$/);

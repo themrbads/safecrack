@@ -95,11 +95,15 @@ export function eventDrafts(
       return confirmedTicketDrafts(view, t, now);
     }
     case "TicketConfirmed": {
-      const d = ev.data;
-      if (known(d.ticket) !== "pending") return [];
-      const pending = view.tickets.find((x) => x.ticket === d.ticket);
-      if (!pending) return [];
-      return confirmedTicketDrafts(view, { ...pending, owner: d.owner }, now);
+      const d = ev.data as typeof ev.data & { picks?: number };
+      const status = known(d.ticket);
+      if (status === "confirmed") return [];
+      const pending = status === "pending" && view.tickets.find((x) => x.ticket === d.ticket);
+      if (pending) return confirmedTicketDrafts(view, { ...pending, owner: d.owner }, now);
+      // Never relayed (or relayed and already dropped): the indexer sends the picks along.
+      if (d.picks === undefined) return [];
+      const t = { ticket: d.ticket, owner: d.owner, roundId: d.roundId, picks: d.picks };
+      return confirmedTicketDrafts(view, t, now);
     }
     case "VaultOpened": {
       const d = ev.data;
@@ -257,4 +261,51 @@ export function expiredPendingDrafts(view: VaultView, now: number, ttlMs: number
 export function nextPendingExpiry(view: VaultView, ttlMs: number): number | null {
   const ats = view.tickets.filter((t) => t.status === "pending").map((t) => t.at + ttlMs);
   return ats.length ? Math.min(...ats) : null;
+}
+
+/**
+ * Fixed-window counter per key (an IP). In memory only: a Worker isolate or an awake room.
+ * Not exact across isolates, but it costs no storage and stops one client looping.
+ */
+export class WindowCounter {
+  private readonly hits = new Map<string, { w: number; n: number }>();
+  constructor(
+    private readonly max: number,
+    private readonly windowMs: number,
+  ) {}
+
+  /** Counts one hit; false once `key` is over `max` in the current window. */
+  hit(key: string, now: number): boolean {
+    let e = this.hits.get(key);
+    if (!e || now - e.w >= this.windowMs) {
+      if (this.hits.size >= 5_000) this.hits.clear();
+      e = { w: now, n: 0 };
+      this.hits.set(key, e);
+    }
+    e.n += 1;
+    return e.n <= this.max;
+  }
+}
+
+/**
+ * Browsers always send Origin on a WebSocket upgrade, so a foreign one means another site's page
+ * is opening sockets with its visitors' browsers. Allowed: the API's own origin, localhost and
+ * 127.0.0.1 on any port (dev), and the comma list in REALTIME_ORIGINS. No Origin at all is a
+ * non-browser client, which can send any Origin it likes anyway; the per-IP limit covers those.
+ */
+export function originAllowed(origin: string | null, requestUrl: string, extra = ""): boolean {
+  if (!origin) return true;
+  let o: URL;
+  try {
+    o = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (o.host === new URL(requestUrl).host) return true;
+  if (o.hostname === "localhost" || o.hostname === "127.0.0.1") return true;
+  return extra
+    .split(",")
+    .map((x) => x.trim().replace(/\/$/, ""))
+    .filter(Boolean)
+    .includes(o.origin);
 }

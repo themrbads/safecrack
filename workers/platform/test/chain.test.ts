@@ -5,7 +5,9 @@ import {
   decodePool,
   decodeRound,
   decodeTicket,
+  isOnCurve,
   isPubkey,
+  type PdaStore,
   roundPda,
 } from "../src/realtime/chain";
 import fx from "./fixtures/devnet-accounts.json";
@@ -27,6 +29,29 @@ describe("chain reader", () => {
     for (const r of [...fx.extraPdas, ...fx.rounds]) {
       expect(await roundPda(fx.pool.address, BigInt(r.id), fx.programId)).toBe(r.address);
     }
+  });
+
+  it("tells wallets (on the curve) from PDAs (off it)", () => {
+    expect(isOnCurve(base58Decode(fx.pool.decoded.creator))).toBe(true);
+    for (const r of fx.rounds) expect(isOnCurve(base58Decode(r.address))).toBe(false);
+  });
+
+  it("derives a PDA well inside the 10 ms CPU budget, and once per store", async () => {
+    // A fresh pool key each run, so nothing is cached in this isolate yet.
+    const pool = base58Encode(crypto.getRandomValues(new Uint8Array(32)));
+    const saved = new Map<string, string>();
+    const store: PdaStore = { get: (k) => saved.get(k), set: (k, a) => saved.set(k, a) };
+    const n = 30;
+    const t = performance.now();
+    for (let i = 0; i < n; i++) await roundPda(pool, BigInt(i), fx.programId, store);
+    const perPda = (performance.now() - t) / n;
+    // About 0.4 ms here; 2.5 ms leaves room for a slow CI machine. A poll derives at most 6.
+    expect(perPda).toBeLessThan(2.5);
+    expect(saved.size).toBe(n);
+    // A stored address is used as is: no derivation (this one is deliberately fake).
+    const key = `${fx.programId}:${pool}:999999`;
+    saved.set(key, fx.pool.address);
+    expect(await roundPda(pool, 999999n, fx.programId, store)).toBe(fx.pool.address);
   });
 
   it("decodes Pool", () => {

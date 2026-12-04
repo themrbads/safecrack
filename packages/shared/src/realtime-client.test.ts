@@ -323,6 +323,30 @@ describe("VaultRoomClient", () => {
     expect(h.fetches).toHaveLength(n);
   });
 
+  it("when the room is full (upgrade refused, 503), polls instead of retrying hot", async () => {
+    const h = harness({ maxFailures: 4, snapshotUrl: "https://api.test/snap" });
+    h.client.start();
+    // A browser can't see the 503: the socket just fails without opening, every time.
+    const refuseAll = async (ms: number) => {
+      const end = ms;
+      for (let t = 0; t < end; t += 100) {
+        const s = h.last();
+        if (s.readyState === 0) s.drop();
+        await h.advance(100);
+      }
+    };
+    await refuseAll(60_000);
+    expect(h.client.getState().status).toBe("polling");
+    expect(h.client.getState().snapshot).not.toBeNull();
+    // Backoff 0.375, 0.75, 1.5, 3, 6, 12, 22.5 s…: a handful of tries a minute, never a loop.
+    expect(h.sockets.length).toBeLessThanOrEqual(9);
+    const before = h.sockets.length;
+    await refuseAll(60_000);
+    expect(h.sockets.length - before).toBeLessThanOrEqual(3);
+    // Meanwhile the snapshot poll keeps the page fresh.
+    expect(h.fetches.length).toBeGreaterThanOrEqual(15);
+  });
+
   it("reports poll failures as stale", async () => {
     const h = harness({ maxFailures: 1, snapshotUrl: "https://api.test/snap" });
     h.client.start();

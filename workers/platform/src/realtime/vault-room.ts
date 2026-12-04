@@ -1,5 +1,5 @@
 // Owned by workstream: realtime. One VaultRoom per pool: live pot, tickets, crowd and presence
-// over hibernating WebSockets (ADR 0002, docs/research/realtime-durable-objects.md).
+// over hibernating WebSockets (ADR 0005, docs/research/durable-objects-realtime.md).
 import { DurableObject } from "cloudflare:workers";
 import { type SafecrackEvent, safecrackEventSchema } from "@safecrack/shared/events";
 import {
@@ -14,7 +14,7 @@ import {
 import { applyServerMessage } from "@safecrack/shared/realtime-client";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
-import { type ChainSource, DEFAULT_RPC_URL, roundPda, rpcChainSource } from "./chain";
+import { type ChainSource, DEFAULT_RPC_URL, PROGRAM_ID, rpcChainSource } from "./chain";
 import {
   type Draft,
   chainDrafts,
@@ -24,6 +24,7 @@ import {
   type KnownTicket,
   nextPendingExpiry,
   roundsWithNewTickets,
+  WindowCounter,
 } from "./logic";
 
 export type RealtimeEnv = Env & { RPC_URL?: string; REALTIME_PUBLISH_TOKEN?: string };
@@ -34,10 +35,16 @@ export const POLL_FAST_MS = 5_000;
 export const POLL_SLOW_MS = 60_000;
 /** The indexer counts as quiet after this long without a chain event. */
 export const INDEXER_QUIET_MS = 120_000;
+/** Longest wait between chain reads after failures (5 s, 10 s, 20 s … up to this). */
+export const POLL_MAX_BACKOFF_MS = 300_000;
 /** The snapshot endpoint re-reads chain if the view is older than this. */
 const SNAPSHOT_FRESH_MS = 10_000;
 /** Event ids remembered for dedupe. */
 const SEEN_TTL_MS = 24 * 60 * 60 * 1000;
+/** Derived round addresses kept in SQLite (a day of rounds is 96). */
+const PDA_ROWS = 512;
+/** The runtime may hibernate a room after this long with no events (memory is lost). */
+const HIBERNATE_AFTER_MS = 10_000;
 
 interface RoomState {
   epoch: string;
@@ -47,21 +54,33 @@ interface RoomState {
   lastPollAt: number;
   lastPresenceAt: number;
   presenceDirty: boolean;
+  /** Chain reads that failed in a row (drives the backoff). */
+  pollFailures?: number;
 }
 
 interface SocketAttachment {
   /** Rate-limit window start (ms) and messages in it. */
   w: number;
   n: number;
+  /** Connected at, and last message at (ms). Exact pings are seen via the auto-response time. */
+  c?: number;
+  a?: number;
   /** Has said hello (and so has a snapshot to apply events to). */
   h?: true;
 }
 
 export class VaultRoom extends DurableObject<RealtimeEnv> {
   private s: RoomState | null = null;
+  /** Memory-only state changed since the last save (poll and presence times, watchers). */
+  private dirty = false;
+  /** The alarm as last set by this instance; undefined until read once. */
+  private alarmAt: number | null | undefined = undefined;
   private polling: Promise<void> | null = null;
+  private readonly connects = new WindowCounter(LIMITS.connectsPerIpPerMinute, 60_000);
   /** Replaced in tests. */
   chain: ChainSource;
+  /** Replaced in tests. */
+  idleMs: number = LIMITS.socketIdleMs;
 
   constructor(ctx: DurableObjectState, env: RealtimeEnv) {
     super(ctx, env);
@@ -72,28 +91,64 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       "CREATE TABLE IF NOT EXISTS tickets (ticket TEXT PRIMARY KEY, round_id TEXT NOT NULL, status TEXT NOT NULL)",
     );
     sql.exec("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at INTEGER NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS pdas (k TEXT PRIMARY KEY, addr TEXT NOT NULL)");
     // Heartbeats are answered by the runtime without waking the room (no duration, no request).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING_TEXT, PONG_TEXT));
-    this.chain = rpcChainSource(env.RPC_URL || DEFAULT_RPC_URL);
+    this.chain = rpcChainSource(env.RPC_URL || DEFAULT_RPC_URL, PROGRAM_ID, {
+      get: (k) =>
+        sql.exec<{ addr: string }>("SELECT addr FROM pdas WHERE k = ?", k).toArray()[0]?.addr,
+      set: (k, addr) => {
+        sql.exec("INSERT OR REPLACE INTO pdas (k, addr) VALUES (?, ?)", k, addr);
+      },
+    });
   }
 
   // ------------------------------------------------------------------ entry points
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname.endsWith("/event") && request.method === "POST") return this.intake(request);
     const pool = request.headers.get("x-vault-pool");
     if (!pool) return new Response("missing pool", { status: 400 });
     const s = this.load(pool);
-    if (url.pathname.endsWith("/live")) return await this.upgrade(request, s);
+    if (url.pathname.endsWith("/live")) return await this.upgrade(request);
     if (url.pathname.endsWith("/snapshot") && request.method === "GET") {
-      if (Date.now() - (s.view.chainSyncedAt ?? 0) > SNAPSHOT_FRESH_MS) await this.poll();
+      const now = Date.now();
+      if (
+        now - (s.view.chainSyncedAt ?? 0) > SNAPSHOT_FRESH_MS &&
+        now >= this.nextPollAt(SNAPSHOT_FRESH_MS)
+      ) {
+        await this.poll();
+        if (this.dirty) this.save(); // nothing may wake this room again soon
+      }
       return Response.json(this.snapshotMessage(), { headers: { "cache-control": "no-store" } });
     }
-    if (url.pathname.endsWith("/event") && request.method === "POST") {
-      const body = await request.json().catch(() => null);
-      return Response.json(await this.publish(pool, body));
-    }
     return new Response("not found", { status: 404 });
+  }
+
+  /**
+   * POST /event from the indexer: `{ events: SafecrackEvent[] }`, all for this room's pool (a
+   * single event works too). Answers 200 with counts even when some events are rejected, since
+   * resending them would not help; 400 only when the batch is for another pool.
+   */
+  private async intake(request: Request): Promise<Response> {
+    const body = (await request.json().catch(() => null)) as { events?: unknown } | null;
+    const list = Array.isArray(body?.events) ? (body.events as unknown[]) : [body];
+    const first = (list[0] as { data?: { pool?: unknown } } | null)?.data?.pool;
+    const pool = request.headers.get("x-vault-pool") ?? (typeof first === "string" ? first : null);
+    const name = this.ctx.id.name;
+    if (!pool || (name !== undefined && name !== pool))
+      return Response.json({ ok: false, messages: 0, reason: "wrong pool" }, { status: 400 });
+    if (list.length > 500)
+      return Response.json({ ok: false, messages: 0, reason: "batch too big" }, { status: 413 });
+    let messages = 0;
+    let rejected = 0;
+    for (const ev of list) {
+      const r = await this.publish(pool, ev);
+      messages += r.messages;
+      if (!r.ok) rejected += 1;
+    }
+    return Response.json({ ok: rejected === 0, messages, rejected });
   }
 
   /** Called by the indexer and the relay route (in-Worker RPC). Safe to call twice. */
@@ -107,6 +162,17 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       return { ok: false, messages: 0, reason: "invalid event" };
     }
     const ev = parsed.data as SafecrackEvent;
+    const rawPicks = (event as { data?: { picks?: unknown } }).data?.picks;
+    if (
+      ev.type === "TicketConfirmed" &&
+      Number.isInteger(rawPicks) &&
+      (rawPicks as number) >= 0 &&
+      (rawPicks as number) <= 31
+    ) {
+      // The indexer adds `picks` (optional, additive in the shared schema); keep it if this
+      // build's schema predates the field and stripped it.
+      (ev.data as { picks?: number }).picks = rawPicks as number;
+    }
     const data = ev.data as { pool?: string };
     if (data.pool !== undefined && data.pool !== pool)
       return { ok: false, messages: 0, reason: "wrong pool" };
@@ -116,10 +182,16 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       return { ok: true, messages: 0, reason: "duplicate" };
     }
     const now = Date.now();
-    sql.exec("INSERT INTO seen (id, at) VALUES (?, ?)", ev.id, now);
-    if (ev.source === "chain") s.lastChainEventAt = now;
+    if (ev.source === "chain") {
+      s.lastChainEventAt = now;
+      this.dirty = true;
+    }
     const drafts = eventDrafts(s.view, ev, this.known, now);
     this.emit(drafts);
+    // Marked seen only once its messages are stored, so a failed emit can be retried.
+    sql.exec("INSERT INTO seen (id, at) VALUES (?, ?)", ev.id, now);
+    if (Math.random() < 0.02) this.prune(now);
+    if (this.dirty) this.save();
     await this.schedule();
     return { ok: true, messages: drafts.length };
   }
@@ -132,6 +204,7 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       att.n = 0;
     }
     att.n += 1;
+    att.a = now;
     ws.serializeAttachment(att);
     if (att.n > LIMITS.inboundHardCap) {
       ws.close(1008, "too many messages");
@@ -155,7 +228,7 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
     }
     const s = this.state();
     if (!s) return;
-    if (s.view.chainSyncedAt === null) await this.poll();
+    if (s.view.chainSyncedAt === null && now >= this.nextPollAt(0)) await this.poll();
     if (!att.h) ws.serializeAttachment({ ...att, h: true } satisfies SocketAttachment);
     this.hello(ws, msg.data.lastSeq, msg.data.epoch);
   }
@@ -166,37 +239,45 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
     } catch {
       /* already closed */
     }
-    await this.socketsChanged(ws);
+    await this.socketsChanged();
   }
 
-  async webSocketError(ws: WebSocket): Promise<void> {
-    await this.socketsChanged(ws);
+  async webSocketError(): Promise<void> {
+    await this.socketsChanged();
   }
 
   async alarm(): Promise<void> {
+    this.alarmAt = null; // it just fired
     const s = this.state();
     if (!s) return;
     const now = Date.now();
+    this.closeIdleSockets(now);
     if (this.sockets().length === 0) {
       // Room is empty: stop polling. Nothing is rescheduled until someone connects.
       s.presenceDirty = false;
-      s.view = { ...s.view, watchers: 0 };
+      if (s.view.watchers !== 0) s.view = { ...s.view, watchers: 0 };
       this.save();
       return;
     }
     this.emit(expiredPendingDrafts(s.view, now, LIMITS.pendingTtlMs));
-    if (now >= s.lastPollAt + this.pollInterval()) await this.poll();
+    if (now >= this.nextPollAt()) await this.poll();
     this.maybePresence(Date.now());
-    if (Math.random() < 0.02)
-      this.ctx.storage.sql.exec("DELETE FROM seen WHERE at < ?", now - SEEN_TTL_MS);
-    await this.schedule();
+    if (Math.random() < 0.02) this.prune(now);
+    const next = await this.schedule();
+    // Save the poll and presence times only if the room may hibernate before the next alarm;
+    // an awake room keeps them in memory (a 5 s poll would otherwise write a row every time).
+    if (this.dirty && (next === null || next - Date.now() >= HIBERNATE_AFTER_MS)) this.save();
   }
 
   // ------------------------------------------------------------------ sockets
 
-  private async upgrade(request: Request, s: RoomState): Promise<Response> {
+  private async upgrade(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("expected websocket", { status: 426 });
+    }
+    const ip = request.headers.get("cf-connecting-ip") ?? "local";
+    if (!this.connects.hit(ip, Date.now())) {
+      return new Response("too many connects, slow down", { status: 429 });
     }
     if (this.sockets().length >= LIMITS.maxSockets) {
       return new Response("room full, use /snapshot", { status: 503 });
@@ -204,29 +285,48 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
     const pair = new WebSocketPair();
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ w: Date.now(), n: 0 } satisfies SocketAttachment);
-    s.presenceDirty = true;
-    await this.socketsChanged(null);
+    const now = Date.now();
+    server.serializeAttachment({ w: now, n: 0, c: now } satisfies SocketAttachment);
+    await this.socketsChanged();
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  private sockets(except?: WebSocket | null): WebSocket[] {
+  private sockets(): WebSocket[] {
     return this.ctx
       .getWebSockets()
-      .filter(
-        (ws) =>
-          ws !== except &&
-          ws.readyState !== WebSocket.CLOSING &&
-          ws.readyState !== WebSocket.CLOSED,
-      );
+      .filter((ws) => ws.readyState !== WebSocket.CLOSING && ws.readyState !== WebSocket.CLOSED);
   }
 
-  private async socketsChanged(gone: WebSocket | null): Promise<void> {
+  /**
+   * Connect and close touch no storage: presence goes out from the next alarm, which is
+   * usually set already. A room that empties keeps its alarm; that run sees no sockets and stops.
+   */
+  private async socketsChanged(): Promise<void> {
     const s = this.state();
     if (!s) return;
     s.presenceDirty = true;
-    this.maybePresence(Date.now(), gone);
-    await this.schedule(gone);
+    await this.schedule();
+  }
+
+  /**
+   * Closes sockets that said nothing for `idleMs`: a phone that slept or lost signal never sends
+   * a close frame, and its socket would keep the room polling. Live clients ping every 25 s.
+   */
+  private closeIdleSockets(now: number): void {
+    for (const ws of this.sockets()) {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      const last = Math.max(att?.a ?? 0, att?.c ?? att?.w ?? 0, pinged);
+      if (now - last > this.idleMs) {
+        try {
+          ws.close(1001, "idle");
+        } catch {
+          /* already closing */
+        }
+        const s = this.state();
+        if (s) s.presenceDirty = true;
+      }
+    }
   }
 
   private hello(ws: WebSocket, lastSeq: number | undefined, epoch: string | undefined): void {
@@ -259,23 +359,23 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
   }
 
   /** Sends to sockets that said hello; the others get a snapshot when they do. */
-  private broadcast(text: string, except?: WebSocket | null): void {
-    for (const ws of this.sockets(except)) {
+  private broadcast(text: string): void {
+    for (const ws of this.sockets()) {
       if ((ws.deserializeAttachment() as SocketAttachment | null)?.h) this.send(ws, text);
     }
   }
 
-  private maybePresence(now: number, gone?: WebSocket | null): void {
+  /** Throttled watcher count, sent only when it changed. Counts sockets, so it heals itself. */
+  private maybePresence(now: number): void {
     const s = this.state() as RoomState;
-    if (!s.presenceDirty || now - s.lastPresenceAt < LIMITS.presenceThrottleMs) return;
-    const watchers = this.sockets(gone).length;
+    if (now - s.lastPresenceAt < LIMITS.presenceThrottleMs) return;
+    const watchers = this.sockets().length;
     s.presenceDirty = false;
+    if (watchers === s.view.watchers) return;
     s.lastPresenceAt = now;
-    if (watchers !== s.view.watchers) {
-      s.view = { ...s.view, watchers };
-      this.broadcast(JSON.stringify({ t: "presence", seq: s.seq, watchers }), gone);
-    }
-    this.save();
+    s.view = { ...s.view, watchers };
+    this.dirty = true;
+    this.broadcast(JSON.stringify({ t: "presence", seq: s.seq, watchers }));
   }
 
   // ------------------------------------------------------------------ chain
@@ -283,6 +383,16 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
   private pollInterval(): number {
     const s = this.state() as RoomState;
     return Date.now() - s.lastChainEventAt < INDEXER_QUIET_MS ? POLL_SLOW_MS : POLL_FAST_MS;
+  }
+
+  /** When the next chain read is due: `base` after the last one, longer after failures. */
+  private nextPollAt(base = this.pollInterval()): number {
+    const s = this.state() as RoomState;
+    const f = s.pollFailures ?? 0;
+    const wait = f
+      ? Math.min(POLL_MAX_BACKOFF_MS, Math.max(base, POLL_FAST_MS * 2 ** Math.min(f, 10)))
+      : base;
+    return s.lastPollAt + wait;
   }
 
   /** One chain read at a time; callers share the in-flight one. */
@@ -303,22 +413,25 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       const chain = await this.chain.readVault(pool, openIds);
       const grown = roundsWithNewTickets(s.view, chain).slice(0, 3);
       const lists = await Promise.all(grown.map((id) => this.chain.ticketsOfRound(pool, id)));
+      // Each list was read for one round, so its tickets' round address maps to that id.
       const roundIdByAddress = new Map<string, string>();
-      await Promise.all(
-        grown.map(async (id) => roundIdByAddress.set(await roundPda(pool, BigInt(id)), id)),
-      );
+      grown.forEach((id, i) => {
+        for (const t of lists[i] ?? []) roundIdByAddress.set(t.round, id);
+      });
       // Re-read state: events may have arrived while we waited on the network.
       const now = Date.now();
       const st = this.state() as RoomState;
       const before = st.view;
       st.view = { ...st.view, stake: chain.pool.stake.toString(), chainSyncedAt: now };
       st.lastPollAt = now;
+      st.pollFailures = 0;
+      this.dirty = true;
       const drafts = chainDrafts(st.view, chain, lists.flat(), roundIdByAddress, this.known, now);
       this.emit(drafts);
       // Pot messages carry the carry; this covers the gap when no round is open.
       st.view = { ...st.view, carry: chain.pool.carry.toString() };
-      // A read that changed nothing is not written (saves SQLite row writes; lastPollAt and
-      // chainSyncedAt only matter while the room is awake).
+      // A read that changed nothing is not written here (saves SQLite row writes); the alarm
+      // saves the times when the room may hibernate.
       if (
         drafts.length ||
         before.stake !== st.view.stake ||
@@ -330,7 +443,9 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
     } catch (err) {
       const st = this.state() as RoomState;
       st.lastPollAt = Date.now();
-      log("warn", "vault_room_poll_failed", { pool, err: String(err) });
+      st.pollFailures = (st.pollFailures ?? 0) + 1;
+      this.dirty = true;
+      log("warn", "vault_room_poll_failed", { pool, failures: st.pollFailures, err: String(err) });
     }
   }
 
@@ -375,6 +490,16 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
     this.save();
   }
 
+  /** Drops old event ids and old derived addresses. Run now and then, not on every call. */
+  private prune(now: number): void {
+    const sql = this.ctx.storage.sql;
+    sql.exec("DELETE FROM seen WHERE at < ?", now - SEEN_TTL_MS);
+    sql.exec(
+      "DELETE FROM pdas WHERE rowid NOT IN (SELECT rowid FROM pdas ORDER BY rowid DESC LIMIT ?)",
+      PDA_ROWS,
+    );
+  }
+
   private snapshotMessage(): SnapshotMessage {
     const s = this.state() as RoomState;
     return { t: "snapshot", seq: s.seq, epoch: s.epoch, serverTime: Date.now(), vault: s.view };
@@ -400,6 +525,7 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       lastPollAt: 0,
       lastPresenceAt: 0,
       presenceDirty: false,
+      pollFailures: 0,
     };
     this.save();
     return this.s;
@@ -411,21 +537,27 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
       "INSERT INTO meta (k, v) VALUES ('state', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
       JSON.stringify(this.s),
     );
+    this.dirty = false;
   }
 
-  /** Next wake-up: chain poll, throttled presence, pending expiry. None when the room is empty. */
-  private async schedule(gone?: WebSocket | null): Promise<void> {
+  /**
+   * Next wake-up: chain poll, throttled presence, pending expiry. Moves the alarm only when it
+   * must come sooner, so a connect or close under an existing alarm costs no storage write.
+   * Returns the alarm time, or null for an empty room (its last alarm finds it empty and stops).
+   */
+  private async schedule(): Promise<number | null> {
     const s = this.state() as RoomState;
-    const current = await this.ctx.storage.getAlarm();
-    if (this.sockets(gone).length === 0) {
-      if (current !== null) await this.ctx.storage.deleteAlarm();
-      return;
-    }
-    const times = [s.lastPollAt + this.pollInterval()];
+    if (this.sockets().length === 0) return null;
+    const times = [this.nextPollAt()];
     if (s.presenceDirty) times.push(s.lastPresenceAt + LIMITS.presenceThrottleMs);
     const expiry = nextPendingExpiry(s.view, LIMITS.pendingTtlMs);
     if (expiry !== null) times.push(expiry);
     const next = Math.max(Date.now() + 250, Math.min(...times));
-    if (current === null || current > next) await this.ctx.storage.setAlarm(next);
+    if (this.alarmAt === undefined) this.alarmAt = await this.ctx.storage.getAlarm();
+    if (this.alarmAt === null || this.alarmAt > next) {
+      await this.ctx.storage.setAlarm(next);
+      this.alarmAt = next;
+    }
+    return this.alarmAt;
   }
 }

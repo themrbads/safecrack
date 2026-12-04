@@ -1,11 +1,18 @@
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import {
+  createExecutionContext,
+  runDurableObjectAlarm,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { LIMITS } from "@safecrack/shared/realtime";
+import { LIMITS, PING_TEXT } from "@safecrack/shared/realtime";
+import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import deployment from "../../../deployments/devnet.json";
 import type { ChainRound, ChainSource, ChainTicket, ChainVault } from "../src/realtime/chain";
-import { roundPda } from "../src/realtime/chain";
-import type { VaultRoom } from "../src/realtime/vault-room";
+import { base58Encode, roundPda } from "../src/realtime/chain";
+import { VaultRoom } from "../src/realtime/vault-room";
+import { realtimeRoutes } from "../src/routes/realtime";
 import fx from "./fixtures/devnet-accounts.json";
 
 // Any valid addresses work as room names; each test uses its own room.
@@ -16,6 +23,8 @@ const POOLS = [
   fx.ticket.decoded.owner,
   fx.ticket.address,
 ];
+/** A room of its own for tests that go straight to the stub (no pool check there). */
+const freshPool = () => base58Encode(crypto.getRandomValues(new Uint8Array(32)));
 const OWNER = fx.pool.decoded.creator;
 const TICKETS = [fx.ticket.address, ...fx.rounds.map((r) => r.address)];
 const ns = env.VAULT_ROOM as unknown as DurableObjectNamespace<VaultRoom>;
@@ -96,9 +105,9 @@ async function until(cond: () => boolean, ms = 2_000): Promise<void> {
   }
 }
 
-async function connect(pool: string) {
+async function connect(pool: string, ip = "198.51.100.1") {
   const res = await stubFor(pool).fetch("https://vault-room/live", {
-    headers: { Upgrade: "websocket", "x-vault-pool": pool },
+    headers: { Upgrade: "websocket", "x-vault-pool": pool, "cf-connecting-ip": ip },
   });
   expect(res.status).toBe(101);
   const ws = res.webSocket as WebSocket;
@@ -371,6 +380,152 @@ describe("VaultRoom", () => {
   });
 });
 
+describe("VaultRoom hardening", () => {
+  type Internals = {
+    s: { lastPollAt: number; lastChainEventAt: number; pollFailures?: number; seq: number };
+  };
+
+  it("closes sockets that went silent, keeps the ones that ping", async () => {
+    const pool = freshPool();
+    await useChain(pool, fakeChain());
+    const a = await connect(pool);
+    await a.hello();
+    const b = await connect(pool);
+    await b.hello();
+    await runInDurableObject(stubFor(pool), (room: VaultRoom) => {
+      room.idleMs = 150;
+    });
+    // a keeps sending heartbeats; the runtime answers them (auto-response) and the room can see
+    // when it last did. b stays silent. The room's own alarms may run meanwhile.
+    for (let i = 0; i < 6; i++) {
+      a.ws.send(PING_TEXT);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(a.msgs.some((m) => m.t === "pong")).toBe(true);
+    await runInDurableObject(stubFor(pool), (room: VaultRoom) => room.alarm());
+    await until(() => b.closed() !== null);
+    expect(b.closed()).toBe(1001);
+    expect(a.closed()).toBeNull();
+    a.ws.close();
+  });
+
+  it("limits connects per IP", async () => {
+    const pool = freshPool();
+    await useChain(pool, fakeChain());
+    const sockets: WebSocket[] = [];
+    for (let i = 0; i < LIMITS.connectsPerIpPerMinute; i++)
+      sockets.push((await connect(pool, "203.0.113.9")).ws);
+    const res = await stubFor(pool).fetch("https://vault-room/live", {
+      headers: { Upgrade: "websocket", "x-vault-pool": pool, "cf-connecting-ip": "203.0.113.9" },
+    });
+    expect(res.status).toBe(429);
+    // Other IPs are not affected.
+    sockets.push((await connect(pool, "203.0.113.10")).ws);
+    for (const ws of sockets) ws.close();
+  });
+
+  it("writes no storage when sockets come and go under an existing alarm", async () => {
+    const pool = freshPool();
+    await useChain(pool, fakeChain());
+    const a = await connect(pool);
+    await a.hello();
+    const read = () =>
+      runInDurableObject(stubFor(pool), async (_r, st) => ({
+        meta: st.storage.sql.exec<{ v: string }>("SELECT v FROM meta").toArray()[0]?.v,
+        alarm: await st.storage.getAlarm(),
+      }));
+    const before = await read();
+    for (let i = 0; i < 3; i++) {
+      const c = await connect(pool, `192.0.2.${i}`);
+      c.ws.close();
+    }
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await read()).toEqual(before);
+    a.ws.close();
+  });
+
+  it("backs off after failed chain reads", async () => {
+    const pool = freshPool();
+    const chain = fakeChain();
+    await useChain(pool, chain);
+    const a = await connect(pool);
+    await a.hello();
+    chain.fail = true;
+    await pollNow(pool);
+    await pollNow(pool);
+    expect(chain.reads).toBe(3); // first hello, then two failures
+    // Due now only after 2 failures' backoff (20 s), not the usual 5 s.
+    const reads = chain.reads;
+    await runInDurableObject(stubFor(pool), (room: VaultRoom) => room.alarm());
+    expect(chain.reads).toBe(reads);
+    const { failures, alarm } = await runInDurableObject(stubFor(pool), async (room, st) => ({
+      failures: (room as unknown as Internals).s.pollFailures,
+      alarm: await st.storage.getAlarm(),
+    }));
+    expect(failures).toBe(2);
+    expect((alarm ?? 0) - Date.now()).toBeGreaterThan(15_000);
+    // The snapshot endpoint respects the backoff too.
+    await stubFor(pool).fetch("https://vault-room/snapshot", { headers: { "x-vault-pool": pool } });
+    expect(chain.reads).toBe(reads);
+    a.ws.close();
+  });
+
+  it("takes the indexer's event batches (no pool header, TicketConfirmed with picks)", async () => {
+    const pool = freshPool();
+    await useChain(pool, fakeChain());
+    const a = await connect(pool);
+    await a.hello();
+    const confirmed = ev(pool, "TicketConfirmed", {
+      roundId: "7",
+      ticket: TICKETS[2],
+      owner: OWNER,
+      picks: 6,
+    });
+    const post = (events: unknown[], to = pool) =>
+      stubFor(to).fetch("https://vault-room/event", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ events }),
+      });
+    const res = await post([confirmed, ev(pool, "PrizeClaimed", { roundId: "7" }), confirmed]);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Msg).messages).toBe(3);
+    await until(() => a.events().length === 3);
+    expect(a.events().map((m) => m.t)).toEqual(["ticket", "crowd", "pot"]);
+    expect(a.events()[0].ticket.status).toBe("confirmed");
+    expect(a.events()[1].pickCounts[6]).toBe(1);
+    // A batch sent to the wrong room is refused.
+    expect((await post([ticketEv(pool, 3)], freshPool())).status).toBe(400);
+    a.ws.close();
+  });
+
+  it("a fresh instance resumes from what was saved", async () => {
+    const pool = freshPool();
+    await useChain(pool, fakeChain());
+    const a = await connect(pool);
+    const [snap] = await a.hello();
+    await stubFor(pool).publish(pool, ticketEv(pool, 0));
+    // A chain event that makes no messages still records that the indexer is alive.
+    await stubFor(pool).publish(pool, ev(pool, "PrizePoolUpdated", { carry: "70000000" }));
+    a.ws.close();
+    const got = await runInDurableObject(stubFor(pool), async (_room, state) => {
+      const fresh = new VaultRoom(state, env as never);
+      fresh.chain = fakeChain().source;
+      const res = await fresh.fetch(
+        new Request("https://vault-room/snapshot", { headers: { "x-vault-pool": pool } }),
+      );
+      return {
+        body: (await res.json()) as Msg,
+        lastChainEventAt: (fresh as unknown as Internals).s.lastChainEventAt,
+      };
+    });
+    expect(got.body.epoch).toBe(snap.epoch);
+    expect(got.body.seq).toBe(snap.seq + 3);
+    expect(got.body.vault.tickets.map((t: Msg) => t.ticket)).toEqual([TICKETS[0]]);
+    expect(got.lastChainEventAt).toBeGreaterThan(Date.now() - 60_000);
+  });
+});
+
 describe("live routes", () => {
   const pool = deployment.cryptoPool.address;
 
@@ -404,5 +559,60 @@ describe("live routes", () => {
       body: JSON.stringify(ticketEv(pool, 0)),
     });
     expect(res.status).toBe(404);
+  });
+
+  it("refuses sockets from other sites' pages", async () => {
+    const open = (origin: string) =>
+      exports.default.fetch(`https://safecrack.example/api/v1/vaults/${pool}/live`, {
+        headers: { Upgrade: "websocket", Origin: origin, "cf-connecting-ip": "192.0.2.77" },
+      });
+    expect((await open("https://evil.example")).status).toBe(403);
+    for (const ok of ["https://safecrack.example", "http://localhost:5173"]) {
+      const res = await open(ok);
+      expect(res.status).toBe(101);
+      res.webSocket?.accept();
+      res.webSocket?.close();
+    }
+  });
+
+  it("serves repeat snapshot polls from memory for a few seconds", async () => {
+    const other = deployment.sportsPool.address;
+    await useChain(other, fakeChain());
+    const get = async () =>
+      (await (
+        await exports.default.fetch(`http://x/api/v1/vaults/${other}/snapshot`)
+      ).json()) as Msg;
+    const first = await get();
+    await stubFor(other).publish(other, ticketEv(other, 0));
+    expect((await get()).seq).toBe(first.seq);
+  });
+
+  it("takes events with the publish token and refuses a wrong one", async () => {
+    const app = new Hono<{ Bindings: typeof env; Variables: { requestId: string } }>();
+    app.use("*", async (c, next) => {
+      c.set("requestId", "test");
+      await next();
+    });
+    app.route("/api/v1", realtimeRoutes as never);
+    const post = async (token: string, body: unknown) => {
+      const ctx = createExecutionContext();
+      const res = await app.fetch(
+        new Request(`http://x/api/v1/vaults/${pool}/event`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}` },
+          body: JSON.stringify(body),
+        }),
+        { ...env, REALTIME_PUBLISH_TOKEN: "good-token" },
+        ctx,
+      );
+      await waitOnExecutionContext(ctx);
+      return res;
+    };
+    await useChain(pool, fakeChain());
+    expect((await post("bad-token", ticketEv(pool, 1))).status).toBe(401);
+    expect((await post("good-token-but-longer", ticketEv(pool, 1))).status).toBe(401);
+    const ok = await post("good-token", ticketEv(pool, 1));
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as Msg).ok).toBe(true);
   });
 });
