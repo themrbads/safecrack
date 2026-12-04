@@ -84,18 +84,18 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.13.02 | Landing Page | Game explanation | — | existing | shipped |  |  |
 | F2.13.03 | Landing Page | Practice mode | — | existing | shipped |  |  |
 | F2.13.04 | Landing Page | Practice rounds without requiring a wallet | — | existing | shipped |  |  |
-| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | todo |  |  |
-| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | todo |  |  |
-| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | todo |  |  |
-| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | todo |  |  |
-| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | todo |  |  |
-| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | todo |  |  |
-| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | todo |  |  |
-| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | todo |  |  |
-| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | todo |  |  |
-| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | todo |  |  |
-| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | todo |  |  |
-| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | todo |  |  |
+| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | review | #36 | `sol_only` preset: SOL up + 4 nested move bands at the 25/50/75/90% marks (the builder sets implied bands, ADR 0012 I); crank feeds fixed for 1-feed pools; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | review | #36 | `btc_only` preset, same shape on BTC; game API names the pool's feeds (`assets`) so the calls read right; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | review | #36 | `multi_asset` = SOL+BTC with even calls; 3+ coins need `MAX_FEEDS > 2` (chain-v2b, ADR 0012 A); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | review | #36 | `high_difficulty`: move calls at the median move, valve 12 (game-mode-design.md); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | review | #36 | 3 live calls + 2 LEG_OFF; builder dims and skips off calls, e2e buy at 400/1280 px; chain proven by chain-v2 pool 4; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | review | #36 | weekly UTC schedule Fri 18:00 to Sun 23:59 enforced by the crank (`ops/mode-schedule.mjs`), 1 h rounds, `--fund` seeds the pot; config ready |
+| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | review | #36 | pool with `startsAt`/`endsAt`; crank stops opening after the end, last round settles normally |
+| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | review | #36 | theme = one token accent + plain-text tagline, shown on the card and the vault header |
+| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | review | #36 | same window rules as events; card counts down to open/close |
+| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
+| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
 | F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
 | F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
 | F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
@@ -297,15 +297,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.3.27 | Community Groups | Community invitations | W3 | communities | todo |  |  |
 | F5.3.28 | Community Groups | Community reporting | W3 | communities | todo |  |  |
 | F5.3.29 | Community Groups | Community moderation tools | W3 | communities | todo |  |  |
-| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | todo |  |  |
-| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | todo |  |  |
-| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | todo |  |  |
-| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | todo |  |  |
-| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | todo |  |  |
-| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | todo |  |  |
-| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | todo |  |  |
-| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | todo |  |  |
-| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | todo |  |  |
+| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | review | #24 | global boards: day/week/month/all, 7 metrics, Wilson + 20-call minimum, wash-tail flags with appeal, privacy via profile cards, review fixes |
+| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | review | #24 | individual rankings: rows link to /u/:handle, my rank pinned, rank chip |
+| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | todo |  |  |
 | F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | todo |  |  |
 | F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | todo |  |  |
