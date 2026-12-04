@@ -391,21 +391,39 @@ describe("feed", () => {
     expect(page.rowsRead).toBeLessThan(300);
   });
 
-  it("community feed asks communities and discussions, drops blocked authors", async () => {
-    const [v, f, bad] = [await player(), await player(), await player()];
-    await followP(v, f);
-    await db
-      .prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, 1)")
-      .bind(v.wallet, bad.wallet)
-      .run();
-    vi.spyOn(communityFeed, "communityIdsOf").mockResolvedValue(new Map([[f.wallet, ["c1"]]]));
-    const posts = vi.spyOn(communityFeed, "recentPosts").mockResolvedValue([
-      { id: "p1", communityId: "c1", author: f.wallet, title: "BTC calm today", createdAt: 5 },
-      { id: "p2", communityId: "c1", author: bad.wallet, title: "spam", createdAt: 4 },
-    ]);
+  it("community feed asks communities, then discussions with the busiest communities first", async () => {
+    const [v, f1, f2] = [await player(), await player(), await player()];
+    await followP(v, f1);
+    await followP(v, f2);
+    vi.spyOn(communityFeed, "communityIdsOf").mockResolvedValue(
+      new Map([
+        [f1.wallet, ["c1", "c2"]],
+        [f2.wallet, ["c2"]],
+      ]),
+    );
+    const posts = vi
+      .spyOn(communityFeed, "scopedRecentPosts")
+      .mockResolvedValue({ items: [{ id: "p1", scope: "community:c2" }], nextCursor: null });
     const body = (await (await call(v, "/feed/communities")).json()) as Json;
-    expect(posts.mock.calls[0]?.[1]).toEqual(["c1"]);
-    expect(body.items.map((p: Json) => p.id)).toEqual(["p1"]);
+    expect(posts.mock.calls[0]?.[1]).toMatchObject({
+      scopes: ["community:c2", "community:c1"],
+      viewer: v.wallet,
+    });
+    expect(body).toEqual({ items: [{ id: "p1", scope: "community:c2" }], nextCursor: null });
+  });
+
+  it("community feed is empty without followed members, and the real reverse lookup runs", async () => {
+    const v = await player();
+    expect(await (await call(v, "/feed/communities")).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    const f = await player();
+    await followP(v, f);
+    expect(await (await call(v, "/feed/communities")).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
   });
 });
 

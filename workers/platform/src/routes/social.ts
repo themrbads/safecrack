@@ -391,25 +391,24 @@ describeRoute({
 });
 social.get("/feed/communities", flagOn, requireSession, async (c) => {
   localLimit(`feed:${me(c)}`, 30, 60);
-  const before = Number(c.req.query("before") ?? 0) || undefined;
   const actors = (await feedActors(c.env, me(c))).slice(0, 100);
   const byWallet = actors.length ? await communityFeed.communityIdsOf(c.env, actors) : new Map();
-  const ids = [...new Set([...byWallet.values()].flat())] as string[];
-  const posts = ids.length
-    ? await communityFeed.recentPosts(c.env, ids.slice(0, 100), { before, limit: LIST_PAGE })
-    : [];
-  const blocked = await safety.blockedSet(c.env, me(c));
-  const shown = posts.filter((p) => !blocked.has(p.author));
-  const cards = await profiles.getProfileCards(
-    c.env,
-    shown.map((p) => p.author),
-    me(c),
-  );
-  const last = shown[shown.length - 1];
-  return c.json({
-    items: shown.map((p) => ({ ...p, author: cards.get(p.author) })),
-    nextBefore: posts.length >= LIST_PAGE && last ? last.createdAt : null,
+  // Communities with the most followed members first, at most 50 scopes a request.
+  const weight = new Map<string, number>();
+  for (const ids of byWallet.values())
+    for (const id of ids) weight.set(id, (weight.get(id) ?? 0) + 1);
+  const scopes = [...weight]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 50)
+    .map(([id]) => `community:${id}`);
+  if (!scopes.length) return c.json({ items: [], nextCursor: null });
+  const page = await communityFeed.scopedRecentPosts(c.env, {
+    scopes,
+    viewer: me(c),
+    cursor: c.req.query("cursor") || undefined,
+    limit: 20,
   });
+  return c.json(page);
 });
 
 // ---------------------------------------------------------------------------------------------

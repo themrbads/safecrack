@@ -93,24 +93,22 @@ export const profiles = {
 
 // The two reads behind GET /feed/communities (F4.4.09): communities says which public communities
 // these wallets belong to (one query); discussions gives the newest posts in them.
-// TODO(discussions-stub): recentPosts -> discussions' scopedRecentPosts once it merges; until then
+// TODO(discussions-stub): scopedRecentPosts -> discussions' src/discussions once it merges; until then
 // the feed is empty and tests use fakes.
-export interface CommunityPost {
-  id: string;
-  communityId: string;
-  author: string;
-  title: string | null;
-  createdAt: number;
-}
+/** discussions' PostView (packages/shared/src/discussions.ts); passed through as is. */
+export type CommunityPost = { id: string; scope?: string } & Record<string, unknown>;
 
 export const communityFeed = {
   /** communities' policy.ts: wallet -> public, non-archived communities it's an active member of. */
   communityIdsOf: (env: DepsEnv, wallets: readonly string[]) => communityIdsOf(env, wallets),
-  async recentPosts(
+  /**
+   * discussions' scopedRecentPosts: newest posts (no replies) in these scopes, held and removed
+   * posts left out, blocks and mutes applied for `viewer`. Membership is checked by the caller.
+   */
+  async scopedRecentPosts(
     _env: DepsEnv,
-    _communityIds: string[],
-    _opts: { before?: number; limit: number },
-  ): Promise<CommunityPost[]> {
-    return [];
+    _opts: { scopes: string[]; viewer?: string; cursor?: string; limit?: number },
+  ): Promise<{ items: CommunityPost[]; nextCursor: string | null }> {
+    return { items: [], nextCursor: null };
   },
 };
