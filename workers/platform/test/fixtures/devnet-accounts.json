@@ -1,0 +1,99 @@
+{
+  "programId": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+  "pool": {
+    "address": "4yF8dthFGGqmy6rQoPkUdL3C71gpgXjNVveW7tS6Ttns",
+    "data": "8ZptBBGxbbw6lHkqN23qNPPb7rmwvwJsU4f/ZNFFeKV8OzwR+kmKQQIAADfev8ja0nXwZAxhdB0AF+lC9/CAux4gONwfV2z9DLY1FXgld3AAQ7O8k0Wt7K8Aha08PjTIqab6WyaiIX5ZuzRAS0wAAAAAAPQBhAMAALQAAAAyAAgC7w2Lb9os66QdoV1AldHaOSoNL47Qxse8D0z6yMKAtW3mLfbItKhf4aZ9tE3BLeXbMw96xmty3GWK/t8PSkFbQ2AxRwQ0De3fNx/UJHIUjySOnRptGl6yrDrNi3/V1rJDNacMERYvv1oOf30vluGfl7AiRqFWh+5nJ5SJdEjmWN4AAAAAAFNPTCBlbmRzIGhpZ2hlcgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAQlRDIGVuZHMgaGlnaGVyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAABTT0wgYmVhdHMgQlRDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAARAFNPTCBtb3ZlcyBtb3JlIHRoYW4gMC4xNyUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAA0AQlRDIG1vdmVzIG1vcmUgdGhhbiAwLjEzJQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC0vxFrAAAAAIAdLAQAAAAARAAAAAAAAABDAAAAAAAAAEAAAAAAAAAAB/8=",
+    "decoded": {
+      "carry": "70000000",
+      "stake": "5000000",
+      "lastOpened": "67",
+      "lastClosed": "64",
+      "nextRound": "68",
+      "roundSecs": 900,
+      "poolId": 2,
+      "creator": "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti",
+      "roundsWithoutWin": 7
+    }
+  },
+  "rounds": [
+    {
+      "id": "67",
+      "address": "3RzpTXkrEkXSdKGvjWxNcxE6wuyoiVDk9x5qXtntNZXw",
+      "data": "V3+lM0lOdK46+5CW2d4/iI/F+qh2xbL0LccDdBwA1GmJ3vx1Y8MPUEMAAAAAAAAAQgAAAAAAAABAqxJrAAAAAMSuEmsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAP8=",
+      "decoded": {
+        "id": "67",
+        "prev": "66",
+        "lockTs": "1796385600",
+        "endTs": "1796386500",
+        "state": 0,
+        "hasResult": false,
+        "resultMask": 0,
+        "pickCounts": [
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          0, 0
+        ],
+        "tickets": 0,
+        "stakes": "0",
+        "pot": "0",
+        "winners": 0,
+        "share": "0",
+        "paidScore": 255
+      }
+    },
+    {
+      "id": "64",
+      "address": "DkhQvBEokEFrwDaMXf3cUjegincbP36Dnmioe7Wn2BFx",
+      "data": "V3+lM0lOdK46+5CW2d4/iI/F+qh2xbL0LccDdBwA1GmJ3vx1Y8MPUEAAAAAAAAAAPwAAAAAAAAC0oBJrAAAAADikEmsAAAAAATQUYo8BAAAA+P///7egEmsAAAAAZzMWAKkEAAD4////xqASawAAAABaZFmOAQAAAPj///86pBJrAAAAAITzvwiiBAAA+P///1ukEmsAAAAAARwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAdLAQAAAAA/wAAAAAAAAAAAAAAAP8=",
+      "decoded": {
+        "id": "64",
+        "prev": "63",
+        "lockTs": "1796382900",
+        "endTs": "1796383800",
+        "state": 1,
+        "hasResult": true,
+        "resultMask": 28,
+        "pickCounts": [
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          0, 0
+        ],
+        "tickets": 0,
+        "stakes": "0",
+        "pot": "70000000",
+        "winners": 0,
+        "share": "0",
+        "paidScore": 255
+      }
+    }
+  ],
+  "extraPdas": [
+    {
+      "id": "0",
+      "address": "9Ldx63GRaMV36qPHbSQU3k6wDX39netWH8ziiDLYDfB4"
+    },
+    {
+      "id": "1",
+      "address": "2PefTqAm2HfUQUt3aFi2CRbEPstxmpHnidRBPGs5sJcK"
+    },
+    {
+      "id": "2",
+      "address": "CStG6qKXKd87XXp5puPHLvgrxp1r7sKdD9Bmf7Yguwd5"
+    },
+    {
+      "id": "300",
+      "address": "BLBZh7Hykz6VEhZ8SRACt5dYBFrZX89xKYVVEbyACsfK"
+    },
+    {
+      "id": "12345",
+      "address": "8cXDy1AtWYtVAvXfAWJyu98RN8WRekEwgC2aXkvzBJz1"
+    }
+  ],
+  "ticket": {
+    "address": "5cCM44SYYBry5dNkaRERkY1D7xACH7u6oeAYR91mkBoo",
+    "data": "KeQYpU5a68iOop5iP/BAWJ8kd7NdXfeN3n2Ro4MQT+qpCKd/KIa+Ij3qWxlpVW41CJvm6+mKfV1Ambxl/sTWdh1+UM3wf00tFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADqUeSo3beo089vuubC/AmxTh/9k0UV4pXw7PBH6SYpB+Q==",
+    "decoded": {
+      "round": "AbniQUBZr1b6eprCshzQLjfgEbi8JEhWRbZDWWJ12tws",
+      "owner": "5Ah8qNy12JYhfhDC4LZMNyvQhHYfJpszkh3J6xVWGCD2",
+      "picks": 20
+    }
+  }
+}
