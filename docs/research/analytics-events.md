@@ -42,6 +42,10 @@ All names are `object_verb` in snake case, matching the roadmap. Properties are 
 | `share_clicked` | Share on a receipt or ticket | `method` (`sheet`/`copy`), `round` |
 | `install_prompted` | the player tapped Install | |
 | `installed` | the browser reports the app installed | |
+| `insights_viewed` | `/insights` opens (flag `insights`) | |
+| `insights_searched` | a vault history search is submitted | `has_dates`, `has_result`, `crowd`, `market`, `has_keyword` (no search text, so nothing personal is sent) |
+| `round_viewed` | a `/vault/:roundId` page opens with insights on | `round_id` |
+| `export_clicked` | an export button on `/insights` | `dataset` (`rounds`/`crowd`/`prices`), `format` (`csv`/`json`) |
 | `quest_claimed` | a player claims a finished challenge's XP on /quests (progression flag) | `quest` (challenge id), `xp`, `again` (a repeat claim) |
 
 The list lives in `EVENTS` in `analytics.ts`. `track()` only accepts those names, so a typo fails the typecheck. When the server-side event envelope (`packages/shared/src/events.ts`) grows client events, these names should be reused there.
@@ -65,6 +69,7 @@ The list lives in `EVENTS` in `analytics.ts`. `track()` only accepts those names
 | `sign-in` | Sign In With Solana with the wallet in use (works where the Worker serves the app) |
 | `turnstile` | reserved for Turnstile on the faucet (platform-core accepts `turnstileToken`) |
 | `realtime_vaults` | live vault counts over the VaultRoom socket (`useVaultRoom`); `/state` keeps polling as the fallback |
+| `insights` | `/insights`, the Insights tab and the new `/vault/:roundId` page; the Worker side also needs `FEATURE_INSIGHTS=on` ([ADR 0008](../adr/0008-insights-exports.md)) |
 
 Unfinished work ships behind a flag that is off, so `main` is always demoable.
 

@@ -21,6 +21,10 @@ export const EVENTS = [
   "share_clicked",
   "install_prompted",
   "installed",
+  "insights_viewed",
+  "insights_searched",
+  "round_viewed",
+  "export_clicked",
   "quest_claimed",
 ] as const;
 export type EventName = (typeof EVENTS)[number];
