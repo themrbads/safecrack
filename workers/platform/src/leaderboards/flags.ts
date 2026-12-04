@@ -141,3 +141,22 @@ export function flagStatements(db: D1Database, flags: readonly NewFlag[], now: n
       .bind(f.owner, f.poster, f.reason, JSON.stringify(f.evidence), now),
   );
 }
+
+/**
+ * Is `owner`'s tail of `poster` a linked (wash) tail? True while an open or confirmed flag
+ * exists for the pair. For other workstreams (progression's XP) so the rule lives in one place.
+ */
+export async function isLinkedTail(
+  db: D1Database,
+  owner: string,
+  poster: string | null,
+): Promise<boolean> {
+  if (!poster || poster === owner) return false;
+  const row = await db
+    .prepare(
+      "SELECT 1 AS hit FROM board_flags WHERE wallet = ? AND related = ? AND status <> 'cleared' LIMIT 1",
+    )
+    .bind(owner, poster)
+    .first<{ hit: number }>();
+  return !!row;
+}

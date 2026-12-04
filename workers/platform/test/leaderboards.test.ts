@@ -2,7 +2,7 @@
 import { env } from "cloudflare:test";
 import { wilsonLowerBound } from "@safecrack/shared/stats";
 import { beforeEach, describe, expect, it } from "vitest";
-import { recordFaucetClaim } from "../src/leaderboards/flags";
+import { isLinkedTail, recordFaucetClaim } from "../src/leaderboards/flags";
 import { leaderboardsJob, readFeed, rebuildDue } from "../src/leaderboards/job";
 import { jobs } from "../src/jobs";
 import { createExecutionContext } from "cloudflare:test";
@@ -15,7 +15,7 @@ import {
   rankForScore,
   type WalletAgg,
 } from "../src/leaderboards/ranking";
-import { GLOBAL, rebuildBoard } from "../src/leaderboards/rebuild";
+import { GLOBAL, rebuildBoard, rebuildScope } from "../src/leaderboards/rebuild";
 import { randomAddress } from "./helpers";
 import {
   boardRows,
@@ -227,6 +227,14 @@ describe("board rebuilds", () => {
     await rebuildBoard(env.DB, "community:abc", DAY, { members: [m1, m2], now: NOW });
     const wallets = new Set((await boardRows("community:abc", DAY.key)).map((r) => r.wallet));
     expect([...wallets].sort()).toEqual([m1, m2].sort());
+    const all = await rebuildScope(env.DB, "team:t1", [m1], NOW);
+    expect(all.map((r) => r.periodKey)).toEqual([
+      "day:2026-12-02",
+      "week:2026-11-30",
+      "month:2026-12",
+      "all",
+    ]);
+    await expect(rebuildScope(env.DB, GLOBAL, [m1], NOW)).rejects.toThrow();
   });
 });
 
@@ -258,6 +266,8 @@ describe("wash-tail flags", () => {
     const ranked = new Set(rows.map((r) => r.wallet));
     expect(ranked.has(wash)).toBe(false);
     expect(ranked.has(fan)).toBe(true);
+    expect(await isLinkedTail(env.DB, wash, poster)).toBe(true);
+    expect(await isLinkedTail(env.DB, fan, poster)).toBe(false);
     // The poster counts one tailer: the fan (the wash wallet is linked).
     expect(rows.find((r) => r.metric === "tailed")).toMatchObject({ wallet: poster, score: 1 });
   });

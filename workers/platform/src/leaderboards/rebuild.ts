@@ -183,3 +183,22 @@ export function markDirty(
 
 /** Period keys of every board a settle at `unixSec` changes. */
 export const keysAt = (unixSec: number) => PERIOD_KINDS.map((k) => periodAt(k, unixSec).key);
+
+/**
+ * Rebuild a scope's open boards (today, this week, this month, all time) for a member list.
+ * For communities, tournaments and teams: `rebuildScope(db, "community:<id>", memberIds, now)`.
+ * Eight D1 calls; mind your own daily cap (each board writes only the rows that changed).
+ */
+export async function rebuildScope(
+  db: D1Database,
+  scope: string,
+  members: readonly string[],
+  now: number,
+): Promise<RebuildResult[]> {
+  if (!SCOPE_RE.test(scope) || scope === GLOBAL) throw new Error(`not a member scope: ${scope}`);
+  const out: RebuildResult[] = [];
+  for (const kind of PERIOD_KINDS) {
+    out.push(await rebuildBoard(db, scope, periodAt(kind, now), { members, now }));
+  }
+  return out;
+}
