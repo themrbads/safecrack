@@ -52,6 +52,9 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  // Vault modes (workstream: vault-modes)
+  /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
+  FEATURE_MODES?: string;
 }
 
 export type AppBindings = {

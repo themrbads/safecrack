@@ -5,6 +5,7 @@
 //   sign-in          Sign In With Solana with the wallet in use (needs the Worker to serve the app)
 //   turnstile        Turnstile check before the faucet (when the Worker enforces it)
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
+//   vault_modes      special vaults: the /modes shelf, mode badges and /modes/:pool (vault-modes)
 //   leaderboards     the /leaderboard page and rank chips (the Worker also needs FEATURE_LEADERBOARDS=on)
 //   insights         /insights (crowd record, compare, history, exports) and the /vault/:roundId page
 //   progression      level chip, /quests challenges, badges and unlock toasts (the Worker also needs FEATURE_PROGRESSION=on)
@@ -18,6 +19,7 @@ export type Flag =
   | "sign-in"
   | "turnstile"
   | "realtime_vaults"
+  | "vault_modes"
   | "leaderboards"
   | "insights"
   | "progression";

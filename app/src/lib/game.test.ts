@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { makeState, POOL, round } from "../test/fixtures";
-import { caughtUp, expectAfterBuy, outcome, roundStatus, score, targetOf, toMask, withExpected, yesShare } from "./game";
+import {
+  applyPick,
+  caughtUp,
+  expectAfterBuy,
+  nestedWith,
+  outcome,
+  roundStatus,
+  score,
+  targetOf,
+  toMask,
+  withExpected,
+  yesShare,
+} from "./game";
+import type { Draft } from "./types";
 
 const OWNER = "Own1111111111111111111111111111111111111111";
 
@@ -84,5 +97,48 @@ describe("outcome", () => {
     const refunded = { ...s, recent: [round(40, 0, { state: 2 })] };
     expect(outcome(entry(40, 1), refunded)).toMatchObject({ kind: "refund", back: 5_000_000 });
     expect(outcome({ ...entry(42, 1), pool: "other" }, s).kind).toBe("old");
+  });
+});
+
+describe("nested move bands (sol_only, btc_only)", () => {
+  const up = { kind: 0, a: 0, bps: 0 };
+  const moves = (bps: number, a = 0) => ({ kind: 2, a, bps });
+  const single = [up, moves(30), moves(50), moves(80), moves(100)];
+  const none: Draft = [null, null, null, null, null];
+
+  it("yes on a bigger band also says yes to the smaller bands, and nothing else", () => {
+    expect(applyPick(none, single, 3, true)).toEqual([null, true, true, true, null]);
+    expect(applyPick(none, single, 1, true)).toEqual([null, true, null, null, null]);
+  });
+
+  it("no on a smaller band also says no to the bigger bands", () => {
+    expect(applyPick(none, single, 2, false)).toEqual([null, null, false, false, false]);
+    expect(applyPick(none, single, 4, false)).toEqual([null, null, null, null, false]);
+  });
+
+  it("can only build tickets that can win: 10 of 32 answers, never a smaller band no and a bigger yes", () => {
+    const reachable = new Set<number>();
+    const walk = (picks: Draft, calls: number[]) => {
+      const i = calls.find((c) => picks[c] === null);
+      if (i === undefined) return void reachable.add(toMask(picks));
+      for (const v of [true, false]) walk(applyPick(picks, single, i, v), calls);
+    };
+    walk(none, [0, 1, 2, 3, 4]);
+    for (const mask of reachable) {
+      const yes = (i: number) => (mask >> i) & 1;
+      for (const [small, big] of [
+        [1, 2],
+        [2, 3],
+        [3, 4],
+      ] as const)
+        expect(yes(big) <= yes(small)).toBe(true);
+    }
+    expect(reachable.size).toBe(10);
+  });
+
+  it("leaves the classic vault alone: SOL and BTC bands are different assets", () => {
+    const classic = [up, up, { kind: 1, a: 0, bps: 0 }, moves(17, 0), moves(13, 1)];
+    expect(applyPick(none, classic, 3, true)).toEqual([null, null, null, true, null]);
+    expect(nestedWith(classic, 3)).toEqual({ smaller: [], bigger: [] });
   });
 });

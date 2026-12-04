@@ -9,6 +9,7 @@ import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
+import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
 import { safety } from "./safety";
@@ -25,6 +26,8 @@ routes.route("/", auth);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
+// Special vaults (workstream: vault-modes).
+routes.route("/", modes);
 routes.route("/", leaderboards);
 routes.route("/", insights);
 routes.route("/", realtimeRoutes);
