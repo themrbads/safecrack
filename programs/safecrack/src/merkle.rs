@@ -100,4 +100,25 @@ mod tests {
         assert!(verify(&[sibling], &root, inner));
         assert_ne!(inner, leaves[0]);
     }
+
+    /// Same inputs as ops/merkle.mjs gives, so the off-chain builder and
+    /// the program agree byte for byte.
+    #[test]
+    fn matches_the_javascript_builder() {
+        let t = Pubkey::new_from_array([1; 32]);
+        let leaves: Vec<[u8; 32]> = [2u8, 3, 4]
+            .iter()
+            .enumerate()
+            .map(|(i, b)| leaf(&t, &Pubkey::new_from_array([*b; 32]), 5 + i as u64))
+            .collect();
+        let hex = |h: &[u8; 32]| h.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        assert_eq!(
+            hex(&leaves[0]),
+            "3a4448ca4db88a01917052854ea85379628e4f85daa429ea5e4ec6e9092dc9cf"
+        );
+        assert_eq!(
+            hex(&build(&leaves).0),
+            "7fbf763c934f9fbdb1cbae0a7997c9dc7690d76394f452b39dedf6dc726cb419"
+        );
+    }
 }
