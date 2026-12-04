@@ -2,7 +2,7 @@
   "id": "play/",
   "name": "Safecrack",
   "short_name": "Safecrack",
-  "description": "Five yes-or-no tumblers on SOL and BTC every 15 minutes. Crack the vault and split it. Nobody does? It rolls over and grows. Devnet, play money.",
+  "description": "Five yes-or-no calls on SOL and BTC every 15 minutes. All five right splits the pot. If nobody gets all five, it carries over. Solana devnet, play money.",
   "start_url": "play/",
   "scope": "./",
   "display": "standalone",
@@ -28,6 +28,17 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "icon-mono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }

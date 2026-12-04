@@ -44,6 +44,14 @@
   letter-spacing: -0.01em;
   text-decoration: none;
 }
+.brand .lockup {
+  display: block;
+  width: auto;
+  height: 18px;
+}
+.lockup .idx {
+  fill: var(--brass);
+}
 .badge {
   padding: 1px 6px;
   border-radius: var(--r-1);

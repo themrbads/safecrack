@@ -45,6 +45,14 @@
   letter-spacing: -0.01em;
   text-decoration: none;
 }
+.logo .lockup {
+  display: block;
+  width: auto;
+  height: 20px;
+}
+.lockup .idx {
+  fill: var(--brass);
+}
 .nav-links {
   display: flex;
   gap: var(--s-5);
