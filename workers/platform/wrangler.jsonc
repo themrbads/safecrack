@@ -15,11 +15,11 @@
     {
       "binding": "DB",
       "database_name": "safecrack",
-      "database_id": "TBD-create-with-wrangler",
+      "database_id": "f8967074-8e8e-40e4-9a35-b41988f134ac",
       "migrations_dir": "migrations"
     }
   ],
-  "kv_namespaces": [{ "binding": "CACHE", "id": "TBD-create-with-wrangler" }],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "ce11a757350848d78f54b7f48ee45b7d" }],
   "durable_objects": {
     "bindings": [
       { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
@@ -51,11 +51,11 @@
         {
           "binding": "DB",
           "database_name": "safecrack-staging",
-          "database_id": "TBD-create-with-wrangler",
+          "database_id": "b6311c3b-2c54-43b3-bd61-031d8396d6d5",
           "migrations_dir": "migrations"
         }
       ],
-      "kv_namespaces": [{ "binding": "CACHE", "id": "TBD-create-with-wrangler" }],
+      "kv_namespaces": [{ "binding": "CACHE", "id": "0d19011c8d8a4e5184364bba19444559" }],
       "durable_objects": {
         "bindings": [
           { "name": "VAULT_ROOM", "class_name": "VaultRoom" },
