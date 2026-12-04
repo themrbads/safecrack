@@ -1,14 +1,17 @@
 // Owned by workstream: chat. The other Wave 3 contracts chat calls, in one place.
-// social-graph (contract 3) is merged and used directly. moderation (contract 1) and
-// notifications (contract 2) are not merged yet: until then these are thin local shims with the
-// documented signatures (docs/roadmap/briefs/wave3-contracts.md).
-// TODO(chat-shim): after `wt sync` brings src/safety and src/notifications, replace the shim
-// bodies with re-exports and delete this comment.
+// social-graph (contract 3), notifications (contract 2) and the community scope policy are merged
+// and used directly. moderation (contract 1) is not merged yet: until then `safety` is a thin
+// local shim with the documented signatures (docs/roadmap/briefs/wave3-contracts.md).
+// TODO(chat-shim): after `wt sync` brings src/safety, replace the shim bodies with re-exports
+// and delete this comment.
 //
 // The functions are methods of plain objects so tests can spy on them (vi.spyOn(safety, ...)).
-import { getPrivacy, isFollowing } from "../social/graph";
+import type { NotifyInput } from "@safecrack/shared";
+import { scopePolicies } from "../communities/safety-shim";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import { notify } from "../notifications/notify";
+import { getPrivacy, isFollowing } from "../social/graph";
 
 export type ScopeRef = {
   kind: "public" | "community" | "group" | "tournament" | "dm";
@@ -42,8 +45,14 @@ export interface ContentAdapter {
   hold?(env: Env, id: string): Promise<void>;
 }
 
+export type BlockHook = (env: Env, blocker: string, blocked: string) => Promise<void>;
+
 const OK: Verdict = { ok: true };
+const blockHooks: BlockHook[] = [];
 const policies = new Map<string, ScopePolicy>();
+/** Chat's own policies first, then the ones communities registered in its shim registry. */
+const policyFor = (kind: string): ScopePolicy | undefined =>
+  policies.get(kind) ?? (scopePolicies.get(kind as ScopeRef["kind"]) as ScopePolicy | undefined);
 const adapters = new Map<string, ContentAdapter>();
 
 /** Pair is blocked either way. Reads moderation's `blocks` table when it exists. */
@@ -86,7 +95,7 @@ export const safety = {
 
   /** Sanctions, guidelines and the scope's own policy. The shim only asks the policy. */
   async canPostIn(env: Env, actor: string, scope: ScopeRef, kind: "post" | "reply" | "message"): Promise<Verdict> {
-    const p = policies.get(scope.kind);
+    const p = policyFor(scope.kind);
     return p ? p.canPost(env, actor, scope.id, kind) : OK;
   },
 
@@ -107,12 +116,12 @@ export const safety = {
 
   async canModerate(env: Env, wallet: string, scope: ScopeRef, permission: string): Promise<boolean> {
     if (adminWallets(env).has(wallet)) return true;
-    const p = policies.get(scope.kind);
+    const p = policyFor(scope.kind);
     return p ? p.canModerate(env, wallet, scope.id, permission) : false;
   },
 
   scopePolicy(kind: ScopeRef["kind"]): ScopePolicy | undefined {
-    return policies.get(kind);
+    return policyFor(kind);
   },
 
   registerScopePolicy(kind: ScopeRef["kind"], policy: ScopePolicy): void {
@@ -126,6 +135,16 @@ export const safety = {
   contentAdapter(kind: "message"): ContentAdapter | undefined {
     return adapters.get(kind);
   },
+
+  /** Runs on every block (moderation's POST /blocks/:wallet); hooks must be idempotent. */
+  registerBlockHook(hook: BlockHook): void {
+    blockHooks.push(hook);
+  },
+
+  /** Shim only: what moderation's addBlock does after storing a block (tests call it). */
+  async runBlockHooks(env: Env, blocker: string, blocked: string): Promise<void> {
+    for (const h of blockHooks) await h(env, blocker, blocked);
+  },
 };
 
 export function adminWallets(env: Env): Set<string> {
@@ -138,20 +157,10 @@ export function adminWallets(env: Env): Set<string> {
   );
 }
 
-export interface NotifyInput {
-  kind: "dm" | "dm_request" | "group_invite";
-  to: string;
-  actor?: string;
-  ref?: { type: string; id: string };
-  dedupeKey: string;
-  groupKey?: string;
-  data?: Record<string, unknown>;
-}
-
 export const notifier = {
-  /** Never throws. Shim: logs the kind only (no text, no wallets) until notifications merges. */
-  async notify(_env: Env, input: NotifyInput): Promise<void> {
-    log("info", "chat.notify_shim", { kind: input.kind });
+  /** notifications' notify(): never throws. A method here so tests can spy on it. */
+  notify(env: Env, input: NotifyInput): Promise<void> {
+    return notify(env, input);
   },
 };
 

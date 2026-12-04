@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
+import { chatRoutes } from "./chat";
 import { game } from "./game";
 import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
@@ -17,6 +18,7 @@ routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", auth);
+routes.route("/", chatRoutes);
 routes.route("/", game);
 routes.route("/", realtimeRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).

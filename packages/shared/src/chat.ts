@@ -321,4 +321,11 @@ export const memberRoleBody = z.object({ role: z.enum(["admin", "member"]) });
 export const chatSettingsBody = z.object({ read_receipts: z.boolean() });
 export const announceBody = z.object({
   text: z.string().trim().min(1).max(CHAT_LIMITS.textMax),
+  /** Keep it on top of the room and the room list (F5.2.04, F5.2.16, F5.2.27). */
+  pinned: z.boolean().optional(),
 });
+/** The one message of a DM request (the server cleans it and checks 300 characters). */
+export const dmRequestBody = z.object({ text: z.string().max(4000) });
+/** Read marker for clients without a socket (polling fallback). */
+export const readBody = z.object({ upto: z.number().int().min(0) });
+export type DmState = "open" | "request_new" | "request_sent" | "request_received";

@@ -22,6 +22,7 @@ import {
   type ChatServerFrame,
   chatClientFrame,
   cleanMessage,
+  dmMembers,
   heldMessageId,
   messageId,
   parseRoomId,
@@ -84,6 +85,8 @@ interface Att {
   rf: number;
   /** Said resume (gets broadcasts). */
   h?: 1;
+  /** Receipts off: their own setting, or a group of over 20 (the route decides). */
+  nr?: 1;
 }
 
 type StoredMessage = ChatMessage & { orig?: string };
@@ -275,10 +278,25 @@ export class ChatRoom extends DurableObject<Env> {
     this.alarmAt = null;
   }
 
-  /** DM request bookkeeping from the DM routes. */
-  async setRequest(from: string | null): Promise<void> {
-    const m = this.state();
-    m.request = from ? { from, sent: m.request?.from === from ? m.request.sent : 0 } : null;
+  /**
+   * A DM request's one message (route-checked: privacy, blocks, daily and per-pair caps). Until
+   * the recipient accepts, the sender's further sends get `request_pending`. Null if the text
+   * is refused (empty, over 300 characters, too many lines).
+   */
+  async requestMessage(from: string, text: string): Promise<ChatMessage | null> {
+    const { text: body, problem } = cleanMessage(text, CHAT_LIMITS.requestTextMax);
+    if (problem) return null;
+    const msg = this.store({ from, text: body });
+    this.state().request = { from, sent: 1 };
+    this.saveMeta();
+    this.broadcast({ t: "msg", ...toPublic(msg) });
+    return toPublic(msg);
+  }
+
+  /** The recipient accepted (or the request is gone): normal chat from now on. */
+  async clearRequest(): Promise<void> {
+    if (!this.state().request) return;
+    this.state().request = null;
     this.saveMeta();
   }
 
@@ -391,6 +409,7 @@ export class ChatRoom extends DurableObject<Env> {
       rf: Number(request.headers.get("x-chat-read") ?? 0) || 0,
     };
     if (request.headers.get("x-chat-staff") === "1") att.st = 1;
+    if (request.headers.get("x-chat-receipts") === "0") att.nr = 1;
     att.ru = att.rf;
     server.serializeAttachment(att);
     await this.schedule(now + CHAT_LIMITS.alarmMs);
@@ -482,7 +501,7 @@ export class ChatRoom extends DurableObject<Env> {
       can_write: canWrite,
       you: att.w,
       pinned: m.pinned ? toPublic(m.pinned) : null,
-      receipts: KIND_RULES[this.kind].receipts,
+      receipts: KIND_RULES[this.kind].receipts && !att.nr,
     });
   }
 
@@ -532,7 +551,8 @@ export class ChatRoom extends DurableObject<Env> {
     att.ru = v;
     ws.serializeAttachment(att);
     // Receipts: DMs and small groups only, never for signed-out readers.
-    if (KIND_RULES[this.kind].receipts) this.broadcast({ t: "read", who: att.w, upto: v }, ws);
+    if (KIND_RULES[this.kind].receipts && !att.nr)
+      this.broadcast({ t: "read", who: att.w, upto: v }, ws);
   }
 
   private typing(ws: WebSocket, att: Att, now: number): void {
@@ -651,8 +671,8 @@ export class ChatRoom extends DurableObject<Env> {
       if (this.kind === "dm") {
         const head = this.head();
         if (head - (m.blockCheckedAt ?? 0) >= CHAT_LIMITS.blockRecheckEvery) {
-          const peer = this.roomId.slice(3).split(":").find((w) => w !== wallet) ?? "";
-          const ok = await safety.canInteract(this.env, wallet, peer, "dm");
+          const peer = dmMembers(this.roomId)?.find((w) => w !== wallet) ?? "";
+          const ok = await safety.canInteract(this.env, wallet, peer, "reply");
           m.blockCheckedAt = head;
           if (!ok.ok) {
             for (const s of this.sockets()) this.close(s, 4003, "not available");
@@ -700,7 +720,7 @@ export class ChatRoom extends DurableObject<Env> {
 
   /** A normal DM notifies only a recipient with no live socket here, once per 5-minute bucket. */
   private async notifyDm(from: string, seq: number): Promise<void> {
-    const peer = this.roomId.slice(3).split(":").find((w) => w !== from);
+    const peer = dmMembers(this.roomId)?.find((w) => w !== from);
     if (!peer || this.ctx.getWebSockets(peer).some(open)) return;
     const bucket = Math.floor(Date.now() / CHAT_LIMITS.dmNotifyBucketMs);
     await notifier.notify(this.env, {
@@ -710,7 +730,8 @@ export class ChatRoom extends DurableObject<Env> {
       ref: { type: "chat_room", id: this.roomId },
       dedupeKey: `dm:${this.roomId}:${bucket}`,
       groupKey: `dm:${this.roomId}`,
-      data: { seq },
+      // Never the text: DMs stay out of notifications (dm-requests-and-harassment.md).
+      data: { seq, url: `/chat/${encodeURIComponent(this.roomId)}` },
     });
   }
 
