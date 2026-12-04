@@ -4,11 +4,12 @@
 
 pub mod error;
 pub mod math;
+pub mod merkle;
 pub mod oracle;
 pub mod state;
 
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
+use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, TransferChecked};
 
 use error::SafecrackError;
 use state::*;
@@ -105,6 +106,14 @@ pub mod safecrack {
         pool.next_round = round_id
             .checked_add(1)
             .ok_or(SafecrackError::MathOverflow)?;
+        emit!(RoundOpened {
+            pool: pool.key(),
+            round: round.key(),
+            round_id,
+            prev: round.prev,
+            lock_ts,
+            end_ts,
+        });
         Ok(())
     }
 
@@ -114,6 +123,7 @@ pub mod safecrack {
         require!(picks <= ALL_LEGS_MASK, SafecrackError::BadPicks);
         let now = Clock::get()?.unix_timestamp;
         let pool = &ctx.accounts.pool;
+        require!(picks & off_mask(&pool.legs) == 0, SafecrackError::BadPicks);
         let round = &mut ctx.accounts.round;
         require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
         require!(now < round.lock_ts, SafecrackError::RoundLocked);
@@ -239,6 +249,7 @@ pub mod safecrack {
         let pool = &ctx.accounts.pool;
         require!(pool.kind == POOL_MANUAL, SafecrackError::NotManualPool);
         require!(mask <= ALL_LEGS_MASK, SafecrackError::BadPicks);
+        require!(mask & off_mask(&pool.legs) == 0, SafecrackError::BadPicks);
         let round = &mut ctx.accounts.round;
         require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
         require!(!round.has_result, SafecrackError::ResultAlreadySet);
@@ -450,6 +461,525 @@ pub mod safecrack {
         });
         Ok(())
     }
+
+    /// A sponsor adds play-USDC to a pool's pot. It joins the carry, so the
+    /// next round to settle pays it out (or rolls it on). Anyone can call it.
+    pub fn fund_pot(ctx: Context<FundPot>, amount: u64) -> Result<()> {
+        require!(amount > 0, SafecrackError::ZeroAmount);
+        token::transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.funder_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.vault.to_account_info(),
+                    authority: ctx.accounts.funder.to_account_info(),
+                },
+            ),
+            amount,
+            ctx.accounts.mint.decimals,
+        )?;
+        let pool = &mut ctx.accounts.pool;
+        pool.carry = pool
+            .carry
+            .checked_add(amount)
+            .ok_or(SafecrackError::MathOverflow)?;
+        emit!(PotFunded {
+            pool: pool.key(),
+            funder: ctx.accounts.funder.key(),
+            amount,
+            carry: pool.carry,
+        });
+        Ok(())
+    }
+
+    /// Challenge someone (or anyone, with the default pubkey) to a duel on a
+    /// round that has not locked yet. The stake moves into the duel's escrow.
+    pub fn create_duel(
+        ctx: Context<CreateDuel>,
+        duel_id: u64,
+        stake: u64,
+        opponent: Pubkey,
+    ) -> Result<()> {
+        require!(stake > 0, SafecrackError::ZeroAmount);
+        let round = &ctx.accounts.round;
+        require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
+        require!(
+            Clock::get()?.unix_timestamp < round.lock_ts,
+            SafecrackError::RoundLocked
+        );
+        let challenger = ctx.accounts.challenger.key();
+        require_keys_neq!(opponent, challenger, SafecrackError::SelfDuel);
+
+        token::transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.challenger_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.escrow.to_account_info(),
+                    authority: ctx.accounts.challenger.to_account_info(),
+                },
+            ),
+            stake,
+            ctx.accounts.mint.decimals,
+        )?;
+
+        let duel = &mut ctx.accounts.duel;
+        duel.pool = ctx.accounts.pool.key();
+        duel.round = round.key();
+        duel.duel_id = duel_id;
+        duel.mint = ctx.accounts.mint.key();
+        duel.challenger = challenger;
+        duel.opponent = opponent;
+        duel.stake = stake;
+        duel.state = DUEL_OPEN;
+        duel.lock_ts = round.lock_ts;
+        duel.challenger_picks = NOT_LINKED;
+        duel.opponent_picks = NOT_LINKED;
+        duel.rent_payer = ctx.accounts.payer.key();
+        duel.bump = ctx.bumps.duel;
+        duel.escrow_bump = ctx.bumps.escrow;
+
+        emit!(DuelCreated {
+            duel: duel.key(),
+            pool: duel.pool,
+            round: duel.round,
+            round_id: round.id,
+            challenger,
+            opponent,
+            stake,
+        });
+        Ok(())
+    }
+
+    /// Match the stake before the round locks.
+    pub fn accept_duel(ctx: Context<AcceptDuel>) -> Result<()> {
+        let opponent = ctx.accounts.opponent.key();
+        let duel = &ctx.accounts.duel;
+        require!(duel.state == DUEL_OPEN, SafecrackError::DuelNotOpen);
+        require!(
+            Clock::get()?.unix_timestamp < duel.lock_ts,
+            SafecrackError::RoundLocked
+        );
+        require_keys_neq!(opponent, duel.challenger, SafecrackError::SelfDuel);
+        require!(
+            duel.opponent == Pubkey::default() || duel.opponent == opponent,
+            SafecrackError::NotInvited
+        );
+
+        token::transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.opponent_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.escrow.to_account_info(),
+                    authority: ctx.accounts.opponent.to_account_info(),
+                },
+            ),
+            duel.stake,
+            ctx.accounts.mint.decimals,
+        )?;
+
+        let duel = &mut ctx.accounts.duel;
+        duel.opponent = opponent;
+        duel.state = DUEL_ACCEPTED;
+        emit!(DuelAccepted {
+            duel: duel.key(),
+            opponent,
+        });
+        Ok(())
+    }
+
+    /// Each player points the duel at one of their own tickets for the round,
+    /// before it locks. The picks are copied, so closing the ticket later
+    /// does not matter. Linking again before the lock replaces the picks.
+    pub fn link_duel_ticket(ctx: Context<LinkDuelTicket>) -> Result<()> {
+        let player = ctx.accounts.player.key();
+        let picks = ctx.accounts.ticket.picks;
+        let duel = &mut ctx.accounts.duel;
+        require!(
+            Clock::get()?.unix_timestamp < duel.lock_ts,
+            SafecrackError::RoundLocked
+        );
+        if player == duel.challenger {
+            duel.challenger_picks = picks;
+        } else if duel.state == DUEL_ACCEPTED && player == duel.opponent {
+            duel.opponent_picks = picks;
+        } else {
+            return err!(SafecrackError::NotDuelPlayer);
+        }
+        emit!(DuelTicketLinked {
+            duel: duel.key(),
+            player,
+            ticket: ctx.accounts.ticket.key(),
+            picks,
+        });
+        Ok(())
+    }
+
+    /// After the round settles, more calls right takes the whole escrow; a
+    /// side with no linked ticket scores below zero; a tie or a voided round
+    /// gives both stakes back. Anyone can call it. Closes the duel.
+    pub fn settle_duel(ctx: Context<SettleDuel>) -> Result<()> {
+        let duel = &ctx.accounts.duel;
+        let round = &ctx.accounts.round;
+        require!(duel.state == DUEL_ACCEPTED, SafecrackError::DuelNotAccepted);
+        let (challenger_score, opponent_score) = match round.state {
+            ROUND_SETTLED => (
+                math::duel_score(duel.challenger_picks, round.result_mask),
+                math::duel_score(duel.opponent_picks, round.result_mask),
+            ),
+            ROUND_VOID => (0, 0),
+            _ => return err!(SafecrackError::RoundNotFinished),
+        };
+        let held = ctx.accounts.escrow.amount;
+        let (to_challenger, to_opponent) =
+            math::duel_payout(challenger_score, opponent_score, duel.stake, held);
+
+        let id = duel.duel_id.to_le_bytes();
+        let seeds: &[&[u8]] = &[
+            DUEL_SEED,
+            duel.round.as_ref(),
+            duel.challenger.as_ref(),
+            &id,
+            &[duel.bump],
+        ];
+        let a = &ctx.accounts;
+        let authority = duel.to_account_info();
+        send_tokens(
+            &a.token_program,
+            &a.escrow,
+            &a.mint,
+            &a.challenger_token,
+            &authority,
+            &[seeds],
+            to_challenger,
+        )?;
+        send_tokens(
+            &a.token_program,
+            &a.escrow,
+            &a.mint,
+            &a.opponent_token,
+            &authority,
+            &[seeds],
+            to_opponent,
+        )?;
+        close_escrow(
+            &a.token_program,
+            &a.escrow,
+            &a.rent_payer,
+            &authority,
+            &[seeds],
+        )?;
+
+        let winner = match challenger_score.cmp(&opponent_score) {
+            std::cmp::Ordering::Greater => duel.challenger,
+            std::cmp::Ordering::Less => duel.opponent,
+            std::cmp::Ordering::Equal => Pubkey::default(),
+        };
+        emit!(DuelSettled {
+            duel: duel.key(),
+            round: round.key(),
+            voided: round.state == ROUND_VOID,
+            challenger_score,
+            opponent_score,
+            winner,
+            to_challenger,
+            to_opponent,
+        });
+        Ok(())
+    }
+
+    /// Take back an unaccepted duel: the challenger any time, anyone once
+    /// the round has locked. Closes the duel.
+    pub fn cancel_duel(ctx: Context<CancelDuel>) -> Result<()> {
+        let duel = &ctx.accounts.duel;
+        require!(duel.state == DUEL_OPEN, SafecrackError::DuelNotOpen);
+        require!(
+            ctx.accounts.authority.key() == duel.challenger
+                || Clock::get()?.unix_timestamp >= duel.lock_ts,
+            SafecrackError::CannotCancelYet
+        );
+        let held = ctx.accounts.escrow.amount;
+        let id = duel.duel_id.to_le_bytes();
+        let seeds: &[&[u8]] = &[
+            DUEL_SEED,
+            duel.round.as_ref(),
+            duel.challenger.as_ref(),
+            &id,
+            &[duel.bump],
+        ];
+        let a = &ctx.accounts;
+        let authority = duel.to_account_info();
+        send_tokens(
+            &a.token_program,
+            &a.escrow,
+            &a.mint,
+            &a.challenger_token,
+            &authority,
+            &[seeds],
+            held,
+        )?;
+        close_escrow(
+            &a.token_program,
+            &a.escrow,
+            &a.rent_payer,
+            &authority,
+            &[seeds],
+        )?;
+        emit!(DuelCancelled {
+            duel: duel.key(),
+            refunded: held,
+        });
+        Ok(())
+    }
+
+    /// Open a prize escrow for a tournament scored off-chain from on-chain
+    /// tickets. `rules_hash` commits to the published scoring script.
+    pub fn create_tournament(
+        ctx: Context<CreateTournament>,
+        tournament_id: u64,
+        start_ts: i64,
+        end_ts: i64,
+        claim_deadline: i64,
+        rules_hash: [u8; 32],
+    ) -> Result<()> {
+        let earliest_deadline = end_ts
+            .checked_add(MIN_CLAIM_WINDOW_SECS)
+            .ok_or(SafecrackError::MathOverflow)?;
+        require!(
+            start_ts < end_ts && claim_deadline >= earliest_deadline,
+            SafecrackError::BadTournamentTimes
+        );
+        let t = &mut ctx.accounts.tournament;
+        t.organizer = ctx.accounts.organizer.key();
+        t.tournament_id = tournament_id;
+        t.mint = ctx.accounts.mint.key();
+        t.vault = ctx.accounts.vault.key();
+        t.start_ts = start_ts;
+        t.end_ts = end_ts;
+        t.claim_deadline = claim_deadline;
+        t.rules_hash = rules_hash;
+        t.bump = ctx.bumps.tournament;
+        t.vault_bump = ctx.bumps.vault;
+        emit!(TournamentCreated {
+            tournament: t.key(),
+            organizer: t.organizer,
+            tournament_id,
+            mint: t.mint,
+            start_ts,
+            end_ts,
+            claim_deadline,
+            rules_hash,
+        });
+        Ok(())
+    }
+
+    /// Add to the prize pool. Anyone can, until the prizes are posted.
+    pub fn fund_tournament(ctx: Context<FundTournament>, amount: u64) -> Result<()> {
+        require!(amount > 0, SafecrackError::ZeroAmount);
+        let t = &ctx.accounts.tournament;
+        require!(!t.has_root, SafecrackError::RootAlreadyPosted);
+        require!(!t.reclaimed, SafecrackError::AlreadyReclaimed);
+        token::transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.funder_token.to_account_info(),
+                    mint: ctx.accounts.mint.to_account_info(),
+                    to: ctx.accounts.vault.to_account_info(),
+                    authority: ctx.accounts.funder.to_account_info(),
+                },
+            ),
+            amount,
+            ctx.accounts.mint.decimals,
+        )?;
+        let t = &mut ctx.accounts.tournament;
+        t.funded = t
+            .funded
+            .checked_add(amount)
+            .ok_or(SafecrackError::MathOverflow)?;
+        emit!(TournamentFunded {
+            tournament: t.key(),
+            funder: ctx.accounts.funder.key(),
+            amount,
+            funded: t.funded,
+        });
+        Ok(())
+    }
+
+    /// Organizer posts the merkle root of (wallet, amount) once the window
+    /// has ended. Only once, and never for more than the vault holds.
+    pub fn post_tournament_root(
+        ctx: Context<PostTournamentRoot>,
+        merkle_root: [u8; 32],
+        prize_total: u64,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let t = &mut ctx.accounts.tournament;
+        require!(now >= t.end_ts, SafecrackError::TournamentNotEnded);
+        require!(now <= t.claim_deadline, SafecrackError::ClaimsClosed);
+        require!(!t.has_root, SafecrackError::RootAlreadyPosted);
+        require!(!t.reclaimed, SafecrackError::AlreadyReclaimed);
+        require!(
+            prize_total <= ctx.accounts.vault.amount,
+            SafecrackError::PrizeTooLarge
+        );
+        t.merkle_root = merkle_root;
+        t.prize_total = prize_total;
+        t.has_root = true;
+        emit!(TournamentRootPosted {
+            tournament: t.key(),
+            merkle_root,
+            prize_total,
+        });
+        Ok(())
+    }
+
+    /// Pay a winner with a proof of (wallet, amount). Anyone can submit it,
+    /// the money only goes to a token account the wallet owns. The receipt
+    /// account makes a second claim fail.
+    pub fn claim_prize(
+        ctx: Context<ClaimPrize>,
+        amount: u64,
+        proof: Vec<[u8; 32]>,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let t = &ctx.accounts.tournament;
+        let wallet = ctx.accounts.wallet_token.owner;
+        require!(t.has_root, SafecrackError::NoRoot);
+        require!(!t.reclaimed, SafecrackError::AlreadyReclaimed);
+        require!(now <= t.claim_deadline, SafecrackError::ClaimsClosed);
+        require!(amount > 0, SafecrackError::ZeroAmount);
+        require!(proof.len() <= MAX_PROOF_LEN, SafecrackError::BadProof);
+        let leaf = merkle::leaf(&t.key(), &wallet, amount);
+        require!(
+            merkle::verify(&proof, &t.merkle_root, leaf),
+            SafecrackError::BadProof
+        );
+        let claimed = t
+            .claimed
+            .checked_add(amount)
+            .ok_or(SafecrackError::MathOverflow)?;
+        require!(claimed <= t.prize_total, SafecrackError::PrizeTooLarge);
+
+        let id = t.tournament_id.to_le_bytes();
+        let seeds: &[&[u8]] = &[TOURNAMENT_SEED, t.organizer.as_ref(), &id, &[t.bump]];
+        let a = &ctx.accounts;
+        send_tokens(
+            &a.token_program,
+            &a.vault,
+            &a.mint,
+            &a.wallet_token,
+            &t.to_account_info(),
+            &[seeds],
+            amount,
+        )?;
+
+        let receipt = &mut ctx.accounts.receipt;
+        receipt.tournament = ctx.accounts.tournament.key();
+        receipt.wallet = wallet;
+        receipt.amount = amount;
+        receipt.bump = ctx.bumps.receipt;
+        let t = &mut ctx.accounts.tournament;
+        t.claimed = claimed;
+        t.claims = t.claims.checked_add(1).ok_or(SafecrackError::MathOverflow)?;
+        emit!(TournamentPrizeClaimed {
+            tournament: t.key(),
+            wallet,
+            amount,
+        });
+        Ok(())
+    }
+
+    /// After the claim deadline the organizer takes back whatever is left
+    /// (everything, if prizes were never posted) and the vault closes.
+    pub fn reclaim_tournament(ctx: Context<ReclaimTournament>) -> Result<()> {
+        let t = &ctx.accounts.tournament;
+        require!(
+            Clock::get()?.unix_timestamp > t.claim_deadline,
+            SafecrackError::ClaimsStillOpen
+        );
+        require!(!t.reclaimed, SafecrackError::AlreadyReclaimed);
+        let amount = ctx.accounts.vault.amount;
+        let id = t.tournament_id.to_le_bytes();
+        let seeds: &[&[u8]] = &[TOURNAMENT_SEED, t.organizer.as_ref(), &id, &[t.bump]];
+        let a = &ctx.accounts;
+        let authority = t.to_account_info();
+        send_tokens(
+            &a.token_program,
+            &a.vault,
+            &a.mint,
+            &a.organizer_token,
+            &authority,
+            &[seeds],
+            amount,
+        )?;
+        close_escrow(
+            &a.token_program,
+            &a.vault,
+            &a.organizer.to_account_info(),
+            &authority,
+            &[seeds],
+        )?;
+        let t = &mut ctx.accounts.tournament;
+        t.reclaimed = true;
+        emit!(TournamentReclaimed {
+            tournament: t.key(),
+            amount,
+        });
+        Ok(())
+    }
+}
+
+/// Pay `amount` out of a PDA-owned token account (no-op for zero).
+fn send_tokens<'info>(
+    token_program: &Program<'info, Token>,
+    from: &Account<'info, TokenAccount>,
+    mint: &Account<'info, Mint>,
+    to: &Account<'info, TokenAccount>,
+    authority: &AccountInfo<'info>,
+    signer: &[&[&[u8]]],
+    amount: u64,
+) -> Result<()> {
+    if amount == 0 {
+        return Ok(());
+    }
+    token::transfer_checked(
+        CpiContext::new_with_signer(
+            token_program.key(),
+            TransferChecked {
+                from: from.to_account_info(),
+                mint: mint.to_account_info(),
+                to: to.to_account_info(),
+                authority: authority.clone(),
+            },
+            signer,
+        ),
+        amount,
+        mint.decimals,
+    )
+}
+
+/// Close an emptied PDA-owned token account and send its rent to `destination`.
+fn close_escrow<'info>(
+    token_program: &Program<'info, Token>,
+    account: &Account<'info, TokenAccount>,
+    destination: &AccountInfo<'info>,
+    authority: &AccountInfo<'info>,
+    signer: &[&[&[u8]]],
+) -> Result<()> {
+    token::close_account(CpiContext::new_with_signer(
+        token_program.key(),
+        CloseAccount {
+            account: account.to_account_info(),
+            destination: destination.clone(),
+            authority: authority.clone(),
+        },
+        signer,
+    ))
 }
 
 #[derive(Accounts)]
@@ -600,6 +1130,251 @@ pub struct Claim<'info> {
     pub token_program: Program<'info, Token>,
 }
 
+#[derive(Accounts)]
+pub struct FundPot<'info> {
+    #[account(mut)]
+    pub pool: Box<Account<'info, Pool>>,
+    pub funder: Signer<'info>,
+    #[account(
+        mut,
+        constraint = funder_token.mint == pool.mint @ SafecrackError::WrongMint,
+        constraint = funder_token.owner == funder.key() @ SafecrackError::WrongTokenOwner,
+    )]
+    pub funder_token: Account<'info, TokenAccount>,
+    #[account(mut, address = pool.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    #[account(address = pool.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+#[instruction(duel_id: u64)]
+pub struct CreateDuel<'info> {
+    pub pool: Box<Account<'info, Pool>>,
+    #[account(has_one = pool)]
+    pub round: Box<Account<'info, Round>>,
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + Duel::INIT_SPACE,
+        seeds = [
+            DUEL_SEED,
+            round.key().as_ref(),
+            challenger.key().as_ref(),
+            &duel_id.to_le_bytes(),
+        ],
+        bump,
+    )]
+    pub duel: Account<'info, Duel>,
+    #[account(
+        init,
+        payer = payer,
+        seeds = [DUEL_ESCROW_SEED, duel.key().as_ref()],
+        bump,
+        token::mint = mint,
+        token::authority = duel,
+    )]
+    pub escrow: Account<'info, TokenAccount>,
+    pub challenger: Signer<'info>,
+    /// Pays rent and fees and gets the rent back when the duel closes.
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(
+        mut,
+        constraint = challenger_token.mint == pool.mint @ SafecrackError::WrongMint,
+        constraint = challenger_token.owner == challenger.key() @ SafecrackError::WrongTokenOwner,
+    )]
+    pub challenger_token: Account<'info, TokenAccount>,
+    #[account(address = pool.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct AcceptDuel<'info> {
+    #[account(mut)]
+    pub duel: Account<'info, Duel>,
+    #[account(mut, seeds = [DUEL_ESCROW_SEED, duel.key().as_ref()], bump = duel.escrow_bump)]
+    pub escrow: Account<'info, TokenAccount>,
+    pub opponent: Signer<'info>,
+    #[account(
+        mut,
+        constraint = opponent_token.mint == duel.mint @ SafecrackError::WrongMint,
+        constraint = opponent_token.owner == opponent.key() @ SafecrackError::WrongTokenOwner,
+    )]
+    pub opponent_token: Account<'info, TokenAccount>,
+    #[account(address = duel.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct LinkDuelTicket<'info> {
+    #[account(mut, has_one = round)]
+    pub duel: Account<'info, Duel>,
+    pub round: Box<Account<'info, Round>>,
+    #[account(
+        has_one = round @ SafecrackError::WrongTicket,
+        constraint = ticket.owner == player.key() @ SafecrackError::WrongTicket,
+    )]
+    pub ticket: Account<'info, Ticket>,
+    pub player: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct SettleDuel<'info> {
+    #[account(mut, has_one = round, close = rent_payer)]
+    pub duel: Account<'info, Duel>,
+    pub round: Box<Account<'info, Round>>,
+    #[account(mut, seeds = [DUEL_ESCROW_SEED, duel.key().as_ref()], bump = duel.escrow_bump)]
+    pub escrow: Account<'info, TokenAccount>,
+    /// CHECK: gets the duel's and escrow's rent; must be whoever paid it.
+    #[account(mut, address = duel.rent_payer)]
+    pub rent_payer: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        constraint = challenger_token.mint == duel.mint @ SafecrackError::WrongMint,
+        constraint = challenger_token.owner == duel.challenger @ SafecrackError::WrongTokenOwner,
+    )]
+    pub challenger_token: Account<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = opponent_token.mint == duel.mint @ SafecrackError::WrongMint,
+        constraint = opponent_token.owner == duel.opponent @ SafecrackError::WrongTokenOwner,
+    )]
+    pub opponent_token: Account<'info, TokenAccount>,
+    #[account(address = duel.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct CancelDuel<'info> {
+    #[account(mut, close = rent_payer)]
+    pub duel: Account<'info, Duel>,
+    #[account(mut, seeds = [DUEL_ESCROW_SEED, duel.key().as_ref()], bump = duel.escrow_bump)]
+    pub escrow: Account<'info, TokenAccount>,
+    /// CHECK: gets the duel's and escrow's rent; must be whoever paid it.
+    #[account(mut, address = duel.rent_payer)]
+    pub rent_payer: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        constraint = challenger_token.mint == duel.mint @ SafecrackError::WrongMint,
+        constraint = challenger_token.owner == duel.challenger @ SafecrackError::WrongTokenOwner,
+    )]
+    pub challenger_token: Account<'info, TokenAccount>,
+    #[account(address = duel.mint)]
+    pub mint: Account<'info, Mint>,
+    /// The challenger, or anyone once the round has locked.
+    pub authority: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+#[instruction(tournament_id: u64)]
+pub struct CreateTournament<'info> {
+    #[account(mut)]
+    pub organizer: Signer<'info>,
+    #[account(
+        init,
+        payer = organizer,
+        space = 8 + Tournament::INIT_SPACE,
+        seeds = [TOURNAMENT_SEED, organizer.key().as_ref(), &tournament_id.to_le_bytes()],
+        bump,
+    )]
+    pub tournament: Account<'info, Tournament>,
+    #[account(
+        init,
+        payer = organizer,
+        seeds = [TOURNAMENT_VAULT_SEED, tournament.key().as_ref()],
+        bump,
+        token::mint = mint,
+        token::authority = tournament,
+    )]
+    pub vault: Account<'info, TokenAccount>,
+    /// Classic SPL Token mints only, like pools.
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct FundTournament<'info> {
+    #[account(mut)]
+    pub tournament: Account<'info, Tournament>,
+    #[account(mut, address = tournament.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    pub funder: Signer<'info>,
+    #[account(
+        mut,
+        constraint = funder_token.mint == tournament.mint @ SafecrackError::WrongMint,
+        constraint = funder_token.owner == funder.key() @ SafecrackError::WrongTokenOwner,
+    )]
+    pub funder_token: Account<'info, TokenAccount>,
+    #[account(address = tournament.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct PostTournamentRoot<'info> {
+    #[account(mut, has_one = organizer @ SafecrackError::Unauthorized)]
+    pub tournament: Account<'info, Tournament>,
+    #[account(address = tournament.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    pub organizer: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct ClaimPrize<'info> {
+    #[account(mut)]
+    pub tournament: Account<'info, Tournament>,
+    #[account(mut, address = tournament.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    /// The winner's token account; its owner is the wallet in the merkle leaf.
+    #[account(
+        mut,
+        constraint = wallet_token.mint == tournament.mint @ SafecrackError::WrongMint,
+    )]
+    pub wallet_token: Account<'info, TokenAccount>,
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + PrizeReceipt::INIT_SPACE,
+        seeds = [PRIZE_RECEIPT_SEED, tournament.key().as_ref(), wallet_token.owner.as_ref()],
+        bump,
+    )]
+    pub receipt: Account<'info, PrizeReceipt>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(address = tournament.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct ReclaimTournament<'info> {
+    #[account(mut, has_one = organizer @ SafecrackError::Unauthorized)]
+    pub tournament: Account<'info, Tournament>,
+    #[account(mut, address = tournament.vault)]
+    pub vault: Account<'info, TokenAccount>,
+    /// Gets the leftover prizes and the vault's rent.
+    #[account(mut)]
+    pub organizer: Signer<'info>,
+    #[account(
+        mut,
+        constraint = organizer_token.mint == tournament.mint @ SafecrackError::WrongMint,
+        constraint = organizer_token.owner == organizer.key() @ SafecrackError::WrongTokenOwner,
+    )]
+    pub organizer_token: Account<'info, TokenAccount>,
+    #[account(address = tournament.mint)]
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
 #[event]
 pub struct PoolCreated {
     pub pool: Pubkey,
@@ -664,4 +1439,107 @@ pub struct Claimed {
     pub to_owner: u64,
     pub poster: Pubkey,
     pub to_poster: u64,
+}
+
+#[event]
+pub struct RoundOpened {
+    pub pool: Pubkey,
+    pub round: Pubkey,
+    pub round_id: u64,
+    pub prev: u64,
+    pub lock_ts: i64,
+    pub end_ts: i64,
+}
+
+#[event]
+pub struct PotFunded {
+    pub pool: Pubkey,
+    pub funder: Pubkey,
+    pub amount: u64,
+    /// Pool carry after this funding.
+    pub carry: u64,
+}
+
+#[event]
+pub struct DuelCreated {
+    pub duel: Pubkey,
+    pub pool: Pubkey,
+    pub round: Pubkey,
+    pub round_id: u64,
+    pub challenger: Pubkey,
+    pub opponent: Pubkey,
+    pub stake: u64,
+}
+
+#[event]
+pub struct DuelAccepted {
+    pub duel: Pubkey,
+    pub opponent: Pubkey,
+}
+
+#[event]
+pub struct DuelTicketLinked {
+    pub duel: Pubkey,
+    pub player: Pubkey,
+    pub ticket: Pubkey,
+    pub picks: u8,
+}
+
+#[event]
+pub struct DuelSettled {
+    pub duel: Pubkey,
+    pub round: Pubkey,
+    pub voided: bool,
+    pub challenger_score: i16,
+    pub opponent_score: i16,
+    /// Default pubkey on a tie or a voided round.
+    pub winner: Pubkey,
+    pub to_challenger: u64,
+    pub to_opponent: u64,
+}
+
+#[event]
+pub struct DuelCancelled {
+    pub duel: Pubkey,
+    pub refunded: u64,
+}
+
+#[event]
+pub struct TournamentCreated {
+    pub tournament: Pubkey,
+    pub organizer: Pubkey,
+    pub tournament_id: u64,
+    pub mint: Pubkey,
+    pub start_ts: i64,
+    pub end_ts: i64,
+    pub claim_deadline: i64,
+    pub rules_hash: [u8; 32],
+}
+
+#[event]
+pub struct TournamentFunded {
+    pub tournament: Pubkey,
+    pub funder: Pubkey,
+    pub amount: u64,
+    pub funded: u64,
+}
+
+#[event]
+pub struct TournamentRootPosted {
+    pub tournament: Pubkey,
+    pub merkle_root: [u8; 32],
+    pub prize_total: u64,
+}
+
+#[event]
+pub struct TournamentPrizeClaimed {
+    pub tournament: Pubkey,
+    pub wallet: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+pub struct TournamentReclaimed {
+    pub tournament: Pubkey,
+    pub amount: u64,
 }
