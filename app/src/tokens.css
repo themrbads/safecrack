@@ -21,8 +21,38 @@
   descent-override: 28%;
 }
 
+/* Two themes on one set of names. Light is the default: both pages ship with
+   data-theme="light" on <html>, and only a saved choice of dark (or of "system" on a dark
+   device) switches it. The dark values sit on bare :root and the light block below
+   re-points the same tokens, so components never name a theme. Each accent has a fill (big areas, with its -ink on top) and an -fg (text, thin
+   marks and outlines), because a bright fill that reads on steel fails as text on a light
+   page. The vault door and the tumbler dials are hardware: they stay gunmetal in both
+   themes, so they use the --hw-* tokens, which the light theme leaves alone. */
 :root {
   color-scheme: dark;
+
+  /* hardware: the door and dials, the same in both themes */
+  --hw-face-1: oklch(0.38 0.02 255);
+  --hw-face-2: oklch(0.25 0.018 255);
+  --hw-face-3: oklch(0.19 0.016 255);
+  --hw-dial-1: oklch(0.5 0.02 255);
+  --hw-dial-2: oklch(0.22 0.018 255);
+  --hw-knob-1: oklch(0.42 0.02 255);
+  --hw-knob-2: oklch(0.24 0.018 255);
+  --hw-knob-3: oklch(0.18 0.016 255);
+  --hw-deep: oklch(0.12 0.012 255);
+  --hw-edge: oklch(1 0 0 / 0.07);
+  --hw-recess: oklch(0.17 0.015 255 / 0.55);
+  --hw-bolt: oklch(0.44 0.02 255);
+  --hw-bolt-rim: oklch(0.14 0.014 255);
+  --hw-hub: oklch(0.2 0.016 255);
+  --hw-tick: oklch(0.78 0.012 250 / 0.55);
+  --hw-tick-long: oklch(0.81 0.014 250);
+  --hw-glass: oklch(0.3 0.016 255);
+  --hw-miss: oklch(0.36 0.03 18);
+  --hw-mark: oklch(0.68 0.016 250);
+  --hw-yes: oklch(0.84 0.12 185);
+  --hw-no: oklch(0.66 0.17 18);
 
   /* steel */
   --bg: oklch(0.155 0.014 255);
@@ -35,24 +65,67 @@
   --ink: oklch(0.96 0.006 250);
   --ink-2: oklch(0.81 0.014 250);
   --ink-3: oklch(0.68 0.016 250);
+  --hairline: oklch(1 0 0 / 0.05);
+  --surface-hover: var(--surface-2);
+  --raised: var(--surface-3);
+  --field: var(--bg-deep);
+  --field-line: var(--line-soft);
+  --sk-a: var(--surface-1);
+  --sk-b: var(--surface-2);
+  --knob-off: var(--ink-2);
 
   /* brass: money and the main action only */
   --brass: oklch(0.83 0.13 82);
   --brass-hi: oklch(0.93 0.08 92);
   --brass-lo: oklch(0.63 0.11 68);
   --brass-ink: oklch(0.22 0.045 70);
+  --brass-fg: var(--brass);
+  --brass-mark: var(--brass);
+  --brass-dim: oklch(0.83 0.13 82 / 0.08);
+  --brass-wash: oklch(0.83 0.13 82 / 0.13);
+  --brass-line: oklch(0.83 0.13 82 / 0.38);
   --brass-glow: oklch(0.83 0.13 82 / 0.35);
+  --mark-glow: var(--brass-glow);
   --brass-metal: linear-gradient(180deg, var(--brass-hi) 0%, var(--brass) 42%, var(--brass-lo) 100%);
+  --brass-type: var(--brass-metal);
+  --btn-edge: transparent;
 
   /* meaning */
-  --yes: oklch(0.84 0.12 185);
+  --yes: var(--hw-yes);
+  --yes-fg: var(--yes);
   --yes-dim: oklch(0.84 0.12 185 / 0.14);
+  --yes-line: oklch(0.84 0.12 185 / 0.35);
   --yes-ink: oklch(0.22 0.05 190);
-  --no: oklch(0.66 0.17 18);
+  --yes-edge: oklch(0.45 0.08 190);
+  --no: var(--hw-no);
+  --no-fg: oklch(0.7 0.16 18); /* a touch lighter than the fill: 4.5:1 on its own tint */
   --no-dim: oklch(0.66 0.17 18 / 0.16);
+  --no-line: oklch(0.66 0.17 18 / 0.4);
   --no-ink: oklch(0.2 0.05 18);
+  --no-edge: oklch(0.38 0.11 18);
   --info: oklch(0.79 0.1 238);
+  --info-dim: oklch(0.79 0.1 238 / 0.1);
+  --info-line: oklch(0.79 0.1 238 / 0.3);
   --warn: oklch(0.82 0.14 60);
+
+  /* YES / NO keys at rest */
+  --key-top: oklch(0.29 0.02 255);
+  --key-bot: oklch(0.235 0.018 255);
+  --key-hover-top: oklch(0.33 0.022 255);
+  --key-hover-bot: oklch(0.26 0.02 255);
+  --key-edge: oklch(0.1 0.012 255);
+
+  /* glass bars, overlays, paper */
+  --glass: oklch(0.155 0.014 255 / 0.8);
+  --bar: oklch(0.13 0.012 255 / 0.92);
+  --dock: oklch(0.2 0.017 255 / 0.94);
+  --scrim: oklch(0.08 0.01 255 / 0.72);
+  --etch: oklch(1 0 0 / 0.035);
+  --grid: oklch(1 0 0 / 0.04);
+  --paper: oklch(0.95 0.012 85);
+  --paper-ink: oklch(0.24 0.02 255);
+  --grain-opacity: 0.04;
+  --grain-filter: none;
 
   /* type */
   --display: "Big Shoulders Display", "Shoulders Fallback", "Arial Narrow", sans-serif;
@@ -89,11 +162,104 @@
   --well: inset 0 2px 6px oklch(0 0 0 / 0.45), inset 0 -1px 0 oklch(1 0 0 / 0.05);
   --shadow: 0 1px 1px oklch(0.08 0.02 255 / 0.4), 0 4px 8px oklch(0.08 0.02 255 / 0.3),
     0 16px 32px oklch(0.08 0.02 255 / 0.35);
+  --drop: oklch(0 0 0 / 0.7);
+  --overlay-shadow: 0 -20px 60px oklch(0 0 0 / 0.6);
+  --knob-shadow: 0 4px 10px oklch(0 0 0 / 0.4);
+  --door-shadow: drop-shadow(0 18px 30px oklch(0.05 0.02 255 / 0.6));
 
   /* static film grain, so the dark gradients don't band */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* fine horizontal brushing for metal plates */
   --brushed: repeating-linear-gradient(180deg, oklch(1 0 0 / 0.018) 0 1px, transparent 1px 3px);
+}
+
+/* Light: the same vault in a daylit room. Not an inversion: the page is a cool, tinted
+   off-white (never pure white, which glares), cards sit whiter than the page and wells
+   darker, and depth comes from soft steel-tinted shadows instead of lighter surfaces.
+   Hue stays where it was (steel 250, brass 65 to 82, teal 186, rose 20); only lightness and
+   chroma move. Contrast on the page (L 0.962): ink 15.5:1, ink-2 8.3:1, ink-3 5.4:1 (4.9:1
+   on the deepest well), brass-fg 5.5:1, yes-fg 5.1:1, no-fg 5.5:1, info 5.4:1, brass-ink on
+   brass 9.1:1, white on no 5.1:1, yes-ink on yes 7.7:1. YES is the lighter fill with dark
+   ink and NO the darker fill with white ink, so the two differ in lightness as well as hue. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: oklch(0.962 0.007 250);
+  --bg-deep: oklch(0.928 0.011 250);
+  --surface-1: oklch(0.993 0.003 250);
+  --surface-2: oklch(0.998 0.002 250);
+  --surface-3: oklch(0.935 0.01 250);
+  --surface-hover: oklch(0.972 0.006 250);
+  --raised: var(--surface-2);
+  --field: var(--surface-1);
+  --field-line: oklch(0.6 0.02 255);
+  --sk-a: oklch(0.935 0.01 250);
+  --sk-b: oklch(0.968 0.006 250);
+  --knob-off: oklch(1 0 0);
+  --line: oklch(0.76 0.016 252);
+  --line-soft: oklch(0.885 0.012 250);
+  --hairline: oklch(0.3 0.03 255 / 0.09);
+  --ink: oklch(0.22 0.025 258);
+  --ink-2: oklch(0.4 0.024 258);
+  --ink-3: oklch(0.5 0.02 258);
+
+  --brass: oklch(0.82 0.135 80);
+  --brass-hi: oklch(0.91 0.09 90);
+  --brass-lo: oklch(0.64 0.12 68);
+  --brass-ink: oklch(0.25 0.05 65);
+  --brass-fg: oklch(0.5 0.105 65);
+  --brass-mark: oklch(0.64 0.12 68);
+  --brass-dim: oklch(0.8 0.13 80 / 0.14);
+  --brass-wash: oklch(0.83 0.14 82 / 0.22);
+  --brass-line: oklch(0.6 0.12 68 / 0.55);
+  --brass-glow: oklch(0.66 0.13 72 / 0.38);
+  --mark-glow: transparent;
+  --brass-type: linear-gradient(180deg, oklch(0.6 0.125 74) 0%, oklch(0.47 0.1 60) 100%);
+  --btn-edge: oklch(0.6 0.11 68 / 0.55);
+
+  --yes: oklch(0.74 0.115 186);
+  --yes-fg: oklch(0.5 0.095 190);
+  --yes-dim: oklch(0.74 0.115 186 / 0.16);
+  --yes-line: oklch(0.5 0.095 190 / 0.45);
+  --yes-ink: oklch(0.22 0.05 190);
+  --yes-edge: oklch(0.56 0.09 190);
+  --no: oklch(0.55 0.185 20);
+  --no-fg: oklch(0.52 0.19 20);
+  --no-dim: oklch(0.55 0.185 20 / 0.1);
+  --no-line: oklch(0.52 0.19 20 / 0.45);
+  --no-ink: oklch(0.99 0.01 20);
+  --no-edge: oklch(0.42 0.15 20);
+  --info: oklch(0.5 0.15 255);
+  --info-dim: oklch(0.5 0.15 255 / 0.08);
+  --info-line: oklch(0.5 0.15 255 / 0.32);
+  --warn: oklch(0.55 0.14 55);
+
+  --key-top: oklch(1 0 0);
+  --key-bot: oklch(0.955 0.007 250);
+  --key-hover-top: oklch(1 0 0);
+  --key-hover-bot: oklch(0.935 0.01 250);
+  --key-edge: oklch(0.8 0.014 252);
+
+  --glass: oklch(0.962 0.007 250 / 0.82);
+  --bar: oklch(0.993 0.003 250 / 0.9);
+  --dock: oklch(0.998 0.002 250 / 0.94);
+  --scrim: oklch(0.25 0.03 255 / 0.42);
+  --etch: oklch(0.3 0.03 255 / 0.07);
+  --grid: oklch(0.3 0.03 255 / 0.1);
+  --paper: oklch(0.992 0.012 90);
+  --grain-opacity: 0.03;
+  --grain-filter: invert(1);
+
+  /* light from above: a white top lip and a faint tinted underside instead of black */
+  --bevel: inset 0 1px 0 oklch(1 0 0 / 0.9), inset 0 -1px 0 oklch(0.3 0.03 255 / 0.07);
+  --well: inset 0 1px 3px oklch(0.3 0.03 255 / 0.16), inset 0 -1px 0 oklch(1 0 0 / 0.7);
+  --shadow: 0 1px 1px oklch(0.3 0.04 255 / 0.06), 0 3px 6px oklch(0.3 0.04 255 / 0.06),
+    0 12px 28px -4px oklch(0.3 0.04 255 / 0.1);
+  --drop: oklch(0.3 0.04 255 / 0.28);
+  --overlay-shadow: 0 -12px 40px oklch(0.3 0.04 255 / 0.18);
+  --knob-shadow: 0 3px 6px oklch(0.3 0.04 255 / 0.3);
+  --door-shadow: drop-shadow(0 14px 22px oklch(0.3 0.04 255 / 0.32));
+  --brushed: repeating-linear-gradient(180deg, oklch(0.3 0.02 255 / 0.016) 0 1px, transparent 1px 3px);
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
@@ -125,7 +291,8 @@ body::before {
   position: fixed;
   inset: 0;
   background-image: var(--grain);
-  opacity: 0.04;
+  opacity: var(--grain-opacity);
+  filter: var(--grain-filter);
   pointer-events: none;
   z-index: 100;
 }
@@ -199,6 +366,7 @@ button:disabled {
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 0.5),
     inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
+    0 0 0 1px var(--btn-edge),
     0 6px 20px -6px var(--brass-glow);
 }
 .btn-primary:disabled {
@@ -224,11 +392,12 @@ button:disabled {
     box-shadow:
       inset 0 1px 0 oklch(1 0 0 / 0.55),
       inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
+      0 0 0 1px var(--btn-edge),
       0 10px 28px -6px var(--brass-glow);
     transform: translateY(-1px);
   }
   .btn-ghost:hover:not(:disabled) {
-    background: var(--surface-3);
+    background: var(--surface-hover);
   }
 }
 
@@ -298,12 +467,12 @@ button:disabled {
   height: 44px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 35%, oklch(0.42 0.02 255), oklch(0.24 0.018 255) 62%, oklch(0.18 0.016 255));
+    radial-gradient(circle at 50% 35%, var(--hw-knob-1), var(--hw-knob-2) 62%, var(--hw-knob-3));
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 0.12),
     0 0 0 3px var(--bg-deep),
     0 0 0 4px var(--line-soft),
-    0 4px 10px oklch(0 0 0 / 0.4);
+    var(--knob-shadow);
 }
 .dial::before {
   /* knurled ring */
@@ -329,7 +498,7 @@ button:disabled {
   height: 13px;
   margin-left: -2px;
   border-radius: 2px;
-  background: var(--ink-3);
+  background: var(--hw-mark);
   transition: background-color var(--mid) var(--ease), box-shadow var(--mid) var(--ease);
 }
 .dial.y {
@@ -339,12 +508,12 @@ button:disabled {
   --turn: 180deg;
 }
 .dial.y i::after {
-  background: var(--yes);
-  box-shadow: 0 0 10px var(--yes);
+  background: var(--hw-yes);
+  box-shadow: 0 0 10px var(--hw-yes);
 }
 .dial.n i::after {
-  background: var(--no);
-  box-shadow: 0 0 10px var(--no);
+  background: var(--hw-no);
+  box-shadow: 0 0 10px var(--hw-no);
 }
 
 /* ---------- odometer numbers: each digit is a 0–9 strip moved by translateY ---------- */
@@ -378,17 +547,17 @@ button:disabled {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--yes);
-  box-shadow: 0 0 0 0 var(--yes);
+  background: var(--yes-fg);
+  box-shadow: 0 0 0 0 var(--yes-fg);
   animation: live 2s var(--ease) infinite;
 }
 @keyframes live {
   0% {
-    box-shadow: 0 0 0 0 oklch(0.84 0.12 185 / 0.6);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--yes-fg) 60%, transparent);
   }
   70%,
   100% {
-    box-shadow: 0 0 0 8px oklch(0.84 0.12 185 / 0);
+    box-shadow: 0 0 0 8px color-mix(in oklch, var(--yes-fg) 0%, transparent);
   }
 }
 
@@ -413,7 +582,7 @@ button:disabled {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 18px 30px oklch(0.05 0.02 255 / 0.6));
+  filter: var(--door-shadow);
 }
 .v-track {
   fill: none;
@@ -430,33 +599,33 @@ button:disabled {
 }
 .v-edge {
   fill: none;
-  stroke: oklch(1 0 0 / 0.06);
+  stroke: var(--hw-edge);
   stroke-width: 1;
 }
 .v-recess {
-  fill: oklch(0.17 0.015 255 / 0.55);
+  fill: var(--hw-recess);
   stroke: oklch(0 0 0 / 0.45);
   stroke-width: 2;
 }
 .v-bolts circle {
-  fill: oklch(0.44 0.02 255);
-  stroke: oklch(0.14 0.014 255);
+  fill: var(--hw-bolt);
+  stroke: var(--hw-bolt-rim);
   stroke-width: 1.4;
 }
 .v-dial-face {
-  stroke: oklch(0.12 0.012 255);
+  stroke: var(--hw-deep);
   stroke-width: 2;
 }
 .v-ticks line {
-  stroke: oklch(0.78 0.012 250 / 0.55);
+  stroke: var(--hw-tick);
   stroke-width: 0.9;
 }
 .v-ticks line.t-long {
-  stroke: var(--ink-2);
+  stroke: var(--hw-tick-long);
   stroke-width: 1.4;
 }
 .v-hub {
-  fill: oklch(0.2 0.016 255);
+  fill: var(--hw-hub);
   stroke: oklch(1 0 0 / 0.08);
 }
 .v-index {
@@ -479,28 +648,28 @@ button:disabled {
   100% { transform: rotate(360deg); }
 }
 .lamp-well {
-  fill: oklch(0.11 0.012 255);
-  stroke: oklch(1 0 0 / 0.07);
+  fill: var(--hw-deep);
+  stroke: var(--hw-edge);
 }
 .lamp-glass {
-  fill: oklch(0.3 0.016 255);
+  fill: var(--hw-glass);
   transition: fill var(--mid) var(--ease), filter var(--mid) var(--ease);
 }
 .lamp.y .lamp-glass,
 .lamp.hit .lamp-glass {
-  fill: var(--yes);
-  filter: drop-shadow(0 0 4px var(--yes));
+  fill: var(--hw-yes);
+  filter: drop-shadow(0 0 4px var(--hw-yes));
 }
 .lamp.n .lamp-glass {
-  fill: var(--no);
-  filter: drop-shadow(0 0 4px var(--no));
+  fill: var(--hw-no);
+  filter: drop-shadow(0 0 4px var(--hw-no));
 }
 .lamp.hit .lamp-glass {
   fill: var(--brass-hi);
   filter: drop-shadow(0 0 5px var(--brass));
 }
 .lamp.miss .lamp-glass {
-  fill: oklch(0.36 0.03 18);
+  fill: var(--hw-miss);
 }
 
 /* ---------- YES / NO keys: two labelled options, nothing preselected ---------- */
@@ -524,8 +693,8 @@ button:disabled {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-2);
-  background: linear-gradient(180deg, oklch(0.29 0.02 255), oklch(0.235 0.018 255));
-  box-shadow: var(--bevel), 0 2px 0 oklch(0.1 0.012 255);
+  background: linear-gradient(180deg, var(--key-top), var(--key-bot));
+  box-shadow: var(--bevel), 0 2px 0 var(--key-edge);
   transition:
     transform var(--fast) var(--ease),
     color var(--mid) var(--ease),
@@ -549,12 +718,12 @@ button:disabled {
 .key.y[aria-pressed="true"] {
   background: var(--yes);
   color: var(--yes-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.45), 0 2px 0 oklch(0.45 0.08 190), 0 0 22px -4px var(--yes);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.45), 0 2px 0 var(--yes-edge), 0 0 22px -4px var(--yes);
 }
 .key.n[aria-pressed="true"] {
   background: var(--no);
   color: var(--no-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), 0 2px 0 oklch(0.38 0.11 18), 0 0 22px -4px var(--no);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), 0 2px 0 var(--no-edge), 0 0 22px -4px var(--no);
 }
 .key:disabled {
   opacity: 0.55;
@@ -562,6 +731,54 @@ button:disabled {
 @media (hover: hover) {
   .key:hover:not(:disabled):not([aria-pressed="true"]) {
     color: var(--ink);
-    background: linear-gradient(180deg, oklch(0.33 0.022 255), oklch(0.26 0.02 255));
+    background: linear-gradient(180deg, var(--key-hover-top), var(--key-hover-bot));
+  }
+}
+
+/* ---------- theme switching ---------- */
+/* Dark text on a light page reads thinner with grayscale smoothing, so light mode uses the
+   platform default. */
+:root[data-theme="light"] body {
+  -webkit-font-smoothing: auto;
+}
+/* theme.js sets this for the one frame of a switch, so every colour changes at once instead
+   of each element fading at its own transition speed */
+.theme-swap *,
+.theme-swap *::before,
+.theme-swap *::after {
+  transition: none !important;
+}
+/* the quick switch shows where it will take you: a moon in light, a sun in dark. It stays
+   neutral when pressed; brass is for money and the main action. */
+.theme-btn[aria-pressed="true"] {
+  color: var(--ink-2);
+}
+.theme-btn .icon-moon,
+:root[data-theme="light"] .theme-btn .icon-sun {
+  display: none;
+}
+:root[data-theme="light"] .theme-btn .icon-moon {
+  display: block;
+}
+
+/* ---------- forced colours (Windows contrast themes) ----------
+   Shadows and gradients are dropped there, so the bevels, wells and fills that mark a
+   control or a pick would vanish. Real borders and system colours stand in for them. */
+@media (forced-colors: active) {
+  .btn,
+  .key,
+  .keys,
+  .pin {
+    border: 1px solid ButtonText;
+  }
+  .key[aria-pressed="true"],
+  .pin.y,
+  .pin.n {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .dial {
+    border: 2px solid CanvasText;
   }
 }

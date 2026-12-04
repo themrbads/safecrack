@@ -1,11 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Safecrack · five tumblers, one vault that keeps growing</title>
     <meta name="description" content="Every 15 minutes a new vault opens. Set five yes-or-no tumblers on SOL and BTC for 5 play-USDC. Get all five right and split the vault. Nobody cracks it? Everything rolls into the next one. Settled on Solana by Pyth prices." />
-    <meta name="theme-color" content="#0f131b" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f131b" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eff3f7" />
+    <script>
+      // Theme before the first paint: light unless the player picked dark, or picked
+      // "system" and the system is dark. src/theme.js handles changes after this; keep the
+      // key and colours in step with it.
+      (function () {
+        var p;
+        try { p = localStorage.getItem("safecrack.theme.v1"); } catch (e) {}
+        var t = p === "dark" || (p === "system" && !matchMedia("(prefers-color-scheme: light)").matches) ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+        if (p !== "system") document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = t === "light" ? "#eff3f7" : "#0f131b"; });
+      })();
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -34,6 +48,10 @@
           <a href="#verify">Verify</a>
           <a href="#faq">FAQ</a>
         </nav>
+        <button class="icon-btn theme-btn" id="theme-btn" type="button" aria-label="Light theme" aria-pressed="false" title="Light or dark">
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2.5v2 M12 19.5v2 M4.6 4.6l1.4 1.4 M18 18l1.4 1.4 M2.5 12h2 M19.5 12h2 M4.6 19.4L6 18 M18 6l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+        </button>
         <a class="btn btn-primary btn-small" href="./play/">Play a round</a>
       </div>
     </header>

@@ -6,8 +6,8 @@
   "start_url": "play/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0f131b",
-  "theme_color": "#0f131b",
+  "background_color": "#eff3f7",
+  "theme_color": "#eff3f7",
   "categories": [
     "games",
     "entertainment"

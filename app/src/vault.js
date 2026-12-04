@@ -26,8 +26,8 @@ const lamps = Array.from({ length: 5 }, (_, i) => {
 
 const SVG = `<svg class="vault-svg" viewBox="0 0 200 200" aria-hidden="true">
 <defs>
-  <radialGradient id="vg-face" cx="50%" cy="32%" r="75%"><stop offset="0" stop-color="oklch(0.38 0.02 255)"/><stop offset="0.6" stop-color="oklch(0.25 0.018 255)"/><stop offset="1" stop-color="oklch(0.19 0.016 255)"/></radialGradient>
-  <radialGradient id="vg-dial" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="oklch(0.5 0.02 255)"/><stop offset="1" stop-color="oklch(0.22 0.018 255)"/></radialGradient>
+  <radialGradient id="vg-face" cx="50%" cy="32%" r="75%"><stop offset="0" style="stop-color:var(--hw-face-1)"/><stop offset="0.6" style="stop-color:var(--hw-face-2)"/><stop offset="1" style="stop-color:var(--hw-face-3)"/></radialGradient>
+  <radialGradient id="vg-dial" cx="50%" cy="30%" r="80%"><stop offset="0" style="stop-color:var(--hw-dial-1)"/><stop offset="1" style="stop-color:var(--hw-dial-2)"/></radialGradient>
   <linearGradient id="vg-brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="oklch(0.93 0.08 92)"/><stop offset="0.45" stop-color="oklch(0.83 0.13 82)"/><stop offset="1" stop-color="oklch(0.6 0.11 68)"/></linearGradient>
 </defs>
 <circle cx="${C}" cy="${C}" r="${R_RING}" class="v-track"/>
