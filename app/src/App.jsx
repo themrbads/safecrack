@@ -163,7 +163,7 @@ function Icon({ name, className = "" }) {
     Moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",
   };
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon ${className}`}>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={`icon ${className}`}>
       <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -1265,7 +1265,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <a className="brand" href="../" aria-label="Safecrack, about">
-          <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <svg className="mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
             <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="2.5" />
             <path d="M16 1.5l-2.6 3.6h5.2z" fill="currentColor" />
             <circle cx="16" cy="16" r="7.5" fill="currentColor" />

@@ -24,7 +24,7 @@ const lamps = Array.from({ length: 5 }, (_, i) => {
   return `<g class="lamp" transform="translate(${(C + 56 * Math.cos(a)).toFixed(2)} ${(C + 56 * Math.sin(a)).toFixed(2)})"><circle r="7.5" class="lamp-well"/><circle r="5" class="lamp-glass"/></g>`;
 }).join("");
 
-const SVG = `<svg class="vault-svg" viewBox="0 0 200 200" aria-hidden="true">
+const SVG = `<svg class="vault-svg" width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
 <defs>
   <radialGradient id="vg-face" cx="50%" cy="32%" r="75%"><stop offset="0" style="stop-color:var(--hw-face-1)"/><stop offset="0.6" style="stop-color:var(--hw-face-2)"/><stop offset="1" style="stop-color:var(--hw-face-3)"/></radialGradient>
   <radialGradient id="vg-dial" cx="50%" cy="30%" r="80%"><stop offset="0" style="stop-color:var(--hw-dial-1)"/><stop offset="1" style="stop-color:var(--hw-dial-2)"/></radialGradient>
