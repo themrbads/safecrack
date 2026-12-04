@@ -38,6 +38,7 @@ isFollowing(env, a, b): Promise<boolean>;  areFriends(env, a, b): Promise<boolea
 getPrivacy(env, wallet): Promise<{ dm: "everyone"|"requests"|"followers"|"nobody"; approveFollowers: boolean; showFollowers: boolean; showActivity: boolean }>
 recordActivity(env, { actor, kind, ref, payload, dedupeKey }): Promise<void>   // one row in `activities`, feed-worthy kinds only
 ```
+Landed in `src/social/graph.ts` with these additive helpers (no signature above changed): `getPrivacy` also returns `showFollowing` and `appearInSuggestions`; `recordActivity` takes an optional `occurredAt` (unix seconds) and never throws; `followingIds(env, wallet)` (accepted follows, newest first, max 1,000, cached 60 s; for "following" tabs in discussions and communities); `severFollows(env, a, b)` (removes follows and requests both ways and fixes counts; moderation calls it on block); `mutedSet(env, wallet, scope?)` (`"all"` mutes cover replies and notifications, `"feed"` returns every mute); `bellFollowerIds(env, wallet, limit?)` (for notifications' followed-activity pushes); `getPrivacyMany(env, wallets)`. Shared types and `ACTIVITY_KINDS` are in `packages/shared/src/social.ts`. Every helper works with `FEATURE_SOCIAL_GRAPH` off.
 
 ## 4. Chat (chat owns `src/chat/rooms.ts`)
 ```ts

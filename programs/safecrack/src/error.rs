@@ -70,4 +70,39 @@ pub enum SafecrackError {
     PosterAccountMissing,
     #[msg("Arithmetic overflow")]
     MathOverflow,
+    // New variants go below this line only: codes are positional (6000 + index).
+    #[msg("Amount must be above zero")]
+    ZeroAmount,
+    #[msg("Duel is not waiting for an opponent")]
+    DuelNotOpen,
+    #[msg("Duel has not been accepted")]
+    DuelNotAccepted,
+    #[msg("This duel was offered to someone else")]
+    NotInvited,
+    #[msg("You cannot duel yourself")]
+    SelfDuel,
+    #[msg("Only the two players can do this")]
+    NotDuelPlayer,
+    #[msg("Ticket is for another round or owner")]
+    WrongTicket,
+    #[msg("Only the challenger can cancel before the round locks")]
+    CannotCancelYet,
+    #[msg("Tournament times are not valid")]
+    BadTournamentTimes,
+    #[msg("The tournament window has not ended")]
+    TournamentNotEnded,
+    #[msg("Prizes are already posted")]
+    RootAlreadyPosted,
+    #[msg("Prizes are not posted yet")]
+    NoRoot,
+    #[msg("Prize total is more than the vault holds")]
+    PrizeTooLarge,
+    #[msg("Merkle proof does not match")]
+    BadProof,
+    #[msg("The claim period is over")]
+    ClaimsClosed,
+    #[msg("The claim period is still running")]
+    ClaimsStillOpen,
+    #[msg("Prizes were already taken back")]
+    AlreadyReclaimed,
 }

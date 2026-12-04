@@ -520,3 +520,412 @@ impl Env {
         FIRST_LOCK + id as i64 * ROUND_SECS as i64
     }
 }
+
+pub fn duel_pda(round: &Pubkey, challenger: &Pubkey, id: u64) -> Pubkey {
+    Pubkey::find_program_address(
+        &[
+            DUEL_SEED,
+            round.as_ref(),
+            challenger.as_ref(),
+            &id.to_le_bytes(),
+        ],
+        &safecrack::id(),
+    )
+    .0
+}
+
+pub fn escrow_pda(duel: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[DUEL_ESCROW_SEED, duel.as_ref()], &safecrack::id()).0
+}
+
+pub fn tournament_pda(organizer: &Pubkey, id: u64) -> Pubkey {
+    Pubkey::find_program_address(
+        &[TOURNAMENT_SEED, organizer.as_ref(), &id.to_le_bytes()],
+        &safecrack::id(),
+    )
+    .0
+}
+
+pub fn tournament_vault_pda(tournament: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[TOURNAMENT_VAULT_SEED, tournament.as_ref()],
+        &safecrack::id(),
+    )
+    .0
+}
+
+pub fn receipt_pda(tournament: &Pubkey, wallet: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[PRIZE_RECEIPT_SEED, tournament.as_ref(), wallet.as_ref()],
+        &safecrack::id(),
+    )
+    .0
+}
+
+/// A joined duel's accounts, for the duel helpers.
+pub struct DuelKeys {
+    pub duel: Pubkey,
+    pub round_id: u64,
+    pub challenger: Pubkey,
+    pub challenger_token: Pubkey,
+}
+
+impl Env {
+    /// A wallet with SOL, for instructions where the signer also pays rent.
+    pub fn funded_signer(&mut self) -> Keypair {
+        let k = Keypair::new();
+        self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
+        k
+    }
+
+    pub fn user_with(&mut self, amount: u64) -> (Keypair, Pubkey) {
+        let user = Keypair::new();
+        let token = self.token_for(&user.pubkey(), amount);
+        (user, token)
+    }
+
+    pub fn token_for(&mut self, owner: &Pubkey, amount: u64) -> Pubkey {
+        let token = Pubkey::new_unique();
+        let data = pack_token_account(&self.mint, owner, amount);
+        self.put(token, token_program(), data);
+        token
+    }
+
+    pub fn exists(&self, key: &Pubkey) -> bool {
+        self.svm
+            .get_account(key)
+            .is_some_and(|a| a.lamports > 0 && a.owner != system_program::ID)
+    }
+
+    pub fn lamports(&self, key: &Pubkey) -> u64 {
+        self.svm.get_account(key).map_or(0, |a| a.lamports)
+    }
+
+    pub fn fund_pot(&mut self, funder: &Keypair, token: Pubkey, amount: u64) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::FundPot { amount }.data(),
+            safecrack::accounts::FundPot {
+                pool: self.pool,
+                funder: funder.pubkey(),
+                funder_token: token,
+                vault: self.vault,
+                mint: self.mint,
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[funder])
+    }
+
+    pub fn create_duel(
+        &mut self,
+        round_id: u64,
+        challenger: &Keypair,
+        token: Pubkey,
+        duel_id: u64,
+        stake: u64,
+        opponent: Pubkey,
+    ) -> (DuelKeys, TransactionResult) {
+        let round = round_pda(&self.pool, round_id);
+        let duel = duel_pda(&round, &challenger.pubkey(), duel_id);
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::CreateDuel {
+                duel_id,
+                stake,
+                opponent,
+            }
+            .data(),
+            safecrack::accounts::CreateDuel {
+                pool: self.pool,
+                round,
+                duel,
+                escrow: escrow_pda(&duel),
+                challenger: challenger.pubkey(),
+                payer: self.payer.pubkey(),
+                challenger_token: token,
+                mint: self.mint,
+                token_program: token_program(),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        let res = self.send(&[ix], &[challenger]);
+        let keys = DuelKeys {
+            duel,
+            round_id,
+            challenger: challenger.pubkey(),
+            challenger_token: token,
+        };
+        (keys, res)
+    }
+
+    pub fn accept_duel(
+        &mut self,
+        d: &DuelKeys,
+        opponent: &Keypair,
+        token: Pubkey,
+    ) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::AcceptDuel {}.data(),
+            safecrack::accounts::AcceptDuel {
+                duel: d.duel,
+                escrow: escrow_pda(&d.duel),
+                opponent: opponent.pubkey(),
+                opponent_token: token,
+                mint: self.mint,
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[opponent])
+    }
+
+    pub fn link_ticket(
+        &mut self,
+        d: &DuelKeys,
+        player: &Keypair,
+        ticket_owner: &Pubkey,
+        picks: u8,
+    ) -> TransactionResult {
+        let round = round_pda(&self.pool, d.round_id);
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::LinkDuelTicket {}.data(),
+            safecrack::accounts::LinkDuelTicket {
+                duel: d.duel,
+                round,
+                ticket: ticket_pda(&round, ticket_owner, picks),
+                player: player.pubkey(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[player])
+    }
+
+    pub fn settle_duel(&mut self, d: &DuelKeys, opponent_token: Pubkey) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::SettleDuel {}.data(),
+            safecrack::accounts::SettleDuel {
+                duel: d.duel,
+                round: round_pda(&self.pool, d.round_id),
+                escrow: escrow_pda(&d.duel),
+                rent_payer: self.payer.pubkey(),
+                challenger_token: d.challenger_token,
+                opponent_token,
+                mint: self.mint,
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[])
+    }
+
+    pub fn cancel_duel(&mut self, d: &DuelKeys, authority: &Keypair) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::CancelDuel {}.data(),
+            safecrack::accounts::CancelDuel {
+                duel: d.duel,
+                escrow: escrow_pda(&d.duel),
+                rent_payer: self.payer.pubkey(),
+                challenger_token: d.challenger_token,
+                mint: self.mint,
+                authority: authority.pubkey(),
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[authority])
+    }
+
+    pub fn duel_state(&self, duel: &Pubkey) -> Duel {
+        let acc = self.svm.get_account(duel).unwrap();
+        Duel::try_deserialize(&mut acc.data.as_slice()).unwrap()
+    }
+
+    pub fn create_tournament(
+        &mut self,
+        organizer: &Keypair,
+        id: u64,
+        start_ts: i64,
+        end_ts: i64,
+        claim_deadline: i64,
+    ) -> TransactionResult {
+        let tournament = tournament_pda(&organizer.pubkey(), id);
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::CreateTournament {
+                tournament_id: id,
+                start_ts,
+                end_ts,
+                claim_deadline,
+                rules_hash: [9; 32],
+            }
+            .data(),
+            safecrack::accounts::CreateTournament {
+                organizer: organizer.pubkey(),
+                tournament,
+                vault: tournament_vault_pda(&tournament),
+                mint: self.mint,
+                token_program: token_program(),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[organizer])
+    }
+
+    pub fn fund_tournament(
+        &mut self,
+        tournament: Pubkey,
+        funder: &Keypair,
+        token: Pubkey,
+        amount: u64,
+    ) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::FundTournament { amount }.data(),
+            safecrack::accounts::FundTournament {
+                tournament,
+                vault: tournament_vault_pda(&tournament),
+                funder: funder.pubkey(),
+                funder_token: token,
+                mint: self.mint,
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[funder])
+    }
+
+    pub fn post_root(
+        &mut self,
+        tournament: Pubkey,
+        organizer: &Keypair,
+        root: [u8; 32],
+        total: u64,
+    ) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::PostTournamentRoot {
+                merkle_root: root,
+                prize_total: total,
+            }
+            .data(),
+            safecrack::accounts::PostTournamentRoot {
+                tournament,
+                vault: tournament_vault_pda(&tournament),
+                organizer: organizer.pubkey(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[organizer])
+    }
+
+    pub fn claim_prize(
+        &mut self,
+        tournament: Pubkey,
+        wallet: &Pubkey,
+        wallet_token: Pubkey,
+        amount: u64,
+        proof: Vec<[u8; 32]>,
+    ) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::ClaimPrize { amount, proof }.data(),
+            safecrack::accounts::ClaimPrize {
+                tournament,
+                vault: tournament_vault_pda(&tournament),
+                wallet_token,
+                receipt: receipt_pda(&tournament, wallet),
+                payer: self.payer.pubkey(),
+                mint: self.mint,
+                token_program: token_program(),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[])
+    }
+
+    pub fn reclaim(
+        &mut self,
+        tournament: Pubkey,
+        organizer: &Keypair,
+        token: Pubkey,
+    ) -> TransactionResult {
+        let ix = Instruction::new_with_bytes(
+            safecrack::id(),
+            &safecrack::instruction::ReclaimTournament {}.data(),
+            safecrack::accounts::ReclaimTournament {
+                tournament,
+                vault: tournament_vault_pda(&tournament),
+                organizer: organizer.pubkey(),
+                organizer_token: token,
+                mint: self.mint,
+                token_program: token_program(),
+            }
+            .to_account_metas(None),
+        );
+        self.send(&[ix], &[organizer])
+    }
+
+    pub fn tournament_state(&self, key: &Pubkey) -> Tournament {
+        let acc = self.svm.get_account(key).unwrap();
+        Tournament::try_deserialize(&mut acc.data.as_slice()).unwrap()
+    }
+
+    /// Record start and end prices for an oracle round and settle it.
+    /// SOL/BTC start at 100 / 50_000 and end at the given prices.
+    pub fn finish_round(&mut self, round_id: u64, sol_end: f64, btc_end: f64) {
+        let lock = Env::lock_of(round_id);
+        self.price_at(round_id, 0, lock + 5, 100.0, 50_000.0);
+        self.price_at(round_id, 1, lock + ROUND_SECS as i64 + 5, sol_end, btc_end);
+        assert_ok(self.settle(round_id));
+    }
+}
+
+/// Standard base64, enough to read `Program data:` event logs.
+pub fn base64_decode(s: &str) -> Vec<u8> {
+    const ABC: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = Vec::new();
+    let (mut buf, mut bits) = (0u32, 0);
+    for c in s.bytes().filter(|c| *c != b'=') {
+        let v = ABC.iter().position(|x| *x == c).expect("base64") as u32;
+        buf = (buf << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    out
+}
+
+/// Anchor events in a transaction's logs, as (discriminator, data) pairs.
+pub fn events(res: &TransactionResult) -> Vec<([u8; 8], Vec<u8>)> {
+    let logs = match res {
+        Ok(meta) => &meta.logs,
+        Err(e) => &e.meta.logs,
+    };
+    logs.iter()
+        .filter_map(|l| l.strip_prefix("Program data: "))
+        .map(base64_decode)
+        .filter(|d| d.len() >= 8)
+        .map(|d| (d[..8].try_into().unwrap(), d[8..].to_vec()))
+        .collect()
+}
+
+/// Decode the first event of type `E` in a transaction's logs.
+pub fn event<E: anchor_lang::Event + anchor_lang::AnchorDeserialize>(
+    res: &TransactionResult,
+) -> Option<E> {
+    events(res)
+        .into_iter()
+        .find(|(disc, _)| disc[..] == *E::DISCRIMINATOR)
+        .map(|(_, data)| E::deserialize(&mut data.as_slice()).unwrap())
+}

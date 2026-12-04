@@ -23,6 +23,8 @@ custom-panic = []
 [dependencies]
 anchor-lang = "1.2.2"
 anchor-spl = "1.2.2"
+# sha256 syscall on-chain (sha2 on the host) for tournament merkle proofs.
+solana-sha256-hasher = "3"
 
 [dev-dependencies]
 # Cargo.lock pins LiteSVM's Rust-1.89-compatible dependency graph.
