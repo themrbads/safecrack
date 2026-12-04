@@ -1,9 +1,10 @@
-import { useState, useSyncExternalStore } from "react";
-import { explorer } from "../../lib/format";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { currentAccount, signInWithServer, signOut } from "../../lib/auth";
+import { explorer, short } from "../../lib/format";
 import { useFlag } from "../../lib/flags";
 import { burnerSignMessage } from "../../lib/wallets/burner";
 import { loadLinks, makeLink, saveLink } from "../../lib/wallets/link";
-import { listWallets, signMessage, subscribeWallets } from "../../lib/wallets/standard";
+import { listWallets, signIn, signMessage, subscribeWallets } from "../../lib/wallets/standard";
 import { useUi } from "../../state/ui";
 import { useOwner, useWalletStore } from "../../state/wallet";
 
@@ -107,11 +108,64 @@ function LinkBurner() {
   );
 }
 
+/** Sign In With Solana with the wallet in use, so the server knows this browser is that wallet. */
+function SignIn() {
+  const { burner, connected } = useWalletStore();
+  const owner = useOwner();
+  const say = useUi((u) => u.say);
+  const [account, setAccount] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void currentAccount().then((a) => live && setAccount(a));
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function go() {
+    setWorking(true);
+    try {
+      const account = connected?.wallet.accounts.find((a) => a.address === owner);
+      const signer = connected
+        ? {
+            address: owner,
+            sign: (m: Uint8Array) => {
+              if (!account) throw new Error(`${connected.wallet.name} isn't connected`);
+              return signMessage(connected.wallet, account, m);
+            },
+            siws: (input: Parameters<typeof signIn>[1]) => signIn(connected.wallet, input),
+          }
+        : { address: owner, sign: (m: Uint8Array) => burnerSignMessage(burner, m) };
+      setAccount(await signInWithServer(signer));
+      say("Signed in.");
+    } catch (e) {
+      say((e as Error).message, "bad");
+    } finally {
+      setWorking(false);
+    }
+  }
+  if (account === owner)
+    return (
+      <p className="fine">
+        Signed in as <span className="mono">{short(account)}</span>.{" "}
+        <button type="button" className="btn-link" onClick={() => void signOut().then(() => setAccount(null))}>
+          Sign out
+        </button>
+      </p>
+    );
+  return (
+    <button type="button" className="btn btn-ghost btn-small" disabled={working} onClick={() => void go()}>
+      Sign in with {connected ? connected.wallet.name : "this wallet"}
+    </button>
+  );
+}
+
 export function WalletSection() {
   const owner = useOwner();
   const { connected, resetBurner } = useWalletStore();
   const connectOn = useFlag("wallet-connect");
   const linkOn = useFlag("wallet-link");
+  const signInOn = useFlag("sign-in");
   const [confirm, setConfirm] = useState(false);
   return (
     <>
@@ -125,6 +179,7 @@ export function WalletSection() {
       </p>
       {connectOn && <Wallets />}
       {connectOn && linkOn && <LinkBurner />}
+      {signInOn && <SignIn />}
       {!connected &&
         (confirm ? (
           // biome-ignore lint/a11y/useSemanticElements: a labelled group of two buttons, not a form
