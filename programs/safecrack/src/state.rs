@@ -42,9 +42,17 @@ pub const DUEL_ACCEPTED: u8 = 1;
 /// `Duel::*_picks` before that side links a ticket.
 pub const NOT_LINKED: u8 = u8::MAX;
 
-/// Claims stay open at least this long after a tournament's window ends.
+/// Claims stay open at least this long after a tournament's window ends,
+/// and after its prizes are posted.
 pub const MIN_CLAIM_WINDOW_SECS: i64 = 60 * 60;
+/// Time the organizer has to post prizes after a tournament's window ends.
+/// The deadline is at least this plus `MIN_CLAIM_WINDOW_SECS` after the end,
+/// so a root posted inside the grace always leaves the full claim window.
+pub const POST_GRACE_SECS: i64 = 60 * 60;
 pub const MAX_PROOF_LEN: usize = 32;
+/// `fund_pot` keeps the carry under this, so pot, share and stake sums can
+/// never get near u64 overflow however much is sponsored.
+pub const MAX_CARRY: u64 = u64::MAX / 4;
 
 /// A manual round nobody resolved can be voided by anyone after this long.
 pub const MANUAL_GRACE_SECS: i64 = 3 * 24 * 60 * 60;

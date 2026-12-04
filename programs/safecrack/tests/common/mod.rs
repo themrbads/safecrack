@@ -4,7 +4,7 @@ use {
     anchor_lang::{
         prelude::{Clock, Pubkey},
         solana_program::{instruction::Instruction, system_program},
-        AccountDeserialize, InstructionData, ToAccountMetas,
+        AccountDeserialize, Id, InstructionData, ToAccountMetas,
     },
     litesvm::{types::TransactionResult, LiteSVM},
     safecrack::state::*,
@@ -26,6 +26,14 @@ pub const BTC_FEED_ID: [u8; 32] = [0xe6; 32];
 
 pub fn token_program() -> Pubkey {
     anchor_spl::token::ID
+}
+
+pub fn ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[owner.as_ref(), token_program().as_ref(), mint.as_ref()],
+        &anchor_spl::associated_token::AssociatedToken::id(),
+    )
+    .0
 }
 
 pub fn label(s: &str) -> [u8; LABEL_LEN] {
@@ -347,12 +355,10 @@ impl Env {
         self.open_round_as(id, 0, 0, &payer)
     }
 
-    /// A funded wallet with 100 play-USDC.
+    /// A funded wallet with 100 play-USDC in its associated token account.
     pub fn user(&mut self) -> (Keypair, Pubkey) {
         let user = Keypair::new();
-        let token = Pubkey::new_unique();
-        let data = pack_token_account(&self.mint, &user.pubkey(), 100 * USDC);
-        self.put(token, token_program(), data);
+        let token = self.token_for(&user.pubkey(), 100 * USDC);
         (user, token)
     }
 
@@ -563,6 +569,7 @@ pub fn receipt_pda(tournament: &Pubkey, wallet: &Pubkey) -> Pubkey {
 }
 
 /// A joined duel's accounts, for the duel helpers.
+#[derive(Clone)]
 pub struct DuelKeys {
     pub duel: Pubkey,
     pub round_id: u64,
@@ -584,7 +591,16 @@ impl Env {
         (user, token)
     }
 
+    /// The owner's associated token account, holding `amount`.
     pub fn token_for(&mut self, owner: &Pubkey, amount: u64) -> Pubkey {
+        let token = ata(owner, &self.mint);
+        let data = pack_token_account(&self.mint, owner, amount);
+        self.put(token, token_program(), data);
+        token
+    }
+
+    /// A second token account the owner holds, not at the associated address.
+    pub fn stray_token_for(&mut self, owner: &Pubkey, amount: u64) -> Pubkey {
         let token = Pubkey::new_unique();
         let data = pack_token_account(&self.mint, owner, amount);
         self.put(token, token_program(), data);
