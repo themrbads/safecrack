@@ -53,10 +53,13 @@ export function Reveal({
   // biome-ignore lint/correctness/useExhaustiveDependencies: steps on `shown` only
   useEffect(() => {
     if (done) return;
-    const id = setTimeout(() => {
-      feel.resolve(hitAt(shown));
-      setShown(shown + 1);
-    }, revealDelay(shown, firstMiss >= 0));
+    const id = setTimeout(
+      () => {
+        feel.resolve(hitAt(shown));
+        setShown(shown + 1);
+      },
+      revealDelay(shown, firstMiss >= 0),
+    );
     return () => clearTimeout(id);
   }, [shown]);
 
@@ -81,7 +84,9 @@ export function Reveal({
       : round.winners > 0
         ? `You matched ${best} of 5. ${plural(round.winners, "ticket")} split ${money(round.pot)}.`
         : `You matched ${best} of 5. Nobody got all five, so ${money(round.pot)} carries over to the next vault.`;
-  const spoken = done ? `Vault ${round.id} settled. ${won > 0 ? `${usdc(won)} play-USDC back.` : voided ? "" : "Nothing back."} ${verdict}` : "";
+  const spoken = done
+    ? `Vault ${round.id} settled. ${won > 0 ? `${usdc(won)} play-USDC back.` : voided ? "" : "Nothing back."} ${verdict}`
+    : "";
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape anywhere in the sheet skips or closes it
@@ -94,7 +99,9 @@ export function Reveal({
         <div className="sheet-body">
           <Vault lamps={lamps} progress={voided ? null : shown / 5} className="sheet-door" />
           <div className="sheet-result">
-            <h2 id="reveal-h">{!done ? (firstMiss >= 0 ? `Missed call ${firstMiss + 1} of 5` : `Settling vault #${round.id}`) : "Your result"}</h2>
+            <h2 id="reveal-h">
+              {!done ? (firstMiss >= 0 ? `Missed call ${firstMiss + 1} of 5` : `Settling vault #${round.id}`) : "Your result"}
+            </h2>
             {done && (
               <>
                 <p className="sheet-figure">

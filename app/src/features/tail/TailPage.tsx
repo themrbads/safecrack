@@ -41,7 +41,8 @@ export function TailPage() {
   // One tap queues the tail; the pending row states the terms and offers Undo before it sends.
   const tailAction = (owner: string, picks: number) => {
     const have = round && holds(s, me?.address, round.id, picks);
-    if (queued && queued.args.poster === owner && queued.args.picks === picks) return <Pending queued={queued} onUndo={undoBuy} cut={cut} />;
+    if (queued && queued.args.poster === owner && queued.args.picks === picks)
+      return <Pending queued={queued} onUndo={undoBuy} cut={cut} />;
     return (
       <button
         type="button"
@@ -59,7 +60,8 @@ export function TailPage() {
       <header className="page-head">
         <h2 id="tail-h">Tail a ticket</h2>
         <p>
-          Copy someone's five calls into vault #{round?.id ?? "…"} for {money(s.pool.stake)}. If your copy wins, they get {cut}% of your share.
+          Copy someone's five calls into vault #{round?.id ?? "…"} for {money(s.pool.stake)}. If your copy wins, they get {cut}% of your
+          share.
         </p>
       </header>
 

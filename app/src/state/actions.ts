@@ -27,7 +27,13 @@ export function buyErrorText(message: string) {
 }
 
 const reason = (message: string) =>
-  message.includes("RoundLocked") ? "round_locked" : /reject|declin|cancel/i.test(message) ? "wallet_rejected" : message.includes("changed") ? "wallet_changed_tx" : "error";
+  message.includes("RoundLocked")
+    ? "round_locked"
+    : /reject|declin|cancel/i.test(message)
+      ? "wallet_rejected"
+      : message.includes("changed")
+        ? "wallet_changed_tx"
+        : "error";
 
 export async function buy(args: BuyArgs) {
   const s = currentState();
@@ -114,7 +120,9 @@ export async function share(t: { picks: number; roundId?: number }) {
     if (mobile)
       await navigator.share({
         title: "Tail my Safecrack ticket",
-        text: t.roundId ? `My five calls for Safecrack vault #${t.roundId}. Tail my ticket:` : "My five calls on Safecrack. Tail my ticket:",
+        text: t.roundId
+          ? `My five calls for Safecrack vault #${t.roundId}. Tail my ticket:`
+          : "My five calls on Safecrack. Tail my ticket:",
         url,
       });
     else {

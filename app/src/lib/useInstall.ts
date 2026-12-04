@@ -28,7 +28,8 @@ async function install() {
 
 export function useInstall() {
   const offer = useOffer((o) => o.offer);
-  const installed = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const installed =
+    matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return {
     canInstall: !!offer && !installed,

@@ -45,7 +45,11 @@ export function subscribeWallets(fn: () => void) {
   return () => offs.forEach((off) => off());
 }
 export const listWallets = () => snapshot;
-export const findWallet = (name: string) => reg().get().filter(usable).find((w) => w.name === name) ?? null;
+export const findWallet = (name: string) =>
+  reg()
+    .get()
+    .filter(usable)
+    .find((w) => w.name === name) ?? null;
 
 export async function connect(wallet: Wallet, silent = false): Promise<WalletAccount | null> {
   const { accounts } = await (wallet.features as ConnectFeature)[CONNECT].connect(silent ? { silent: true } : undefined);

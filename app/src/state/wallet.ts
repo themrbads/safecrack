@@ -81,4 +81,3 @@ export function activeSigner(s: Pick<WalletState, "connected" | "burner"> = useW
 
 export const useOwner = () => useWalletStore((s) => s.connected?.signer.address ?? s.burner.publicKey.toBase58());
 export const useWalletKind = () => useWalletStore((s) => (s.connected ? s.connected.wallet.name : "Burner"));
-

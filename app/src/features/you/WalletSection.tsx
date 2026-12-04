@@ -47,7 +47,13 @@ function Wallets() {
       ) : (
         <div className="row-actions">
           {wallets.map((w) => (
-            <button key={w.name} type="button" className="btn btn-ghost btn-small wallet-btn" disabled={!!connecting} onClick={() => void connectWallet(w)}>
+            <button
+              key={w.name}
+              type="button"
+              className="btn btn-ghost btn-small wallet-btn"
+              disabled={!!connecting}
+              onClick={() => void connectWallet(w)}
+            >
               {w.icon && <img src={w.icon} alt="" width="18" height="18" />}
               {connecting === w.name ? `Connecting ${w.name}…` : `Connect ${w.name}`}
             </button>
@@ -77,7 +83,12 @@ function LinkBurner() {
     try {
       const account = wallet.accounts.find((a) => a.address === signer.address);
       if (!account) throw new Error(`${wallet.name} isn't connected`);
-      const l = await makeLink(burnerAddr, signer.address, (m) => burnerSignMessage(burner, m), (m) => signMessage(wallet, account, m));
+      const l = await makeLink(
+        burnerAddr,
+        signer.address,
+        (m) => burnerSignMessage(burner, m),
+        (m) => signMessage(wallet, account, m),
+      );
       saveLink(l);
       setLinked(true);
       say("Your burner is linked to this wallet.");
@@ -116,6 +127,7 @@ export function WalletSection() {
       {connectOn && linkOn && <LinkBurner />}
       {!connected &&
         (confirm ? (
+          // biome-ignore lint/a11y/useSemanticElements: a labelled group of two buttons, not a form
           <div className="review" role="group" aria-label="Confirm new wallet">
             <p>Start over with a new wallet? This one and its tickets stay behind.</p>
             <div className="row-actions">

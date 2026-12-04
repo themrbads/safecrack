@@ -78,6 +78,7 @@ export function withExpected(st: GameState, expected: Expectation[]): GameState 
       ? acc.tickets
       : [...acc.tickets, { address: e.sig, roundId: e.roundId, owner: e.owner, picks: e.picks, poster: e.poster }];
     const me = acc.me && e.usdc != null ? { ...acc.me, usdc: Math.min(acc.me.usdc, e.usdc) } : acc.me;
+    // biome-ignore lint/performance/noAccumulatingSpread: a handful of pending tickets at most
     return { ...acc, taking, tickets, me };
   }, st);
 }
@@ -139,7 +140,8 @@ export interface Status {
 /** Where a round stands, as the one status vocabulary used everywhere. A vault past its lock
  *  time that the server still lists as open is "Locking": the crank is closing it. */
 export function roundStatus(r: Round, s: GameState, now?: number): Status {
-  if (s.taking.some((x) => x.id === r.id)) return now != null && now >= r.lock ? { kind: "locking", text: "Locking" } : { kind: "open", text: "Open" };
+  if (s.taking.some((x) => x.id === r.id))
+    return now != null && now >= r.lock ? { kind: "locking", text: "Locking" } : { kind: "open", text: "Open" };
   if (s.running?.id === r.id) return { kind: "locked", text: "Locked" };
   if (r.state === 2) return { kind: "cancelled", text: "Cancelled" };
   if (r.winners > 0) return { kind: "paid", text: "Paid out" };

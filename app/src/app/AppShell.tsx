@@ -144,7 +144,13 @@ export function AppShell() {
                 Install
               </button>
             )}
-            <button type="button" className="icon-btn theme-btn" aria-pressed={shownTheme === "dark"} onClick={theme.toggle} title="Light or dark">
+            <button
+              type="button"
+              className="icon-btn theme-btn"
+              aria-pressed={shownTheme === "dark"}
+              onClick={theme.toggle}
+              title="Light or dark"
+            >
               <Icon name="Sun" className="icon-sun" />
               <Icon name="Moon" className="icon-moon" />
               <span className="visually-hidden">Dark theme</span>
@@ -162,7 +168,7 @@ export function AppShell() {
       </header>
 
       {!s && !error && (
-        <div className="skeleton" aria-label="Loading">
+        <div className="skeleton" role="status" aria-label="Loading">
           <div className="sk sk-wide" />
           <div className="sk sk-rail" />
         </div>

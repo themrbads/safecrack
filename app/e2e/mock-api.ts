@@ -172,9 +172,15 @@ export class MockApi {
     const name = url.pathname.split("/").pop() ?? "";
     this.calls.push(name);
     const body = req.postDataJSON?.() ?? {};
-    const ok = (json: unknown) => route.fulfill({ status: 200, contentType: "application/json", json, headers: { "access-control-allow-origin": "*" } });
+    const ok = (json: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", json, headers: { "access-control-allow-origin": "*" } });
     const bad = (status: number, message: string) =>
-      route.fulfill({ status, contentType: "application/json", json: { error: { code: "bad_request", message } }, headers: { "access-control-allow-origin": "*" } });
+      route.fulfill({
+        status,
+        contentType: "application/json",
+        json: { error: { code: "bad_request", message } },
+        headers: { "access-control-allow-origin": "*" },
+      });
     try {
       if (name === "state") return this.options.down ? bad(503, "down") : ok(this.state(url.searchParams.get("owner")));
       if (name === "faucet") {

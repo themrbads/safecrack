@@ -32,7 +32,9 @@ export function envelope(err: unknown, dsn: string, release?: string): string {
     platform: "javascript",
     release,
     request: { url: location.href.split("?")[0] },
-    exception: { values: [{ type: e.name, value: e.message, stacktrace: e.stack ? { frames: [{ filename: e.stack.slice(0, 2000) }] } : undefined }] },
+    exception: {
+      values: [{ type: e.name, value: e.message, stacktrace: e.stack ? { frames: [{ filename: e.stack.slice(0, 2000) }] } : undefined }],
+    },
   };
   return `${JSON.stringify({ event_id, dsn, sent_at: new Date().toISOString() })}\n${JSON.stringify({ type: "event" })}\n${JSON.stringify(event)}`;
 }

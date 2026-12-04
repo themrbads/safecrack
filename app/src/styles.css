@@ -1070,7 +1070,9 @@ textarea {
   padding: var(--s-5) var(--s-6) var(--s-6);
   border-radius: var(--r-2);
   background: var(--bg-2);
-  box-shadow: var(--float), 0 0 0 1px var(--line-2);
+  box-shadow:
+    var(--float),
+    0 0 0 1px var(--line-2);
   outline: none;
 }
 .sheet-top {
@@ -1168,7 +1170,10 @@ textarea {
 .toast.bad {
   background: var(--bg-2);
   color: var(--ink-1);
-  box-shadow: inset 3px 0 0 var(--danger), 0 0 0 1px var(--line-2), 0 8px 24px -8px oklch(0 0 0 / 0.2);
+  box-shadow:
+    inset 3px 0 0 var(--danger),
+    0 0 0 1px var(--line-2),
+    0 8px 24px -8px oklch(0 0 0 / 0.2);
 }
 .toast span {
   flex: 1;
@@ -1313,7 +1318,9 @@ textarea {
     position: sticky;
     bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px) + var(--s-2));
     z-index: 10;
-    box-shadow: var(--edge), 0 12px 28px -12px oklch(0 0 0 / 0.25);
+    box-shadow:
+      var(--edge),
+      0 12px 28px -12px oklch(0 0 0 / 0.25);
   }
   .kbd-hint {
     display: none;

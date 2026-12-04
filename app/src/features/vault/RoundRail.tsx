@@ -10,7 +10,9 @@ export function RoundRail({ s, now }: { s: GameState; now: number }) {
     ...(s.running
       ? [{ r: s.running, timer: (now >= s.running.end ? ["Settling", ""] : ["Settles in", mmss(s.running.end - now)]) as [string, string] }]
       : []),
-    ...(s.recent[0] ? [{ r: s.recent[0], timer: (s.recent[0].state === 2 ? ["Refunded", ""] : ["Pot", usdc(s.recent[0].pot)]) as [string, string] }] : []),
+    ...(s.recent[0]
+      ? [{ r: s.recent[0], timer: (s.recent[0].state === 2 ? ["Refunded", ""] : ["Pot", usdc(s.recent[0].pot)]) as [string, string] }]
+      : []),
   ];
   return (
     <ul className="rounds" aria-label="Vaults">

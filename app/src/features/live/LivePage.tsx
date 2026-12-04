@@ -91,7 +91,10 @@ export function LivePage() {
           </header>
           {starting || r.liveMask == null ? (
             <div className="note">
-              <p>Locked. Waiting for the Pyth start prices, which can take up to {Math.round(s.pool.priceWindowSecs / 60)} minutes after the lock.</p>
+              <p>
+                Locked. Waiting for the Pyth start prices, which can take up to {Math.round(s.pool.priceWindowSecs / 60)} minutes after the
+                lock.
+              </p>
               <span className="thin-bar" aria-hidden="true">
                 <i style={{ width: `${Math.min(100, (100 * (now - r.lock)) / s.pool.priceWindowSecs)}%` }} />
               </span>

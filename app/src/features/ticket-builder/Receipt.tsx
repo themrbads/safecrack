@@ -25,8 +25,12 @@ export function Receipt({
   return (
     <section className="receipt" aria-labelledby="receipt-h">
       <div className="receipt-head">
-        <span className={`stamp stamp-${status}`}>{status === "landed" ? "Locked in" : status === "unknown" ? "Not seen yet" : "Sent"}</span>
-        <h2 id="receipt-h">{status === "landed" ? `Your ticket is in vault #${lastBuy.roundId}` : `Ticket sent to vault #${lastBuy.roundId}`}</h2>
+        <span className={`stamp stamp-${status}`}>
+          {status === "landed" ? "Locked in" : status === "unknown" ? "Not seen yet" : "Sent"}
+        </span>
+        <h2 id="receipt-h">
+          {status === "landed" ? `Your ticket is in vault #${lastBuy.roundId}` : `Ticket sent to vault #${lastBuy.roundId}`}
+        </h2>
       </div>
       {status === "unknown" && (
         <p className="note" role="status">

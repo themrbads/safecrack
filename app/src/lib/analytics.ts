@@ -35,7 +35,9 @@ const flagListeners = new Set<() => void>();
 export function doNotTrack(nav: Navigator = navigator): boolean {
   const n = nav as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
   const w = typeof window === "undefined" ? undefined : (window as Window & { doNotTrack?: string });
-  return n.doNotTrack === "1" || n.doNotTrack === "yes" || n.msDoNotTrack === "1" || w?.doNotTrack === "1" || n.globalPrivacyControl === true;
+  return (
+    n.doNotTrack === "1" || n.doNotTrack === "yes" || n.msDoNotTrack === "1" || w?.doNotTrack === "1" || n.globalPrivacyControl === true
+  );
 }
 
 export const enabled = () => !!import.meta.env.VITE_POSTHOG_KEY && !doNotTrack();

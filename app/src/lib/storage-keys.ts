@@ -5,7 +5,7 @@
 try {
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith("potshot.")) continue;
-    const next = "safecrack." + key.slice("potshot.".length);
+    const next = `safecrack.${key.slice("potshot.".length)}`;
     const value = localStorage.getItem(key);
     if (value !== null && localStorage.getItem(next) === null) localStorage.setItem(next, value);
     localStorage.removeItem(key);

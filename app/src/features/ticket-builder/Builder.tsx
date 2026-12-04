@@ -99,7 +99,8 @@ export function Builder({
     );
 
   const mineIn = lastBuy && s.taking.find((r) => r.id === lastBuy.roundId);
-  if (lastBuy && mineIn) return <Receipt s={s} me={me} now={now} lastBuy={lastBuy} round={mineIn} onShare={onShare} onAnother={onAnother} />;
+  if (lastBuy && mineIn)
+    return <Receipt s={s} me={me} now={now} lastBuy={lastBuy} round={mineIn} onShare={onShare} onAnother={onAnother} />;
 
   const picked = picks.filter((p) => p !== null).length;
   const ready = picked === 5;
@@ -108,7 +109,7 @@ export function Builder({
   const broke = !!me && me.usdc < s.pool.stake;
   const buying = step !== null || !!queued;
   const already = ready ? (round.pickCounts[mask] ?? 0) : 0;
-  const nextUp = picks.findIndex((p) => p === null);
+  const nextUp = picks.indexOf(null);
   const left = round.lock - now;
   const set = (i: number, v: boolean) => {
     if (picks[i] === v) return; // pressing the chosen key again keeps the pick
@@ -163,12 +164,15 @@ export function Builder({
       ) : (
         left < LAST_CALL && (
           <p className="note signal">
-            Vault #{round.id} closes in <span className="num">{mmss(left)}</span>. A ticket set in the last {HANDOFF} seconds goes into the next vault.
+            Vault #{round.id} closes in <span className="num">{mmss(left)}</span>. A ticket set in the last {HANDOFF} seconds goes into the
+            next vault.
           </p>
         )
       )}
       {firstVisit && !handoff && left >= LAST_CALL && (
-        <p className="coach">Each call is a yes-or-no on where prices go before this vault settles. Get all five right and you split the pot.</p>
+        <p className="coach">
+          Each call is a yes-or-no on where prices go before this vault settles. Get all five right and you split the pot.
+        </p>
       )}
       <ol className="calls">
         {s.pool.legs.map((leg, i) => {
@@ -207,6 +211,7 @@ export function Builder({
                   </p>
                 )}
               </div>
+              {/* biome-ignore lint/a11y/useSemanticElements: a labelled pair of toggle buttons, not a form */}
               <div className="keys" role="group" aria-labelledby={`leg-${i}`}>
                 {[true, false].map((v) => (
                   <button type="button" key={String(v)} className="key" aria-pressed={p === v} disabled={buying} onClick={() => set(i, v)}>
@@ -252,7 +257,11 @@ export function Builder({
             disabled={!ready || owned}
             onClick={() => onBuy({ roundId: round.id, picks: mask })}
           >
-            {!ready ? `Set ${5 - picked} more ${5 - picked === 1 ? "call" : "calls"}` : owned ? "Already in this vault" : `Lock ticket · ${money(s.pool.stake)}`}
+            {!ready
+              ? `Set ${5 - picked} more ${5 - picked === 1 ? "call" : "calls"}`
+              : owned
+                ? "Already in this vault"
+                : `Lock ticket · ${money(s.pool.stake)}`}
           </button>
         )}
         {input === "mouse" && (
@@ -261,7 +270,9 @@ export function Builder({
           </p>
         )}
       </div>
-      <p className="fine rules">All five right splits the pot. If nobody gets all five, it carries over to the next vault. Network fees are on us.</p>
+      <p className="fine rules">
+        All five right splits the pot. If nobody gets all five, it carries over to the next vault. Network fees are on us.
+      </p>
       <span className="visually-hidden" role="status">
         {spoken}
       </span>

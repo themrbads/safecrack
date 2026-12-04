@@ -12,6 +12,8 @@ import { AppShell } from "./AppShell";
 export const routes: RouteObject[] = [
   {
     element: <AppShell />,
+    // The index loader (the ?tail= redirect) runs before the first render; nothing to show meanwhile.
+    HydrateFallback: () => null,
     children: [
       {
         index: true,

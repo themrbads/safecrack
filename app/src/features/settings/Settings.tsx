@@ -48,7 +48,13 @@ export function Settings() {
     <>
       <h3 className="sub-head">Settings</h3>
       <Appearance />
-      <Switch id="sound-label" title="Sound" help="Clicks when you set a call, and a short sound when a vault settles." on={sound} onToggle={toggleSound} />
+      <Switch
+        id="sound-label"
+        title="Sound"
+        help="Clicks when you set a call, and a short sound when a vault settles."
+        on={sound}
+        onToggle={toggleSound}
+      />
       <Switch
         id="vibration-label"
         title="Vibration"
