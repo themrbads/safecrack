@@ -15,6 +15,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: node --test ops/merkle.test.mjs
 
   e2e:
     runs-on: ubuntu-latest

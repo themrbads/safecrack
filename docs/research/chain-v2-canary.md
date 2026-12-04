@@ -54,6 +54,12 @@ node canary.mjs                    # new beginner pool (CANARY_POOL_ID, default 
 node canary.mjs resume             # close what a dead run left open, add two rounds with a sure winner and a duel
 node canary.mjs finish <round ids> # pay listed rounds, settle open duels, print the final balances
 node canary.mjs reclaim            # after the tournament's claim deadline
+node canary.mjs followup           # the review fixes on the existing pool (after the follow-up upgrade)
+node canary.mjs followup-reclaim   # start any time after; waits ~2 h: late root refused, late funding refused, reclaim
 ```
+
+The full run's tournament now has its deadline two hours after its end, because `create_tournament` now requires an hour to post plus an hour to claim (ADR 0004 C). Every settle, cancel and claim step creates the payee ATAs first (`payeeAtas()`).
+
+**Tight deadlines on devnet.** On 2026-12-04 there was exactly one tournament on devnet: this canary's `5jQBKVYUEEzNJi68yPDrNGxmJ8MyguWRmCimYerP8sBR`, made under the first upgrade with its deadline exactly one hour after its end. Its root was posted two seconds after the end (allowed then), both prizes were claimed (30 of 30) and it was reclaimed, so nothing is left in it. The new create rule stops any new tournament with a deadline that tight. Results of the `followup` run go in a section below once the follow-up upgrade is live.
 
 Cost: the ops key went from about 1.90 to 1.62 SOL between 11:57 and 13:40 UTC. That number includes the live Railway crank's own fees over the same 100 minutes, so the canary's share is lower. The canary's rent that stays locked is two pools with vaults, 17 round accounts and seven token accounts; tickets, duels, escrows and the tournament vault gave their rent back. Play-USDC is minted by the ops key.
