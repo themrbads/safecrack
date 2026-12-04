@@ -2,16 +2,14 @@
 //
 // A page reads the viewer's followed ids (cached 60 s), drops muted and blocked actors, and asks
 // `activities` for the newest 30 rows of those actors in growing time windows (3 h, 12 h, 36 h,
-// 72 h back from the cursor). Each window is one db.batch: one statement per 100 actors (D1's
-// bind limit), bounded below by the first id written in the window, so SQLite reads only that
-// window's rows of those actors. Most pages stop after the first window.
+// 72 h back from the cursor), stopping as soon as a page is full. Each window picks the cheaper
+// of two plans (SCAN_SQL / seekSql below); most pages stop after the first window.
 import { FEED_WINDOW_SECS, LIST_PAGE } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { profiles, safety } from "./deps";
 import { followingIds, mutedSet } from "./graph";
 
 const WINDOWS_SECS = [3 * 3600, 12 * 3600, 36 * 3600, FEED_WINDOW_SECS];
-const CHUNK = 99; // 99 actors + the other bound values stay under D1's 100 parameters
 
 export interface ActivityRow {
   id: number;
@@ -30,7 +28,10 @@ export interface FeedCursor {
 }
 
 export function encodeCursor(c: FeedCursor): string {
-  return btoa(JSON.stringify([c.id, c.t])).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(JSON.stringify([c.id, c.t]))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 /** undefined: no cursor; null: malformed. */
@@ -50,7 +51,25 @@ export interface FeedPage {
   nextCursor: string | null;
   /** D1 rows read by the activity queries (budget check in tests and logs). */
   rowsRead: number;
+  /** Per query: plan, window rows, rows read (for logs). */
+  plans: string[];
 }
+
+const COLS = "id, actor, kind, ref_type, ref_id, payload, occurred_at, created_at";
+// Two plans for one window [floor, hi). "scan" reads the window's rows in id order and keeps the
+// followed actors in memory: it reads every row in the window. "seek" jumps into the actor index
+// once per followed actor (chunks of 96, D1 allows 100 bound values): about 2 rows read per actor
+// even when the actor has nothing in the window. ids are dense, so `hi - floor` is the window's
+// row count, and we pick the cheaper plan. Measured in test/social.test.ts with meta.rows_read.
+const SCAN_SQL = `SELECT ${COLS} FROM activities NOT INDEXED
+  WHERE id >= ? AND id < ? AND created_at >= ? ORDER BY id DESC`;
+const seekSql = (n: number) => `SELECT ${COLS} FROM activities INDEXED BY idx_activities_actor
+  WHERE actor IN (${Array(n).fill("?").join(",")}) AND id >= ? AND id < ? AND created_at >= ?
+  ORDER BY id DESC LIMIT ?`;
+const SEEK_COST_PER_ACTOR = 2;
+/** A scan never returns more rows than this to the Worker (CPU and memory). */
+const SCAN_MAX = 400;
+const CHUNK = 96;
 
 /** Newest activities of `actors`, below the cursor, at most 72 h old. */
 export async function readActivities(
@@ -60,49 +79,62 @@ export async function readActivities(
   limit = LIST_PAGE,
   now = Math.floor(Date.now() / 1000),
 ): Promise<FeedPage> {
-  if (!actors.length) return { rows: [], nextCursor: null, rowsRead: 0 };
+  if (!actors.length) return { rows: [], nextCursor: null, rowsRead: 0, plans: [] };
   const db = env.DB;
   const oldest = now - FEED_WINDOW_SECS;
   const need = limit + 1; // one extra row tells us there's another page
   const topT = Math.min(cursor?.t ?? now, now);
-  let hi = cursor?.id ?? Number.MAX_SAFE_INTEGER;
-  let rowsRead = 0;
-  const found: ActivityRow[] = [];
+  const los = [...new Set(WINDOWS_SECS.map((span) => Math.max(oldest, topT - span)))];
 
-  for (const span of WINDOWS_SECS) {
-    const lo = Math.max(oldest, topT - span);
-    // First id written at or after `lo`: ids rise with created_at, so [floor, hi) is the window.
-    const floorSql = "SELECT id FROM activities WHERE created_at >= ? ORDER BY created_at, id LIMIT 1";
-    const stmts = [db.prepare(floorSql).bind(lo)];
-    for (let i = 0; i < actors.length; i += CHUNK) {
-      const chunk = actors.slice(i, i + CHUNK);
-      stmts.push(
-        db
-          .prepare(
-            `SELECT id, actor, kind, ref_type, ref_id, payload, occurred_at, created_at
-             FROM activities
-             WHERE actor IN (${chunk.map(() => "?").join(",")})
-               AND id < ? AND id >= (${floorSql})
-             ORDER BY id DESC LIMIT ?`,
-          )
-          .bind(...chunk, hi, lo, need - found.length),
-      );
+  // One batch: the top id and, per window, the first id written at or after its start. ids rise
+  // with created_at, so [floor, hi) is the window (created_at >= oldest still filters each row).
+  const floorSql =
+    "SELECT id FROM activities WHERE created_at >= ? ORDER BY created_at, id LIMIT 1";
+  const heads = await db.batch<{ id: number | null }>([
+    db.prepare("SELECT MAX(id) AS id FROM activities"),
+    ...los.map((lo) => db.prepare(floorSql).bind(lo)),
+  ]);
+  let rowsRead = heads.reduce((n, r) => n + (r.meta.rows_read ?? 0), 0);
+  const maxId = heads[0]?.results[0]?.id ?? 0;
+  let hi = Math.min(cursor?.id ?? Number.MAX_SAFE_INTEGER, maxId + 1);
+  const followed = new Set(actors);
+  const found: ActivityRow[] = [];
+  const plans: string[] = [`heads:${rowsRead}`];
+
+  for (const [i] of los.entries()) {
+    // No row written since this window began: the window is empty, try the wider one.
+    const floor = heads[i + 1]?.results[0]?.id ?? hi;
+    if (floor >= hi) continue;
+    const size = hi - floor;
+    const want = need - found.length;
+    let read = 0;
+    if (size <= Math.min(actors.length * SEEK_COST_PER_ACTOR, SCAN_MAX)) {
+      const r = await db.prepare(SCAN_SQL).bind(floor, hi, oldest).all<ActivityRow>();
+      read = r.meta.rows_read ?? 0;
+      found.push(...r.results.filter((row) => followed.has(row.actor)).slice(0, want));
+      plans.push(`scan:${size}:${read}`);
+    } else {
+      const stmts = [];
+      for (let k = 0; k < actors.length; k += CHUNK) {
+        const chunk = actors.slice(k, k + CHUNK);
+        stmts.push(db.prepare(seekSql(chunk.length)).bind(...chunk, floor, hi, oldest, want));
+      }
+      const results = await db.batch<ActivityRow>(stmts);
+      read = results.reduce((n, r) => n + (r.meta.rows_read ?? 0), 0);
+      const merged = results.flatMap((r) => r.results).sort((a, b) => b.id - a.id);
+      found.push(...merged.slice(0, want));
+      plans.push(`seek:${size}:${read}`);
     }
-    const results = await db.batch<ActivityRow & { id: number }>(stmts);
-    for (const r of results) rowsRead += r.meta.rows_read ?? 0;
-    const floor = (results[0]?.results[0] as { id: number } | undefined)?.id;
-    const windowRows = results.slice(1).flatMap((r) => r.results);
-    windowRows.sort((a, b) => b.id - a.id);
-    found.push(...windowRows.slice(0, need - found.length));
-    if (found.length >= need || floor === undefined || lo <= oldest) break;
-    hi = Math.min(hi, floor);
+    rowsRead += read;
+    if (found.length >= need) break;
+    hi = floor;
   }
 
   const rows = found.slice(0, limit);
   const last = rows[rows.length - 1];
   const nextCursor =
     found.length > limit && last ? encodeCursor({ id: last.id, t: last.created_at }) : null;
-  return { rows, nextCursor, rowsRead };
+  return { rows, nextCursor, rowsRead, plans };
 }
 
 /** The ids a viewer's feed reads: followed, minus muted (any scope) and blocked. */
@@ -126,10 +158,15 @@ export interface FeedItem {
   occurredAt: number;
 }
 
-export async function toItems(env: Pick<Env, "DB">, rows: ActivityRow[]): Promise<FeedItem[]> {
+export async function toItems(
+  env: Pick<Env, "DB">,
+  rows: ActivityRow[],
+  viewer?: string,
+): Promise<FeedItem[]> {
   const cards = await profiles.getProfileCards(
     env,
     rows.map((r) => r.actor),
+    viewer,
   );
   return rows.map((r) => ({
     id: r.id,

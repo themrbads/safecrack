@@ -41,7 +41,9 @@ interface EdgeRow {
 }
 
 export async function edgeOf(env: Pick<Env, "DB">, a: string, b: string) {
-  return env.DB.prepare("SELECT status, notify_bell FROM follows WHERE follower = ? AND followee = ?")
+  return env.DB.prepare(
+    "SELECT status, notify_bell FROM follows WHERE follower = ? AND followee = ?",
+  )
     .bind(a, b)
     .first<EdgeRow>();
 }

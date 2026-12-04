@@ -80,15 +80,19 @@ export const notifier = {
   },
 };
 
-// TODO(profiles-stub): replace with profiles-stats' getProfileCards (bulk card lookup).
+// TODO(profiles-stub): replace with profiles-stats' getProfileCards (src/profiles/cards.ts, PR #28)
+// and ProfileCard from @safecrack/shared (handles.ts). Same shape. Never send a wallet next to a
+// card: a hidden wallet would leak.
 export interface ProfileCard {
-  /** null when the owner hid their wallet: never show it. */
+  /** Null when the owner hid it and the viewer isn't them. Never show or link it then. */
   wallet: string | null;
   handle: string | null;
   displayName: string | null;
   avatar: string;
-  /** profile_visibility = private */
+  walletHidden: boolean;
   private: boolean;
+  hideFromBoards: boolean;
+  href: string | null;
 }
 
 interface ProfileRow {
@@ -98,6 +102,7 @@ interface ProfileRow {
   avatar: string | null;
   wallet_visibility: string | null;
   profile_visibility: string | null;
+  hide_from_boards: number | null;
 }
 
 const defaultCard = (wallet: string): ProfileCard => ({
@@ -105,29 +110,41 @@ const defaultCard = (wallet: string): ProfileCard => ({
   handle: null,
   displayName: null,
   avatar: "ring-0",
+  walletHidden: false,
   private: false,
+  hideFromBoards: false,
+  href: `/u/${wallet}`,
 });
 
 export const profiles = {
-  async getProfileCards(env: DepsEnv, wallets: string[]): Promise<Map<string, ProfileCard>> {
+  async getProfileCards(
+    env: DepsEnv,
+    wallets: string[],
+    viewer?: string,
+  ): Promise<Map<string, ProfileCard>> {
     const out = new Map<string, ProfileCard>();
     const unique = [...new Set(wallets)];
     try {
       for (let i = 0; i < unique.length; i += 100) {
         const chunk = unique.slice(i, i + 100);
         const { results } = await env.DB.prepare(
-          `SELECT wallet, handle, display_name, avatar, wallet_visibility, profile_visibility
-           FROM profiles WHERE wallet IN (${chunk.map(() => "?").join(",")})`,
+          `SELECT wallet, handle, display_name, avatar, wallet_visibility, profile_visibility,
+             hide_from_boards FROM profiles WHERE wallet IN (${chunk.map(() => "?").join(",")})`,
         )
           .bind(...chunk)
           .all<ProfileRow>();
         for (const r of results) {
+          const hidden = r.wallet_visibility === "hidden";
+          const wallet = hidden && r.wallet !== viewer ? null : r.wallet;
           out.set(r.wallet, {
-            wallet: r.wallet_visibility === "hidden" ? null : r.wallet,
+            wallet,
             handle: r.handle,
             displayName: r.display_name,
             avatar: r.avatar ?? "ring-0",
+            walletHidden: hidden,
             private: r.profile_visibility === "private",
+            hideFromBoards: r.hide_from_boards === 1,
+            href: r.handle ? `/u/${r.handle}` : wallet ? `/u/${wallet}` : null,
           });
         }
       }
@@ -156,5 +173,30 @@ export const profiles = {
       if (missingTable(err)) return isWallet ? handleOrWallet : null;
       throw err;
     }
+  },
+};
+
+// TODO(communities-stub), TODO(discussions-stub): the two reads behind GET /feed/communities
+// (F4.4.09). communities: which communities these wallets belong to (one query); discussions:
+// newest posts in those communities. Until both merge the feed is empty and tests use fakes.
+export interface CommunityPost {
+  id: string;
+  communityId: string;
+  author: string;
+  title: string | null;
+  createdAt: number;
+}
+
+export const communityFeed = {
+  /** communities' policy.ts: wallet -> public, non-archived communities it's an active member of. */
+  async communityIdsOf(_env: DepsEnv, _wallets: readonly string[]): Promise<Map<string, string[]>> {
+    return new Map();
+  },
+  async recentPosts(
+    _env: DepsEnv,
+    _communityIds: string[],
+    _opts: { before?: number; limit: number },
+  ): Promise<CommunityPost[]> {
+    return [];
   },
 };
