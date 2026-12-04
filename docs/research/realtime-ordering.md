@@ -56,7 +56,8 @@ Backoff with "equal jitter": attempt *n* waits `cap/2 + random × cap/2`, where 
 
 - **Server → client.** Messages are small (a ticket is ~200 bytes), the room sends at most a handful per ticket, and the client applies them synchronously. A client that falls behind and gets cut off reconnects with `lastSeq`; if it fell more than 256 events behind, it gets a snapshot instead of a flood.
 - **Client → server.** Each socket may send **20 messages per minute**. Extra ones are ignored, and past **60** the socket is closed with code 1008 (policy violation). Messages over 1 KB, binary messages, bad JSON and unknown types are ignored. Every client message is validated with zod (tests *"ignores malformed…"*, *"closes a socket that floods messages"*).
-- **Room size.** At most 2,000 sockets per room. Past that, the upgrade returns 503 and the client falls back to the cached snapshot.
+- **Room size.** At most 2,000 sockets per room. Past that, the upgrade returns 503. A browser can't read that status (the socket just fails), so the client treats it like any failed connect: backoff, then polling after 4 tries. That's about 8 tries in the first minute and then one every 22.5 s, never a loop (test *"when the room is full…"*).
+- **Connects.** At most 30 new sockets per IP per minute (429), and only from the API's own pages, localhost, or `REALTIME_ORIGINS` (403 otherwise). Sockets silent for 90 s are closed by the room.
 - **Which rooms exist.** Only the deployed pools (plus any in the `REALTIME_POOLS` var) get a room, so nobody can create thousands of rooms by guessing addresses.
 
 ## Sources (read 2026-12-04)

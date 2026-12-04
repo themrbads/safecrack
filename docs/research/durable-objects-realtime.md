@@ -33,6 +33,12 @@ One alarm per object (`setAlarm(epochMs)`). If `alarm()` throws, it's retried up
 
 When `alarm()` finds **no sockets**, it doesn't set a new alarm. The room goes quiet and costs nothing until someone connects (the upgrade sets the alarm again). Test: *"stops the alarm when the room empties"*.
 
+Three things keep that promise honest:
+
+- **Zombie sockets.** A phone that sleeps or loses signal never sends a close frame, so its socket stays "open" and would keep the room polling forever. Every alarm closes sockets silent for **90 s**: no message, and no auto-answered ping (`ctx.getWebSocketAutoResponseTimestamp(ws)` gives the last one). Live clients ping every 25 s. Test: *"closes sockets that went silent…"*.
+- **Connect churn.** Connects and closes write nothing. They mark presence as changed in memory and move the alarm only if it must come sooner, so a script opening and closing sockets can't turn each one into a storage write. Upgrades are limited to 30 per IP per minute in the Worker isolate and again in the room (429). WebSocket upgrades from other sites' pages are refused (403): the Origin must be the API's own, localhost, or listed in `REALTIME_ORIGINS`. Tests: *"limits connects per IP"*, *"writes no storage when sockets come and go…"*, *"refuses sockets from other sites' pages"*.
+- **Failing RPC.** A failed chain read backs off: 5 s, then 10 s, 20 s … up to 5 min, also on the snapshot path. A devnet 429 doesn't turn into a retry every 5 s. Test: *"backs off after failed chain reads"*.
+
 ## Budget on the Workers Free plan
 
 Limits (DO pricing page, 2026-12-04): **100,000 requests/day**, **13,000 GB-s duration/day**, **5M SQLite rows read/day**, **100,000 rows written/day**, 5 GB stored. Requests include HTTP requests, RPC calls, incoming WebSocket messages (counted 20:1) and alarm runs. `setAlarm` is one row written. Going over a limit makes further operations of that type fail until 00:00 UTC.
@@ -56,6 +62,10 @@ Assumed day for the hackathon: 2 vaults, up to 50 people watching, rooms watched
 
 **Rows written.** One confirmed ticket is about 13 rows: event id, 3 ring rows plus their later deletion, the ticket row, and state saves. 2,000 tickets ≈ 26k rows. A fast-mode alarm writes 1 row (`setAlarm`); a chain read that changes nothing writes nothing else. Together that's about 40k of 100k.
 
+**What is saved when.** Money-facing state (seq, the view, the replay ring, tickets) is saved with every message. The poll and presence times live in memory while the room is awake. The alarm saves them only when the next wake is 10 s or more away, because that's when the room may hibernate and forget them. So a waking room doesn't poll twice, and a 5 s poll loop doesn't write a row every 5 s.
+
+**CPU: round addresses.** Finding a round's address (a PDA) hashes candidates until one is *off* the ed25519 curve. The on-curve check is a big-number power mod 2^255-19, about 0.17 ms in workerd. It needs one power (Euler's criterion on u·v), not two. About 2 candidates are tried per address. Each address is derived once and kept in the room's SQLite (`pdas` table) and in isolate memory, so a poll normally derives none. The test *"derives a PDA well inside the 10 ms CPU budget"* measures it.
+
 **RPC.** Each fallback poll is 2 JSON-RPC calls (pool, then its open rounds in one `getMultipleAccounts`), plus a `getProgramAccounts` ticket scan only for rounds whose count went up. At 5 s that's ~17k calls per watched vault per 24 h, well inside Helius free (1M credits a month) at hackathon scale. It's another reason to stay in slow mode when the indexer works.
 
 ## Finding: public devnet RPC blocks Workers
@@ -75,4 +85,5 @@ Assumed day for the hackathon: 2 vaults, up to 50 people watching, rooms watched
 - WebSocket hibernation, attachments, auto-response: https://developers.cloudflare.com/durable-objects/best-practices/websockets/
 - Alarms API (one alarm, retries, at-least-once): https://developers.cloudflare.com/durable-objects/api/alarms/
 - SQLite storage API: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/
+- WebSocket auto-response timestamp (`getWebSocketAutoResponseTimestamp`): https://developers.cloudflare.com/durable-objects/api/state/
 - Output gates and consistency: https://blog.cloudflare.com/durable-objects-easy-fast-correct-choose-three/

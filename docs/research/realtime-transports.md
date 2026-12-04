@@ -31,7 +31,9 @@ The app asks the server for the whole game state (`GET /state`) every 4 seconds,
 
 SSE would be simpler for a read-only feed, and its built-in `Last-Event-ID` resume is nice, but on Workers it can't hibernate, so it costs duration for every open tab.
 
-**Polling stays as the fallback.** After 4 failed socket attempts in a row the client polls `GET /api/v1/vaults/:pool/snapshot` every 15 s. That endpoint is cached at the edge for 5 s, so many polling clients cost about one room request per 5 s per edge location, not one per client.
+**Polling stays as the fallback.** After 4 failed socket attempts in a row the client polls `GET /api/v1/vaults/:pool/snapshot` every 15 s. The Worker keeps each snapshot for 5 s in its own memory, so many polling clients cost about one room request per 5 s per Worker isolate, not one per client.
+
+**The Cache API does nothing on `*.workers.dev`.** `caches.default.put()` silently stores nothing there; it only works on a custom domain (Cache docs, "How the Cache works"). Safecrack is served from `workers.dev` for now, which is why the in-memory copy exists. The route still also writes `caches.default`, which starts helping the day a custom domain is added. KV would also work as a shared cache, but the free plan allows only 1,000 KV writes a day, and a 5 s cache needs up to 17,280 per vault.
 
 ## Free-limit check
 
@@ -41,6 +43,8 @@ Incoming WebSocket messages count as 1/20 of a request; outgoing messages and pr
 
 - Cloudflare, *Use WebSockets* (Durable Objects best practices): https://developers.cloudflare.com/durable-objects/best-practices/websockets/
 - Cloudflare, *Durable Objects pricing*: https://developers.cloudflare.com/durable-objects/platform/pricing/
+- Cloudflare, *How the Cache works* (Cache API not on workers.dev): https://developers.cloudflare.com/workers/reference/how-the-cache-works/
+- Cloudflare, *KV limits* (1,000 writes/day on Free): https://developers.cloudflare.com/kv/platform/limits/
 - MDN, *Server-sent events*: https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events
 - MDN, *WebSocket API*: https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API
 - RFC 6455, *The WebSocket Protocol* (ping/pong control frames, close codes): https://www.rfc-editor.org/rfc/rfc6455
