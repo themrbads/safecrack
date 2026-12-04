@@ -39,6 +39,7 @@
   "vars": {
     "ENVIRONMENT": "production",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    "FEATURE_PROFILES": "off",
     // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
     "FEATURE_NOTIFICATIONS": "off",
     "FEATURE_PUSH": "off"
@@ -93,6 +94,7 @@
       "vars": {
         "ENVIRONMENT": "staging",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+        "FEATURE_PROFILES": "on",
         // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
         "FEATURE_NOTIFICATIONS": "off",
         "FEATURE_PUSH": "off"
