@@ -1651,6 +1651,8 @@ a.tab {
   .top-end:has(.bell) .icon-btn {
     width: 34px;
   }
+}
+
 /* ---------- communities ---------- */
 .cm-list {
   display: grid;
