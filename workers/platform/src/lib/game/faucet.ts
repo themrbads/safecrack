@@ -19,8 +19,9 @@ import {
 import type { Env } from "../env";
 import { ApiException } from "../errors";
 import { log } from "../log";
-import { rateLimit } from "../rate-limit";
-import { confirmSignature, type Rpc, sendSigned } from "../solana/rpc";
+import { rateLimit, refundLimit } from "../rate-limit";
+import { confirmSignature, latestBlockhash, type Rpc, sendSigned } from "../solana/rpc";
+import { guardSpend } from "./budget";
 import { MINT, USDC, USDC_DECIMALS } from "./deployment";
 import { ownerTokenAccount, tokenAmount } from "./reads";
 import { PRIORITY_MICRO_LAMPORTS } from "./tickets";
@@ -46,52 +47,64 @@ export async function runFaucet(
   ip: string,
 ): Promise<FaucetResult> {
   if (owner === hot.address) throw new ApiException("bad_request", "bad owner");
-  const ata = await ownerTokenAccount(owner);
-  const existing = await tokenAmount(rpc, ata);
-  if (existing !== null && existing >= BigInt(FAUCET_MAX_BALANCE)) {
-    throw new ApiException("bad_request", "You still have play-USDC");
-  }
-  await rateLimit(
-    env,
-    `faucet:ip:${ip}`,
-    FAUCET_PER_IP_PER_HOUR,
-    3600,
-    "Too many faucet requests from this network, try later",
-  );
-  await rateLimit(
-    env,
-    `faucet:wallet:${owner}`,
-    1,
-    FAUCET_COOLDOWN_SECS,
-    "Try again in a few minutes",
-  );
+  // Limits come before any RPC read, wallet first so a wallet in cooldown doesn't use up its
+  // network's quota. The wallet's slot is given back whenever no play-USDC was sent, so naming
+  // someone else's wallet can't lock them out (it can only send them play-USDC).
+  const walletKey = `faucet:wallet:${owner}`;
+  await rateLimit(env, walletKey, 1, FAUCET_COOLDOWN_SECS, "Try again in a few minutes");
+  let sent = false;
+  let budgetSpent = false;
+  try {
+    await rateLimit(
+      env,
+      `faucet:ip:${ip}`,
+      FAUCET_PER_IP_PER_HOUR,
+      3600,
+      "Too many faucet requests from this network, try later",
+    );
+    const ata = await ownerTokenAccount(owner);
+    const existing = await tokenAmount(rpc, ata);
+    if (existing !== null && existing >= BigInt(FAUCET_MAX_BALANCE)) {
+      throw new ApiException("bad_request", "You still have play-USDC");
+    }
+    await guardSpend(env, rpc, hot.address, "faucet");
+    budgetSpent = true;
 
-  const source = await ownerTokenAccount(hot.address);
-  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
-  const message = pipe(
-    createTransactionMessage({ version: "legacy" }),
-    (m) => setTransactionMessageFeePayerSigner(hot, m),
-    (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
-    (m) =>
-      appendTransactionMessageInstructions(
-        [
-          getSetComputeUnitPriceInstruction({ microLamports: PRIORITY_MICRO_LAMPORTS }),
-          getCreateAssociatedTokenIdempotentInstruction({ payer: hot, ata, owner, mint: MINT }),
-          getTransferCheckedInstruction({
-            source,
-            mint: MINT,
-            destination: ata,
-            authority: hot,
-            amount: BigInt(FAUCET_AMOUNT),
-            decimals: USDC_DECIMALS,
-          }),
-        ],
-        m,
-      ),
-  );
-  const signed = await signTransactionMessageWithSigners(message);
-  const signature = await sendSigned(rpc, signed, "Faucet");
-  const confirmed = await confirmSignature(rpc, signature);
-  log("info", "faucet", { owner, signature, confirmed });
-  return { signature, amount: FAUCET_AMOUNT, confirmed };
+    const source = await ownerTokenAccount(hot.address);
+    const blockhash = await latestBlockhash(rpc);
+    const message = pipe(
+      createTransactionMessage({ version: "legacy" }),
+      (m) => setTransactionMessageFeePayerSigner(hot, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+      (m) =>
+        appendTransactionMessageInstructions(
+          [
+            getSetComputeUnitPriceInstruction({ microLamports: PRIORITY_MICRO_LAMPORTS }),
+            getCreateAssociatedTokenIdempotentInstruction({ payer: hot, ata, owner, mint: MINT }),
+            getTransferCheckedInstruction({
+              source,
+              mint: MINT,
+              destination: ata,
+              authority: hot,
+              amount: BigInt(FAUCET_AMOUNT),
+              decimals: USDC_DECIMALS,
+            }),
+          ],
+          m,
+        ),
+    );
+    const signed = await signTransactionMessageWithSigners(message);
+    const signature = await sendSigned(rpc, signed, "Faucet");
+    // From here the transfer may land even if confirming fails, so keep the cooldown.
+    sent = true;
+    const confirmed = await confirmSignature(rpc, signature);
+    log("info", "faucet", { owner, signature, confirmed });
+    return { signature, amount: FAUCET_AMOUNT, confirmed };
+  } catch (err) {
+    if (!sent) {
+      await refundLimit(env, walletKey);
+      if (budgetSpent) await refundLimit(env, "budget:faucet");
+    }
+    throw err;
+  }
 }

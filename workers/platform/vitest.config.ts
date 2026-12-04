@@ -22,6 +22,7 @@ export default defineConfig(async () => ({
           ENVIRONMENT: "test",
           RPC_URL: "http://rpc.test",
           HOT_KEY: await testHotKey(),
+          NONCE_SECRET: "test-nonce-secret",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

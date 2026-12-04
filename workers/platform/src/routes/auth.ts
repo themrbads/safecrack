@@ -1,30 +1,28 @@
 // Owned by workstream: platform-core. Wallet sign-in (SIWS) and the session cookie.
-//   POST /auth/nonce  {address}                      -> {nonce, input, message}
+//   POST /auth/nonce  {address}                      -> {nonce, input, message} (stateless)
 //   POST /auth/verify {address, message, signature}  -> sets the cookie, {wallet, expiresAt}
 //   POST /auth/logout                                -> clears it
 //   GET  /me                                         -> the signed-in player
 import { address as toAddress } from "@solana/kit";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { checkNonce, makeNonce } from "../auth/nonce";
 import { createSession, endSession, pruneExpired, requireSession } from "../auth/session";
-import {
-  formatSignInMessage,
-  parseSignInMessage,
-  type SignInInput,
-  verifyEd25519,
-} from "../auth/siws";
+import { formatSignInMessage, parseSignInMessage, verifyEd25519 } from "../auth/siws";
 import { getDb, nowSecs, schema } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { rateLimit } from "../lib/rate-limit";
+import { rateLimit, spendBudget } from "../lib/rate-limit";
 import { jsonBody, zAddress } from "../lib/validate";
 
 export const NONCE_TTL_SECS = 10 * 60;
 /** Accept an issuedAt this far from our clock (Phantom uses ±10 minutes). */
 const CLOCK_SKEW_SECS = 10 * 60;
 const CHAIN_ID = "devnet";
+export const SIGNIN_PER_IP_PER_MINUTE = 10;
+export const SIGNINS_PER_DAY = 5_000;
 const STATEMENT = "Sign in to Safecrack. This does not send a transaction or cost anything.";
 
 const NonceBody = z.object({ address: zAddress });
@@ -64,10 +62,6 @@ const MeResponse = z.object({
 
 const iso = (secs: number) => new Date(secs * 1000).toISOString();
 const secsOf = (s: string | undefined) => (s ? Math.floor(Date.parse(s) / 1000) : Number.NaN);
-const randomNonce = () =>
-  [...crypto.getRandomValues(new Uint8Array(16))]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 
 function fromBase64(s: string): Uint8Array {
   try {
@@ -79,6 +73,25 @@ function fromBase64(s: string): Uint8Array {
 
 export const auth = new Hono<AppBindings>();
 
+/** What we ask every wallet to sign; /auth/verify accepts only this exact text. */
+function canonicalInput(
+  host: string,
+  origin: string,
+  f: { address: string; nonce: string; issuedAt: string; expirationTime: string },
+): z.infer<typeof SignInInputSchema> {
+  return {
+    domain: host,
+    address: f.address,
+    statement: STATEMENT,
+    uri: origin,
+    version: "1",
+    chainId: CHAIN_ID,
+    nonce: f.nonce,
+    issuedAt: f.issuedAt,
+    expirationTime: f.expirationTime,
+  };
+}
+
 describeRoute({
   method: "post",
   path: "/api/v1/auth/nonce",
@@ -87,34 +100,20 @@ describeRoute({
   body: NonceBody,
   response: NonceResponse,
 });
+// No D1 write and no Durable Object call: the nonce is an HMAC, so this costs only CPU.
 auth.post("/auth/nonce", jsonBody(NonceBody), async (c) => {
   const { address } = c.req.valid("json");
-  await rateLimit(c.env, `nonce:ip:${c.req.header("cf-connecting-ip") ?? "local"}`, 30, 60);
   const url = new URL(c.req.url);
   const now = nowSecs();
-  const nonce = randomNonce();
-  const input: SignInInput & z.infer<typeof SignInInputSchema> = {
-    domain: url.host,
+  const fields = {
     address,
-    statement: STATEMENT,
+    domain: url.host,
     uri: url.origin,
-    version: "1",
-    chainId: CHAIN_ID,
-    nonce,
     issuedAt: iso(now),
     expirationTime: iso(now + NONCE_TTL_SECS),
   };
-  await getDb(c.env)
-    .insert(schema.authNonces)
-    .values({
-      nonce,
-      wallet: address,
-      domain: url.host,
-      issuedAt: now,
-      expiresAt: now + NONCE_TTL_SECS,
-      createdAt: now,
-    });
-  if (Math.random() < 0.02) c.executionCtx.waitUntil(pruneExpired(c.env));
+  const nonce = await makeNonce(c.env.NONCE_SECRET, fields);
+  const input = canonicalInput(url.host, url.origin, { ...fields, nonce });
   return c.json({ nonce, input, message: formatSignInMessage(input) });
 });
 
@@ -128,28 +127,41 @@ describeRoute({
 });
 auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
   const body = c.req.valid("json");
-  const host = new URL(c.req.url).host;
+  const url = new URL(c.req.url);
+  const host = url.host;
   const fields = parseSignInMessage(body.message);
   if (!fields) throw new ApiException("bad_request", "Not a sign-in message");
   if (fields.address !== body.address)
     throw new ApiException("unauthorized", "Message is for another wallet");
   if (fields.domain !== host) throw new ApiException("unauthorized", "Message is for another site");
-  if (fields.chainId && fields.chainId !== CHAIN_ID && fields.chainId !== `solana:${CHAIN_ID}`) {
-    throw new ApiException("unauthorized", "Message is for another network");
+  const { nonce, issuedAt, expirationTime } = fields;
+  if (!nonce || !issuedAt || !expirationTime) {
+    throw new ApiException("unauthorized", "Message is not the one we asked you to sign");
   }
-  if (!fields.nonce) throw new ApiException("unauthorized", "Message has no nonce");
+  // Rebuild the message from our own fields: statement, URI, chain, resources etc. can't be
+  // changed by the client, and nothing extra can ride along.
+  const canonical = formatSignInMessage(
+    canonicalInput(host, url.origin, {
+      address: body.address,
+      nonce,
+      issuedAt,
+      expirationTime,
+    }),
+  );
+  if (body.message !== canonical) {
+    throw new ApiException("unauthorized", "Message is not the one we asked you to sign");
+  }
+  const issued = { address: body.address, domain: host, uri: url.origin, issuedAt, expirationTime };
+  if (!(await checkNonce(c.env.NONCE_SECRET, nonce, issued))) {
+    throw new ApiException("unauthorized", "Unknown nonce");
+  }
   const now = nowSecs();
-  const issued = secsOf(fields.issuedAt);
-  if (!(Math.abs(now - issued) <= CLOCK_SKEW_SECS))
+  const expires = secsOf(expirationTime);
+  if (!(expires > now)) throw new ApiException("unauthorized", "Sign-in expired, start again");
+  if (!(Math.abs(now - secsOf(issuedAt)) <= CLOCK_SKEW_SECS)) {
     throw new ApiException("unauthorized", "Message is too old");
-  if (fields.expirationTime && !(secsOf(fields.expirationTime) > now)) {
-    throw new ApiException("unauthorized", "Sign-in expired, start again");
-  }
-  if (fields.notBefore && !(secsOf(fields.notBefore) <= now)) {
-    throw new ApiException("unauthorized", "Sign-in is not valid yet");
   }
 
-  // Check the signature before spending the nonce, so a forged request can't burn it.
   const signature = fromBase64(body.signature);
   const ok = await verifyEd25519(
     toAddress(body.address),
@@ -158,33 +170,30 @@ auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
   );
   if (!ok) throw new ApiException("unauthorized", "Bad signature");
 
-  // Single statement, so two racing requests can't both use the nonce.
+  // Only signed, unexpired sign-ins we issued get this far. They still write to D1 (nonce,
+  // player, session), so cap them per IP and per day.
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  await rateLimit(c.env, `signin:ip:${ip}`, SIGNIN_PER_IP_PER_MINUTE, 60);
+  await spendBudget(c.env, "signin", SIGNINS_PER_DAY);
+
+  // The used-nonce row makes it single-use: two racing requests can't both insert it.
   const db = getDb(c.env);
   const used = await db
-    .update(schema.authNonces)
-    .set({ usedAt: now })
-    .where(
-      and(
-        eq(schema.authNonces.nonce, fields.nonce),
-        eq(schema.authNonces.wallet, body.address),
-        eq(schema.authNonces.domain, host),
-        isNull(schema.authNonces.usedAt),
-        gt(schema.authNonces.expiresAt, now),
-      ),
-    )
+    .insert(schema.authNonces)
+    .values({
+      nonce,
+      wallet: body.address,
+      domain: host,
+      issuedAt: secsOf(issuedAt),
+      expiresAt: expires,
+      usedAt: now,
+      createdAt: now,
+    })
+    .onConflictDoNothing()
     .returning({ nonce: schema.authNonces.nonce });
-  if (used.length !== 1) {
-    const row = await db.query.authNonces.findFirst({
-      where: eq(schema.authNonces.nonce, fields.nonce),
-    });
-    const why = !row
-      ? "Unknown nonce"
-      : row.usedAt
-        ? "Nonce already used"
-        : "Sign-in expired, start again";
-    throw new ApiException("unauthorized", why);
-  }
+  if (used.length !== 1) throw new ApiException("unauthorized", "Nonce already used");
   const expiresAt = await createSession(c, body.address);
+  if (Math.random() < 0.02) c.executionCtx.waitUntil(pruneExpired(c.env));
   return c.json({ wallet: body.address, expiresAt });
 });
 

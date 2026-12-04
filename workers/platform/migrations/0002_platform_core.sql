@@ -8,7 +8,8 @@ CREATE TABLE players (
   last_seen INTEGER NOT NULL
 );
 
--- One row per sign-in attempt. A nonce is used once (used_at) and expires after 10 minutes.
+-- One row per *used* sign-in nonce, written when a signed sign-in succeeds. Nonces themselves are
+-- stateless (an HMAC, src/auth/nonce.ts); this row is what makes each one single-use.
 CREATE TABLE auth_nonces (
   nonce TEXT PRIMARY KEY,
   wallet TEXT NOT NULL,

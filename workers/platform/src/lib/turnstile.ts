@@ -1,6 +1,7 @@
 // Shared helpers: Cloudflare Turnstile server-side check (free bot check for the faucet).
-// Enforced only when the TURNSTILE_SECRET secret is set, so the current app keeps working
-// until it renders the widget. Tokens are single-use and valid for 300 s.
+// With TURNSTILE_SECRET set, every faucet request needs a token. Without it, staging and dev stay
+// open (the current app doesn't render the widget yet) but production refuses: fail closed.
+// Tokens are single-use and valid for 300 s; we also check the hostname and the widget's action.
 import type { Env } from "./env";
 import { ApiException } from "./errors";
 import { log } from "./log";
@@ -11,15 +12,30 @@ interface SiteverifyResult {
   success: boolean;
   "error-codes"?: string[];
   hostname?: string;
+  action?: string;
+}
+
+export interface TurnstileCheck {
+  token: string | undefined;
+  ip: string;
+  /** Host the request came to; the widget must have run on the same site. */
+  hostname: string;
+  /** The widget's data-action, e.g. "faucet". */
+  action: string;
 }
 
 export async function verifyTurnstile(
-  env: Env,
-  token: string | undefined,
-  ip: string,
+  env: Pick<Env, "TURNSTILE_SECRET" | "ENVIRONMENT">,
+  check: TurnstileCheck,
 ): Promise<void> {
-  if (!env.TURNSTILE_SECRET) return;
-  if (!token) throw new ApiException("forbidden", "Complete the human check first");
+  if (!env.TURNSTILE_SECRET) {
+    if (env.ENVIRONMENT === "production") {
+      log("error", "TURNSTILE_SECRET is missing in production");
+      throw new ApiException("upstream_unavailable", "Human check is not set up yet");
+    }
+    return;
+  }
+  if (!check.token) throw new ApiException("forbidden", "Complete the human check first");
   let result: SiteverifyResult;
   try {
     const res = await fetch(SITEVERIFY, {
@@ -27,9 +43,8 @@ export async function verifyTurnstile(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         secret: env.TURNSTILE_SECRET,
-        response: token,
-        remoteip: ip,
-        idempotency_key: crypto.randomUUID(),
+        response: check.token,
+        remoteip: check.ip,
       }),
     });
     result = (await res.json()) as SiteverifyResult;
@@ -41,5 +56,12 @@ export async function verifyTurnstile(
     throw new ApiException("forbidden", "Human check failed, try again", {
       errors: result["error-codes"] ?? [],
     });
+  }
+  if (result.hostname !== check.hostname || result.action !== check.action) {
+    log("warn", "turnstile token for another site or action", {
+      hostname: result.hostname,
+      action: result.action,
+    });
+    throw new ApiException("forbidden", "Human check failed, try again");
   }
 }

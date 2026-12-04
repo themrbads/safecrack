@@ -15,7 +15,9 @@ export interface Env {
   RPC_URL?: string;
   /** Secret. Platform hot key as a JSON array of 64 bytes: pays fees, funds the faucet. */
   HOT_KEY?: string;
-  /** Secret. Turnstile secret key; the faucet asks for a token only when it is set. */
+  /** Secret. HMAC key for stateless sign-in nonces (32+ random bytes, any string). Required. */
+  NONCE_SECRET?: string;
+  /** Secret. Turnstile secret key. Unset: staging/dev skip the check, production refuses. */
   TURNSTILE_SECRET?: string;
 }
 

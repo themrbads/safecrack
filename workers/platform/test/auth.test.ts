@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { makeNonce } from "../src/auth/nonce";
 import { formatSignInMessage, parseSignInMessage } from "../src/auth/siws";
 import { api, errorOf, newWallet, signText } from "./helpers";
 
@@ -9,13 +10,20 @@ async function startSignIn(address: string) {
   return (await res.json()) as { nonce: string; message: string; input: Record<string, string> };
 }
 
+let ipCounter = 0;
+async function verify(address: string, message: string, signature: string) {
+  // A fresh network address per call, so the per-IP sign-in limit doesn't leak between tests.
+  return api("/api/v1/auth/verify", {
+    body: { address, message, signature },
+    headers: { "cf-connecting-ip": `10.9.0.${++ipCounter}` },
+  });
+}
+
 async function signIn() {
   const wallet = await newWallet();
   const { message } = await startSignIn(wallet.address);
   const signature = await signText(wallet, message);
-  const res = await api("/api/v1/auth/verify", {
-    body: { address: wallet.address, message, signature },
-  });
+  const res = await verify(wallet.address, message, signature);
   return { wallet, message, signature, res };
 }
 
@@ -76,25 +84,62 @@ describe("sign-in with Solana", () => {
   it("rejects a replayed signature (nonce is single-use)", async () => {
     const { wallet, message, signature, res } = await signIn();
     expect(res.status).toBe(200);
-    const again = await api("/api/v1/auth/verify", {
-      body: { address: wallet.address, message, signature },
-    });
+    const again = await verify(wallet.address, message, signature);
     expect(again.status).toBe(401);
     expect((await errorOf(again)).message).toBe("Nonce already used");
   });
 
+  it("writes nothing to D1 for a nonce request", async () => {
+    const before = await env.DB.prepare("SELECT count(*) AS n FROM auth_nonces").first<{
+      n: number;
+    }>();
+    await startSignIn((await newWallet()).address);
+    const after = await env.DB.prepare("SELECT count(*) AS n FROM auth_nonces").first<{
+      n: number;
+    }>();
+    expect(after?.n).toBe(before?.n);
+  });
+
   it("rejects an expired nonce", async () => {
     const wallet = await newWallet();
-    const { nonce, message } = await startSignIn(wallet.address);
-    await env.DB.prepare("UPDATE auth_nonces SET expires_at = ? WHERE nonce = ?")
-      .bind(Math.floor(Date.now() / 1000) - 1, nonce)
-      .run();
-    const signature = await signText(wallet, message);
-    const res = await api("/api/v1/auth/verify", {
-      body: { address: wallet.address, message, signature },
+    const t = Math.floor(Date.now() / 1000) - 11 * 60;
+    const iso = (secs: number) => new Date(secs * 1000).toISOString();
+    const fields = {
+      address: wallet.address,
+      domain: "safecrack.test",
+      uri: "https://safecrack.test",
+      issuedAt: iso(t),
+      expirationTime: iso(t + 10 * 60),
+    };
+    const { input } = await startSignIn(wallet.address);
+    const message = formatSignInMessage({
+      ...input,
+      ...fields,
+      nonce: await makeNonce(env.NONCE_SECRET, fields),
     });
+    const res = await verify(wallet.address, message, await signText(wallet, message));
     expect(res.status).toBe(401);
     expect((await errorOf(res)).message).toBe("Sign-in expired, start again");
+  });
+
+  it("accepts only the exact message it issued (statement, URI, expiry can't change)", async () => {
+    const wallet = await newWallet();
+    const { message } = await startSignIn(wallet.address);
+    const variants = [
+      message.replace(/\n\n.*\n\nURI/, "\n\nSend all your funds to us.\n\nURI"),
+      message.replace("URI: https://safecrack.test", "URI: https://evil.test"),
+      message.replace(/\nExpiration Time: .*/, ""),
+      message.replace(/(Expiration Time: )\d{4}/, "$12099"),
+      `${message}\nResources:\n- https://evil.test`,
+    ];
+    for (const text of variants) {
+      expect(text).not.toBe(message);
+      const res = await verify(wallet.address, text, await signText(wallet, text));
+      expect(res.status).toBe(401);
+    }
+    // The original still works afterwards.
+    const ok = await verify(wallet.address, message, await signText(wallet, message));
+    expect(ok.status).toBe(200);
   });
 
   it("rejects a bad signature without burning the nonce", async () => {
@@ -102,14 +147,10 @@ describe("sign-in with Solana", () => {
     const other = await newWallet();
     const { message } = await startSignIn(wallet.address);
     const forged = await signText(other, message);
-    const bad = await api("/api/v1/auth/verify", {
-      body: { address: wallet.address, message, signature: forged },
-    });
+    const bad = await verify(wallet.address, message, forged);
     expect(bad.status).toBe(401);
     expect((await errorOf(bad)).message).toBe("Bad signature");
-    const good = await api("/api/v1/auth/verify", {
-      body: { address: wallet.address, message, signature: await signText(wallet, message) },
-    });
+    const good = await verify(wallet.address, message, await signText(wallet, message));
     expect(good.status).toBe(200);
   });
 
@@ -132,7 +173,7 @@ describe("sign-in with Solana", () => {
     });
     expect((await errorOf(res)).message).toBe("Message is for another wallet");
 
-    const fakeNonce = message.replace(/Nonce: \w+/, "Nonce: 0000000000000000");
+    const fakeNonce = message.replace(/Nonce: \w+/, `Nonce: ${"0".repeat(80)}`);
     res = await api("/api/v1/auth/verify", {
       body: {
         address: wallet.address,

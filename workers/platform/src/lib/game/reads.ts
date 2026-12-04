@@ -26,6 +26,7 @@ import {
 import type { Env } from "../env";
 import { ApiException } from "../errors";
 import { log } from "../log";
+import { memoAsync } from "../memo";
 import { getRpc, type Rpc } from "../solana/rpc";
 import { CRYPTO_POOL, deployment, MINT, NONE, PROGRAM_ID, PYTH } from "./deployment";
 
@@ -100,6 +101,11 @@ export type GameState = GlobalState & { me?: MyState };
 export interface GameReads {
   state(owner?: Address): Promise<GameState>;
 }
+
+/** Round PDA in the crypto pool, remembered per isolate (rounds are reused across requests). */
+export const cryptoRoundAddress = memoAsync(512, (id: number) =>
+  roundPda(PROGRAM_ID, CRYPTO_POOL, id),
+);
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 const b64 = (data: Base64EncodedBytes | string): ReadonlyUint8Array =>
@@ -200,9 +206,7 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
   // One batched read: candidate live rounds, recent closed rounds and both price feeds.
   const liveIds = liveRoundIds(pool.lastOpened, pool.lastClosed);
   const recentIds = recentRoundIds(pool.lastClosed);
-  const roundAddrs = await Promise.all(
-    [...liveIds, ...recentIds].map((id) => roundPda(PROGRAM_ID, CRYPTO_POOL, id)),
-  );
+  const roundAddrs = await Promise.all([...liveIds, ...recentIds].map(cryptoRoundAddress));
   const { value: infos } = await rpc
     .getMultipleAccounts([...roundAddrs, PYTH.SOL, PYTH.BTC], { encoding: "base64" })
     .send();
@@ -233,9 +237,7 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
   }
 
   const ticketRounds = [...taking, ...(running ? [running] : [])];
-  const ticketAddrs = await Promise.all(
-    ticketRounds.map((r) => roundPda(PROGRAM_ID, CRYPTO_POOL, r.id)),
-  );
+  const ticketAddrs = await Promise.all(ticketRounds.map((r) => cryptoRoundAddress(r.id)));
   const roundIdByKey = Object.fromEntries(ticketAddrs.map((a, i) => [a, ticketRounds[i]?.id]));
   const tickets = (
     await Promise.all(ticketAddrs.map((a) => ticketsWhere(rpc, TICKET_ROUND_OFFSET, a)))
@@ -274,14 +276,12 @@ export async function tokenAmount(rpc: Rpc, account: Address): Promise<bigint | 
   return new DataView(data.buffer, data.byteOffset, data.byteLength).getBigUint64(64, true);
 }
 
-export async function ownerTokenAccount(owner: Address): Promise<Address> {
-  const [ata] = await findAssociatedTokenPda({
-    mint: MINT,
-    owner,
-    tokenProgram: TOKEN_PROGRAM_ADDRESS,
-  });
-  return ata;
-}
+/** The owner's play-USDC associated token account, remembered per isolate. */
+export const ownerTokenAccount = memoAsync(
+  5_000,
+  async (owner: Address): Promise<Address> =>
+    (await findAssociatedTokenPda({ mint: MINT, owner, tokenProgram: TOKEN_PROGRAM_ADDRESS }))[0],
+);
 
 async function readMine(rpc: Rpc, owner: Address): Promise<MyState> {
   const ata = await ownerTokenAccount(owner);

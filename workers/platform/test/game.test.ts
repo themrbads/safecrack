@@ -40,6 +40,7 @@ import {
   PROGRAM_ID,
   PYTH,
 } from "../src/lib/game/deployment";
+import { HOT_KEY_MIN_LAMPORTS, resetBudgetCache } from "../src/lib/game/budget";
 import { FAUCET_AMOUNT, FAUCET_PER_IP_PER_HOUR } from "../src/lib/game/faucet";
 import {
   liveRoundIds,
@@ -48,8 +49,16 @@ import {
   resetReadsCache,
 } from "../src/lib/game/reads";
 import { enterInstruction, LIGHTHOUSE_PROGRAM } from "../src/lib/game/tickets";
-import { RELAY_PER_MINUTE } from "../src/routes/game";
+import { resetLocalLimits } from "../src/lib/rate-limit";
 import { getHotKey } from "../src/lib/solana/hot-key";
+import { resetBlockhashCache } from "../src/lib/solana/rpc";
+import {
+  FEEDBACK_PER_IP_PER_HOUR,
+  PREPARE_PER_IP_PER_MINUTE,
+  RELAY_PER_IP_PER_MINUTE,
+  RELAY_PER_MINUTE,
+  STATE_OWNER_PER_IP_PER_MINUTE,
+} from "../src/routes/game";
 import fx from "./fixtures/devnet-accounts.json";
 import {
   account,
@@ -71,7 +80,12 @@ let hot: KeyPairSigner;
 beforeAll(async () => {
   hot = await getHotKey(env);
 });
-beforeEach(() => resetReadsCache());
+beforeEach(() => {
+  resetReadsCache();
+  resetBudgetCache();
+  resetBlockhashCache();
+  resetLocalLimits();
+});
 afterEach(() => vi.restoreAllMocks());
 
 /** A Round account built from the real round 67 bytes with new id / times / start prices. */
@@ -164,6 +178,7 @@ function chainMock(extra: Record<string, (p: unknown[]) => unknown> = {}) {
       ],
     }),
     getAccountInfo: () => ({ ...ctxSlot, value: null }),
+    getBalance: () => ({ ...ctxSlot, value: 1_000_000_000 }),
     ...extra,
   });
   return { sent, calls };
@@ -230,7 +245,9 @@ describe("GET /api/v1/game/config and /state", () => {
       },
     });
 
-    const res = await api(`/api/v1/game/state?owner=${owner}`);
+    const res = await api(`/api/v1/game/state?owner=${owner}`, {
+      headers: { "cf-connecting-ip": "10.2.0.1" },
+    });
     expect(res.status).toBe(200);
     const s = (await res.json()) as Record<string, any>;
     expect(s.programId).toBe(PROGRAM_ID);
@@ -272,6 +289,19 @@ describe("GET /api/v1/game/config and /state", () => {
     expect(calls.length).toBe(before);
   });
 
+  it(`limits ?owner= reads to ${STATE_OWNER_PER_IP_PER_MINUTE} a minute per network address`, async () => {
+    chainMock({ getProgramAccounts: () => [] });
+    const read = async () =>
+      api(`/api/v1/game/state?owner=${(await newWallet()).address}`, {
+        headers: { "cf-connecting-ip": "10.2.1.1" },
+      });
+    // The pool read fails (no account), which still counts: the limit runs before any RPC.
+    for (let i = 0; i < STATE_OWNER_PER_IP_PER_MINUTE; i++) {
+      expect((await read()).status).not.toBe(429);
+    }
+    expect((await read()).status).toBe(429);
+  });
+
   it("answers 503 in the shared shape when the RPC is down", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
     const res = await api("/api/v1/game/state");
@@ -279,6 +309,9 @@ describe("GET /api/v1/game/config and /state", () => {
     expect((await errorOf(res)).code).toBe("upstream_unavailable");
   });
 });
+
+const relay = (tx: Transaction, ip = "10.1.0.1") =>
+  api("/api/v1/game/relay", { body: { tx: wire(tx) }, headers: { "cf-connecting-ip": ip } });
 
 describe("POST /api/v1/game/prepare + /relay", () => {
   it("prepare -> owner signs -> relay co-signs and sends", async () => {
@@ -316,7 +349,7 @@ describe("POST /api/v1/game/prepare + /relay", () => {
     }
   });
 
-  async function relayError(tx: Transaction, sign: KeyPairSigner[] = []) {
+  async function relayError(tx: Transaction, sign: KeyPairSigner[] = [], ip = "10.1.0.1") {
     chainMock();
     const signed = sign.length
       ? await partiallySignTransaction(
@@ -324,7 +357,7 @@ describe("POST /api/v1/game/prepare + /relay", () => {
           tx,
         )
       : tx;
-    const res = await api("/api/v1/game/relay", { body: { tx: wire(signed) } });
+    const res = await relay(signed, ip);
     expect(res.status).toBe(400);
     return (await errorOf(res)).message;
   }
@@ -377,20 +410,26 @@ describe("POST /api/v1/game/prepare + /relay", () => {
 
   it("allows Lighthouse assertions only when they don't touch the relayer", async () => {
     const owner = await newWallet();
+    let kind = 9; // AssertTokenAccount
     const assertion = (who: Address): Instruction => ({
       programAddress: LIGHTHOUSE_PROGRAM,
       accounts: [{ address: who, role: AccountRole.READONLY }],
-      data: new Uint8Array([1, 2, 3]),
+      data: new Uint8Array([kind, 2, 3]),
     });
     expect(
       await relayError(buildTx([await ticketIx(owner.address), assertion(hot.address)]), [owner]),
     ).toBe("relayer used outside payer");
+    kind = 0; // MemoryWrite creates accounts: not an assertion
+    expect(
+      await relayError(buildTx([await ticketIx(owner.address), assertion(owner.address)]), [owner]),
+    ).toBe("only Lighthouse assertions are allowed");
+    kind = 9;
     const { sent } = chainMock();
     const ok = await partiallySignTransaction(
       [owner.keyPair],
       buildTx([await ticketIx(owner.address), assertion(owner.address)]),
     );
-    expect((await api("/api/v1/game/relay", { body: { tx: wire(ok) } })).status).toBe(200);
+    expect((await relay(ok, "10.1.1.1")).status).toBe(200);
     expect(sent).toHaveLength(1);
   });
 
@@ -418,8 +457,16 @@ describe("POST /api/v1/game/prepare + /relay", () => {
     expect((await errorOf(res)).message).toBe("not a legacy transaction");
   });
 
+  it("refuses ticket data of the wrong length", async () => {
+    const owner = await newWallet();
+    const ix = await ticketIx(owner.address);
+    const long = { ...ix, data: Uint8Array.from([...(ix.data ?? []), 0]) };
+    expect(await relayError(buildTx([long]), [owner])).toBe("malformed ticket instruction");
+  });
+
   it("passes the program's own error through, like the old server", async () => {
     mockRpc({
+      getBalance: () => ({ ...ctxSlot, value: 1_000_000_000 }),
       sendTransaction: () => {
         throw {
           code: -32002,
@@ -439,7 +486,7 @@ describe("POST /api/v1/game/prepare + /relay", () => {
       [owner.keyPair],
       buildTx([await ticketIx(owner.address)]),
     );
-    const res = await api("/api/v1/game/relay", { body: { tx: wire(signed) } });
+    const res = await relay(signed, "10.1.2.1");
     expect(res.status).toBe(400);
     expect((await errorOf(res)).message).toBe("Round is locked.");
   });
@@ -452,11 +499,60 @@ describe("POST /api/v1/game/prepare + /relay", () => {
       buildTx([await ticketIx(owner.address)]),
     );
     for (let i = 0; i < RELAY_PER_MINUTE; i++) {
-      expect((await api("/api/v1/game/relay", { body: { tx: wire(signed) } })).status).toBe(200);
+      expect((await relay(signed, "10.1.3.1")).status).toBe(200);
     }
-    const res = await api("/api/v1/game/relay", { body: { tx: wire(signed) } });
+    const res = await relay(signed, "10.1.3.1");
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("checks the owner's signature before counting against their quota", async () => {
+    chainMock();
+    const victim = await newWallet();
+    const unsigned = buildTx([await ticketIx(victim.address)]);
+    for (let i = 0; i < RELAY_PER_MINUTE + 2; i++) {
+      expect((await relay(unsigned, `10.1.4.${i}`)).status).toBe(400);
+    }
+    const signed = await partiallySignTransaction([victim.keyPair], unsigned);
+    expect((await relay(signed, "10.1.4.200")).status).toBe(200);
+  });
+
+  it(`limits each network address to ${RELAY_PER_IP_PER_MINUTE} tickets a minute, whatever the owner`, async () => {
+    chainMock();
+    const ticket = async () => {
+      const owner = await newWallet();
+      return partiallySignTransaction([owner.keyPair], buildTx([await ticketIx(owner.address)]));
+    };
+    for (let i = 0; i < RELAY_PER_IP_PER_MINUTE; i++) {
+      expect((await relay(await ticket(), "10.1.5.1")).status).toBe(200);
+    }
+    expect((await relay(await ticket(), "10.1.5.1")).status).toBe(429);
+  });
+
+  it("stops relaying when the hot key is below its SOL floor", async () => {
+    const { sent } = chainMock({
+      getBalance: () => ({ ...ctxSlot, value: Number(HOT_KEY_MIN_LAMPORTS) - 1 }),
+    });
+    const owner = await newWallet();
+    const signed = await partiallySignTransaction(
+      [owner.keyPair],
+      buildTx([await ticketIx(owner.address)]),
+    );
+    const res = await relay(signed, "10.1.6.1");
+    expect(res.status).toBe(503);
+    expect((await errorOf(res)).message).toBe("The relayer is out of devnet SOL, try later");
+    expect(sent).toHaveLength(0);
+  });
+
+  it(`limits /prepare to ${PREPARE_PER_IP_PER_MINUTE} a minute per network address`, async () => {
+    chainMock();
+    const prepare = async () =>
+      api("/api/v1/game/prepare", {
+        body: { owner: (await newWallet()).address, roundId: 67, picks: 1 },
+        headers: { "cf-connecting-ip": "10.1.7.1" },
+      });
+    for (let i = 0; i < PREPARE_PER_IP_PER_MINUTE; i++) expect((await prepare()).status).toBe(200);
+    expect((await prepare()).status).toBe(429);
   });
 });
 
@@ -510,13 +606,52 @@ describe("POST /api/v1/game/faucet", () => {
     expect(res.status).toBe(429);
   });
 
-  it("asks for a valid Turnstile token when the secret is set", async () => {
+  it("gives the wallet its turn back when the send fails", async () => {
+    let fail = true;
+    chainMock({
+      sendTransaction: () => {
+        if (fail) throw new Error("node is behind");
+        return randomSignature();
+      },
+    });
+    const owner = (await newWallet()).address;
+    expect((await faucet(owner, "10.0.5.1")).status).not.toBe(200);
+    fail = false;
+    expect((await faucet(owner, "10.0.5.1")).status).toBe(200);
+  });
+
+  it("checks the wallet's cooldown before spending the network's quota", async () => {
+    chainMock();
+    const owner = (await newWallet()).address;
+    expect((await faucet(owner, "10.0.6.1")).status).toBe(200);
+    for (let i = 0; i < FAUCET_PER_IP_PER_HOUR + 5; i++) {
+      expect((await faucet(owner, "10.0.6.1")).status).toBe(429);
+    }
+    expect((await faucet((await newWallet()).address, "10.0.6.1")).status).toBe(200);
+  });
+
+  it("refuses in production when Turnstile has no secret (fails closed)", async () => {
+    chainMock();
+    const res = await apiWithEnv(
+      "/api/v1/game/faucet",
+      { ENVIRONMENT: "production", TURNSTILE_SECRET: undefined },
+      { owner: (await newWallet()).address },
+    );
+    expect(res.status).toBe(503);
+    expect((await errorOf(res)).message).toBe("Human check is not set up yet");
+  });
+
+  it("asks for a valid Turnstile token for this site and action when the secret is set", async () => {
     const checked: string[] = [];
     chainMock({
       turnstile: (p) => {
         const body = p[0] as { secret: string; response: string };
         checked.push(body.response);
-        return { success: body.secret === "s" && body.response === "good-token" };
+        return {
+          success: body.secret === "s" && body.response.endsWith("good-token"),
+          hostname: body.response.startsWith("other-") ? "evil.test" : "safecrack.test",
+          action: "faucet",
+        };
       },
     });
     const on = { TURNSTILE_SECRET: "s" };
@@ -525,9 +660,14 @@ describe("POST /api/v1/game/faucet", () => {
     expect(res.status).toBe(403);
     res = await apiWithEnv("/api/v1/game/faucet", on, { owner, turnstileToken: "bad-token" });
     expect(res.status).toBe(403);
+    res = await apiWithEnv("/api/v1/game/faucet", on, {
+      owner,
+      turnstileToken: "other-good-token",
+    });
+    expect(res.status).toBe(403);
     res = await apiWithEnv("/api/v1/game/faucet", on, { owner, turnstileToken: "good-token" });
     expect(res.status).toBe(200);
-    expect(checked).toEqual(["bad-token", "good-token"]);
+    expect(checked).toEqual(["bad-token", "other-good-token", "good-token"]);
   });
 });
 
@@ -545,6 +685,16 @@ describe("POST /api/v1/game/feedback", () => {
     const empty = await api("/api/v1/game/feedback", { body: { owner, rounds: 3, answer: " " } });
     expect(empty.status).toBe(400);
     expect((await errorOf(empty)).message).toBe("empty answer");
+  });
+
+  it(`limits each network address to ${FEEDBACK_PER_IP_PER_HOUR} answers an hour, whatever the owner`, async () => {
+    const send = async () =>
+      api("/api/v1/game/feedback", {
+        body: { owner: (await newWallet()).address, rounds: 1, answer: "hi" },
+        headers: { "cf-connecting-ip": "10.3.0.1" },
+      });
+    for (let i = 0; i < FEEDBACK_PER_IP_PER_HOUR; i++) expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(429);
   });
 });
 

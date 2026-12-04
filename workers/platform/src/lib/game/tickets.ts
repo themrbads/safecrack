@@ -1,7 +1,7 @@
 // Owned by workstream: platform-core. Ticket transactions, ported from ops/server.mjs and
 // ops/state.mjs: /prepare builds an unsigned `enter` with the hot key as fee payer, /relay checks
 // a player-signed one (checkRelayTx), co-signs it as fee payer and sends it.
-import { roundPda, ticketPda } from "@safecrack/shared";
+import { ticketPda } from "@safecrack/shared";
 import {
   COMPUTE_BUDGET_PROGRAM_ADDRESS,
   getSetComputeUnitPriceInstruction,
@@ -33,7 +33,8 @@ import {
   verifySignature,
 } from "@solana/kit";
 import { ApiException } from "../errors";
-import { ownerTokenAccount } from "./reads";
+import { memoAsync } from "../memo";
+import { cryptoRoundAddress, ownerTokenAccount } from "./reads";
 import {
   CRYPTO_POOL,
   CRYPTO_VAULT,
@@ -49,12 +50,24 @@ const DEFAULT_PUBKEY = SYSTEM_PROGRAM; // 32 zero bytes, the program's "no poste
 /** Phantom may add Lighthouse assertion instructions when it signs. */
 export const LIGHTHOUSE_PROGRAM = address("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95");
 export const MAX_LIGHTHOUSE_IXS = 4;
+// Lighthouse's instruction enum (programs/lighthouse/src/instruction.rs, a u8): 0 MemoryWrite and
+// 1 MemoryClose create or close accounts; 2..17 are read-only Assert* checks. Only those pass.
+const LIGHTHOUSE_ASSERT_MIN = 2;
+const LIGHTHOUSE_ASSERT_MAX = 17;
+/** enter(picks: u8, poster: Pubkey): 8-byte discriminator + 1 + 32. */
+export const ENTER_DATA_LEN = 8 + 1 + 32;
 /** Same small priority fee as ops/lib.mjs priority(). */
 export const PRIORITY_MICRO_LAMPORTS = 20_000n;
 // Caps on what a player-built transaction may make the relayer pay. ops/server.mjs let any
 // compute-budget instruction through, so one ticket could carry a huge priority fee.
 export const MAX_CU_PRICE = 200_000n;
 export const MAX_CU_LIMIT = 400_000;
+
+/** Ticket PDA, remembered per isolate (a player re-preparing the same ticket after a retry). */
+const ticketAddress = memoAsync(2_000, (key: string) => {
+  const [round, owner, picks] = key.split(":");
+  return ticketPda(PROGRAM_ID, round as Address, owner as Address, Number(picks));
+});
 
 export interface PrepareInput {
   owner: Address;
@@ -74,7 +87,7 @@ export function enterInstruction(a: {
   picks: number;
   poster: Address;
 }): Instruction {
-  const data = new Uint8Array(8 + 1 + 32);
+  const data = new Uint8Array(ENTER_DATA_LEN);
   data.set(ENTER_DISCRIMINATOR, 0);
   data[8] = a.picks;
   data.set(getAddressEncoder().encode(a.poster), 9);
@@ -102,11 +115,11 @@ export async function prepareTicketTx(
   relayer: Address,
   blockhash: { blockhash: Blockhash; lastValidBlockHeight: bigint },
 ): Promise<string> {
-  const round = await roundPda(PROGRAM_ID, CRYPTO_POOL, input.roundId);
+  const round = await cryptoRoundAddress(input.roundId);
   const ix = enterInstruction({
     pool: CRYPTO_POOL,
     round,
-    ticket: await ticketPda(PROGRAM_ID, round, input.owner, input.picks),
+    ticket: await ticketAddress(`${round}:${input.owner}:${input.picks}`),
     owner: input.owner,
     payer: relayer,
     ownerToken: await ownerTokenAccount(input.owner),
@@ -178,6 +191,10 @@ export function checkRelayTx(msg: LegacyMessage, relayer: Address): RelayCheck {
     }
     if (program === LIGHTHOUSE_PROGRAM) {
       if (indices.includes(relayerIdx)) return { problem: "relayer used outside payer" };
+      const kind = ix.data?.[0];
+      if (kind === undefined || kind < LIGHTHOUSE_ASSERT_MIN || kind > LIGHTHOUSE_ASSERT_MAX) {
+        return { problem: "only Lighthouse assertions are allowed" };
+      }
       if (++lighthouse > MAX_LIGHTHOUSE_IXS) return { problem: "too many assertion instructions" };
       continue;
     }
@@ -191,7 +208,11 @@ export function checkRelayTx(msg: LegacyMessage, relayer: Address): RelayCheck {
   const enter = enters[0];
   if (enters.length !== 1 || !enter) return { problem: "exactly one ticket per transaction" };
   const a = enter.accounts;
-  if (a.length <= IDX.system_program || a.some((k) => k === undefined)) {
+  if (
+    enter.data.length !== ENTER_DATA_LEN ||
+    a.length <= IDX.system_program ||
+    a.some((k) => k === undefined)
+  ) {
     return { problem: "malformed ticket instruction" };
   }
   if (!RELAY_POOLS.has(a[IDX.pool] as string)) return { problem: "unknown pool" };
@@ -223,18 +244,21 @@ export function decodeWireTransaction(b64: string): {
   }
 }
 
-/** Co-sign as fee payer and check every required signature is present and valid. */
-export async function cosign(tx: Transaction, hot: KeyPairSigner): Promise<Transaction> {
-  const signed = await partiallySignTransaction([hot.keyPair], tx);
-  for (const [addr, sig] of Object.entries(signed.signatures)) {
+/**
+ * Check every signature except the relayer's (the ticket owner's) before spending anything on the
+ * request, so unsigned transactions naming someone else can't use up that wallet's relay quota.
+ */
+export async function verifyPlayerSignatures(tx: Transaction, relayer: Address): Promise<void> {
+  for (const [addr, sig] of Object.entries(tx.signatures)) {
+    if (addr === relayer) continue;
     const ok =
       sig !== null &&
-      (await verifySignature(
-        await getPublicKeyFromAddress(addr as Address),
-        sig,
-        signed.messageBytes,
-      ));
+      (await verifySignature(await getPublicKeyFromAddress(addr as Address), sig, tx.messageBytes));
     if (!ok) throw new ApiException("bad_request", "missing ticket owner signature");
   }
-  return signed;
+}
+
+/** Co-sign as fee payer. Call verifyPlayerSignatures first. */
+export async function cosign(tx: Transaction, hot: KeyPairSigner): Promise<Transaction> {
+  return partiallySignTransaction([hot.keyPair], tx);
 }

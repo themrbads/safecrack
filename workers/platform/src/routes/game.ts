@@ -18,17 +18,29 @@ import { deployment } from "../lib/game/deployment";
 import { runFaucet } from "../lib/game/faucet";
 import { afterTicketRelayed } from "../lib/game/hooks";
 import { getGameReads } from "../lib/game/reads";
-import { checkRelayTx, cosign, decodeWireTransaction, prepareTicketTx } from "../lib/game/tickets";
+import { guardSpend } from "../lib/game/budget";
+import {
+  checkRelayTx,
+  cosign,
+  decodeWireTransaction,
+  prepareTicketTx,
+  verifyPlayerSignatures,
+} from "../lib/game/tickets";
 import { log } from "../lib/log";
 import { describeRoute } from "../lib/openapi";
-import { rateLimit } from "../lib/rate-limit";
+import { localLimit, rateLimit, refundLimit, spendBudget } from "../lib/rate-limit";
 import { getHotKey } from "../lib/solana/hot-key";
-import { getRpc, sendSigned } from "../lib/solana/rpc";
+import { getRpc, latestBlockhash, sendSigned } from "../lib/solana/rpc";
 import { verifyTurnstile } from "../lib/turnstile";
 import { jsonBody, queryParams, zAddress } from "../lib/validate";
 
 export const RELAY_PER_MINUTE = 6;
-const FEEDBACK_PER_HOUR = 10;
+export const RELAY_PER_IP_PER_MINUTE = 20;
+export const PREPARE_PER_IP_PER_MINUTE = 30;
+/** /state?owner= is polled every 4 s by the app; 60 a minute leaves room for a few tabs. */
+export const STATE_OWNER_PER_IP_PER_MINUTE = 60;
+export const FEEDBACK_PER_IP_PER_HOUR = 10;
+export const FEEDBACK_PER_DAY = 500;
 
 const ConfigResponse = z.object({
   cluster: z.string(),
@@ -161,6 +173,8 @@ describeRoute({
 });
 game.get("/game/state", queryParams(StateQuery), async (c) => {
   const { owner } = c.req.valid("query");
+  // The shared part is cached; ?owner= costs two RPC reads per call, so it is limited per IP.
+  if (owner) localLimit(`state:ip:${ip(c)}`, STATE_OWNER_PER_IP_PER_MINUTE, 60);
   try {
     return c.json(await getGameReads(c.env).state(owner ? address(owner) : undefined));
   } catch (err) {
@@ -183,7 +197,8 @@ game.post("/game/prepare", jsonBody(PrepareBody), async (c) => {
   const hot = await getHotKey(c.env);
   if (body.owner === hot.address) throw new ApiException("bad_request", "bad owner");
   const rpc = getRpc(c.env);
-  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  await rateLimit(c.env, `prepare:ip:${ip(c)}`, PREPARE_PER_IP_PER_MINUTE, 60);
+  const blockhash = await latestBlockhash(rpc);
   const tx = await prepareTicketTx(
     {
       owner: address(body.owner),
@@ -207,7 +222,12 @@ describeRoute({
 });
 game.post("/game/faucet", jsonBody(FaucetBody), async (c) => {
   const body = c.req.valid("json");
-  await verifyTurnstile(c.env, body.turnstileToken, ip(c));
+  await verifyTurnstile(c.env, {
+    token: body.turnstileToken,
+    ip: ip(c),
+    hostname: new URL(c.req.url).hostname,
+    action: "faucet",
+  });
   const hot = await getHotKey(c.env);
   return c.json(await runFaucet(c.env, getRpc(c.env), hot, address(body.owner), ip(c)));
 });
@@ -226,9 +246,21 @@ game.post("/game/relay", jsonBody(RelayBody), async (c) => {
   const check = checkRelayTx(message, hot.address);
   if (check.problem || !check.owner)
     throw new ApiException("bad_request", check.problem ?? "bad ticket");
+  // Signatures first: an unsigned transaction naming someone else must not touch their quota.
+  await verifyPlayerSignatures(tx, hot.address);
   await rateLimit(c.env, `relay:${check.owner}`, RELAY_PER_MINUTE, 60);
+  await rateLimit(c.env, `relay:ip:${ip(c)}`, RELAY_PER_IP_PER_MINUTE, 60);
+  const rpc = getRpc(c.env);
+  await guardSpend(c.env, rpc, hot.address, "relay");
   const signed = await cosign(tx, hot);
-  const signature = await sendSigned(getRpc(c.env), signed, "Ticket");
+  let signature: Awaited<ReturnType<typeof sendSigned>>;
+  try {
+    signature = await sendSigned(rpc, signed, "Ticket");
+  } catch (err) {
+    // Failed preflight costs the relayer nothing, so it doesn't count against today's budget.
+    await refundLimit(c.env, "budget:relay");
+    throw err;
+  }
   log("info", "relayed ticket", { owner: check.owner, signature });
   c.executionCtx.waitUntil(
     afterTicketRelayed(c.env, {
@@ -255,7 +287,9 @@ game.post("/game/feedback", jsonBody(FeedbackBody), async (c) => {
   const body = c.req.valid("json");
   const answer = (body.answer ?? "").trim().slice(0, 1000);
   if (!answer) throw new ApiException("bad_request", "empty answer");
-  await rateLimit(c.env, `feedback:${body.owner}`, FEEDBACK_PER_HOUR, 3600);
+  // `owner` is just a claim here, so limits are per IP plus a global cap on D1 writes.
+  await rateLimit(c.env, `feedback:ip:${ip(c)}`, FEEDBACK_PER_IP_PER_HOUR, 3600);
+  await spendBudget(c.env, "feedback", FEEDBACK_PER_DAY);
   const row = {
     wallet: body.owner,
     rounds: Number(body.rounds) || 0,

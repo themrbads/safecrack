@@ -8,6 +8,7 @@ import {
 } from "@solana/kit";
 import type { Env } from "../env";
 import { ApiException } from "../errors";
+import { log } from "../log";
 
 export type Rpc = ReturnType<typeof createSolanaRpc>;
 
@@ -31,6 +32,30 @@ export function getRpc(env: Pick<Env, "RPC_URL">): Rpc {
   return cached.rpc;
 }
 
+// Recent blockhash shared by /prepare and the faucet for a few seconds. A blockhash stays valid
+// for about 60 s (150 blocks), so 5 s of reuse is safe and saves an RPC call per request.
+const BLOCKHASH_TTL_MS = 5_000;
+type Blockhash = Awaited<ReturnType<ReturnType<Rpc["getLatestBlockhash"]>["send"]>>["value"];
+let blockhash: { at: number; value: Promise<Blockhash> } | undefined;
+
+export function latestBlockhash(rpc: Rpc): Promise<Blockhash> {
+  if (!blockhash || Date.now() - blockhash.at >= BLOCKHASH_TTL_MS) {
+    const value = rpc
+      .getLatestBlockhash({ commitment: "confirmed" })
+      .send()
+      .then((r) => r.value);
+    blockhash = { at: Date.now(), value };
+    value.catch(() => {
+      if (blockhash?.value === value) blockhash = undefined;
+    });
+  }
+  return blockhash.value;
+}
+
+export function resetBlockhashCache(): void {
+  blockhash = undefined;
+}
+
 /** The program's own error text from simulation logs ("Error Message: Round is locked"), if any. */
 export function programErrorMessage(err: unknown): string | null {
   for (let e: unknown = err, depth = 0; e && depth < 4; depth++) {
@@ -43,12 +68,20 @@ export function programErrorMessage(err: unknown): string | null {
   return null;
 }
 
-/** Map an RPC send failure: program/simulation errors are the caller's (400), the rest are ours (503). */
+/**
+ * Map an RPC send failure. The program's own error text ("Round is locked.") is meant for players
+ * and passes through; anything else gets a generic message and the details go to the log only.
+ */
 export function sendFailure(err: unknown, what: string): ApiException {
   const programMsg = programErrorMessage(err);
   if (programMsg) return new ApiException("bad_request", programMsg);
+  log("warn", "send failed", {
+    what,
+    code: err instanceof SolanaError ? err.context?.__code : undefined,
+    err: String(err),
+  });
   if (err instanceof SolanaError && String(err.context?.__code ?? "").length) {
-    return new ApiException("bad_request", `${what} failed: ${err.message}`);
+    return new ApiException("bad_request", `${what} was rejected by the network`);
   }
   return new ApiException("upstream_unavailable", `${what} failed, the Solana RPC did not answer`);
 }

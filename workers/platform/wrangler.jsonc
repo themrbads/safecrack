@@ -30,7 +30,8 @@
     { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
   ],
-  // Secrets (wrangler secret put): HOT_KEY, RPC_URL, TURNSTILE_SECRET. Locally: .dev.vars.
+  // Secrets (wrangler secret put): HOT_KEY, RPC_URL, NONCE_SECRET, and TURNSTILE_SECRET (the
+  // production faucet refuses requests without it). Locally: .dev.vars.
   "vars": { "ENVIRONMENT": "production" },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   "triggers": { "crons": ["*/1 * * * *"] },
