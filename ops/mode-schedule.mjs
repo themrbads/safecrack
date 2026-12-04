@@ -1,6 +1,6 @@
 // When may the crank open a round in a vault-mode pool? A plain-JS port of `roundAllowed` in
 // packages/shared/src/modes.ts (the crank runs without the TS workspace). UTC only.
-// packages/shared/src/mode-schedule-parity.test.ts checks both give the same answers.
+// packages/shared/src/mode-schedule.test.ts checks both give the same answers.
 
 const DAY = 86_400;
 const WEEK = 7 * DAY;
@@ -27,7 +27,82 @@ export function roundAllowed(schedule, startsAt, endsAt, lockTs) {
   });
 }
 
-/** Mode pools the crank should drive: everything in `modePools` that is not a draft or retired. */
-export function modePoolsOf(deployment) {
-  return (deployment?.modePools ?? []).filter((p) => p.status !== "draft" && !p.retired);
+/** The most live (non-ended) mode pools at once. Same number as `MAX_LIVE_POOLS` in packages/shared/src/modes.ts. */
+export const MAX_LIVE_POOLS = 3;
+
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const STATUSES = new Set(["draft", "live", "ended"]);
+
+/** Why a `modePools` entry can't be used, or null when it is fine. */
+export function badModePool(p) {
+  if (!p || typeof p !== "object") return "not an object";
+  if (typeof p.address !== "string" || !BASE58.test(p.address)) return "address is not a base58 key";
+  if (typeof p.vault !== "string" || !BASE58.test(p.vault)) return "vault is not a base58 key";
+  if (!Number.isInteger(p.poolId) || p.poolId < 0) return "poolId is not a whole number";
+  if (typeof p.mode !== "string" || !p.mode) return "mode is missing";
+  if (!STATUSES.has(p.status)) return `status "${p.status}" is not draft, live or ended`;
+  return null;
 }
+
+/**
+ * Mode pools the crank should drive: valid entries that are not drafts. One malformed entry must
+ * never stop the crank, so bad and duplicate entries are reported to `warn` and skipped.
+ */
+export function modePoolsOf(deployment, warn = () => {}) {
+  const seen = new Set([deployment?.cryptoPool?.address, deployment?.sportsPool?.address].filter(Boolean));
+  const out = [];
+  for (const [i, p] of (Array.isArray(deployment?.modePools) ? deployment.modePools : []).entries()) {
+    const why = badModePool(p) ?? (seen.has(p.address) ? "address is listed twice" : null);
+    if (why) {
+      warn(`modePools[${i}] skipped: ${why}`);
+      continue;
+    }
+    seen.add(p.address);
+    if (p.status !== "draft" && !p.retired) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Which mode pools may open new rounds. A pool is "ended" when devnet.json or the registry says so,
+ * and a registry "draft" also stops it (the admin took it back). At most `max` of the rest may open;
+ * the others only finish rounds already open. `registry` is a Map of pool address -> status, or null
+ * when the registry could not be read (then devnet.json alone decides).
+ */
+export function openablePools(modes, registry, max = MAX_LIVE_POOLS, warn = () => {}) {
+  const open = new Set();
+  for (const p of modes) {
+    const r = registry?.get(p.address);
+    if (p.status === "ended" || r === "ended" || r === "draft") continue;
+    if (open.size >= max) {
+      warn(`${p.mode} pool ${p.poolId} not opened: already ${max} live mode pools`);
+      continue;
+    }
+    open.add(p.address);
+  }
+  return open;
+}
+
+// Round accounts are never closed, so every round the crank opens costs its rent for good (ADR 0012 F).
+export const ROUND_RENT_SOL = 0.0031;
+export const MIN_OPS_SOL = 2; // below this the crank opens no mode rounds (the classic game comes first)
+export const IDLE_GAP_SECS = 2 * 3600; // an empty, unfunded pool offers one round per 2 hours
+export const FUNDED_GAP_SECS = 3600; // a funded but unplayed pool offers one per hour
+export const ACTIVITY_LOOKBACK = 4; // rounds looked at for "did anyone play"
+
+/**
+ * May the crank open the round that locks at `lockTs`? Cheap and pure.
+ *   recentTickets  tickets across the last few opened rounds
+ *   carry          pot carried into the next round (a sponsor's fund_pot lands here)
+ *   lastLockTs     lock time of the last round opened, or null for a new pool
+ * A played pool opens every round. Otherwise rounds are spaced by a gap, so an empty pool costs a
+ * few rounds' rent a day instead of one per round.
+ */
+export function mayOpenRound({ lockTs, lastLockTs, recentTickets, carry }) {
+  if (recentTickets > 0 || lastLockTs == null) return true;
+  const gap = carry > 0 ? FUNDED_GAP_SECS : IDLE_GAP_SECS;
+  return lockTs - lastLockTs >= gap;
+}
+
+/** SOL of round rent per day for a pool opening a round every `roundSecs`. */
+export const rentPerDay = (roundSecs) => (86_400 / roundSecs) * ROUND_RENT_SOL;

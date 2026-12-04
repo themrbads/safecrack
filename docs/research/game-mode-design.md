@@ -47,7 +47,7 @@ So a "moves more than X" call is a coin flip when X is near the median (about 50
 
 Notes:
 
-- **Nested bands in single-asset vaults.** "Moves > 30", "> 50", "> 80", "> 100" can't be "no, yes" in that order, so only 5 of the 16 move combinations can happen. Players who notice this get a real edge, which is a skill reward, not a bug. The 32-slot pick counter still works because impossible tickets simply never win.
+- **Nested bands in single-asset vaults.** "Moves > 30", "> 50", "> 80", "> 100" can't be "no, yes" in that order, so only 5 of the 16 move combinations can happen, and 10 of the 32 tickets (up or down, times 5) can ever win. The ticket builder does the implication for the player (yes on a bigger band sets the smaller bands to yes, no on a smaller band sets the bigger bands to no) and says so, so nobody pays for a ticket that cannot win (ADR 0012 I). The program still accepts the other 22 from another client; they simply never win, and the 32-slot pick counter still works.
 - **Off calls stay "no".** The program fixes an off call's result bit at 0 and rejects any ticket that says yes to it (ADR 0004 A). The app pins those picks to no and dims the rows.
 - **Pot growth.** Harder vaults roll over more often. The valve (pays the best score after N rollovers) is set per pool: 12 for high difficulty so the pot can grow but still pays out, 0 (off) for the weekend vault because it closes on Sunday anyway.
 

@@ -1,6 +1,7 @@
 // Owned by workstream: vault-modes. Special vaults (roadmap 3.1).
 //
-//   GET  /modes[?tag=]                live and upcoming mode vaults (empty while FEATURE_MODES is off)
+//   GET  /modes[?tag=]                live and upcoming mode vaults (404 while FEATURE_MODES is off)
+//   GET  /modes/status                every registry row's status, for the crank (always on, no flag)
 //   GET  /modes/:id                   one mode vault by pool address
 //   POST /admin/modes                 register a mode pool as a draft (ADMIN_WALLETS + session)
 //   POST /admin/modes/:id/status      flip draft / live / ended (ADMIN_WALLETS + session)
@@ -11,8 +12,9 @@ import { MODE_STATUSES, modeConfigSchema } from "@safecrack/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { requireSession } from "../auth/session";
-import type { AppBindings, Env } from "../lib/env";
+import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
+import { MODE_POOLS, modesOn } from "../lib/game/deployment";
 import { describeRoute } from "../lib/openapi";
 import { jsonBody, queryParams } from "../lib/validate";
 import { MAX_LIVE_POOLS, resetModesCache, snapshot, view, views } from "../modes/registry";
@@ -21,7 +23,6 @@ export const modes = new Hono<AppBindings>();
 
 const POOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const nowSecs = () => Math.floor(Date.now() / 1000);
-export const modesOn = (env: Env) => env.FEATURE_MODES === "on";
 
 const ListQuery = z.object({
   tag: z
@@ -40,11 +41,23 @@ describeRoute({
 });
 modes.get("/modes", queryParams(ListQuery), async (c) => {
   c.header("cache-control", "public, max-age=30");
-  if (!modesOn(c.env)) return c.json({ enabled: false, now: nowSecs(), items: [] });
+  if (!modesOn(c.env)) throw new ApiException("not_found", "Vault modes are off");
   const { tag } = c.req.valid("query");
   const now = nowSecs();
   const items = views(await snapshot(c.env), now);
   return c.json({ enabled: true, now, items: tag ? items.filter((v) => v.tag === tag) : items });
+});
+
+describeRoute({
+  method: "get",
+  path: "/api/v1/modes/status",
+  summary: "Pool address and status of every registered mode pool (the crank reads this; no flag)",
+  tags: ["modes"],
+});
+modes.get("/modes/status", async (c) => {
+  c.header("cache-control", "public, max-age=30");
+  const { rows } = await snapshot(c.env);
+  return c.json({ items: rows.map((r) => ({ pool: r.pool, status: r.status })) });
 });
 
 describeRoute({
@@ -133,29 +146,44 @@ modes.post(
     const { status } = c.req.valid("json");
     const db = c.env.DB;
     const now = nowSecs();
-    if (status === "live") {
-      const [indexed, live] = await db.batch([
-        db.prepare(`SELECT 1 AS ok FROM pools WHERE address = ?`).bind(pool),
-        db
+    // The crank and the game API follow deployments/devnet.json, so a pool can only go live here
+    // when that file lists it live too (ADR 0012 D): one list, two views of it.
+    if (status === "live" && !MODE_POOLS.some((p) => p.address === pool)) {
+      throw new ApiException("conflict", "deployments/devnet.json does not list this pool as live");
+    }
+    // One statement, so two racing flips can't both pass a count taken before either wrote.
+    const res = await (status === "live"
+      ? db
           .prepare(
-            `SELECT COUNT(*) AS n FROM vault_modes
-             WHERE status = 'live' AND pool != ? AND (ends_at IS NULL OR ends_at > ?)`,
+            `UPDATE vault_modes SET status = 'live', updated_at = ?1 WHERE pool = ?2
+               AND (SELECT COUNT(*) FROM vault_modes WHERE status = 'live' AND pool != ?2) < ?3
+               AND EXISTS (SELECT 1 FROM pools WHERE address = ?2)
+             RETURNING pool`,
           )
-          .bind(pool, now),
-      ]);
-      if (!indexed?.results.length) {
-        throw new ApiException("conflict", "The indexer has not seen this pool yet");
-      }
-      const n = (live?.results[0] as { n: number } | undefined)?.n ?? 0;
-      if (n >= MAX_LIVE_POOLS) {
+          .bind(now, pool, MAX_LIVE_POOLS)
+      : db
+          .prepare(
+            `UPDATE vault_modes SET status = ?1, updated_at = ?2 WHERE pool = ?3 RETURNING pool`,
+          )
+          .bind(status, now, pool)
+    ).all();
+    if (!res.results.length) {
+      // Nothing changed: say why.
+      const row = await db
+        .prepare(`SELECT status FROM vault_modes WHERE pool = ?`)
+        .bind(pool)
+        .first();
+      if (!row) throw new ApiException("not_found", "No such vault mode");
+      if (status === "live") {
+        const seen = await db
+          .prepare(`SELECT 1 AS ok FROM pools WHERE address = ?`)
+          .bind(pool)
+          .first();
+        if (!seen) throw new ApiException("conflict", "The indexer has not seen this pool yet");
         throw new ApiException("conflict", `At most ${MAX_LIVE_POOLS} mode pools can be live`);
       }
+      throw new ApiException("not_found", "No such vault mode");
     }
-    const res = await db
-      .prepare(`UPDATE vault_modes SET status = ?, updated_at = ? WHERE pool = ? RETURNING pool`)
-      .bind(status, now, pool)
-      .all();
-    if (!res.results.length) throw new ApiException("not_found", "No such vault mode");
     resetModesCache();
     return c.json({ pool, status });
   },

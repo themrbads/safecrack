@@ -39,9 +39,20 @@ node scripts/mode-canary.mjs <beginner> <sponsored> <sol_only> <btc_only> <high_
 # 3. Results: deployments/mode-canary-devnet.json ("passed": true per pool). Copy them into the table below.
 
 # 4. Go live, at most 3 at once: set "status": "live" for those pools in deployments/devnet.json,
-#    restart the crank and deploy the Worker (both read that file), then flip each registry row:
+#    restart the crank and deploy the Worker (both read that file), then flip each registry row
+#    (the flip answers 409 until devnet.json lists the pool live):
 node scripts/mode-status.mjs <pool> live --api $API
 ```
+
+**Before step 4, and before any Railway env change** (ADR 0012 F, G, H):
+
+```sh
+# Crank RPC soak: read-only, no key. Ten minutes at the crank's tick. Needs the failover code deployed.
+RPC_URLS="https://api.devnet.solana.com,<helius devnet url>" node scripts/rpc-soak.mjs --passes 60
+# then one real pass of the crank with the same env, a few times:  cd ops && RPC_URLS=... node crank.mjs --once
+```
+
+Crank env on Railway once the soak passes: `RPC_URLS` (public first, Helius second), `MODES_STATUS_URL=$API/api/v1/modes/status` (lets an admin end a pool without a deploy), optional `MIN_OPS_SOL` (default 2). Leave the relayer's `RPC_URL` as it is. Watch the ops SOL balance for the first day: an empty pool opens one round every 2 hours (about 0.04 SOL a day) and a played 15-minute pool about 0.3 SOL a day.
 
 `--fund 25` mints 25 play-USDC to the ops wallet and calls `fund_pot`, so the indexed `PotFunded` event proves the sponsor (the ops wallet, named "Safecrack") and the sponsor line appears on the card. The weekend mega config (`scripts/mode-configs/weekend_mega.json`) is ready too; its rounds are an hour long, so its canary takes about 5 hours.
 

@@ -127,3 +127,25 @@ test("with vault_modes off there is only classic", async ({ page }) => {
   await page.goto(`/play/modes/${BEGINNER}`);
   await expect(page.getByRole("heading", { name: "Set five calls" })).toBeVisible();
 });
+
+test("leaving a special vault for classic never sends the vault's round to the main pool", async ({ page }) => {
+  const api = new ModeApi({ funded: true });
+  await setup(page, api);
+  await page.goto(`/play/modes/${BEGINNER}?flags=vault_modes`);
+  await expect(page.getByRole("heading", { name: "Set three calls" })).toBeVisible();
+  await page.getByRole("link", { name: "All vaults" }).click();
+  await page.getByRole("link", { name: "Play classic" }).click();
+  await expect(page).toHaveURL(/\/play\/?$/);
+
+  // The beginner vault's state must not linger: classic shows five calls, never the three of the vault.
+  await expect(page.getByRole("heading", { name: "Set five calls" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Set three calls" })).toHaveCount(0);
+  await expect(page.locator(".calls > li.is-off")).toHaveCount(0);
+  const calls = page.locator(".calls > li");
+  for (let i = 0; i < 5; i++) await calls.nth(i).getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByRole("button", { name: /Lock ticket · 5.00 play-USDC/ }).click();
+  await expect(page.getByText("Locked in")).toBeVisible({ timeout: 10_000 });
+  expect(api.prepared).toEqual([]); // nothing was prepared for the beginner pool
+  expect(api.pool).toBeNull();
+  expect(api.tickets.some((t) => t.picks === 0b11111)).toBe(true);
+});

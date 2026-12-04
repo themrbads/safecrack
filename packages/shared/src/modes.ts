@@ -27,6 +27,8 @@ export const MODE_IDS = [
 ] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 export const DEFAULT_MODE: ModeId = "classic";
+/** ADR 0012 D: at most this many mode pools live at once (crank RPC and rent budget). The crank has its own copy in ops/mode-schedule.mjs; a test keeps them equal. */
+export const MAX_LIVE_POOLS = 3;
 
 export const MODE_STATUSES = ["draft", "live", "ended"] as const;
 export type ModeStatus = (typeof MODE_STATUSES)[number];

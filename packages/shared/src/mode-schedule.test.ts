@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DAY_SECS, type ModeSchedule, modeWindow, roundAllowed, weekOffset } from "./modes";
+import {
+  DAY_SECS,
+  MAX_LIVE_POOLS,
+  type ModeSchedule,
+  modeWindow,
+  roundAllowed,
+  weekOffset,
+} from "./modes";
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 const WEEKEND: ModeSchedule = {
@@ -103,7 +110,11 @@ describe("roundAllowed", () => {
 describe("crank port (ops/mode-schedule.mjs)", () => {
   it("gives the same answer as roundAllowed over a month of 7-minute steps", async () => {
     const path = new URL("../../../ops/mode-schedule.mjs", import.meta.url).href;
-    const ops = (await import(/* @vite-ignore */ path)) as { roundAllowed: typeof roundAllowed };
+    const ops = (await import(/* @vite-ignore */ path)) as {
+      roundAllowed: typeof roundAllowed;
+      MAX_LIVE_POOLS: number;
+    };
+    expect(ops.MAX_LIVE_POOLS).toBe(MAX_LIVE_POOLS);
     const schedules: ModeSchedule[] = [
       { type: "always" },
       WEEKEND,

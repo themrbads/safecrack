@@ -1,10 +1,11 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { modeForPool } from "@safecrack/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyTransactions } from "../src/indexer/apply";
 import type { DecodedTx } from "../src/indexer/decode";
 import worker from "../src/index";
 import type { Env } from "../src/lib/env";
+import { MODE_POOLS, type ModePoolEntry } from "../src/lib/game/deployment";
 import { MAX_LIVE_POOLS, modeIndexFor, resetModesCache } from "../src/modes/registry";
 import { BASE, newWallet, randomAddress, randomSignature, signText } from "./helpers";
 
@@ -181,13 +182,30 @@ beforeEach(async () => {
 });
 
 describe("GET /api/v1/modes", () => {
-  it("shows classic only (no items) while FEATURE_MODES is off", async () => {
+  it("is a 404 while FEATURE_MODES is off, for the list and for one vault", async () => {
     const pool = randomAddress();
     await addPool(pool);
     await addMode(pool);
-    const body = (await (await call("/api/v1/modes")).json()) as ModesBody;
-    expect(body).toMatchObject({ enabled: false, items: [] });
+    expect((await call("/api/v1/modes")).status).toBe(404);
     expect((await call(`/api/v1/modes/${pool}`)).status).toBe(404);
+  });
+
+  it("GET /modes/status lists every row's status for the crank, flag or no flag", async () => {
+    const a = randomAddress();
+    const b = randomAddress();
+    await addPool(a);
+    await addPool(b);
+    await addMode(a);
+    await addMode(b, { status: "ended" });
+    const res = await call("/api/v1/modes/status");
+    expect(res.status).toBe(200);
+    const { items } = (await res.json()) as { items: { pool: string; status: string }[] };
+    expect(items).toEqual(
+      expect.arrayContaining([
+        { pool: a, status: "live" },
+        { pool: b, status: "ended" },
+      ]),
+    );
   });
 
   it("lists live and upcoming modes, hides drafts, ended ones and rows whose pool is missing", async () => {
@@ -333,6 +351,14 @@ describe("modeIndexFor + modeForPool", () => {
 });
 
 describe("admin", () => {
+  // devnet.json lists no mode pools in the repo, so tests add live entries the way a deploy would.
+  const listed = MODE_POOLS as ModePoolEntry[];
+  const listLive = (pool: string) =>
+    listed.push({ mode: "beginner", address: pool, vault: randomAddress(), status: "live" });
+  afterEach(() => {
+    listed.length = 0;
+  });
+
   const config = (pool: string) => ({ mode: "beginner", pool, title: "Starter vault" });
 
   it("needs a session and an admin wallet", async () => {
@@ -360,6 +386,16 @@ describe("admin", () => {
       await env.DB.prepare(`SELECT mode FROM vault_modes WHERE pool = ?`).bind(pool).first("mode"),
     ).toBe("beginner");
 
+    // devnet.json does not list it live: the crank would not run it, so the registry refuses too.
+    const unlisted = await call(`/api/v1/admin/modes/${pool}/status`, admin, {
+      body: { status: "live" },
+      cookie,
+    });
+    expect(unlisted.status).toBe(409);
+    expect(((await unlisted.json()) as { error: { message: string } }).error.message).toMatch(
+      /devnet\.json/,
+    );
+    listLive(pool);
     // Not indexed yet: can't go live.
     const early = await call(`/api/v1/admin/modes/${pool}/status`, admin, {
       body: { status: "live" },
@@ -395,6 +431,35 @@ describe("admin", () => {
         })
       ).status,
     ).toBe(404);
+  });
+
+  it("lets only as many flips through as there are free slots, even when they race", async () => {
+    const { wallet, cookie } = await signIn();
+    const admin = { ADMIN_WALLETS: wallet, ...ON };
+    // Two slots are taken; three drafts race for the last one.
+    for (let i = 0; i < MAX_LIVE_POOLS - 1; i++) {
+      const p = randomAddress();
+      await addPool(p);
+      await addMode(p);
+    }
+    const drafts = [randomAddress(), randomAddress(), randomAddress()];
+    for (const p of drafts) {
+      await addPool(p);
+      await addMode(p, { status: "draft" });
+      listLive(p);
+    }
+    const results = await Promise.all(
+      drafts.map((p) =>
+        call(`/api/v1/admin/modes/${p}/status`, admin, { body: { status: "live" }, cookie }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    const live = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM vault_modes WHERE status = 'live'`,
+    ).first<{
+      n: number;
+    }>();
+    expect(live?.n).toBe(MAX_LIVE_POOLS);
   });
 
   it("rejects markup and classic in the config", async () => {

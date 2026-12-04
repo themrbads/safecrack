@@ -26,6 +26,27 @@ export function liveCalls(legs: readonly Pick<Leg, "kind">[]) {
   return { off, live, count: live.length, isOff: (i: number) => bit(off, i) === 1 };
 }
 export const pinOff = (picks: Draft, off: number): Draft => picks.map((p, i) => (bit(off, i) ? false : p)) as unknown as Draft;
+/** Calls of one asset that ask "moves more than X bps" are nested: a yes on a bigger band is a yes on
+ *  every smaller band, so only 5 of the 16 answers to 4 such calls can ever win. Returns, for call i,
+ *  the live calls it forces to yes (`smaller`) or, as a no, to no (`bigger`). */
+export function nestedWith(legs: readonly Pick<Leg, "kind" | "a" | "bps">[], i: number) {
+  const me = legs[i];
+  const same = (j: number) => j !== i && legs[j]?.kind === 2 && me?.kind === 2 && legs[j]?.a === me.a;
+  const idx = FIVE.filter(same);
+  return {
+    smaller: idx.filter((j) => (legs[j]?.bps ?? 0) < (me?.bps ?? 0)),
+    bigger: idx.filter((j) => (legs[j]?.bps ?? 0) > (me?.bps ?? 0)),
+  };
+}
+
+/** The draft after answering call `i`: yes also answers the smaller bands of that asset yes, no
+ *  answers the bigger bands no, so the player can't build a ticket that can never win. */
+export function applyPick(picks: Draft, legs: readonly Pick<Leg, "kind" | "a" | "bps">[], i: number, v: boolean): Draft {
+  const { smaller, bigger } = nestedWith(legs, i);
+  const forced = v ? smaller : bigger;
+  return picks.map((p, j) => (j === i ? v : forced.includes(j as (typeof FIVE)[number]) ? v : p)) as unknown as Draft;
+}
+
 export const holds = (s: GameState, owner: string | undefined, roundId: number, picks: number) =>
   s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
 

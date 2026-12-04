@@ -5,6 +5,7 @@
 // the sponsor proofs for 60 s, so a busy minute costs three D1 reads per isolate. No KV writes.
 // Writes (admin only) drop this isolate's cache; other isolates catch up within a minute.
 import {
+  MAX_LIVE_POOLS,
   LEG_OFF,
   LEGS,
   MODE_INFO,
@@ -21,8 +22,7 @@ import {
 import type { Env } from "../lib/env";
 
 export const CACHE_MS = 60_000;
-/** ADR 0012: at most this many mode pools live at once (crank RPC budget). */
-export const MAX_LIVE_POOLS = 3;
+export { MAX_LIVE_POOLS };
 /** Hard cap on rows read per refresh; the registry stays tiny (one row per mode pool). */
 const MAX_ROWS = 200;
 

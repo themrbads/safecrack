@@ -84,7 +84,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.13.02 | Landing Page | Game explanation | — | existing | shipped |  |  |
 | F2.13.03 | Landing Page | Practice mode | — | existing | shipped |  |  |
 | F2.13.04 | Landing Page | Practice rounds without requiring a wallet | — | existing | shipped |  |  |
-| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | review | #36 | `sol_only` preset: SOL up + 4 nested move bands at the 25/50/75/90% marks; crank feeds fixed for 1-feed pools; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | review | #36 | `sol_only` preset: SOL up + 4 nested move bands at the 25/50/75/90% marks (the builder sets implied bands, ADR 0012 I); crank feeds fixed for 1-feed pools; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | review | #36 | `btc_only` preset, same shape on BTC; game API names the pool's feeds (`assets`) so the calls read right; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | review | #36 | `multi_asset` = SOL+BTC with even calls; 3+ coins need `MAX_FEEDS > 2` (chain-v2b, ADR 0012 A); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | review | #36 | `high_difficulty`: move calls at the median move, valve 12 (game-mode-design.md); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |

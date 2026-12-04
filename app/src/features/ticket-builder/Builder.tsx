@@ -4,7 +4,20 @@ import { Vault } from "../../components/Vault";
 import type { BuyStep } from "../../lib/chain";
 import * as feel from "../../lib/feel";
 import { mmss, money, plural, two } from "../../lib/format";
-import { EMPTY, HANDOFF, LAST_CALL, holds, legHelp, liveCalls, pinOff, toMask, yesShare, type Target } from "../../lib/game";
+import {
+  EMPTY,
+  HANDOFF,
+  LAST_CALL,
+  applyPick,
+  holds,
+  legHelp,
+  liveCalls,
+  nestedWith,
+  pinOff,
+  toMask,
+  yesShare,
+  type Target,
+} from "../../lib/game";
 import type { BuyArgs, Draft, GameState, Player } from "../../lib/types";
 import type { Funding, LastBuy, Queued } from "../../state/ui";
 import { BuyTrack } from "./BuyTrack";
@@ -118,7 +131,7 @@ export function Builder({
   const set = (i: number, v: boolean) => {
     if (picks[i] === v || calls.isOff(i)) return; // pressing the chosen key again keeps the pick
     feel.tick(v);
-    const next = picks.map((p, j) => (j === i ? v : p));
+    const next = applyPick(picks, s.pool.legs, i, v);
     setDraft(next);
     if (picked < n && next.every((p) => p !== null)) onBuilt?.(toMask(next));
   };
@@ -177,6 +190,12 @@ export function Builder({
       {firstVisit && !handoff && left >= LAST_CALL && (
         <p className="coach">
           Each call is a yes-or-no on where prices go before this vault settles. Get all five right and you split the pot.
+        </p>
+      )}
+      {calls.live.some((i) => nestedWith(s.pool.legs, i).smaller.length > 0) && (
+        <p className="help nested-note">
+          The "moves more than" calls are nested: a big move is also a smaller one. Saying yes to one sets the smaller ones to yes, and no
+          sets the bigger ones to no.
         </p>
       )}
       <ol className="calls">

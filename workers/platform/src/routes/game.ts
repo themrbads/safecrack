@@ -14,7 +14,7 @@ import { z } from "zod";
 import { getDb, nowSecs, schema } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { deployment, GAME_POOLS } from "../lib/game/deployment";
+import { deployment, modesOn, poolServed, RELAY_POOLS } from "../lib/game/deployment";
 import { runFaucet } from "../lib/game/faucet";
 import { afterTicketRelayed } from "../lib/game/hooks";
 import { getGameReads } from "../lib/game/reads";
@@ -180,7 +180,8 @@ describeRoute({
 });
 game.get("/game/state", queryParams(StateQuery), async (c) => {
   const { owner, pool } = c.req.valid("query");
-  if (pool && !GAME_POOLS.has(pool)) throw new ApiException("not_found", "No such vault");
+  if (pool && !poolServed(pool, modesOn(c.env)))
+    throw new ApiException("not_found", "No such vault");
   // The shared part is cached; ?owner= costs two RPC reads per call, so it is limited per IP.
   if (owner) localLimit(`state:ip:${ip(c)}`, STATE_OWNER_PER_IP_PER_MINUTE, 60);
   try {
@@ -205,7 +206,8 @@ describeRoute({
 });
 game.post("/game/prepare", jsonBody(PrepareBody), async (c) => {
   const body = c.req.valid("json");
-  if (body.pool && !GAME_POOLS.has(body.pool)) throw new ApiException("not_found", "No such vault");
+  if (body.pool && !poolServed(body.pool, modesOn(c.env)))
+    throw new ApiException("not_found", "No such vault");
   const hot = await getHotKey(c.env);
   if (body.owner === hot.address) throw new ApiException("bad_request", "bad owner");
   const rpc = getRpc(c.env);
@@ -256,7 +258,13 @@ describeRoute({
 game.post("/game/relay", jsonBody(RelayBody), async (c) => {
   const hot = await getHotKey(c.env);
   const { tx, message } = decodeWireTransaction(c.req.valid("json").tx);
-  const check = checkRelayTx(message, hot.address);
+  const check = checkRelayTx(
+    message,
+    hot.address,
+    modesOn(c.env)
+      ? RELAY_POOLS
+      : new Set([deployment.cryptoPool.address, deployment.sportsPool.address]),
+  );
   if (check.problem || !check.owner)
     throw new ApiException("bad_request", check.problem ?? "bad ticket");
   // Signatures first: an unsigned transaction naming someone else must not touch their quota.

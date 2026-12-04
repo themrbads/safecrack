@@ -1,5 +1,6 @@
 // Owned by workstream: vault-modes. The special-vault list from the Worker (GET /api/v1/modes).
-// With the old ops server (no /api/v1) or FEATURE_MODES off there is nothing to list: classic only.
+// With the old ops server (no /api/v1) or FEATURE_MODES off (the Worker answers 404) there is nothing
+// to list: classic only.
 
 import type { ModeId, ModeSchedule, ModeTheme } from "@safecrack/shared";
 import { API, errorText } from "../../lib/api";
@@ -37,7 +38,12 @@ async function get<T>(path: string): Promise<T> {
 
 export async function fetchModes(): Promise<ModeList> {
   if (!accountBase(API)) return { enabled: false, now: Date.now() / 1000, items: [] };
-  return get<ModeList>("/modes");
+  const r = await fetch(`${accountBase(API)}/modes`);
+  // The Worker answers 404 while FEATURE_MODES is off (and an older Worker has no route): classic only.
+  if (r.status === 404) return { enabled: false, now: Date.now() / 1000, items: [] };
+  const j: unknown = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(errorText(j, r.status));
+  return j as ModeList;
 }
 
 export const fetchMode = (pool: string) => get<ModeView>(`/modes/${encodeURIComponent(pool)}`);

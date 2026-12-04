@@ -5,7 +5,7 @@
 // expectations (lib/game.ts) until the server has caught up on them.
 
 import { useMemo } from "react";
-import { QueryClient, keepPreviousData, useQuery } from "@tanstack/react-query";
+import { QueryClient, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { getState } from "../lib/api";
 import { selectedPool, useVaultPool } from "../features/modes/store";
@@ -73,7 +73,9 @@ export function useGameState() {
     queryKey: stateKey(owner, pool),
     queryFn: () => fetchState(owner, pool),
     refetchInterval: live.status === "live" ? LIVE_POLL_MS : POLL_MS,
-    placeholderData: keepPreviousData,
+    // Keep the last answer between polls, but never carry one vault's state over to another:
+    // its round ids would be offered as the next vault's (a ticket for the wrong pool).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === pool ? prev : undefined),
   });
   const expected = useExpected((e) => e.list);
   const s = useMemo(() => (q.data ? withExpected(overlayLive(q.data, live.view), expected) : null), [q.data, live.view, expected]);
