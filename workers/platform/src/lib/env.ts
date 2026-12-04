@@ -31,6 +31,18 @@ export interface Env {
   FEATURE_INSIGHTS?: string;
   /** "cached" serves only exports already in export_cache (when D1 reads run low, ADR 0008). */
   EXPORTS_MODE?: string;
+  // Profiles (workstream: profiles-stats)
+  /** Var. "off" turns every /api/v1/profiles route into a 404. */
+  FEATURE_PROFILES?: string;
+  // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
+  /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
+  FEATURE_NOTIFICATIONS?: string;
+  /** "on" (with FEATURE_NOTIFICATIONS): Web Push goes out. */
+  FEATURE_PUSH?: string;
+  /** Secrets. VAPID key pair (scripts/gen-vapid.mjs) and an https contact URL for push services. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export type AppBindings = {
