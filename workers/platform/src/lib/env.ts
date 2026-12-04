@@ -27,9 +27,19 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  /** Var. Comma-separated wallets with full admin rights (moderation, review lists). */
+  ADMIN_WALLETS?: string;
+  /** Var. "heuristic" (default) or "ai" (Wave 5 Workers AI classifier, capped, heuristic fallback). */
+  MODERATION_CLASSIFIER?: string;
+  /** "on" serves /insights, /rounds and /exports and runs the crowd rollup (workstream: insights). */
+  FEATURE_INSIGHTS?: string;
+  /** "cached" serves only exports already in export_cache (when D1 reads run low, ADR 0008). */
+  EXPORTS_MODE?: string;
   // Profiles (workstream: profiles-stats)
   /** Var. "off" turns every /api/v1/profiles route into a 404. */
   FEATURE_PROFILES?: string;
+  /** "on" turns on the progression API and its cron job (workstream: progression). */
+  FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
   /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
   FEATURE_NOTIFICATIONS?: string;

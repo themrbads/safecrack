@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
+import { LevelChip } from "../features/progression/LevelChip";
+import { UnlockToasts } from "../features/progression/UnlockToasts";
 import { RevealHost } from "../features/reveal/RevealHost";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
@@ -136,6 +138,8 @@ export function AppShell() {
   useAppEffects(owner);
   useAutoFund(owner, me);
   const realtime = useFlag("realtime_vaults") && liveOrigin && s;
+  const insights = useFlag("insights");
+  const progression = useFlag("progression");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
   return (
@@ -155,6 +159,12 @@ export function AppShell() {
                 <span>{t.label}</span>
               </NavLink>
             ))}
+            {insights && (
+              <NavLink to="/insights" className="tab">
+                <Icon name="Insights" />
+                <span>Insights</span>
+              </NavLink>
+            )}
           </nav>
           <div className="top-end">
             {canInstall && (
@@ -177,6 +187,7 @@ export function AppShell() {
               <Icon name={sound ? "SoundOn" : "SoundOff"} />
               <span className="visually-hidden">Sound</span>
             </button>
+            {progression && <LevelChip />}
             <button type="button" className="balance" onClick={() => navigate("/you")} aria-label={`Balance ${money(me?.usdc ?? 0)}`}>
               <span className="num">{usdc(me?.usdc ?? 0)}</span>
               <span className="balance-unit">play-USDC</span>
@@ -228,6 +239,7 @@ export function AppShell() {
 
       {s && <RevealHost s={s} />}
       <Toasts />
+      {progression && <UnlockToasts />}
     </div>
   );
 }
