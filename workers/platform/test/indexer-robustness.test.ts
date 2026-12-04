@@ -73,7 +73,7 @@ function countingDb(db: D1Database) {
     prepare: (sql: string) => wrap(db.prepare(sql), sql),
     batch: async (stmts: D1PreparedStatement[]) => {
       const rs = await db.batch(stmts.map((x) => inner.get(x) ?? x));
-      rs.forEach((r, i) => add(r, sqlOf.get(stmts[i] as object)));
+      for (const [i, r] of rs.entries()) add(r, sqlOf.get(stmts[i] as object));
       return rs;
     },
   } as unknown as D1Database;
@@ -303,6 +303,22 @@ describe("reconcile never moves backwards", () => {
     expect(
       await count(`SELECT COUNT(*) n FROM tickets WHERE round = '${SETTLED}' AND outcome IS NULL`),
     ).toBe(0);
+  });
+});
+
+describe("verify from Node", () => {
+  it("uses the slot the script read the accounts at to fill closed_slot", async () => {
+    await applyTransactions(env.DB, decoded, "backfill");
+    await env.DB.prepare("UPDATE rounds SET state = 0, closed_slot = NULL WHERE address = ?")
+      .bind(SETTLED)
+      .run();
+    const accounts = { [SETTLED]: ACCOUNTS[SETTLED] as string };
+    const res = await post("/internal/indexer/verify", { accounts, slot: 600_000_123 }, ADMIN);
+    expect(res.status).toBe(200);
+    const row = await env.DB.prepare("SELECT state, closed_slot FROM rounds WHERE address = ?")
+      .bind(SETTLED)
+      .first();
+    expect(row).toEqual({ state: 1, closed_slot: 600_000_123 });
   });
 });
 

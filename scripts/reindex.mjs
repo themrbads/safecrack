@@ -7,11 +7,14 @@
 // rebuild needs more requests than one Worker invocation may make. Steps:
 //   1. POST /api/v1/internal/indexer/reset            empty the read model
 //   2. getSignaturesForAddress(program) back to the deploy, getTransaction for each one
-//   3. POST /api/v1/internal/indexer/ingest           25 transactions at a time, oldest first
+//   3. POST /api/v1/internal/indexer/ingest           25 transactions at a time, oldest first;
+//      failed transactions go in `failed` (recorded with ok = 0, never fetched)
 //   4. catch up with transactions that landed meanwhile, then
 //      POST /api/v1/internal/indexer/cursor           the cron's forward poll resumes from here
-//   5. getMultipleAccounts(all pools and rounds) → POST /api/v1/internal/indexer/verify
-// Exit code 1 if any round differs from its account.
+//   5. getMultipleAccounts(all pools and rounds) → POST /api/v1/internal/indexer/verify,
+//      300 accounts a call, with the slot the accounts were read at
+// Exit code 1 if any round differs from its account. Every read is `finalized`, so nothing
+// rebuilt here can be rolled back (the live cron and webhook use `confirmed`).
 //
 // Auth: INDEXER_ADMIN_SECRET from the environment, or workers/platform/.dev.vars for local dev.
 // RPC: --rpc, else $RPC_URL, else public devnet (fine from Node, about 9 requests a second).
@@ -90,23 +93,28 @@ console.log(`reset ${worker}`);
 const sigs = [];
 let before;
 for (;;) {
-  const page = await rpc("getSignaturesForAddress", [program, { before, limit: 1000, commitment: "confirmed" }]);
+  const page = await rpc("getSignaturesForAddress", [program, { before, limit: 1000, commitment: "finalized" }]);
   sigs.push(...page);
   if (page.length < 1000) break;
   before = page[page.length - 1].signature;
 }
 const head = sigs[0]?.signature;
-const ok = sigs.filter((s) => s.err === null).reverse(); // oldest first
-console.log(`${sigs.length} signatures (${sigs.length - ok.length} failed, skipped)`);
+console.log(`${sigs.length} signatures (${sigs.filter((s) => s.err !== null).length} failed)`);
 
 let applied = 0;
-async function ingest(list) {
-  for (let i = 0; i < list.length; i += 25) {
+async function ingest(newestFirst) {
+  const list = [...newestFirst].reverse(); // oldest first
+  const failed = list
+    .filter((s) => s.err !== null)
+    .map((s) => ({ signature: s.signature, slot: s.slot, blockTime: s.blockTime ?? null }));
+  for (let i = 0; i < failed.length; i += 1000) await api("/ingest", { txs: [], failed: failed.slice(i, i + 1000) });
+  const ok = list.filter((s) => s.err === null);
+  for (let i = 0; i < ok.length; i += 25) {
     const txs = [];
-    for (const s of list.slice(i, i + 25)) {
+    for (const s of ok.slice(i, i + 25)) {
       const tx = await rpc("getTransaction", [
         s.signature,
-        { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+        { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "finalized" },
       ]);
       if (!tx) throw new Error(`transaction ${s.signature} not found`);
       txs.push(tx);
@@ -115,14 +123,14 @@ async function ingest(list) {
     process.stdout.write(`\ringested ${applied}`);
   }
 }
-await ingest(ok);
+await ingest(sigs);
 // The game keeps running during the rebuild: catch up with what landed meanwhile, so the
 // check below compares like with like. (The cron's forward poll would do this too.)
 let newest = head;
 for (let pass = 0; newest && pass < 5; pass++) {
-  const newer = await rpc("getSignaturesForAddress", [program, { until: newest, limit: 1000, commitment: "confirmed" }]);
+  const newer = await rpc("getSignaturesForAddress", [program, { until: newest, limit: 1000, commitment: "finalized" }]);
   if (!newer.length) break;
-  await ingest(newer.filter((s) => s.err === null).reverse());
+  await ingest(newer);
   newest = newer[0].signature;
 }
 console.log();
@@ -130,19 +138,30 @@ if (newest) await api("/cursor", { head: newest, backfillDone: true });
 
 const { pools, rounds } = await api("/addresses");
 const addresses = [...pools, ...rounds];
-const accounts = {};
-for (let i = 0; i < addresses.length; i += 100) {
-  const part = addresses.slice(i, i + 100);
-  const res = await rpc("getMultipleAccounts", [part, { encoding: "base64", commitment: "confirmed" }]);
-  part.forEach((a, j) => {
-    accounts[a] = res.value[j]?.data?.[0] ?? null;
-  });
+// /verify takes at most 2 MB, so 300 accounts (a Round account is ~400 bytes as base64) a call.
+const report = { checkedRounds: 0, chain: { tickets: 0, settled: 0, void: 0 }, drift: [] };
+for (let i = 0; i < addresses.length; i += 300) {
+  const accounts = {};
+  let slot = Number.MAX_SAFE_INTEGER;
+  for (let j = i; j < Math.min(i + 300, addresses.length); j += 100) {
+    const part = addresses.slice(j, Math.min(j + 100, i + 300));
+    const res = await rpc("getMultipleAccounts", [part, { encoding: "base64", commitment: "finalized" }]);
+    slot = Math.min(slot, res.context.slot);
+    part.forEach((a, k) => {
+      accounts[a] = res.value[k]?.data?.[0] ?? null;
+    });
+  }
+  const part = await api("/verify", { accounts, slot });
+  report.checkedRounds += part.checkedRounds;
+  for (const k of Object.keys(report.chain)) report.chain[k] += part.chain[k];
+  report.drift.push(...part.drift);
 }
-const report = await api("/verify", { accounts });
 const status = await (await fetch(`${worker}/api/v1/indexer/status`)).json();
 
 console.log("read model:", JSON.stringify(status.counts));
 console.log("chain (round accounts):", JSON.stringify(report.chain));
+// stale_account: the account read was older than a settle D1 already has (no write, not a
+// failure). Anything else starting with round_ means the rebuild got a round wrong.
 const roundDrift = report.drift.filter((d) => d.kind.startsWith("round_"));
 for (const d of report.drift) console.log("drift:", JSON.stringify(d));
 console.log(

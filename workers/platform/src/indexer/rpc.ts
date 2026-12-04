@@ -48,13 +48,16 @@ export class RpcError extends Error {
 }
 
 /** Rpc that serves accounts handed to it (e.g. read by scripts/reindex.mjs in Node). */
-export function accountsRpc(accounts: Record<string, string | null>): Rpc {
+export function accountsRpc(
+  accounts: Record<string, string | null>,
+  slot: number | null = null,
+): Rpc {
   const unsupported = () => Promise.reject(new RpcError("not available"));
   return {
     getSignatures: unsupported,
     getTransaction: unsupported,
     getMultipleAccounts: async (addresses) => ({
-      slot: null,
+      slot,
       values: addresses.map((a) => accounts[a] ?? null),
     }),
   };

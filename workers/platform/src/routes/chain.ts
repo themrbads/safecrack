@@ -506,21 +506,26 @@ admin.get("/addresses", async (c) => {
   });
 });
 
-// POST /internal/indexer/verify { accounts: { <address>: <base64 data> | null } } — compare
-// the given rounds and pools with account data read elsewhere (Node), and repair chain-owned
-// fields. At most 2 MB: send big sets in chunks (scripts/reindex.mjs sends 300 at a time).
+// POST /internal/indexer/verify { accounts: { <address>: <base64 data> | null }, slot? } —
+// compare the given rounds and pools with account data read elsewhere (Node), and repair
+// chain-owned fields. `slot`: the lowest context slot of the reads; without it, pool carry
+// and missing closed_slot are reported but not repaired. At most 2 MB: send big sets in
+// chunks (scripts/reindex.mjs sends 300 at a time).
 admin.post("/verify", async (c) => {
   const parsed = await jsonBody(c, ADMIN_MAX_BYTES);
   if (!parsed.ok && parsed.tooLarge) return tooLarge(c, ADMIN_MAX_BYTES);
   const body = (parsed.ok ? parsed.value : null) as {
     accounts?: Record<string, string | null>;
+    slot?: unknown;
   } | null;
   if (!body?.accounts || typeof body.accounts !== "object") {
     return errorResponse(c, "bad_request", "Expected { accounts: { address: base64 } }");
   }
   const accounts = body.accounts;
+  const slot =
+    Number.isSafeInteger(body.slot) && (body.slot as number) > 0 ? (body.slot as number) : null;
   return c.json(
-    await reconcile(c.env.DB, accountsRpc(accounts), { addresses: Object.keys(accounts) }),
+    await reconcile(c.env.DB, accountsRpc(accounts, slot), { addresses: Object.keys(accounts) }),
   );
 });
 
