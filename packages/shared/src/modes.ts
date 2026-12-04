@@ -167,7 +167,7 @@ export function modeForPool(pool: string | null | undefined, index?: ModeIndex |
 // Pure and UTC only. Unix seconds in, unix seconds out. The crank has a JS port
 // (ops/mode-schedule.mjs) that a test keeps in step with this one.
 
-export const DAY_SECS = 86_400;
+const DAY_SECS = 86_400; // not exported: progression.ts exports the same number as DAY_SECS
 export const WEEK_SECS = 7 * DAY_SECS;
 /** 1970-01-01 was a Thursday, so the epoch sits 4 days after a Sunday 00:00 UTC. */
 const EPOCH_WEEKDAY = 4;

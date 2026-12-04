@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  DAY_SECS,
-  MAX_LIVE_POOLS,
-  type ModeSchedule,
-  modeWindow,
-  roundAllowed,
-  weekOffset,
-} from "./modes";
+import { MAX_LIVE_POOLS, type ModeSchedule, modeWindow, roundAllowed, weekOffset } from "./modes";
 
+const DAY_SECS = 86_400;
 const at = (iso: string) => Date.parse(iso) / 1000;
 const WEEKEND: ModeSchedule = {
   type: "weekly",
