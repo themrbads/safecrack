@@ -7,6 +7,7 @@ import { GroupPage } from "../features/chat/Groups";
 import { MessagesPage, RequestsPage } from "../features/chat/MessagesPage";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
+import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
       { path: "tail", element: <TailPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
+      { path: "quests", element: <QuestsPage /> },
       { path: "vault/:roundId", element: <VaultRound /> },
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
       { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
