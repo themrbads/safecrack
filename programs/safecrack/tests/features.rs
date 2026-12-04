@@ -261,3 +261,17 @@ fn money_is_conserved_over_random_rounds() {
     }
     assert!(paid_rounds > 0, "the valve should have paid some round");
 }
+
+/// Sponsors can't push the carry near u64 overflow.
+#[test]
+fn fund_pot_is_capped() {
+    let mut env = Env::new();
+    env.create_pool(env.oracle_args(0));
+    let (sponsor, sponsor_t) = env.user_with(MAX_CARRY);
+    assert_ok(env.fund_pot(&sponsor, sponsor_t, MAX_CARRY - 1));
+    let (other, other_t) = env.user_with(10);
+    assert_fails(env.fund_pot(&other, other_t, 2), "PotTooLarge");
+    assert_ok(env.fund_pot(&sponsor, sponsor_t, 1));
+    assert_eq!(env.pool_state().carry, MAX_CARRY);
+    assert_fails(env.fund_pot(&other, other_t, 1), "PotTooLarge");
+}
