@@ -64,7 +64,7 @@ The recipient's `getPrivacy().dm` decides what happens when someone opens a DM:
 - A room's live state is temporary; **D1 and the chain stay the source of truth for who is a member and who is paid**. Chat decides nobody's payout.
 - The ring means a public room's older messages are gone by design (300 or 500 kept). Moderation's retention doesn't apply to them; for DMs and groups it does, through the `message` adapter's `prune`.
 - A room can only be as strict as the route's headers: a bug in `accessFor` is a privacy bug. It is covered by a table test over every room kind and by route tests for each refusal.
-- Needs, listed in the PR: one new Durable Object class (`ChatRoom`, migration tag `v3`), the flags `FEATURE_CHAT`, `FEATURE_CHAT_DMS`, `FEATURE_CHAT_GROUPS`, and D1 migration `0013_chat.sql`. No new secret, no paid service, no R2.
+- Needs, listed in the PR: one new Durable Object class (`ChatRoom`, migration tag `v4` (after notifications' `v3`)), the flags `FEATURE_CHAT`, `FEATURE_CHAT_DMS`, `FEATURE_CHAT_GROUPS`, and D1 migration `0013_chat.sql`. No new secret, no paid service, no R2.
 
 ## Alternatives considered
 

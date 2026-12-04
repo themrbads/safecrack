@@ -30,7 +30,7 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
-    { "tag": "v3", "new_sqlite_classes": ["ChatRoom"] }
+    { "tag": "v4", "new_sqlite_classes": ["ChatRoom"] }
   ],
   // Secrets (wrangler secret put): HOT_KEY, RPC_URL, NONCE_SECRET, and TURNSTILE_SECRET (the
   // production faucet refuses requests without it). Locally: .dev.vars.
@@ -89,7 +89,7 @@
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["VaultRoom"] },
         { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
-        { "tag": "v3", "new_sqlite_classes": ["ChatRoom"] }
+        { "tag": "v4", "new_sqlite_classes": ["ChatRoom"] }
       ],
       "vars": {
         "ENVIRONMENT": "staging",
