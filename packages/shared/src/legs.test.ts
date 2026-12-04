@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LEG_BEATS, LEG_MOVES, LEG_UP, NO_SCORE } from "./domain";
-import { bestScore, legResult, posterCut, score, scaled, split } from "./legs";
+import { LEG_BEATS, LEG_MOVES, LEG_OFF, LEG_UP, NO_SCORE } from "./domain";
+import { bestScore, legResult, offMask, posterCut, resultMask, score, scaled, split } from "./legs";
 
 const pp = (price: bigint) => ({ price, expo: -8, publishTs: 1n });
 const leg = (kind: number, a: number, b: number, bps: number) => ({ kind, a, b, bps });
@@ -45,5 +45,21 @@ describe("legs math (mirrors math.rs tests)", () => {
     expect(split(100n, 3)).toEqual([33n, 1n]);
     expect(split(100n, 0)).toEqual([0n, 100n]);
     expect(posterCut(15_000_000n, 500)).toBe(750_000n);
+  });
+
+  it("off_legs_always_resolve_no", () => {
+    const up = [pp(100n), pp(100n)];
+    const down = [pp(90n), pp(90n)];
+    expect(legResult(leg(LEG_OFF, 0, 0, 0), up, down)).toBe(false);
+    expect(legResult(leg(LEG_OFF, 9, 9, 0), [], [])).toBe(false);
+    const beginner = [
+      leg(LEG_UP, 0, 0, 0),
+      leg(LEG_UP, 1, 0, 0),
+      leg(LEG_BEATS, 0, 1, 0),
+      leg(LEG_OFF, 0, 0, 0),
+      leg(LEG_OFF, 0, 0, 0),
+    ];
+    expect(offMask(beginner)).toBe(0b11000);
+    expect(resultMask(beginner, down, up) & offMask(beginner)).toBe(0);
   });
 });
