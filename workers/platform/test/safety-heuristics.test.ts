@@ -126,9 +126,18 @@ describe("scoreText", () => {
     const text = "join my group for daily calls";
     expect(verdictFor(scoreText(text, { ...established, repeatsBySelf: 0 }).score)).toBe("allow");
     expect(verdictFor(scoreText(text, { ...established, repeatsBySelf: 2 }).score)).toBe("hold");
-    const across = scoreText(`${text} tonight please`, { ...established, repeatsByOthers: 4 });
+    const across = scoreText("join https://discord.gg/abc for calls tonight", {
+      ...established,
+      repeatsByOthers: 4,
+    });
     expect(across.labels).toContain("repeat_across");
     expect(verdictFor(across.score)).toBe("hold");
+    // A common phrase from many honest wallets, with no link or mention, is fine.
+    const common = scoreText("good luck everyone, see you next round", {
+      ...established,
+      repeatsByOthers: 6,
+    });
+    expect(verdictFor(common.score)).toBe("allow");
   });
 
   it("sees through zero-width characters and full-width letters", () => {

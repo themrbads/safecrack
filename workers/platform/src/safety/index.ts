@@ -21,7 +21,7 @@ import {
 } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { rateLimit } from "../lib/rate-limit";
+import { rateLimit, refundLimit } from "../lib/rate-limit";
 import { hasAcceptedGuidelines, isNewAccount } from "./accounts";
 import { blockedSet } from "./blocks";
 import { classify } from "./classifier";
@@ -51,14 +51,16 @@ const OK: Verdict = { ok: true };
 
 /**
  * May `actor` do `action` to `target`? Refuses when either has blocked the other ("blocked") or
- * the actor is muted or banned site-wide ("sanctioned"). DM privacy and follow approval are the
- * caller's (chat, social-graph): they may refuse with "privacy". Cost: two cached reads.
+ * the actor is muted or banned site-wide ("sanctioned"). For "dm" it also applies the target's
+ * DM privacy from social-graph: "nobody" refuses, "followers" needs the actor to follow the
+ * target ("privacy"). "requests" and "everyone" pass: chat turns a first DM from a stranger into
+ * a request. Cost: two cached reads, plus two for a DM.
  */
 export async function canInteract(
   env: Env,
   actor: string,
   target: string,
-  _action: InteractAction,
+  action: InteractAction,
 ): Promise<Verdict> {
   if (actor === target) return OK;
   const [blocked, sanctions] = await Promise.all([
@@ -67,6 +69,15 @@ export async function canInteract(
   ]);
   if (blocked.has(target)) return { ok: false, reason: "blocked" };
   if (sanctionFor(sanctions, GLOBAL_SCOPE)) return { ok: false, reason: "sanctioned" };
+  if (action === "dm") {
+    // Loaded on use so social-graph can import this module at load without a cycle.
+    const { getPrivacy, isFollowing } = await import("../social/graph");
+    const { dm } = await getPrivacy(env, target);
+    if (dm === "nobody") return { ok: false, reason: "privacy" };
+    if (dm === "followers" && !(await isFollowing(env, actor, target))) {
+      return { ok: false, reason: "privacy" };
+    }
+  }
   return OK;
 }
 
@@ -101,9 +112,11 @@ export async function canPostIn(
 }
 
 // Repeated text in the last hour, per isolate (best effort: another isolate starts counting from
-// zero, which the ADR accepts). hash -> wallet -> count.
+// zero, which the ADR accepts). hash -> wallet -> count. When full, the oldest entries go first
+// (a Map iterates in insertion order), and each entry tracks at most REPEAT_MAX_WALLETS wallets.
 const REPEAT_WINDOW_MS = 3_600_000;
 const REPEAT_MAX_KEYS = 5_000;
+const REPEAT_MAX_WALLETS = 50;
 const recent = new Map<string, { at: number; wallets: Map<string, number> }>();
 
 function countRepeats(wallet: string, text: string): { self: number; others: number } {
@@ -111,19 +124,27 @@ function countRepeats(wallet: string, text: string): { self: number; others: num
   const key = textHash(text);
   let entry = recent.get(key);
   if (!entry || now - entry.at > REPEAT_WINDOW_MS) {
-    if (recent.size >= REPEAT_MAX_KEYS) recent.clear();
+    recent.delete(key);
+    while (recent.size >= REPEAT_MAX_KEYS) {
+      const oldest = recent.keys().next().value;
+      if (oldest === undefined) break;
+      recent.delete(oldest);
+    }
     entry = { at: now, wallets: new Map() };
     recent.set(key, entry);
   }
   const self = entry.wallets.get(wallet) ?? 0;
   const others = entry.wallets.size - (self > 0 ? 1 : 0);
-  entry.wallets.set(wallet, self + 1);
+  if (self > 0 || entry.wallets.size < REPEAT_MAX_WALLETS) entry.wallets.set(wallet, self + 1);
   return { self, others };
 }
 
 export function clearRepeatCache(): void {
   recent.clear();
 }
+
+/** Longest text checkContent reads; anything longer is scored on its first part. */
+export const CHECK_MAX_CHARS = 4_000;
 
 /**
  * Score text before it is stored. `allow`: store it. `hold`: store it hidden (only the author
@@ -134,11 +155,12 @@ export async function checkContent(
   env: Env,
   input: ContentCheckInput,
 ): Promise<ContentCheckResult> {
+  const text = input.text.slice(0, CHECK_MAX_CHARS);
   const isNew = await isNewAccount(env, input.wallet);
-  const repeats = countRepeats(input.wallet, input.text);
+  const repeats = countRepeats(input.wallet, text);
   const r = await classify(
     env,
-    { text: input.text, kind: input.kind, scope: input.scope },
+    { text, kind: input.kind, scope: input.scope },
     {
       isNewAccount: isNew,
       links: input.links,
@@ -146,7 +168,12 @@ export async function checkContent(
       repeatsByOthers: repeats.others,
     },
   );
-  return { verdict: verdictFor(r.score), labels: r.labels, score: r.score };
+  const verdict = verdictFor(r.score);
+  // A blocked post never happens, so give back the new-account post canPostIn counted.
+  if (verdict === "block" && isNew && (input.kind === "post" || input.kind === "reply")) {
+    await refundLimit(env, `safety:new-posts:${input.wallet}`);
+  }
+  return { verdict, labels: r.labels, score: r.score };
 }
 
 /**
@@ -172,13 +199,17 @@ export async function reportHeld(
     env.DB.prepare(
       `INSERT INTO reports (reporter, target_kind, target_id, scope, reason, note, snapshot, weight, created_at)
        SELECT 'system', ?1, ?2, ?3, 'spam', ?4, ?5, 1, ?6
-       WHERE NOT EXISTS (SELECT 1 FROM reports WHERE reporter = 'system' AND target_kind = ?1 AND target_id = ?2 AND status = 'open')`,
+       WHERE NOT EXISTS (SELECT 1 FROM reports WHERE reporter = 'system' AND target_kind = ?1 AND target_id = ?2 AND status = 'open')
+         AND NOT EXISTS (SELECT 1 FROM report_targets WHERE target_kind = ?1 AND target_id = ?2 AND status != 'open')`,
     ).bind(held.kind, held.id, scope, held.labels.join(","), snapshot, now),
+    // A moderator's earlier decision on this target stands: closed rows are not reopened.
     env.DB.prepare(
       `INSERT INTO report_targets (target_kind, target_id, scope, author, status, open_reports, weight, held, labels, snapshot, first_at, last_at)
        VALUES (?1, ?2, ?3, ?4, 'open', 1, 1, 1, ?5, ?6, ?7, ?7)
        ON CONFLICT (target_kind, target_id) DO UPDATE SET
-         held = 1, labels = excluded.labels, status = 'open', last_at = excluded.last_at`,
+         held = 1, labels = excluded.labels, last_at = excluded.last_at,
+         open_reports = (SELECT COUNT(*) FROM reports WHERE target_kind = ?1 AND target_id = ?2 AND status = 'open')
+       WHERE report_targets.status = 'open'`,
     ).bind(held.kind, held.id, scope, held.author, labels, snapshot, now),
   ]);
 }

@@ -98,15 +98,22 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** 32-bit FNV-1a of the normalised text: cheap, synchronous, good enough for "same message". */
+/**
+ * 53-bit hash of the normalised text (cyrb53): cheap, synchronous, and wide enough that two
+ * different messages practically never share a value.
+ */
 export function textHash(text: string): string {
-  let h = 0x811c9dc5;
   const s = normalise(text);
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
   }
-  return (h >>> 0).toString(16);
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
 /** Hostname of a link, lowercased, without "www.". Null when it doesn't parse. */
@@ -231,10 +238,15 @@ export function scoreText(text: string, ctx: HeuristicContext): HeuristicResult 
     score += self >= 2 ? 0.5 : 0.3;
     add(labels, "repeat_text");
   }
+  // The same text from many wallets. Honest players repeat short phrases ("good luck everyone"),
+  // so it takes 5 wallets plus a link or mention (a raid advertising something), or 10 without.
   const others = ctx.repeatsByOthers ?? 0;
-  if (others >= 2 && norm.length >= 20) {
-    score += others >= 4 ? 0.6 : 0.45;
-    add(labels, "repeat_across");
+  if (norm.length >= 20) {
+    const promotes = hosts.length > 0 || mentions > 0;
+    if ((others >= 4 && promotes) || others >= 9) {
+      score += 0.45;
+      add(labels, "repeat_across");
+    }
   }
 
   if (ctx.isNewAccount) {

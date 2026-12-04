@@ -13,6 +13,7 @@ import type {
   Verdict,
 } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
+import { log } from "../lib/log";
 
 export interface ScopePolicy {
   /** Can this wallet (null = signed out) see content in the scope? */
@@ -71,12 +72,24 @@ export interface RetentionCutoffs {
   deleted: number;
 }
 
-/** Scope kinds without a registered policy: anyone reads and posts, only global staff moderate. */
+/** Public and tournament scopes without a policy: anyone reads and posts, global staff moderate. */
 export const openPolicy: ScopePolicy = {
   canRead: async () => true,
   canPost: async () => ({ ok: true }),
   canModerate: async () => false,
 };
+
+/**
+ * Private scopes (dm, group, community) whose owner's policy didn't load: nobody reads or posts.
+ * Failing closed means a missing registration can't open up a private space.
+ */
+export const closedPolicy: ScopePolicy = {
+  canRead: async () => false,
+  canPost: async () => ({ ok: false, reason: "privacy" }),
+  canModerate: async () => false,
+};
+
+const OPEN_BY_DEFAULT: readonly ScopeKind[] = ["public", "tournament"];
 
 const policies = new Map<ScopeKind, ScopePolicy>();
 const adapters = new Map<ContentKind, ContentAdapter>();
@@ -90,8 +103,17 @@ export function registerContentAdapter(kind: ContentKind, adapter: ContentAdapte
   adapters.set(kind, adapter);
 }
 
+const warned = new Set<ScopeKind>();
+
 export function scopePolicy(kind: ScopeKind): ScopePolicy {
-  return policies.get(kind) ?? openPolicy;
+  const policy = policies.get(kind);
+  if (policy) return policy;
+  if (OPEN_BY_DEFAULT.includes(kind)) return openPolicy;
+  if (!warned.has(kind)) {
+    warned.add(kind);
+    log("error", "safety.no_scope_policy", { kind });
+  }
+  return closedPolicy;
 }
 
 export function contentAdapter(kind: ContentKind): ContentAdapter | undefined {

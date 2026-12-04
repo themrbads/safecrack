@@ -1,9 +1,10 @@
 // Owned by workstream: moderation. Reads of active sanctions and global roles, cached per isolate
-// for 30 s so canInteract/canPostIn cost at most one D1 read per wallet per 30 s.
+// for 5 s: a new mute or ban takes effect everywhere within 5 s (at once in the isolate that
+// issued it), and a busy chatter costs at most one D1 read per 5 s.
 import { GLOBAL_SCOPE, type GlobalRole, type SanctionKind } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 
-const CACHE_MS = 30_000;
+const CACHE_MS = 5_000;
 const CACHE_MAX_KEYS = 5_000;
 
 export interface ActiveSanction {

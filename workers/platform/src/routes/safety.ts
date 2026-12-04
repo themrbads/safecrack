@@ -15,7 +15,14 @@ import { describeRoute } from "../lib/openapi";
 import { rateLimit } from "../lib/rate-limit";
 import { jsonBody, zAddress } from "../lib/validate";
 import { acceptGuidelines, hasAcceptedGuidelines } from "../safety/accounts";
-import { addBlock, countBlocks, listBlocks, MAX_BLOCKS, removeBlock } from "../safety/blocks";
+import {
+  addBlock,
+  countBlocks,
+  hasBlocked,
+  listBlocks,
+  MAX_BLOCKS,
+  removeBlock,
+} from "../safety/blocks";
 
 export const BLOCKS_PER_HOUR = 60;
 
@@ -45,7 +52,8 @@ safety.post("/blocks/:wallet", requireSession, async (c) => {
   const target = walletParam(c.req.param("wallet"));
   if (target === me) throw new ApiException("bad_request", "You can't block yourself");
   await rateLimit(c.env, `blocks:${me}`, BLOCKS_PER_HOUR, 3600);
-  if ((await countBlocks(c.env, me)) >= MAX_BLOCKS) {
+  const already = await hasBlocked(c.env, me, target);
+  if (!already && (await countBlocks(c.env, me)) >= MAX_BLOCKS) {
     throw new ApiException("conflict", `You can block up to ${MAX_BLOCKS} wallets`);
   }
   await addBlock(c.env, me, target, nowSecs());
