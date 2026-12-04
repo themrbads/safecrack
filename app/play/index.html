@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f131b" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eff3f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1013" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6f8" />
     <script>
-      // Theme before the first paint: light unless the player picked dark, or picked
-      // "system" and the system is dark. src/theme.js handles changes after this; keep the
-      // key and colours in step with it.
+      // Theme before the first paint: follow the system unless the player picked light or
+      // dark. src/theme.js handles changes after this; keep the key and colours in step with it.
       (function () {
         var p;
         try { p = localStorage.getItem("safecrack.theme.v1"); } catch (e) {}
-        var t = p === "dark" || (p === "system" && !matchMedia("(prefers-color-scheme: light)").matches) ? "dark" : "light";
+        var picked = p === "dark" || p === "light";
+        var t = picked ? p : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = t;
-        if (p !== "system") document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = t === "light" ? "#eff3f7" : "#0f131b"; });
+        if (picked) document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = t === "light" ? "#f4f6f8" : "#0d1013"; });
       })();
     </script>
     <title>Play · Safecrack</title>
@@ -30,7 +30,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

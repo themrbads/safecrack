@@ -1,273 +1,157 @@
 /* Safecrack design tokens and shared parts, used by the landing page and the app.
-   The metaphor: every round is a vault with five tumblers. Gunmetal steel for the room,
-   brushed brass only for money and the one main action, teal for YES (the bolt slides open),
-   rose for NO (the bolt stays). YES and NO also differ in lightness, letter and dial direction, so colour is never the only cue. Colours are OKLCH so equal lightness looks equal across hues. */
+
+   Direction: a precision instrument built into a vault door. Steel neutrals carry almost
+   everything; ink is the action colour; brass appears only on the vault hardware (the dial
+   index and the progress ring). Colour carries meaning only where it has to: hit (a call came
+   right), signal (live, last call) and danger. YES and NO are never coloured: a YES is filled,
+   a NO is outlined, and both are always written out.
+
+   Tokens are OKLCH, three tiers: primitive values live only here, components read the
+   semantic names below, and components may keep local custom properties of their own.
+   Light is the base block; the dark block re-points the same names. The theme follows the
+   device unless the player picks one (data-theme on <html>, set before first paint). */
 
 @font-face {
-  /* Arial sized to Manrope, so the swap to the web font barely moves text. */
-  font-family: "Manrope Fallback";
+  /* Arial sized to IBM Plex Sans, so the swap to the web font barely moves text. */
+  font-family: "Plex Fallback";
   src: local("Arial");
-  size-adjust: 103%;
-  ascent-override: 102%;
-  descent-override: 29%;
+  size-adjust: 101%;
+  ascent-override: 101%;
+  descent-override: 27%;
   line-gap-override: 0%;
 }
-@font-face {
-  /* Condensed fallback for the display face. */
-  font-family: "Shoulders Fallback";
-  src: local("Arial Narrow"), local("Arial");
-  size-adjust: 86%;
-  ascent-override: 110%;
-  descent-override: 28%;
-}
 
-/* Two themes on one set of names. Light is the default: both pages ship with
-   data-theme="light" on <html>, and only a saved choice of dark (or of "system" on a dark
-   device) switches it. The dark values sit on bare :root and the light block below
-   re-points the same tokens, so components never name a theme. Each accent has a fill (big areas, with its -ink on top) and an -fg (text, thin
-   marks and outlines), because a bright fill that reads on steel fails as text on a light
-   page. The vault door and the tumbler dials are hardware: they stay gunmetal in both
-   themes, so they use the --hw-* tokens, which the light theme leaves alone. */
 :root {
-  color-scheme: dark;
-
-  /* hardware: the door and dials, the same in both themes */
-  --hw-face-1: oklch(0.38 0.02 255);
-  --hw-face-2: oklch(0.25 0.018 255);
-  --hw-face-3: oklch(0.19 0.016 255);
-  --hw-dial-1: oklch(0.5 0.02 255);
-  --hw-dial-2: oklch(0.22 0.018 255);
-  --hw-knob-1: oklch(0.42 0.02 255);
-  --hw-knob-2: oklch(0.24 0.018 255);
-  --hw-knob-3: oklch(0.18 0.016 255);
-  --hw-deep: oklch(0.12 0.012 255);
-  --hw-edge: oklch(1 0 0 / 0.07);
-  --hw-recess: oklch(0.17 0.015 255 / 0.55);
-  --hw-bolt: oklch(0.44 0.02 255);
-  --hw-bolt-rim: oklch(0.14 0.014 255);
-  --hw-hub: oklch(0.2 0.016 255);
-  --hw-tick: oklch(0.78 0.012 250 / 0.55);
-  --hw-tick-long: oklch(0.81 0.014 250);
-  --hw-glass: oklch(0.3 0.016 255);
-  --hw-miss: oklch(0.36 0.03 18);
-  --hw-mark: oklch(0.68 0.016 250);
-  --hw-yes: oklch(0.84 0.12 185);
-  --hw-no: oklch(0.66 0.17 18);
-
-  /* steel */
-  --bg: oklch(0.155 0.014 255);
-  --bg-deep: oklch(0.12 0.012 255);
-  --surface-1: oklch(0.195 0.016 255);
-  --surface-2: oklch(0.235 0.018 255);
-  --surface-3: oklch(0.28 0.02 255);
-  --line: oklch(0.34 0.022 255);
-  --line-soft: oklch(0.26 0.018 255);
-  --ink: oklch(0.96 0.006 250);
-  --ink-2: oklch(0.81 0.014 250);
-  --ink-3: oklch(0.68 0.016 250);
-  --hairline: oklch(1 0 0 / 0.05);
-  --surface-hover: var(--surface-2);
-  --raised: var(--surface-3);
-  --field: var(--bg-deep);
-  --field-line: var(--line-soft);
-  --sk-a: var(--surface-1);
-  --sk-b: var(--surface-2);
-  --knob-off: var(--ink-2);
-
-  /* brass: money and the main action only */
-  --brass: oklch(0.83 0.13 82);
-  --brass-hi: oklch(0.93 0.08 92);
-  --brass-lo: oklch(0.63 0.11 68);
-  --brass-ink: oklch(0.22 0.045 70);
-  --brass-fg: var(--brass);
-  --brass-mark: var(--brass);
-  --brass-dim: oklch(0.83 0.13 82 / 0.08);
-  --brass-wash: oklch(0.83 0.13 82 / 0.13);
-  --brass-line: oklch(0.83 0.13 82 / 0.38);
-  --brass-glow: oklch(0.83 0.13 82 / 0.35);
-  --mark-glow: var(--brass-glow);
-  --brass-metal: linear-gradient(180deg, var(--brass-hi) 0%, var(--brass) 42%, var(--brass-lo) 100%);
-  --brass-type: var(--brass-metal);
-  --btn-edge: transparent;
-
-  /* meaning */
-  --yes: var(--hw-yes);
-  --yes-fg: var(--yes);
-  --yes-dim: oklch(0.84 0.12 185 / 0.14);
-  --yes-line: oklch(0.84 0.12 185 / 0.35);
-  --yes-ink: oklch(0.22 0.05 190);
-  --yes-edge: oklch(0.45 0.08 190);
-  --no: var(--hw-no);
-  --no-fg: oklch(0.7 0.16 18); /* a touch lighter than the fill: 4.5:1 on its own tint */
-  --no-dim: oklch(0.66 0.17 18 / 0.16);
-  --no-line: oklch(0.66 0.17 18 / 0.4);
-  --no-ink: oklch(0.2 0.05 18);
-  --no-edge: oklch(0.38 0.11 18);
-  --info: oklch(0.79 0.1 238);
-  --info-dim: oklch(0.79 0.1 238 / 0.1);
-  --info-line: oklch(0.79 0.1 238 / 0.3);
-  --warn: oklch(0.82 0.14 60);
-
-  /* YES / NO keys at rest */
-  --key-top: oklch(0.29 0.02 255);
-  --key-bot: oklch(0.235 0.018 255);
-  --key-hover-top: oklch(0.33 0.022 255);
-  --key-hover-bot: oklch(0.26 0.02 255);
-  --key-edge: oklch(0.1 0.012 255);
-
-  /* glass bars, overlays, paper */
-  --glass: oklch(0.155 0.014 255 / 0.8);
-  --bar: oklch(0.13 0.012 255 / 0.92);
-  --dock: oklch(0.2 0.017 255 / 0.94);
-  --scrim: oklch(0.08 0.01 255 / 0.72);
-  --etch: oklch(1 0 0 / 0.035);
-  --grid: oklch(1 0 0 / 0.04);
-  --paper: oklch(0.95 0.012 85);
-  --paper-ink: oklch(0.24 0.02 255);
-  --grain-opacity: 0.04;
-  --grain-filter: none;
-
-  /* type */
-  --display: "Big Shoulders Display", "Shoulders Fallback", "Arial Narrow", sans-serif;
-  --body: "Manrope", "Manrope Fallback", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-
-  /* space: 8-pt, with 4 for tight spots */
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 24px;
-  --s6: 32px;
-  --s7: 48px;
-  --s8: 64px;
-  --s9: 96px;
-
-  --r1: 8px;
-  --r2: 12px;
-  --r3: 18px;
-  --r4: 28px;
-
-  /* motion */
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --ease-in: cubic-bezier(0.3, 0, 0.8, 0.15);
-  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --spring: cubic-bezier(0.34, 1.5, 0.64, 1);
-  --fast: 140ms;
-  --mid: 280ms;
-  --slow: 560ms;
-
-  /* light comes from above: a bright top edge, a dark bottom edge, then depth */
-  --bevel: inset 0 1px 0 oklch(1 0 0 / 0.07), inset 0 -1px 0 oklch(0 0 0 / 0.35);
-  --well: inset 0 2px 6px oklch(0 0 0 / 0.45), inset 0 -1px 0 oklch(1 0 0 / 0.05);
-  --shadow: 0 1px 1px oklch(0.08 0.02 255 / 0.4), 0 4px 8px oklch(0.08 0.02 255 / 0.3),
-    0 16px 32px oklch(0.08 0.02 255 / 0.35);
-  --drop: oklch(0 0 0 / 0.7);
-  --overlay-shadow: 0 -20px 60px oklch(0 0 0 / 0.6);
-  --knob-shadow: 0 4px 10px oklch(0 0 0 / 0.4);
-  --door-shadow: drop-shadow(0 18px 30px oklch(0.05 0.02 255 / 0.6));
-
-  /* static film grain, so the dark gradients don't band */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  /* fine horizontal brushing for metal plates */
-  --brushed: repeating-linear-gradient(180deg, oklch(1 0 0 / 0.018) 0 1px, transparent 1px 3px);
-}
-
-/* Light: the same vault in a daylit room. Not an inversion: the page is a cool, tinted
-   off-white (never pure white, which glares), cards sit whiter than the page and wells
-   darker, and depth comes from soft steel-tinted shadows instead of lighter surfaces.
-   Hue stays where it was (steel 250, brass 65 to 82, teal 186, rose 20); only lightness and
-   chroma move. Contrast on the page (L 0.962): ink 15.5:1, ink-2 8.3:1, ink-3 5.4:1 (4.9:1
-   on the deepest well), brass-fg 5.5:1, yes-fg 5.1:1, no-fg 5.5:1, info 5.4:1, brass-ink on
-   brass 9.1:1, white on no 5.1:1, yes-ink on yes 7.7:1. YES is the lighter fill with dark
-   ink and NO the darker fill with white ink, so the two differ in lightness as well as hue. */
-:root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: oklch(0.962 0.007 250);
-  --bg-deep: oklch(0.928 0.011 250);
-  --surface-1: oklch(0.993 0.003 250);
-  --surface-2: oklch(0.998 0.002 250);
-  --surface-3: oklch(0.935 0.01 250);
-  --surface-hover: oklch(0.972 0.006 250);
-  --raised: var(--surface-2);
-  --field: var(--surface-1);
-  --field-line: oklch(0.6 0.02 255);
-  --sk-a: oklch(0.935 0.01 250);
-  --sk-b: oklch(0.968 0.006 250);
-  --knob-off: oklch(1 0 0);
-  --line: oklch(0.76 0.016 252);
-  --line-soft: oklch(0.885 0.012 250);
-  --hairline: oklch(0.3 0.03 255 / 0.09);
-  --ink: oklch(0.22 0.025 258);
-  --ink-2: oklch(0.4 0.024 258);
-  --ink-3: oklch(0.5 0.02 258);
+  /* surfaces: 1 page, 2 raised panel, 3 control well, 4 hover, 5 pressed */
+  --bg-1: oklch(0.972 0.004 255);
+  --bg-2: oklch(0.995 0.002 255);
+  --bg-3: oklch(0.948 0.005 255);
+  --bg-4: oklch(0.925 0.006 255);
+  --bg-5: oklch(0.9 0.007 255);
 
-  --brass: oklch(0.82 0.135 80);
-  --brass-hi: oklch(0.91 0.09 90);
-  --brass-lo: oklch(0.64 0.12 68);
-  --brass-ink: oklch(0.25 0.05 65);
-  --brass-fg: oklch(0.5 0.105 65);
-  --brass-mark: oklch(0.64 0.12 68);
-  --brass-dim: oklch(0.8 0.13 80 / 0.14);
-  --brass-wash: oklch(0.83 0.14 82 / 0.22);
-  --brass-line: oklch(0.6 0.12 68 / 0.55);
-  --brass-glow: oklch(0.66 0.13 72 / 0.38);
-  --mark-glow: transparent;
-  --brass-type: linear-gradient(180deg, oklch(0.6 0.125 74) 0%, oklch(0.47 0.1 60) 100%);
-  --btn-edge: oklch(0.6 0.11 68 / 0.55);
+  /* lines: 1 hairline, 2 divider, 3 control boundary (3:1 on bg-1 and bg-2) */
+  --line-1: oklch(0.915 0.005 255);
+  --line-2: oklch(0.86 0.007 255);
+  --line-3: oklch(0.6 0.01 255);
 
-  --yes: oklch(0.74 0.115 186);
-  --yes-fg: oklch(0.5 0.095 190);
-  --yes-dim: oklch(0.74 0.115 186 / 0.16);
-  --yes-line: oklch(0.5 0.095 190 / 0.45);
-  --yes-ink: oklch(0.22 0.05 190);
-  --yes-edge: oklch(0.56 0.09 190);
-  --no: oklch(0.55 0.185 20);
-  --no-fg: oklch(0.52 0.19 20);
-  --no-dim: oklch(0.55 0.185 20 / 0.1);
-  --no-line: oklch(0.52 0.19 20 / 0.45);
-  --no-ink: oklch(0.99 0.01 20);
-  --no-edge: oklch(0.42 0.15 20);
-  --info: oklch(0.5 0.15 255);
-  --info-dim: oklch(0.5 0.15 255 / 0.08);
-  --info-line: oklch(0.5 0.15 255 / 0.32);
-  --warn: oklch(0.55 0.14 55);
+  /* ink: 1 primary, 2 body, 3 meta (4.5:1 or better on every surface), 4 disabled */
+  --ink-1: oklch(0.2 0.012 255);
+  --ink-2: oklch(0.34 0.012 255);
+  --ink-3: oklch(0.47 0.012 255);
+  --ink-4: oklch(0.64 0.01 255);
+  --on-ink: oklch(0.985 0.003 255); /* text on an ink fill */
 
-  --key-top: oklch(1 0 0);
-  --key-bot: oklch(0.955 0.007 250);
-  --key-hover-top: oklch(1 0 0);
-  --key-hover-bot: oklch(0.935 0.01 250);
-  --key-edge: oklch(0.8 0.014 252);
+  /* brass: hardware only */
+  --brass: oklch(0.7 0.115 78);
+  --brass-ink: oklch(0.48 0.09 70); /* brass as text, 4.5:1 on light surfaces */
 
-  --glass: oklch(0.962 0.007 250 / 0.82);
-  --bar: oklch(0.993 0.003 250 / 0.9);
-  --dock: oklch(0.998 0.002 250 / 0.94);
-  --scrim: oklch(0.25 0.03 255 / 0.42);
-  --etch: oklch(0.3 0.03 255 / 0.07);
-  --grid: oklch(0.3 0.03 255 / 0.1);
-  --paper: oklch(0.992 0.012 90);
-  --grain-opacity: 0.03;
-  --grain-filter: invert(1);
+  /* meaning */
+  --hit: oklch(0.47 0.1 162);
+  --hit-subtle: oklch(0.955 0.03 162);
+  --hit-line: oklch(0.78 0.07 162);
+  --signal: oklch(0.53 0.17 35);
+  --signal-subtle: oklch(0.96 0.025 35);
+  --danger: oklch(0.5 0.17 25);
+  --danger-subtle: oklch(0.96 0.02 25);
 
-  /* light from above: a white top lip and a faint tinted underside instead of black */
-  --bevel: inset 0 1px 0 oklch(1 0 0 / 0.9), inset 0 -1px 0 oklch(0.3 0.03 255 / 0.07);
-  --well: inset 0 1px 3px oklch(0.3 0.03 255 / 0.16), inset 0 -1px 0 oklch(1 0 0 / 0.7);
-  --shadow: 0 1px 1px oklch(0.3 0.04 255 / 0.06), 0 3px 6px oklch(0.3 0.04 255 / 0.06),
-    0 12px 28px -4px oklch(0.3 0.04 255 / 0.1);
-  --drop: oklch(0.3 0.04 255 / 0.28);
-  --overlay-shadow: 0 -12px 40px oklch(0.3 0.04 255 / 0.18);
-  --knob-shadow: 0 3px 6px oklch(0.3 0.04 255 / 0.3);
-  --door-shadow: drop-shadow(0 14px 22px oklch(0.3 0.04 255 / 0.32));
-  --brushed: repeating-linear-gradient(180deg, oklch(0.3 0.02 255 / 0.016) 0 1px, transparent 1px 3px);
+  /* the vault door */
+  --door-face: oklch(0.955 0.005 255);
+  --door-line: oklch(0.8 0.008 255);
+  --door-bolt: oklch(0.82 0.008 255);
+  --dial-face: oklch(0.99 0.002 255);
+  --dial-tick: oklch(0.55 0.01 255);
+
+  /* depth: a machined edge for raised controls, one floating shadow for the vault card */
+  --edge: inset 0 1px 0 oklch(1 0 0 / 0.9), inset 0 -1px 0 oklch(0.2 0.02 255 / 0.06), 0 0 0 1px var(--line-2), 0 1px 1px oklch(0.2 0.02 255 / 0.05);
+  --edge-seated: inset 0 1px 2px oklch(0 0 0 / 0.28), 0 0 0 1px var(--ink-1);
+  --float: 0 27px 40px -27px oklch(0.3 0.05 255 / 0.32), 0 16px 32px -16px oklch(0 0 0 / 0.1), 0 0 0 1px var(--line-1);
+
+  /* type: IBM Plex Sans (tabular figures by default) and IBM Plex Mono for addresses */
+  --font: "IBM Plex Sans", "Plex Fallback", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --fs-label: 0.6875rem; /* 11, caps */
+  --fs-meta: 0.8125rem; /* 13 */
+  --fs-ui: 0.9375rem; /* 15 */
+  --fs-lead: 1.0625rem; /* 17 */
+  --fs-h3: 1.25rem; /* 20 */
+  --fs-h2: clamp(1.5rem, 1.25rem + 1vw, 2rem); /* 24 to 32 */
+  --fs-h1: clamp(2rem, 1.4rem + 2.6vw, 3.5rem); /* 32 to 56 */
+  --fs-figure: clamp(2.75rem, 2rem + 3vw, 4.5rem); /* the pot: 44 to 72 */
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-strong: 600;
+
+  /* space: 4 px base */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* radius: two small values and a circle, nothing else */
+  --r-1: 3px;
+  --r-2: 6px;
+  --r-round: 999px;
+
+  /* motion: quiet and quick for routine feedback, one weighty curve for the lock */
+  --t-instant: 90ms;
+  --t-quick: 160ms;
+  --t-base: 240ms;
+  --t-weighty: 600ms;
+  --ease-out: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-std: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  --ease-emph: cubic-bezier(0.22, 1, 0.3, 1);
+
+  --control-h: 44px;
+  --page-max: 1200px;
 }
 
-@supports (animation-timing-function: linear(0, 1)) {
-  :root {
-    /* a spring with one small overshoot: the tumbler clicking into place */
-    --spring: linear(0, 0.12 4%, 0.42 10%, 0.98 22%, 1.1 29%, 1.12 33%, 1.07 40%, 1.01 50%, 0.99 60%, 1);
-  }
+/* Dark: graphite. Elevation goes lighter, shadows give way to lines, weights drop a touch. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-1: oklch(0.17 0.008 255);
+  --bg-2: oklch(0.205 0.009 255);
+  --bg-3: oklch(0.235 0.01 255);
+  --bg-4: oklch(0.265 0.01 255);
+  --bg-5: oklch(0.295 0.011 255);
+  --line-1: oklch(0.26 0.01 255);
+  --line-2: oklch(0.32 0.01 255);
+  --line-3: oklch(0.56 0.012 255);
+  --ink-1: oklch(0.95 0.005 255);
+  --ink-2: oklch(0.85 0.007 255);
+  --ink-3: oklch(0.73 0.01 255);
+  --ink-4: oklch(0.55 0.01 255);
+  --on-ink: oklch(0.17 0.008 255);
+  --brass: oklch(0.8 0.11 82);
+  --brass-ink: oklch(0.82 0.1 82);
+  --hit: oklch(0.82 0.11 162);
+  --hit-subtle: oklch(0.27 0.035 162);
+  --hit-line: oklch(0.5 0.07 162);
+  --signal: oklch(0.74 0.14 40);
+  --signal-subtle: oklch(0.27 0.04 40);
+  --danger: oklch(0.72 0.14 25);
+  --danger-subtle: oklch(0.27 0.04 25);
+  --door-face: oklch(0.215 0.009 255);
+  --door-line: oklch(0.36 0.01 255);
+  --door-bolt: oklch(0.3 0.01 255);
+  --dial-face: oklch(0.25 0.01 255);
+  --dial-tick: oklch(0.72 0.01 255);
+  --edge: inset 0 1px 0 oklch(1 0 0 / 0.07), inset 0 -1px 0 oklch(0 0 0 / 0.3), 0 0 0 1px var(--line-2);
+  --edge-seated: inset 0 1px 2px oklch(0 0 0 / 0.35), 0 0 0 1px var(--ink-1);
+  --float: 0 0 0 1px var(--line-1);
+  --w-regular: 380;
+  --w-medium: 480;
+  --w-strong: 580;
 }
+
+/* ---------- base ---------- */
 
 *,
 *::before,
@@ -276,60 +160,94 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
-  background: var(--bg);
+  text-size-adjust: 100%;
 }
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font: 400 1rem/1.55 var(--body);
+  background: var(--bg-1);
+  color: var(--ink-2);
+  font: var(--w-regular) var(--fs-ui) / 1.5 var(--font);
+  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
-}
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background-image: var(--grain);
-  opacity: var(--grain-opacity);
-  filter: var(--grain-filter);
-  pointer-events: none;
-  z-index: 100;
+  -moz-osx-font-smoothing: grayscale;
 }
 h1,
 h2,
 h3 {
-  text-wrap: balance;
   margin: 0;
+  color: var(--ink-1);
+  font-weight: var(--w-strong);
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--fs-h1);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-weight: var(--w-medium);
+}
+h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  font-weight: var(--w-medium);
+}
+h3 {
+  font-size: var(--fs-h3);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 p {
-  text-wrap: pretty;
   margin: 0;
+  text-wrap: pretty;
 }
 a {
-  color: inherit;
+  color: var(--ink-1);
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  text-decoration-color: currentColor;
 }
 button {
   font: inherit;
   color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: not-allowed;
 }
 :focus-visible {
-  outline: 2px solid var(--info);
-  outline-offset: 3px;
-  border-radius: 6px;
+  outline: 2px solid var(--ink-1);
+  outline-offset: 2px;
+  border-radius: var(--r-1);
+}
+::selection {
+  background: var(--ink-1);
+  color: var(--on-ink);
+}
+
+/* ---------- shared parts ---------- */
+
+/* Engraved caps label: the small plate text on an instrument. */
+.label {
+  font-size: var(--fs-label);
+  line-height: 1.3;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-feature-settings: "case" 1;
 }
 .num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.mono {
   font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
+  font-size: 0.92em;
+  font-variant-ligatures: none;
+  font-variant-numeric: slashed-zero;
+}
+.muted {
+  color: var(--ink-3);
 }
 .visually-hidden {
-  position: absolute;
+  position: absolute !important;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -337,448 +255,390 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* ---------- buttons ---------- */
+/* Buttons: ink is the one action colour. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--s2);
-  min-height: 52px;
-  padding: 0 var(--s5);
-  border-radius: 999px;
-  font: 700 1rem/1 var(--body);
-  letter-spacing: 0.01em;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  padding: 0 var(--s-5);
+  border: 0;
+  border-radius: var(--r-2);
+  font-weight: var(--w-medium);
+  font-size: var(--fs-ui);
+  line-height: 1.2;
   text-decoration: none;
-  text-align: center;
+  cursor: pointer;
   transition:
-    transform var(--fast) var(--ease),
-    box-shadow var(--mid) var(--ease),
-    background-color var(--mid) var(--ease),
-    color var(--mid) var(--ease),
-    opacity var(--mid) var(--ease);
+    background-color var(--t-instant) var(--ease-std),
+    box-shadow var(--t-instant) var(--ease-std),
+    transform var(--t-instant) var(--ease-out);
 }
 .btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+  transform: translateY(1px);
+}
+.btn:disabled {
+  cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--brass-metal);
-  color: var(--brass-ink);
-  box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.5),
-    inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
-    0 0 0 1px var(--btn-edge),
-    0 6px 20px -6px var(--brass-glow);
+  background: var(--ink-1);
+  color: var(--on-ink);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 2px oklch(0 0 0 / 0.18);
+}
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ink-1), var(--bg-1) 14%);
 }
 .btn-primary:disabled {
-  background: var(--surface-3);
+  background: var(--bg-4);
   color: var(--ink-3);
-  box-shadow: var(--bevel);
+  box-shadow: none;
 }
 .btn-ghost {
-  background: var(--surface-2);
-  color: var(--ink);
-  box-shadow: var(--bevel), 0 0 0 1px var(--line-soft);
+  background: var(--bg-2);
+  color: var(--ink-1);
+  box-shadow: var(--edge);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-3);
 }
 .btn-ghost:disabled {
-  color: var(--ink-3);
+  color: var(--ink-4);
+  box-shadow: 0 0 0 1px var(--line-1);
+  background: transparent;
 }
 .btn-small {
-  min-height: 40px;
-  padding: 0 var(--s4);
-  font-size: 0.9rem;
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  font-size: var(--fs-meta);
 }
-@media (hover: hover) {
-  .btn-primary:hover:not(:disabled) {
-    box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0.55),
-      inset 0 -2px 0 oklch(0.45 0.09 65 / 0.6),
-      0 0 0 1px var(--btn-edge),
-      0 10px 28px -6px var(--brass-glow);
-    transform: translateY(-1px);
-  }
-  .btn-ghost:hover:not(:disabled) {
-    background: var(--surface-hover);
-  }
+.btn-wide {
+  width: 100%;
+}
+.btn-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--ink-1);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  font-size: inherit;
+}
+.btn-link:hover {
+  text-decoration-color: currentColor;
 }
 
-/* ---------- combination pins: the five picks as a row of lock pins ---------- */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--bg-3);
+  color: var(--ink-1);
+}
+.icon {
+  display: block;
+  flex: none;
+}
+/* The theme button shows the theme you would switch to. */
+.theme-btn .icon-sun {
+  display: none;
+}
+:root[data-theme="dark"] .theme-btn .icon-sun {
+  display: block;
+}
+:root[data-theme="dark"] .theme-btn .icon-moon {
+  display: none;
+}
+
+/* Kbd caps for shortcuts shown inline. */
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.4em;
+  border-radius: var(--r-1);
+  background: var(--bg-2);
+  box-shadow: var(--edge);
+  font: var(--w-medium) 0.6875rem/1.6 var(--mono);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+/* Pins: a combination of five calls. Y is a filled pin, N an outlined one; a missed call is dashed and faded. */
 .pins {
   display: inline-flex;
-  gap: 4px;
+  gap: 3px;
   vertical-align: middle;
 }
 .pin {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 32px;
-  border-radius: 7px;
-  font: 700 0.78rem/1 var(--mono);
-  background: var(--bg-deep);
-  color: var(--ink-3);
-  box-shadow: var(--well);
-  transition:
-    background-color var(--mid) var(--ease),
-    color var(--mid) var(--ease),
-    transform var(--mid) var(--spring);
-}
-.pin:not(.y, .n, .miss) {
-  outline: 1px dashed var(--ink-3);
-  outline-offset: -1px;
-}
-.pins.small .pin {
-  width: 20px;
-  height: 24px;
-  border-radius: 5px;
-  font-size: 0.68rem;
+  width: 22px;
+  height: 26px;
+  border-radius: var(--r-1);
+  font: var(--w-strong) 0.6875rem/1 var(--mono);
+  box-shadow: inset 0 0 0 1px var(--line-3);
+  color: var(--ink-2);
+  background: transparent;
 }
 .pin.y {
-  background: var(--yes);
-  color: var(--yes-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.4), inset 0 -2px 0 oklch(0 0 0 / 0.2);
+  background: var(--ink-1);
+  color: var(--on-ink);
+  box-shadow: none;
 }
 .pin.n {
-  background: var(--no);
-  color: var(--no-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -2px 0 oklch(0 0 0 / 0.2);
+  background: var(--bg-2);
+  color: var(--ink-1);
+  box-shadow: inset 0 0 0 1.5px var(--ink-1);
 }
-/* a pick that the result went against: hollow, struck through */
+.pin.hit {
+  outline: 2px solid var(--hit);
+  outline-offset: 1px;
+}
 .pin.miss {
   background: transparent;
-  color: var(--ink-3);
-  box-shadow: inset 0 0 0 1.5px var(--line);
-  opacity: 0.7;
+  color: var(--ink-4);
+  box-shadow: none;
+  outline: 1px dashed var(--line-3);
+  outline-offset: -1px;
 }
-.pin.set {
-  animation: pin-set var(--mid) var(--spring);
+.pin:not(.y, .n, .miss) {
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  background: var(--bg-3);
 }
-@keyframes pin-set {
-  from {
-    transform: translateY(-6px) scale(0.8);
-  }
-}
-
-/* ---------- tumbler dial: notch up = YES, notch down = NO, sideways = not set ---------- */
-.dial {
-  --turn: 90deg;
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 35%, var(--hw-knob-1), var(--hw-knob-2) 62%, var(--hw-knob-3));
-  box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.12),
-    0 0 0 3px var(--bg-deep),
-    0 0 0 4px var(--line-soft),
-    var(--knob-shadow);
-}
-.dial::before {
-  /* knurled ring */
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: repeating-conic-gradient(oklch(1 0 0 / 0.08) 0 4deg, transparent 4deg 12deg);
-  mask: radial-gradient(circle, transparent 58%, #000 60%);
-}
-.dial i {
-  position: absolute;
-  inset: 0;
-  transform: rotate(var(--turn));
-  transition: transform var(--slow) var(--spring);
-}
-.dial i::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 6px;
-  width: 4px;
-  height: 13px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: var(--hw-mark);
-  transition: background-color var(--mid) var(--ease), box-shadow var(--mid) var(--ease);
-}
-.dial.y {
-  --turn: 0deg;
-}
-.dial.n {
-  --turn: 180deg;
-}
-.dial.y i::after {
-  background: var(--hw-yes);
-  box-shadow: 0 0 10px var(--hw-yes);
-}
-.dial.n i::after {
-  background: var(--hw-no);
-  box-shadow: 0 0 10px var(--hw-no);
+.pins.small .pin {
+  width: 17px;
+  height: 21px;
+  font-size: 0.625rem;
 }
 
-/* ---------- odometer numbers: each digit is a 0–9 strip moved by translateY ---------- */
-.roll {
-  display: inline-flex;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+/* YES / NO: a two-position switch. The chosen side seats (ink fill, pressed edge). */
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  gap: 3px;
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
 }
-.roll-digit {
+.key {
+  min-width: 64px;
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: var(--w-medium);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--t-quick) var(--ease-std),
+    color var(--t-quick) var(--ease-std),
+    box-shadow var(--t-quick) var(--ease-std);
+}
+.key:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--bg-2);
+  color: var(--ink-1);
+  box-shadow: var(--edge);
+}
+.key:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.key[aria-pressed="true"] {
+  background: var(--ink-1);
+  color: var(--on-ink);
+  box-shadow: var(--edge-seated);
+}
+.key[aria-pressed="true"]::before {
+  content: "";
   display: inline-block;
-  height: 1em;
-  overflow: hidden;
-  width: 1ch;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 0.1em;
 }
-.roll-strip {
-  display: flex;
-  flex-direction: column;
-  transition: transform 900ms var(--ease-out);
-}
-.roll-strip span {
-  height: 1em;
-}
-.roll-static {
-  width: auto;
+.key:disabled {
+  cursor: not-allowed;
+  color: var(--ink-4);
 }
 
-/* ---------- live dot ---------- */
+/* Live: a small signal lamp, lit only while something is actually happening. */
 .live-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--yes-fg);
-  box-shadow: 0 0 0 0 var(--yes-fg);
-  animation: live 2s var(--ease) infinite;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px var(--signal-subtle);
+  flex: none;
 }
-@keyframes live {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--yes-fg) 60%, transparent);
+
+/* ---------- the vault door (SVG built by vault.js) ---------- */
+.vault {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 100%;
+}
+.vault-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.v-track {
+  fill: none;
+  stroke: var(--line-1);
+  stroke-width: 2;
+}
+.v-ring {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 1s linear,
+    opacity var(--t-base) var(--ease-std);
+}
+.v-face {
+  fill: var(--door-face);
+  stroke: var(--door-line);
+  stroke-width: 1;
+}
+.v-engrave {
+  fill: none;
+  stroke: var(--door-line);
+  stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
+}
+.v-bolts rect {
+  fill: var(--door-bolt);
+  stroke: var(--door-line);
+  stroke-width: 0.75;
+}
+.v-dial-face {
+  fill: var(--dial-face);
+  stroke: var(--door-line);
+  stroke-width: 1;
+}
+.v-scale {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transition: transform 1s linear;
+}
+.v-scale line {
+  stroke: var(--dial-tick);
+  stroke-width: 0.75;
+}
+.v-scale line.t-long {
+  stroke-width: 1.4;
+  stroke: var(--ink-1);
+}
+.v-hub {
+  fill: var(--bg-2);
+  stroke: var(--door-line);
+}
+.v-grip {
+  fill: var(--ink-1);
+}
+.v-index {
+  fill: var(--brass);
+}
+.win-frame {
+  fill: var(--bg-2);
+  stroke: var(--door-line);
+  stroke-width: 1;
+}
+.win-pin {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5;
+  transition:
+    fill var(--t-quick) var(--ease-std),
+    stroke var(--t-quick) var(--ease-std);
+}
+.win.y .win-pin {
+  fill: var(--ink-1);
+}
+.win.n .win-pin {
+  stroke: var(--ink-1);
+}
+.win.hit .win-frame {
+  stroke: var(--hit);
+  stroke-width: 1.5;
+}
+.win.hit .win-pin {
+  fill: var(--hit);
+}
+.win.miss .win-pin {
+  stroke: var(--ink-4);
+  stroke-dasharray: 2 2;
+}
+/* Detail by size, like an icon set's optical sizes: the full engraving at hero size, fewer
+   marks as the door shrinks, so a small door reads as one clear shape rather than noise. */
+.vault {
+  container-type: inline-size;
+}
+@container (max-width: 170px) {
+  .v-scale line:not(.t-long),
+  .v-engrave + .v-bolts + .v-engrave {
+    display: none;
   }
-  70%,
-  100% {
-    box-shadow: 0 0 0 8px color-mix(in oklch, var(--yes-fg) 0%, transparent);
+  .v-scale line.t-long {
+    stroke-width: 2;
   }
+  .win-frame,
+  .v-face,
+  .v-dial-face {
+    stroke-width: 1.5;
+  }
+}
+@container (max-width: 110px) {
+  .v-bolts,
+  .v-engrave {
+    display: none;
+  }
+  .v-track,
+  .v-ring {
+    stroke-width: 3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v-scale,
+  .v-ring {
+    transition: none;
+  }
+}
+
+/* Switching theme: no transitions mid-swap. */
+.theme-swap *,
+.theme-swap *::before,
+.theme-swap *::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition-duration: 1ms !important;
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-  }
-}
-
-/* ---------- the vault door (markup from vault.js) ---------- */
-.vault {
-  position: relative;
-  aspect-ratio: 1;
-  max-width: 100%;
-}
-.vault-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: var(--door-shadow);
-}
-.v-track {
-  fill: none;
-  stroke: var(--line-soft);
-  stroke-width: 3;
-}
-.v-ring {
-  fill: none;
-  stroke: var(--brass);
-  stroke-width: 3;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 1s linear, opacity var(--mid) var(--ease);
-  filter: drop-shadow(0 0 3px var(--brass-glow));
-}
-.v-edge {
-  fill: none;
-  stroke: var(--hw-edge);
-  stroke-width: 1;
-}
-.v-recess {
-  fill: var(--hw-recess);
-  stroke: oklch(0 0 0 / 0.45);
-  stroke-width: 2;
-}
-.v-bolts circle {
-  fill: var(--hw-bolt);
-  stroke: var(--hw-bolt-rim);
-  stroke-width: 1.4;
-}
-.v-dial-face {
-  stroke: var(--hw-deep);
-  stroke-width: 2;
-}
-.v-ticks line {
-  stroke: var(--hw-tick);
-  stroke-width: 0.9;
-}
-.v-ticks line.t-long {
-  stroke: var(--hw-tick-long);
-  stroke-width: 1.4;
-}
-.v-hub {
-  fill: var(--hw-hub);
-  stroke: oklch(1 0 0 / 0.08);
-}
-.v-index {
-  fill: var(--brass);
-}
-.v-dial {
-  transform-origin: 100px 100px;
-  transform-box: view-box;
-}
-.vault.spin .v-dial {
-  animation: dial-hunt 9s var(--ease) infinite;
-}
-@keyframes dial-hunt {
-  0% { transform: rotate(0deg); }
-  22% { transform: rotate(118deg); }
-  30% { transform: rotate(108deg); }
-  52% { transform: rotate(-64deg); }
-  60% { transform: rotate(-56deg); }
-  84% { transform: rotate(200deg); }
-  100% { transform: rotate(360deg); }
-}
-.lamp-well {
-  fill: var(--hw-deep);
-  stroke: var(--hw-edge);
-}
-.lamp-glass {
-  fill: var(--hw-glass);
-  transition: fill var(--mid) var(--ease), filter var(--mid) var(--ease);
-}
-.lamp.y .lamp-glass,
-.lamp.hit .lamp-glass {
-  fill: var(--hw-yes);
-  filter: drop-shadow(0 0 4px var(--hw-yes));
-}
-.lamp.n .lamp-glass {
-  fill: var(--hw-no);
-  filter: drop-shadow(0 0 4px var(--hw-no));
-}
-.lamp.hit .lamp-glass {
-  fill: var(--brass-hi);
-  filter: drop-shadow(0 0 5px var(--brass));
-}
-.lamp.miss .lamp-glass {
-  fill: var(--hw-miss);
-}
-
-/* ---------- YES / NO keys: two labelled options, nothing preselected ---------- */
-.keys {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--bg-deep);
-  box-shadow: var(--well);
-}
-.key {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 52px;
-  border-radius: 12px;
-  font: 800 0.95rem/1 var(--body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  background: linear-gradient(180deg, var(--key-top), var(--key-bot));
-  box-shadow: var(--bevel), 0 2px 0 var(--key-edge);
-  transition:
-    transform var(--fast) var(--ease),
-    color var(--mid) var(--ease),
-    box-shadow var(--mid) var(--ease);
-}
-.key::before {
-  /* the glyph: a notch up for YES, down for NO, matching the dial */
-  content: "";
-  border-inline: 5px solid transparent;
-}
-.key.y::before {
-  border-bottom: 7px solid currentColor;
-}
-.key.n::before {
-  border-top: 7px solid currentColor;
-}
-.key:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: var(--bevel);
-}
-.key.y[aria-pressed="true"] {
-  background: var(--yes);
-  color: var(--yes-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.45), 0 2px 0 var(--yes-edge), 0 0 22px -4px var(--yes);
-}
-.key.n[aria-pressed="true"] {
-  background: var(--no);
-  color: var(--no-ink);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), 0 2px 0 var(--no-edge), 0 0 22px -4px var(--no);
-}
-.key:disabled {
-  opacity: 0.55;
-}
-@media (hover: hover) {
-  .key:hover:not(:disabled):not([aria-pressed="true"]) {
-    color: var(--ink);
-    background: linear-gradient(180deg, var(--key-hover-top), var(--key-hover-bot));
-  }
-}
-
-/* ---------- theme switching ---------- */
-/* Dark text on a light page reads thinner with grayscale smoothing, so light mode uses the
-   platform default. */
-:root[data-theme="light"] body {
-  -webkit-font-smoothing: auto;
-}
-/* theme.js sets this for the one frame of a switch, so every colour changes at once instead
-   of each element fading at its own transition speed */
-.theme-swap *,
-.theme-swap *::before,
-.theme-swap *::after {
-  transition: none !important;
-}
-/* the quick switch shows where it will take you: a moon in light, a sun in dark. It stays
-   neutral when pressed; brass is for money and the main action. */
-.theme-btn[aria-pressed="true"] {
-  color: var(--ink-2);
-}
-.theme-btn .icon-moon,
-:root[data-theme="light"] .theme-btn .icon-sun {
-  display: none;
-}
-:root[data-theme="light"] .theme-btn .icon-moon {
-  display: block;
-}
-
-/* ---------- forced colours (Windows contrast themes) ----------
-   Shadows and gradients are dropped there, so the bevels, wells and fills that mark a
-   control or a pick would vanish. Real borders and system colours stand in for them. */
-@media (forced-colors: active) {
-  .btn,
-  .key,
-  .keys,
-  .pin {
-    border: 1px solid ButtonText;
-  }
-  .key[aria-pressed="true"],
-  .pin.y,
-  .pin.n {
-    background: Highlight;
-    color: HighlightText;
-    forced-color-adjust: none;
-  }
-  .dial {
-    border: 2px solid CanvasText;
+    transition-duration: 1ms !important;
   }
 }

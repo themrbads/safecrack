@@ -1,14 +1,15 @@
 // Sound and touch feedback for the tumblers. Sounds are made on the fly with Web Audio
-// (no files to download), are off until the player turns them on, and every call is a
-// no-op where the browser can't do it.
+// (no files to download), are on unless the player turns them off, and every call is a
+// no-op where the browser can't do it. Browsers keep audio silent until the first tap
+// anyway, and every sound here answers a tap or a result, so nothing plays out of nowhere.
 
 const KEY = "safecrack.sound.v1";
 let ctx = null;
-let on = false;
+let on = true;
 try {
-  on = localStorage.getItem(KEY) === "1";
+  on = localStorage.getItem(KEY) !== "0";
 } catch {
-  /* storage blocked: stay quiet */
+  /* storage blocked: keep the default */
 }
 
 export const soundOn = () => on;
@@ -22,8 +23,12 @@ export function setSound(v) {
   if (v) tick();
 }
 
+// Before the player's first tap the browser blocks audio and vibration anyway (and logs
+// a warning for each try), so stay silent until then.
+const allowed = () => on && navigator.userActivation?.hasBeenActive !== false;
+
 function audio() {
-  if (!on) return null;
+  if (!allowed()) return null;
   try {
     ctx ??= new AudioContext();
     if (ctx.state === "suspended") ctx.resume();
@@ -71,7 +76,7 @@ function tone(at, freq, len, { type = "sine", gain = 0.12 } = {}) {
 
 // Vibration follows the same switch as sound, so "off" means no buzz either.
 const buzz = (pattern) => {
-  if (!on) return;
+  if (!allowed()) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
