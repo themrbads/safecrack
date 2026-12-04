@@ -40,9 +40,10 @@ export const insights = new Hono<AppBindings>();
 
 /** Most wallets one compare call takes. */
 export const COMPARE_MAX_WALLETS = 20;
-/** Per IP: exports per minute; and exports per day for everyone (each can read 5,000 rows). */
+/** Per IP: exports per minute; and uncached exports per day for everyone. A full 5,000-row
+ *  prices file reads about 25k D1 rows, so 100 of them stay near half the 5M daily reads (ADR 0008). */
 export const EXPORTS_PER_IP_PER_MINUTE = 6;
-export const EXPORTS_PER_DAY = 300;
+export const EXPORTS_PER_DAY = 100;
 /** Per IP per minute for the cheap reads (per isolate; see lib/rate-limit.ts localLimit). */
 const READS_PER_IP_PER_MINUTE = 120;
 

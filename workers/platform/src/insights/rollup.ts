@@ -1,5 +1,5 @@
 // Owned by workstream: insights. The `insights.crowd` job: rolls the indexer's rounds and
-// tickets up into round_crowd, crowd_buckets and crowd_daily (migrations/0005_insights.sql).
+// tickets up into round_crowd, crowd_buckets and crowd_daily (migrations/0016_insights.sql).
 //
 // Which rounds to recompute:
 // 1. Events: every chain_events row names its round. A rowid cursor walks new events, so a

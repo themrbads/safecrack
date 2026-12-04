@@ -17,7 +17,7 @@ const CACHE_MAX_BYTES = 1_500_000;
 export const DATA_LICENSE = "CC0-1.0";
 export const LICENSE_URL = "https://creativecommons.org/publicdomain/zero/1.0/";
 export const DATA_NOTE =
-  "Public Solana devnet data (Safecrack program 67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n) as indexed by Safecrack. Dedicated to the public domain under CC0 1.0. Crowd numbers are display data; payouts are decided only on chain.";
+  "Public Solana devnet data (Safecrack program 67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n) as indexed by Safecrack. Dedicated to the public domain under CC0 1.0. Prices are Pyth values as recorded in the vault accounts (see pyth.network for the source data). Crowd numbers are display data; payouts are decided only on chain.";
 
 export const DATASETS = ["rounds", "crowd", "prices"] as const;
 export type Dataset = (typeof DATASETS)[number];
