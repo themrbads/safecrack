@@ -383,8 +383,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
 | L13.10.07 | Gamification And Competitive Systems | Player levels | [progression-xp-curves](../research/progression-xp-curves.md) (XP curves); `xpForLevel`/`levelForXp` in `packages/shared/src/progression.ts` |
 | L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
-| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture |  |
-| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms |  |
+| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
+| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
@@ -392,7 +392,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
-| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems |  |
+| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
 | L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
@@ -528,10 +528,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
-| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance |  |
-| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse |  |
+| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (signals and their false positives); `workers/platform/src/leaderboards/flags.ts` |
+| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
 | L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
-| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming |  |
+| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse |  |
 | L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
