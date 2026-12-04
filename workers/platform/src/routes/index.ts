@@ -7,6 +7,7 @@ import { auth } from "./auth";
 import { game } from "./game";
 import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
+import { shareRoutes } from "./share";
 
 export const VERSION = "0.1.0";
 
@@ -21,3 +22,5 @@ routes.route("/", game);
 routes.route("/", realtimeRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
+// Share previews, Blinks and referrals (workstream: sharing-growth).
+routes.route("/", shareRoutes);

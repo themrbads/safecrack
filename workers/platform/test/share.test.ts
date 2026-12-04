@@ -1,0 +1,413 @@
+// sharing-growth: Open Graph tags, /og cards, Blinks. Card CPU is measured by
+// scripts/card-bench.ts in Node: workerd freezes timers during synchronous work, so a
+// Workers-pool test can't time it. Here we check what can go wrong instead.
+import { env } from "cloudflare:test";
+import {
+  address,
+  getAddressEncoder,
+  getBase64Encoder,
+  getCompiledTransactionMessageDecoder,
+  getTransactionDecoder,
+} from "@solana/kit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ACTION_HEADERS, assertSafeActionTx } from "../src/share/actions";
+import { CARD_MAX_BYTES, escapeAttr, metaTags, pruneCards } from "../src/share/og";
+import { type CardModel, drawCard } from "../src/share/cards";
+import { encodePng } from "../src/share/png";
+import { modelFor } from "../src/share/targets";
+import { getHotKey } from "../src/lib/solana/hot-key";
+import { prepareTicketTx } from "../src/lib/game/tickets";
+import { ctxSlot, mockRpc, newWallet, randomAddress, b64, account } from "./helpers";
+import { call, DEFAULT_PNG, LEGS, SHELL, seedRound, seedTicket } from "./share-helpers";
+
+const OFF = { FEATURE_SHARE: "off", FEATURE_REFERRALS: "off" };
+// biome-ignore lint/suspicious/noExplicitAny: response bodies in tests
+type Json = any;
+
+const metaContent = (html: string, prop: string) =>
+  html.match(new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)">`))?.[1];
+
+let createdProfiles = false;
+async function withProfiles(rows: [string, string | null, string, string][]) {
+  const exists = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'profiles'",
+  ).first();
+  if (!exists) {
+    await env.DB.exec(
+      "CREATE TABLE profiles (wallet TEXT PRIMARY KEY, handle TEXT, wallet_visibility TEXT, profile_visibility TEXT)",
+    );
+    createdProfiles = true;
+  }
+  for (const r of rows) {
+    await env.DB.prepare(
+      "INSERT INTO profiles (wallet, handle, wallet_visibility, profile_visibility) VALUES (?, ?, ?, ?)",
+    )
+      .bind(...r)
+      .run();
+  }
+}
+
+beforeEach(async () => {
+  await env.DB.exec("DELETE FROM share_cards");
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  if (createdProfiles) await env.DB.exec("DROP TABLE profiles");
+  createdProfiles = false;
+});
+
+describe("Open Graph tags on share pages", () => {
+  it("escapes every inserted value", () => {
+    const html = metaTags({
+      title: `"<script>alert(1)</script>`,
+      description: `a'b&c`,
+      image: "https://x/i.png",
+      url: `https://x/?q="<x>`,
+    });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&quot;&lt;script&gt;");
+    expect(html).toContain("a&#39;b&amp;c");
+    expect(escapeAttr(`"'<>&`)).toBe("&quot;&#39;&lt;&gt;&amp;");
+  });
+
+  it("escapes a hostile handle from the profiles table end to end", async () => {
+    const owner = randomAddress();
+    await withProfiles([[owner, `"<script>alert(1)</script>`, "public", "public"]]);
+    const { roundId, address: round } = await seedRound();
+    const ticket = await seedTicket(round, owner);
+    const res = await call(`/play/vault/${roundId}?t=${ticket}`);
+    const html = await res.text();
+    expect(html).not.toContain("<script>alert");
+    expect(metaContent(html, "og:title")).toContain("&quot;&lt;script&gt;");
+  });
+
+  it("puts the vault's tags and card on /play/vault/:id, replacing the shell's", async () => {
+    const { roundId } = await seedRound({ tickets: 4 });
+    const res = await call(`/play/vault/${roundId}`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).not.toContain("old.example");
+    expect(html).not.toContain('content="old"');
+    expect(html.match(/<title>/g)).toHaveLength(1);
+    expect(metaContent(html, "og:title")).toContain(`vault #${roundId}`);
+    expect(metaContent(html, "og:image")).toMatch(
+      new RegExp(`^https://safecrack\\.test/og/vault/${roundId}\\.png\\?v=[0-9a-f]{16}$`),
+    );
+    expect(metaContent(html, "og:url")).toBe(`https://safecrack.test/play/vault/${roundId}`);
+    expect(metaContent(html, "twitter:card")).toBe("summary_large_image");
+    expect(html).toContain('<div id="root">');
+  });
+
+  it("gives unknown and malformed ids the default tags, never an error page", async () => {
+    for (const path of [
+      "/play/vault/999999",
+      "/play/vault/abc",
+      "/play/u/nobody",
+      "/play/vault/1?t=%22%3Cscript%3E",
+      "/play/u/%E0%A4%A",
+    ]) {
+      const res = await call(path);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(metaContent(html, "og:title")).toBe("Play Safecrack");
+      expect(metaContent(html, "og:image")).toBe("https://safecrack.test/og.png");
+      expect(html).not.toContain("<script>");
+    }
+  });
+
+  it("leaves a hidden wallet off the card and the tags", async () => {
+    const owner = randomAddress();
+    await withProfiles([[owner, null, "hidden", "public"]]);
+    const { roundId, address: round } = await seedRound();
+    const ticket = await seedTicket(round, owner);
+    const model = await modelFor(env, `ticket/${ticket}`);
+    expect(model).not.toBeNull();
+    expect(JSON.stringify(model)).not.toContain(owner);
+    expect(JSON.stringify(model)).not.toContain(owner.slice(0, 4));
+    const html = await (await call(`/play/vault/${roundId}?t=${ticket}`)).text();
+    expect(html).not.toContain(owner.slice(0, 4));
+    expect(metaContent(html, "og:title")).toBe(`A ticket in Safecrack vault #${roundId}`);
+    // A public wallet is shown short.
+    const other = randomAddress();
+    const t2 = await seedTicket(round, other);
+    expect(JSON.stringify(await modelFor(env, `ticket/${t2}`))).toContain(
+      `${other.slice(0, 4)}...${other.slice(-4)}`,
+    );
+  });
+
+  it("does nothing with the flags off", async () => {
+    const { roundId } = await seedRound();
+    const page = await call(`/play/vault/${roundId}`, { env: OFF });
+    expect(await page.text()).toBe(SHELL);
+    expect((await call(`/og/vault/${roundId}.png`, { env: OFF })).status).toBe(404);
+    expect((await call("/actions.json", { env: OFF })).status).toBe(404);
+    expect(
+      (await call(`/api/v1/share/preview?path=/play/vault/${roundId}`, { env: OFF })).status,
+    ).toBe(404);
+    expect((await call(`/api/v1/actions/vault/${roundId}`, { env: OFF })).status).toBe(404);
+  });
+});
+
+describe("/og cards", () => {
+  it("renders once, stores it, then serves the stored bytes with an ETag", async () => {
+    const { roundId } = await seedRound();
+    const html = await (await call(`/play/vault/${roundId}`)).text();
+    const image = new URL(metaContent(html, "og:image") as string);
+    const first = await call(image.pathname + image.search);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("content-type")).toBe("image/png");
+    expect(first.headers.get("cache-control")).toContain("immutable");
+    const bytes = new Uint8Array(await first.arrayBuffer());
+    expect([...bytes.subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM share_cards").first("n")).toBe(1);
+
+    const again = await call(image.pathname);
+    expect(new Uint8Array(await again.arrayBuffer())).toEqual(bytes);
+    expect(again.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM share_cards").first("n")).toBe(1);
+
+    const etag = first.headers.get("etag") as string;
+    const cached = await call(image.pathname, { headers: { "if-none-match": etag } });
+    expect(cached.status).toBe(304);
+  });
+
+  it("serves the static image for unknown cards", async () => {
+    for (const path of ["/og/vault/999999.png", "/og/nope/1.png", "/og/u/%22%3Cscript.png"]) {
+      const res = await call(path);
+      expect(res.status).toBe(200);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(DEFAULT_PNG);
+    }
+  });
+
+  it("draws every kind of card as a valid PNG under the size cap", async () => {
+    const calls = LEGS.map((label, i) => ({ label, yes: i % 2 === 0, hit: i !== 3 }));
+    const models: CardModel[] = [
+      {
+        kind: "vault",
+        roundId: "76",
+        state: "open",
+        pot: "1,250.00",
+        tickets: 12,
+        winners: null,
+        calls: null,
+        legs: LEGS,
+      },
+      {
+        kind: "vault",
+        roundId: "76",
+        state: "settled",
+        pot: "60.00",
+        tickets: 12,
+        winners: 2,
+        calls,
+        legs: LEGS,
+      },
+      {
+        kind: "ticket",
+        roundId: "76",
+        outcome: "won",
+        who: "@someone_with_a_long_name",
+        calls,
+        score: 5,
+        payout: "30.00",
+      },
+      { kind: "profile", who: null, tickets: 40, vaults: 31, won: 2, firstTicketAt: null },
+      { kind: "achievement", who: "@a", name: "First crack", description: "x".repeat(200) },
+      { kind: "invite" },
+      { kind: "default" },
+    ];
+    for (const m of models) {
+      const png = encodePng(drawCard(m, "safecrack-staging.playsafecrack.workers.dev"));
+      expect(png.length).toBeLessThan(CARD_MAX_BYTES);
+      // The IDAT stream inflates to exactly h * (w + 1) bytes of scanlines.
+      const dv = new DataView(png.buffer);
+      let at = 8;
+      const idat: Uint8Array[] = [];
+      while (at < png.length) {
+        const len = dv.getUint32(at);
+        const type = String.fromCharCode(...png.subarray(at + 4, at + 8));
+        if (type === "IDAT") idat.push(png.slice(at + 8, at + 8 + len));
+        at += 12 + len;
+      }
+      const raw = await new Response(
+        new Blob(idat as BlobPart[]).stream().pipeThrough(new DecompressionStream("deflate")),
+      ).arrayBuffer();
+      expect(raw.byteLength).toBe(630 * 1201);
+    }
+  });
+
+  it("keeps at most the cap of stored cards, dropping the oldest", async () => {
+    for (let i = 0; i < 5; i++) {
+      await env.DB.prepare(
+        "INSERT INTO share_cards (id, png, bytes, created_at) VALUES (?, ?, 1, ?)",
+      )
+        .bind(`c${i}`, Uint8Array.of(i), 100 + i)
+        .run();
+    }
+    await pruneCards(env, 3);
+    const { results } = await env.DB.prepare("SELECT id FROM share_cards ORDER BY id").all<{
+      id: string;
+    }>();
+    expect(results.map((r) => r.id)).toEqual(["c2", "c3", "c4"]);
+  });
+
+  it("falls back to the static image when today's render budget is used up", async () => {
+    const { roundId } = await seedRound();
+    const ip = "10.250.0.1";
+    for (let i = 0; i < 20; i++) {
+      // Different content each time (ticket count), so each is a new render.
+      await env.DB.prepare("UPDATE rounds SET tickets = ? WHERE round_id = ?")
+        .bind(i + 10, roundId)
+        .run();
+      expect((await call(`/og/vault/${roundId}.png`, { ip })).headers.get("content-type")).toBe(
+        "image/png",
+      );
+    }
+    await env.DB.prepare("UPDATE rounds SET tickets = 99 WHERE round_id = ?").bind(roundId).run();
+    const limited = await call(`/og/vault/${roundId}.png`, { ip });
+    expect(new Uint8Array(await limited.arrayBuffer())).toEqual(DEFAULT_PNG);
+  });
+});
+
+describe("share preview API", () => {
+  it("returns the title and card for a share path", async () => {
+    const { roundId } = await seedRound();
+    const res = await call(
+      `/api/v1/share/preview?path=${encodeURIComponent(`/play/vault/${roundId}`)}`,
+    );
+    const body = (await res.json()) as Json;
+    expect(body.title).toContain(`#${roundId}`);
+    expect(body.image).toContain(`/og/vault/${roundId}.png?v=`);
+    expect((await call("/api/v1/share/preview?path=https://evil.test/")).status).toBe(400);
+  });
+});
+
+describe("Solana Actions (Blinks)", () => {
+  it("serves actions.json and CORS preflight with the spec headers", async () => {
+    const res = await call("/actions.json");
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(((await res.json()) as Json).rules[0]).toEqual({
+      pathPattern: "/play/vault/*",
+      apiPath: "/api/v1/actions/vault/*",
+    });
+    const pre = await call("/api/v1/actions/vault/1", { method: "OPTIONS" });
+    expect(pre.status).toBe(204);
+    for (const [k, v] of Object.entries(ACTION_HEADERS)) expect(pre.headers.get(k)).toBe(v);
+  });
+
+  it("GET shows the card and only links while buying is off", async () => {
+    const { roundId } = await seedRound();
+    const res = await call(`/api/v1/actions/vault/${roundId}`);
+    expect(res.headers.get("x-action-version")).toBe("2.4");
+    const body = (await res.json()) as Json;
+    expect(body.type).toBe("action");
+    expect(body.icon).toContain(`/og/vault/${roundId}.png`);
+    expect(body.links.actions.map((a: Json) => a.type)).toEqual(["external-link"]);
+    const on = (await (
+      await call(`/api/v1/actions/vault/${roundId}`, { env: { FEATURE_BLINK_BUY: "on" } })
+    ).json()) as Json;
+    const form = on.links.actions.find((a: Json) => a.type === "transaction");
+    expect(form.parameters).toHaveLength(5);
+    expect(form.href).toBe(
+      `/api/v1/actions/vault/${roundId}?l0={l0}&l1={l1}&l2={l2}&l3={l3}&l4={l4}`,
+    );
+  });
+
+  it("POST with a bad account answers the spec's error shape", async () => {
+    const { roundId } = await seedRound();
+    for (const body of [{ account: "not-a-key" }, {}, "nonsense"]) {
+      const res = await call(`/api/v1/actions/vault/${roundId}`, { body });
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as Json;
+      expect(typeof json.message).toBe("string");
+      expect(json.error).toBeUndefined();
+      expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    }
+    const unknown = await call("/api/v1/actions/vault/999999", {
+      body: { account: randomAddress() },
+    });
+    expect(unknown.status).toBe(404);
+  });
+
+  it("POST links to the app, and refuses to sell while buying is off", async () => {
+    const { roundId } = await seedRound();
+    const go = (await (
+      await call(`/api/v1/actions/vault/${roundId}?go=app`, { body: { account: randomAddress() } })
+    ).json()) as Json;
+    expect(go).toEqual({
+      type: "external-link",
+      externalLink: `https://safecrack.test/play/vault/${roundId}`,
+    });
+    const buy = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: randomAddress() },
+    });
+    expect(buy.status).toBe(403);
+    expect(((await buy.json()) as Json).message).toBeTruthy();
+  });
+
+  it("POST with buying on returns a relayer-signed ticket for that account only", async () => {
+    const { roundId } = await seedRound();
+    const owner = await newWallet();
+    const amount = new Uint8Array(165);
+    new DataView(amount.buffer).setBigUint64(64, 50_000_000n, true);
+    mockRpc({
+      getLatestBlockhash: () => ({
+        ...ctxSlot,
+        value: {
+          blockhash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+          lastValidBlockHeight: 1000,
+        },
+      }),
+      getAccountInfo: () => ({ ...ctxSlot, value: account(amount) }),
+      getBalance: () => ({ ...ctxSlot, value: 1_000_000_000 }),
+    });
+    const res = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: owner.address },
+      env: { FEATURE_BLINK_BUY: "on" },
+    });
+    const body = (await res.json()) as Json;
+    expect(res.status).toBe(200);
+    expect(body.type).toBe("transaction");
+    const tx = getTransactionDecoder().decode(getBase64Encoder().encode(body.transaction));
+    const hot = await getHotKey(env);
+    expect(tx.signatures[hot.address]).not.toBeNull();
+    expect(tx.signatures[owner.address]).toBeNull();
+    const msg = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+    expect(msg.staticAccounts[0]).toBe(hot.address);
+    // Not enough play-USDC: refused before anything is signed.
+    new DataView(amount.buffer).setBigUint64(64, 1n, true);
+    const poor = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: (await newWallet()).address },
+      env: { FEATURE_BLINK_BUY: "on" },
+    });
+    expect(poor.status).toBe(400);
+  });
+
+  it("refuses a tampered transaction with the relay checks", async () => {
+    const hot = await getHotKey(env);
+    const { roundId } = await seedRound();
+    const owner = await newWallet();
+    mockRpc({
+      getLatestBlockhash: () => ({
+        ...ctxSlot,
+        value: {
+          blockhash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+          lastValidBlockHeight: 1000,
+        },
+      }),
+    });
+    const good = await prepareTicketTx({ owner: owner.address, roundId, picks: 3 }, hot.address, {
+      blockhash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" as never,
+      lastValidBlockHeight: 1000n,
+    });
+    expect(() => assertSafeActionTx(good, hot.address, owner.address)).not.toThrow();
+    // Asked for by someone else.
+    expect(() => assertSafeActionTx(good, hot.address, randomAddress())).toThrow(/owner/);
+    // Fee payer swapped for another key. Wire: [n sigs][n x 64][3 header][n keys][keys...].
+    const swapped = Uint8Array.from(getBase64Encoder().encode(good));
+    const firstKey = 1 + 64 * (swapped[0] as number) + 3 + 1;
+    swapped.set(getAddressEncoder().encode(address(randomAddress())), firstKey);
+    expect(() => assertSafeActionTx(b64(swapped), hot.address, owner.address)).toThrow(/fee payer/);
+    expect(() => assertSafeActionTx("bm90IGEgdHg=", hot.address, owner.address)).toThrow();
+  });
+});
