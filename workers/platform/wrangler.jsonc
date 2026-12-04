@@ -36,6 +36,7 @@
   // HELIUS_WEBHOOK_SECRET, INDEXER_ADMIN_SECRET.
   "vars": {
     "ENVIRONMENT": "production",
+    "FEATURE_LEADERBOARDS": "off",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
     "FEATURE_PROFILES": "off",
     "FEATURE_INSIGHTS": "off",
@@ -90,6 +91,7 @@
       ],
       "vars": {
         "ENVIRONMENT": "staging",
+        "FEATURE_LEADERBOARDS": "off",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
         "FEATURE_PROFILES": "on",
         "FEATURE_INSIGHTS": "off",

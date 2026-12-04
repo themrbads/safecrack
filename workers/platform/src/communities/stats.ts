@@ -237,7 +237,7 @@ const BOARD_PER_TICK = 2;
  * in community_job_state). Runs every 5 minutes, 2 boards a tick at most.
  */
 export async function runBoardFeeder(env: Env, now: number): Promise<string[]> {
-  if (!boardEngineReady()) return []; // nothing to feed yet: no reads at all
+  if (!boardEngineReady(env)) return []; // nothing to feed yet: no reads at all
   const day = new Date(now * 1000).toISOString().slice(0, 10);
   const state = await readJobState(env);
   const used = state.get("board:day") === day ? Number(state.get("board:used") ?? 0) : 0;

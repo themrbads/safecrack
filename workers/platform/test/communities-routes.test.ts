@@ -567,7 +567,8 @@ describe("stats and the leaderboard feeder", () => {
   it("rebuilds at most 50 boards a day and skips communities with no new settled ticket", async () => {
     const calls: string[] = [];
     const original = boardEngine.rebuild;
-    boardEngine.available = true;
+    const ready = boardEngine.ready;
+    boardEngine.ready = () => true;
     boardEngine.rebuild = async (_e, id) => {
       calls.push(id);
       return true;
@@ -619,7 +620,7 @@ describe("stats and the leaderboard feeder", () => {
       expect(calls).toEqual([]);
     } finally {
       boardEngine.rebuild = original;
-      boardEngine.available = false;
+      boardEngine.ready = ready;
     }
   });
 });
@@ -914,6 +915,37 @@ describe("review fixes", () => {
       host: randomAddress(),
     });
     expect(r.status).toBe(400);
+  });
+
+  it("the feeder reads nothing with leaderboards off, and writes a real community board with it on", async () => {
+    await env.DB.exec("DELETE FROM community_job_state WHERE name LIKE 'board:%'");
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    await env.DB.prepare("UPDATE communities SET member_count = 9 WHERE id = ?1").bind(c.id).run();
+    const t = nowSecs();
+    const meta = () =>
+      env.DB.prepare("SELECT COUNT(*) AS n FROM board_meta WHERE scope = ?1")
+        .bind(`community:${c.id}`)
+        .first<{ n: number }>();
+    expect(await runBoardFeeder({ ...env, FEATURE_LEADERBOARDS: "off" }, t)).toEqual([]);
+    await env.DB.prepare(
+      `INSERT INTO rounds (address, pool, state, lock_ts, closed_at) VALUES ('rbx', 'p', 1, ?1, ?1)`,
+    )
+      .bind(t)
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO tickets (address, round, pool, owner) VALUES (?1, 'rbx', 'p', ?2)",
+    )
+      .bind(randomAddress(), owner.wallet)
+      .run();
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO community_stats (community_id, board_rebuilt_at, computed_at) VALUES (?1, ?2, 0)",
+    )
+      .bind(c.id, t - 4000)
+      .run();
+    expect((await meta())?.n).toBe(0);
+    expect(await runBoardFeeder({ ...env, FEATURE_LEADERBOARDS: "on" }, t)).toContain(c.id);
+    expect((await meta())?.n).toBe(1);
   });
 
   it("look-alike letters from other alphabets fold to the same skeleton", () => {

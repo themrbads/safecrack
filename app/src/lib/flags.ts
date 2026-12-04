@@ -6,6 +6,7 @@
 //   turnstile        Turnstile check before the faucet (when the Worker enforces it)
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
 //   communities      discover, community pages, create and manage (needs the Worker; FEATURE_COMMUNITIES there)
+//   leaderboards     the /leaderboard page and rank chips (the Worker also needs FEATURE_LEADERBOARDS=on)
 //   insights         /insights (crowd record, compare, history, exports) and the /vault/:roundId page
 //   progression      level chip, /quests challenges, badges and unlock toasts (the Worker also needs FEATURE_PROGRESSION=on)
 
@@ -19,6 +20,7 @@ export type Flag =
   | "turnstile"
   | "realtime_vaults"
   | "communities"
+  | "leaderboards"
   | "insights"
   | "progression";
 
