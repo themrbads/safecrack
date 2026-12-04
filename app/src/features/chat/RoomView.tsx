@@ -1,0 +1,336 @@
+// One chat room: header, banners, message list and composer. Used by the dock on the vault page
+// and by /chat/:roomId, /messages/:roomId and /groups/:id.
+import "./chat.css";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { CHAT_LIMITS, type ChatMessage, SYSTEM_SENDER } from "../../../../packages/shared/src/chat";
+import { clock, short } from "../../lib/format";
+import { ChatError, SEND_ERRORS, chatCall, reportMessage, useBlocked, useSession } from "./api";
+import { type ChatRoomHandle, useChatRoom } from "./useChatRoom";
+
+const BANNERS: Record<string, string> = {
+  connecting: "Connecting…",
+  reconnecting: "Reconnecting. Your message will go out when it's back.",
+  polling: "Live updates are down. Checking for new messages every few seconds.",
+  offline: "You're offline. Your message will go out when you're back.",
+};
+
+/** Name shown for a wallet. Handles come from profiles once they land (TODO(chat-shim)). */
+export const nameOf = (wallet: string) => (wallet === SYSTEM_SENDER ? "Safecrack" : short(wallet));
+
+/** Report a message. TODO(chat-shim): replace with `ReportButton` from features/safety (moderation). */
+function ReportMessage({ id }: { id: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "done" | "failed">("idle");
+  async function report() {
+    setState("sending");
+    try {
+      await reportMessage(id);
+      setState("done");
+    } catch {
+      setState("failed");
+    }
+  }
+  if (state === "done") return <span className="chat-quiet">Reported</span>;
+  return (
+    <button type="button" className="btn-link chat-act" onClick={() => void report()} disabled={state === "sending"}>
+      {state === "failed" ? "Couldn't report. Retry" : "Report"}
+    </button>
+  );
+}
+
+function Bubble({
+  m,
+  mine,
+  quoted,
+  canWrite,
+  onReply,
+  onDelete,
+  seen,
+}: {
+  m: ChatMessage;
+  mine: boolean;
+  quoted: ChatMessage | undefined;
+  canWrite: boolean;
+  onReply: (m: ChatMessage) => void;
+  onDelete: (m: ChatMessage) => void;
+  seen: boolean;
+}) {
+  if (m.from === SYSTEM_SENDER)
+    return (
+      <li className="chat-system" data-seq={m.seq}>
+        {m.text}
+      </li>
+    );
+  if (m.deleted)
+    return (
+      <li className="chat-msg chat-gone" data-seq={m.seq}>
+        Message removed
+      </li>
+    );
+  return (
+    <li className={`chat-msg${mine ? " mine" : ""}`} data-seq={m.seq}>
+      <div className="chat-meta">
+        <span className="chat-name">{mine ? "You" : nameOf(m.from)}</span>
+        <time className="chat-time num">{clock(m.at)}</time>
+      </div>
+      {quoted && (
+        <blockquote className="chat-quote">
+          <span className="chat-name">{quoted.from === m.from ? "" : nameOf(quoted.from)}</span>{" "}
+          {quoted.deleted ? "Message removed" : quoted.text.slice(0, 80)}
+        </blockquote>
+      )}
+      <p className="chat-text">{m.text}</p>
+      <div className="chat-acts">
+        {canWrite && (
+          <button type="button" className="btn-link chat-act" onClick={() => onReply(m)}>
+            Reply
+          </button>
+        )}
+        {mine ? (
+          <button type="button" className="btn-link chat-act" onClick={() => onDelete(m)}>
+            Delete
+          </button>
+        ) : (
+          <ReportMessage id={m.id} />
+        )}
+        {mine && seen && <span className="chat-quiet">Seen</span>}
+      </div>
+    </li>
+  );
+}
+
+function Composer({
+  room,
+  replyTo,
+  clearReply,
+  disabledNote,
+}: {
+  room: ChatRoomHandle;
+  replyTo: ChatMessage | null;
+  clearReply: () => void;
+  disabledNote: ReactNode;
+}) {
+  const [text, setText] = useState("");
+  const [local, setLocal] = useState<string | null>(null);
+  const remaining = CHAT_LIMITS.textMax - text.length;
+  // A send that went through clears the box; one that failed keeps it so nothing is lost.
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !room.pending && !room.lastError) setText("");
+    wasPending.current = !!room.pending;
+  }, [room.pending, room.lastError]);
+
+  if (disabledNote) return <div className="chat-composer chat-off">{disabledNote}</div>;
+  const error = local ?? (room.lastError ? (SEND_ERRORS[room.lastError.code] ?? "That didn't send.") : null);
+
+  function submit() {
+    if (!text.trim() || room.pending) return;
+    const r = room.send(text, replyTo?.seq);
+    if (r && !r.ok) setLocal(SEND_ERRORS[r.reason] ?? "That didn't send.");
+    else {
+      setLocal(null);
+      clearReply();
+    }
+  }
+  return (
+    <form
+      className="chat-composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      {replyTo && (
+        <div className="chat-replying">
+          <span>
+            Replying to {nameOf(replyTo.from)}: {replyTo.text.slice(0, 60)}
+          </span>
+          <button type="button" className="btn-link" onClick={clearReply}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {room.held.map((h) => (
+        <p key={h.id} className="note" role="status">
+          Your message is being reviewed. Only you can see it for now.
+        </p>
+      ))}
+      {error && (
+        <p className="chat-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="chat-row">
+        <textarea
+          aria-label="Message"
+          rows={1}
+          value={text}
+          placeholder="Say something"
+          onChange={(e) => {
+            setText(e.target.value);
+            setLocal(null);
+            room.keystroke();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        <button type="submit" className="btn btn-primary" disabled={!text.trim() || !!room.pending || remaining < 0}>
+          {room.pending ? "Sending…" : "Send"}
+        </button>
+      </div>
+      <div className="chat-foot">
+        <span className={`chat-count num${remaining < 0 ? " over" : ""}`} aria-live="off">
+          {remaining}
+        </span>
+        {room.pending && (
+          <button type="button" className="btn-link" onClick={room.cancelPending}>
+            Cancel send
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+export interface RoomViewProps {
+  roomId: string;
+  title?: string;
+  /** Something above the list (a back link, group actions). */
+  header?: ReactNode;
+  /** Smaller layout for the dock. */
+  compact?: boolean;
+  /** Called with a refusal note when the room can't be read. */
+  onRefused?: () => void;
+}
+
+export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
+  const room = useChatRoom(roomId);
+  const session = useSession();
+  const me = room.you ?? session.data ?? null;
+  const blocked = useBlocked(me);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [fault, setFault] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const stick = useRef(true);
+  const [more, setMore] = useState(false);
+
+  const visible = room.messages.filter((m) => !blocked.has(m.from));
+  const bySeq = new Map(room.messages.map((m) => [m.seq, m]));
+  const lastSeen = Math.max(
+    0,
+    ...Object.entries(room.reads)
+      .filter(([w]) => w !== me)
+      .map(([, s]) => s),
+  );
+
+  const tick = room.messages.length + (room.pending ? 1 : 0);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    if (stick.current) el.scrollTop = el.scrollHeight;
+    else if (tick) setMore(true);
+  }, [tick]);
+
+  useEffect(() => {
+    if (room.lastSeq && document.visibilityState === "visible") room.markRead(room.lastSeq);
+  });
+
+  function onScroll() {
+    const el = list.current;
+    if (!el) return;
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (stick.current) setMore(false);
+  }
+
+  async function remove(m: ChatMessage) {
+    setFault(null);
+    try {
+      await chatCall(`/rooms/${encodeURIComponent(roomId)}/messages/${m.seq}`, "DELETE");
+    } catch (e) {
+      setFault(e instanceof ChatError ? e.message : "Couldn't delete that.");
+    }
+  }
+
+  const banner = BANNERS[room.status];
+  const closed = room.roomStatus === "closed";
+  let note: ReactNode = null;
+  if (!me)
+    note = (
+      <>
+        Sign in to join the chat. <Link to="/you">Open You</Link>
+      </>
+    );
+  else if (closed) note = "This room is closed.";
+  else if (room.readOnly || room.roomStatus === "locked") note = "This room is read-only right now.";
+  else if (!room.canWrite && room.status === "live") note = "You can read this room but not post in it.";
+
+  return (
+    <section className={`chat-room${compact ? " compact" : ""}`} aria-label={title ?? "Chat"}>
+      <header className="chat-head">
+        {header}
+        {title && <h3 className="chat-title">{title}</h3>}
+        <span className="chat-online fine" aria-live="polite">
+          {room.status === "live" ? `${room.online} here` : ""}
+        </span>
+      </header>
+      {banner && (
+        <p className="note chat-banner" role="status">
+          {banner}
+        </p>
+      )}
+      {room.pinned && <p className="chat-pinned">📌 {room.pinned.text}</p>}
+      <div className="chat-scroll">
+        {room.hasOlder && (
+          <button type="button" className="btn btn-ghost btn-small chat-older" onClick={() => void room.loadOlder()}>
+            Earlier messages
+          </button>
+        )}
+        <ul className="chat-list" role="log" aria-live="polite" aria-relevant="additions" ref={list} onScroll={onScroll}>
+          {visible.length === 0 && (
+            <li className="empty chat-empty">{room.status === "live" ? "No messages yet. Say hi." : "Nothing here yet."}</li>
+          )}
+          {visible.map((m) => (
+            <Bubble
+              key={m.seq}
+              m={m}
+              mine={!!me && m.from === me}
+              quoted={m.reply_to ? bySeq.get(m.reply_to) : undefined}
+              canWrite={room.canWrite}
+              onReply={(x) => setReplyTo(x)}
+              onDelete={(x) => void remove(x)}
+              seen={room.receipts && m.seq <= lastSeen}
+            />
+          ))}
+        </ul>
+        {more && (
+          <button
+            type="button"
+            className="btn btn-primary btn-small chat-new"
+            onClick={() => {
+              stick.current = true;
+              setMore(false);
+              if (list.current) list.current.scrollTop = list.current.scrollHeight;
+            }}
+          >
+            New messages
+          </button>
+        )}
+      </div>
+      {room.typing.length > 0 && (
+        <p className="fine chat-typing" aria-live="polite">
+          {room.typing.length === 1 ? `${nameOf(room.typing[0] as string)} is typing…` : "Several people are typing…"}
+        </p>
+      )}
+      {fault && (
+        <p className="chat-error" role="alert">
+          {fault}
+        </p>
+      )}
+      <Composer room={room} replyTo={replyTo} clearReply={() => setReplyTo(null)} disabledNote={note} />
+    </section>
+  );
+}

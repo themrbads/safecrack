@@ -154,6 +154,7 @@ export class ChatRoomClient {
   private heartbeatTimer: unknown = null;
   private pollTimer: unknown = null;
   private retryTimer: unknown = null;
+  private typingTimer: unknown = null;
   private polling = false;
   private stopped = false;
   private readonly o: Required<Omit<ChatRoomClientOptions, "historyUrl" | "onStale" | "network">> &
@@ -218,6 +219,8 @@ export class ChatRoomClient {
     this.teardown();
     this.stopPolling();
     this.clearRetry();
+    if (this.typingTimer !== null) this.o.clearTimeout(this.typingTimer);
+    this.typingTimer = null;
     this.set({ status: "closed" });
   }
 
@@ -422,6 +425,7 @@ export class ChatRoomClient {
       }
       case "typing":
         this.set({ typing: (f.who ?? []).filter((w) => w !== this.state.you) });
+        this.expireTyping();
         return;
       case "read":
         this.set({ reads: { ...this.state.reads, [f.who]: f.upto } });
@@ -593,6 +597,17 @@ export class ChatRoomClient {
     this.polling = false;
     if (this.pollTimer !== null) this.o.clearTimeout(this.pollTimer);
     this.pollTimer = null;
+  }
+
+  /** The room only sends `typing` when the list changes; clear it if nothing follows. */
+  private expireTyping(): void {
+    if (this.typingTimer !== null) this.o.clearTimeout(this.typingTimer);
+    this.typingTimer = null;
+    if (!this.state.typing.length) return;
+    this.typingTimer = this.o.setTimeout(() => {
+      this.typingTimer = null;
+      if (this.state.typing.length) this.set({ typing: [] });
+    }, CHAT_LIMITS.typingTtlMs);
   }
 
   private clearRetry(): void {

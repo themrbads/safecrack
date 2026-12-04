@@ -309,6 +309,16 @@ describe("ChatRoomClient", () => {
     expect(s.canWrite).toBe(false);
   });
 
+  it("clears the typing list when nothing follows within the typing TTL", async () => {
+    const h = harness({ heartbeatMs: 60_000 });
+    h.live();
+    h.last().receive({ t: "typing", who: ["B"] });
+    await h.advance(CHAT_LIMITS.typingTtlMs - 1);
+    expect(h.client.getState().typing).toEqual(["B"]);
+    await h.advance(2);
+    expect(h.client.getState().typing).toEqual([]);
+  });
+
   it("throttles typing and only forwards read markers", async () => {
     const h = harness({ heartbeatMs: 60_000 });
     h.live();

@@ -2,6 +2,9 @@
 // A shared link (?tail=) opens on Tail; ?api= is read before the router starts (lib/api).
 
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { ChatHomePage, ChatRoomPage } from "../features/chat/ChatPage";
+import { GroupPage } from "../features/chat/Groups";
+import { MessagesPage, RequestsPage } from "../features/chat/MessagesPage";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { TailPage } from "../features/tail/TailPage";
@@ -30,6 +33,11 @@ export const routes: RouteObject[] = [
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
       { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
+      { path: "chat", element: <ChatHomePage /> },
+      { path: "chat/:roomId", element: <ChatRoomPage /> },
+      { path: "messages", element: <MessagesPage /> },
+      { path: "messages/requests", element: <RequestsPage /> },
+      { path: "groups/:id", element: <GroupPage /> },
       { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
       { path: "*", loader: () => redirect("/") },
     ],
