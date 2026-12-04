@@ -14,16 +14,35 @@ Six sessions build on each other's code. To keep them from blocking, each contra
 All code lives under `workers/platform/src/<dir>/` with shared types and zod schemas in `packages/shared/src/<file>.ts`.
 
 ## 1. Safety (moderation owns `src/safety/`, `packages/shared/src/safety.ts`)
+Landed by moderation's contract PR. Import functions from `workers/platform/src/safety` and types from `@safecrack/shared/safety`. Every function takes `env` first (adapters and policies need D1). Changes from the first sketch: a `guidelines` refusal reason, `env` on adapter and policy methods, a `permission` argument on `canModerate`, and the new `roleOf`, `hold`, `prune`, `reportHeld`, `registerBlockHook`, `assertAllowed` and `acceptGuidelines`.
 ```ts
 type ScopeRef = { kind: "public" | "community" | "group" | "tournament" | "dm"; id?: string };
-type Verdict = { ok: true } | { ok: false; reason: "blocked" | "sanctioned" | "privacy" | "rate" | "held" };
+type Verdict = { ok: true } | { ok: false; reason: "blocked" | "sanctioned" | "privacy" | "rate" | "held" | "guidelines" };
 
-canInteract(env, actor, target, action: "follow"|"dm"|"reply"|"mention"|"react"|"invite"): Promise<Verdict>
+canInteract(env, actor, target, action: "follow"|"dm"|"reply"|"mention"|"react"|"invite"): Promise<Verdict>  // blocks + site-wide mute/ban; for "dm" also getPrivacy(target).dm (nobody / followers)
 blockedSet(env, wallet): Promise<Set<string>>        // both directions, isolate-cached 30 s
-canPostIn(env, actor, scope: ScopeRef, kind: "post"|"reply"|"message"): Promise<Verdict>   // sanctions + scope policy + account age
-checkContent(env, { wallet, scope, kind, text, links? }): Promise<{ verdict: "allow"|"hold"|"block"; labels: string[]; score: number }>
-registerScopePolicy(kind, { canRead, canPost, canModerate })   // one per scope kind, called once at module load
-registerContentAdapter(kind: "post"|"message"|"community"|"profile", { describe(id), remove(id, reason), restore(id) })
+canPostIn(env, actor, scope: ScopeRef, kind: "post"|"reply"|"message"): Promise<Verdict>   // call once per write; checkContent refunds the new-account count on "block"
+  // order: mute/ban (global or this scope) → guidelines accepted → scope policy canPost → new accounts 3 posts+replies a day
+checkContent(env, { wallet, scope, kind: "post"|"reply"|"message"|"community"|"profile", text, links? })
+  : Promise<{ verdict: "allow"|"hold"|"block"; labels: string[]; score: number }>
+reportHeld(env, { kind, id, scope, author, text, labels }): Promise<void>   // call after storing a "hold"; queues it once
+assertAllowed(verdict): void   // throws the shared error: blocked/privacy → 404 "Not available", rate → 429, others → 403 {reason}
+acceptGuidelines(env, wallet): Promise<void>   // the app calls POST /api/v1/safety/guidelines; tests may call this directly
+
+registerScopePolicy(kind: ScopeKind, {
+  canRead(env, wallet: string|null, scopeId?): Promise<boolean>,
+  canPost(env, wallet, scopeId?, kind: PostKind): Promise<Verdict>,   // scope rules only; sanctions/guidelines are checked before
+  canModerate(env, wallet, scopeId?, permission: Permission): Promise<boolean>,   // use permissionsFor(role)
+  roleOf?(env, wallet, scopeId?): Promise<"owner"|"admin"|"mod"|"member"|null>,
+})   // one per scope kind, at module load. Unregistered dm/group/community: closed (nobody reads or posts). public/tournament: open
+registerContentAdapter(kind: "post"|"message"|"community"|"profile", {
+  describe(env, id): Promise<{ author, scope, text, createdAt, url?, removed?, held? } | null>,
+  remove(env, id, reason): Promise<void>,   // tombstone, idempotent
+  restore(env, id): Promise<void>,          // undo remove or hold, idempotent
+  hold?(env, id): Promise<void>,            // hide from all but the author (report brigading)
+  prune?(env, cutoffs: { removed, held, deleted }, limit): Promise<number>,   // retention job, unix-second cutoffs
+})
+registerBlockHook((env, blocker, blocked) => Promise<void>)   // runs on every block call (must be idempotent): social-graph severs follows, chat closes DM requests
 ```
 A blocked pair never learns who blocked whom: every refusal to the client reads "not available". Moderation also owns the `blocks` table and `POST/DELETE /api/v1/blocks/:wallet`, `GET /api/v1/blocks`.
 
