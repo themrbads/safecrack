@@ -14,13 +14,16 @@ Wallets don't have passwords. To know "this request comes from the owner of wall
 
 ## How our flow works
 
-1. `POST /api/v1/auth/nonce { address }` → the server makes 128 random bits as a nonce, stores it in `auth_nonces` with a 10-minute expiry, and returns both the structured input and the exact message text. Domain = the request's host, URI = its origin, chain id = `devnet`.
+1. `POST /api/v1/auth/nonce { address }` → the server makes a **stateless** nonce: 16 random hex characters followed by an HMAC-SHA256 (key `NONCE_SECRET`) over the random part, address, domain, URI, issued-at and expiration time. Nothing is stored. It returns the structured input and the exact message text. Domain = the request's host, URI = its origin, chain id = `devnet`, expiration = 10 minutes.
 2. The app asks the wallet to sign (`signIn` or `signMessage`).
 3. `POST /api/v1/auth/verify { address, message, signature }` → the server:
-   - parses the message strictly (it must re-serialize to the same text, so nothing hidden can ride along),
-   - checks address, domain, chain, issued-at (±10 min) and expiry,
+   - rebuilds the message it would have asked for (from the nonce, issued-at and expiration in the signed text, plus this request's host and origin) and requires the signed text to be **exactly** that. A changed statement, URI, missing expiration or extra resources all fail,
+   - checks the nonce's HMAC (an invented nonce fails with "Unknown nonce"), the expiry and the issued-at age,
    - verifies Ed25519 with WebCrypto (`crypto.subtle.verify("Ed25519", ...)`), which runs natively and fits 10 ms CPU easily,
-   - **then** consumes the nonce in one statement: `UPDATE auth_nonces SET used_at=? WHERE nonce=? AND address=? AND used_at IS NULL AND expires_at>? RETURNING`. If two requests race, only one gets a row back. Checking the signature first means a bad signature can't burn a real user's nonce.
+   - counts the per-IP (10 a minute) and daily (5,000) sign-in limits, only now, so junk requests can't use them up,
+   - **then** marks the nonce used: `INSERT INTO auth_nonces ... ON CONFLICT DO NOTHING RETURNING`. If two requests race, only one gets a row back. The only D1 write in the whole flow happens after a valid signature.
+
+Why stateless: the old design wrote a D1 row for every nonce request, so anyone could spend the 100k daily writes by asking for nonces. Now a nonce costs one HMAC (microseconds) and no storage.
 4. On success, the server creates a session and sets the cookie `__Host-sc_session` (HttpOnly, Secure, SameSite=Lax, Path=/, 30 days).
 
 Replays fail with "Nonce already used". A message signed for another site fails the domain check. An old nonce fails with "Sign-in expired, start again". All are covered by `workers/platform/test/auth.test.ts`.

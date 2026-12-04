@@ -25,9 +25,9 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
 - [ ] **H4. Platform hot key and staging setup (about 10 min, after H0).** The platform Worker relays tickets and runs the faucet with its own key, not the crank's (ADR 0002). Agents couldn't do this: it needs the ops key and your Cloudflare login.
   1. `node scripts/platform-hot-key.mjs` on the machine with the ops key. It creates `~/.config/solana/safecrack-platform-hot.json`, sends it 0.25 devnet SOL and mints 20,000 play-USDC into it. Run it again to top up. The ops key needs about 0.3 SOL (see H2).
   2. In `workers/platform`: `npx wrangler d1 create safecrack-staging` and `npx wrangler kv namespace create CACHE --env staging`, then put both ids in `wrangler.jsonc` (the staging block).
-  3. `npm run db:migrate:staging`, then `npx wrangler secret put HOT_KEY --env staging < ~/.config/solana/safecrack-platform-hot.json`, then `npx wrangler secret put RPC_URL --env staging` (the Helius URL; **required**, because public devnet refuses requests from Workers).
+  3. `npm run db:migrate:staging`, then `npx wrangler secret put HOT_KEY --env staging < ~/.config/solana/safecrack-platform-hot.json`, then `npx wrangler secret put RPC_URL --env staging` (the Helius URL; **required**, because public devnet refuses requests from Workers), then `openssl rand -hex 32 | npx wrangler secret put NONCE_SECRET --env staging` (required for sign-in; any random value).
   4. `npm run deploy:staging`, then `node ../../scripts/smoke.mjs https://<staging url>`.
-  Optional: a free Turnstile widget, then `wrangler secret put TURNSTILE_SECRET` (only once the app shows the widget).
+  Optional on staging: a free Turnstile widget, then `wrangler secret put TURNSTILE_SECRET` (only once the app shows the widget). **Required on production:** with `ENVIRONMENT=production` and no `TURNSTILE_SECRET`, the faucet stays closed. Production also needs its own `HOT_KEY`, `RPC_URL` and `NONCE_SECRET`.
   Fallback until then: local `wrangler dev` with a public-devnet proxy. Reads, sign-in and building tickets work; the faucet and relayer fail because the local key has no funds. The live game still runs on Railway.
 - [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
 

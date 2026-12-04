@@ -11,9 +11,10 @@ The faucet hands out play-USDC and the relayer pays transaction fees in real dev
 Cloudflare's free CAPTCHA replacement. The page renders a widget (usually invisible). It runs browser challenges and gives the page a token. The server sends the token plus a secret key to `siteverify` and gets back `success`.
 
 - Free, unlimited, no card. A widget is made in the Cloudflare dashboard (sitekey public, secret into `wrangler secret put TURNSTILE_SECRET`).
-- **Tokens are single-use and expire after 300 s.** A second `siteverify` for the same token fails, so a replayed token is useless. We send `idempotency_key` so our own retry of a network error doesn't count as reuse.
+- **Tokens are single-use and expire after 300 s.** A second `siteverify` for the same token fails, so a replayed token is useless. We don't retry, so we don't send `idempotency_key`.
+- The answer includes the `hostname` the widget ran on and the `action` the page set. We require both to match (our host, `faucet`), so a token solved on another site or for another action is refused.
 - Test keys exist that always pass or always fail, for e2e tests.
-- **Our rollout:** the check runs only when `TURNSTILE_SECRET` is set. The current app doesn't render the widget yet, and turning it on early would break the faucet. If `siteverify` is unreachable we return 503 (fail closed) rather than skipping the check.
+- **Our rollout:** locally and in previews the check is skipped when `TURNSTILE_SECRET` is missing, because the current app doesn't render the widget yet. With `ENVIRONMENT=production` and no secret, the faucet refuses with 503 (fail closed). If `siteverify` is unreachable we also return 503 rather than skipping the check.
 
 ## Rate limiting: three options
 
@@ -27,23 +28,31 @@ A Durable Object is single-threaded and exists in exactly one place, so its coun
 
 ## Limits in use
 
-| Where | Limit |
-|---|---|
-| `/auth/nonce` | 30 per minute per IP |
-| `/game/faucet` | 1 per wallet per 10 min, 20 per IP per hour, and none at all if the wallet already holds ≥ 25 play-USDC |
-| `/game/relay` | 6 per minute per ticket owner |
-| `/game/feedback` | 10 per hour per wallet |
+| Where | Limit | Counted after |
+|---|---|---|
+| `/auth/nonce` | none (stateless HMAC, no storage) | |
+| `/auth/verify` | 10 per minute per IP, 5,000 a day in total | exact message, nonce HMAC, signature |
+| `/game/state?owner=` | 60 per minute per IP, per isolate (in memory) | |
+| `/game/prepare` | 30 per minute per IP | |
+| `/game/faucet` | 1 per wallet per 10 min, then 20 per IP per hour, 200 a day in total | Turnstile |
+| `/game/relay` | 6 per minute per ticket owner, 20 per IP, 1,000 a day in total | transaction checks, every player signature |
+| `/game/feedback` | 10 per hour per IP, 500 a day in total | |
 
-The balance check runs **before** the limiters, so a wallet that's simply full doesn't use up its quota.
+Order matters. A quota is only counted once the request has proved what it can cheaply prove, so a forged request can't spend a real player's quota. The faucet checks the wallet cooldown first, then the IP, then the balance (≥ 25 play-USDC gets "You still have play-USDC"), and gives the wallet's slot back if anything fails before the transfer is sent.
 
-At about 2 DO requests per faucet call and 1 per relay, 100k a day is far more than devnet traffic needs. If that ever gets close, the first thing to drop is the nonce limiter (sign-in is already protected by single-use nonces).
+**Daily budgets** are one more DO per name (`budget:relay`, `budget:faucet`, ...) with a 24 h window. They cap what a botnet with many IPs can cost in a day. **SOL floor:** relay and faucet also refuse when the hot key has under 0.05 SOL (balance read at most once a minute per isolate), so the key is never drained to zero.
+
+`/state?owner=` is polled by every open app, so a DO request there would burn the 100k free DO requests a day. It uses a per-isolate counter instead: not exact worldwide, but it bounds the RPC calls one client can cause in one place.
+
+At about 3 to 4 DO requests per faucet or relay call, devnet traffic stays far under 100k a day.
 
 ## The relayer's own checks
 
 Rate limits stop volume. They don't stop a crafted transaction. `checkRelayTx` (unchanged rules from `ops/server.mjs`) plus new ones in this PR:
 
 - Compute budget: only `SetComputeUnitLimit` ≤ 400k and `SetComputeUnitPrice` ≤ 200k µlamports. The old server allowed any compute-budget instruction, so a player could set a huge priority fee that the relayer would pay.
-- Lighthouse assertion instructions (wallets add them) are allowed, at most 4, and only if they don't touch the relayer's account.
+- Lighthouse assertion instructions (wallets add them) are allowed, at most 4, only if they don't touch the relayer's account, and only assertion kinds (first byte 2 to 17 in Lighthouse's instruction enum). `MemoryWrite` (0) and `MemoryClose` (1) write accounts, so they're refused.
+- The `enter` data must be exactly 41 bytes (8 discriminator, 1 picks, 32 poster).
 
 ## Sources (read 2026-12-04)
 

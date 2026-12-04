@@ -28,7 +28,8 @@ Helius free RPC (+ webhooks) → indexer → D1
 | Chain | devnet | devnet | devnet (mainnet is not planned) |
 | RPC | `node scripts/devnet-rpc-proxy.mjs` → `RPC_URL=http://127.0.0.1:<port>` in `.dev.vars` (public devnet blocks Workers) | Helius `RPC_URL` secret | Helius `RPC_URL` secret |
 | Hot key | throwaway unfunded key in `.dev.vars` (prepare and reads work; faucet and relay fail at simulation) | `HOT_KEY` secret, funded by `scripts/platform-hot-key.mjs` | separate `HOT_KEY` |
-| Turnstile | off (no secret) | test or real `TURNSTILE_SECRET` once the app renders the widget | real secret |
+| Turnstile | off (no secret) | test or real `TURNSTILE_SECRET` once the app renders the widget | real secret, **required** (the faucet is closed without it) |
+| Sign-in | `NONCE_SECRET` in `.dev.vars` | `NONCE_SECRET` secret (any random 32 bytes) | separate `NONCE_SECRET` |
 | Deploy | none | `npm run db:migrate:staging` then `npm run deploy:staging` (in `workers/platform`), then `node scripts/smoke.mjs <url>` | same with `:production`, after staging passes |
 
 Status 2026-12-04: nothing is deployed yet. `account_id` is set in `wrangler.jsonc`. D1/KV ids, secrets and the first deploy wait on HUMAN-NEEDED H0/H4.

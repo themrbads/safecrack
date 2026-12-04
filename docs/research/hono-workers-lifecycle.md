@@ -31,6 +31,19 @@ Hono is a small router built on the web-standard `Request` and `Response` (about
 - **Public devnet RPC returns 403 to Workers.** workerd adds a `CF-Worker` header to outbound requests, and `api.devnet.solana.com` blocks it. So `RPC_URL` (Helius) is a required secret, and the code fails with a clear 503 when it's missing instead of silently using public devnet. For `wrangler dev`, `scripts/devnet-rpc-proxy.mjs` forwards localhost to public devnet from Node, which isn't blocked.
 - **Tests** run inside workerd with `@cloudflare/vitest-plugin` (the newer name of the vitest pool). D1 migrations are applied in `test/setup.ts` from `readD1Migrations`. Outbound RPC is stubbed by spying on `globalThis.fetch`.
 
+## CPU budget, measured
+
+`packages/shared/src/state-cpu.bench.ts` (Node V8, close to workerd):
+
+| Work | CPU |
+|---|---|
+| One round PDA (SHA-256 per bump plus the curve check) | ~1 ms |
+| Decode the pool plus 11 rounds | ~1.5 ms |
+| Decode one ticket | ~0.08 ms |
+| A cold `/state` (PDAs not cached yet) | ~13 ms |
+
+So a cold `/state` is a little over the 10 ms limit. Cloudflare lets an isolate go over now and then, and PDAs, ATAs and the blockhash are memoized per isolate, so the next calls skip most of it. A warm refresh grows with open tickets and crosses 10 ms at about 110 to 150. That is the point where the indexer's D1 read model has to take over `/state`. A hand-written curve check and base58 were tried and were not faster than `@solana/kit`, so they were dropped.
+
 ## Alternatives
 
 - **itty-router**: smaller, but no middleware story, so we'd rebuild what Hono gives us.
