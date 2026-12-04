@@ -30,6 +30,8 @@ export interface Env {
   // Profiles (workstream: profiles-stats)
   /** Var. "off" turns every /api/v1/profiles route into a 404. */
   FEATURE_PROFILES?: string;
+  /** "on" turns on the progression API and its cron job (workstream: progression). */
+  FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
   /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
   FEATURE_NOTIFICATIONS?: string;

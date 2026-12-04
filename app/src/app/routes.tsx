@@ -4,6 +4,7 @@
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
+import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: "discuss", lazy: async () => ({ Component: (await import("../features/discussions/DiscussPage")).DiscussPage }) },
       { path: "discuss/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).ThreadPage }) },
       { path: "p/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).PostRedirect }) },
+      { path: "quests", element: <QuestsPage /> },
       { path: "vault/:roundId", element: <VaultRound /> },
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
       { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },

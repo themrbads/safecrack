@@ -28,6 +28,7 @@ export default defineConfig(async () => ({
           FEATURE_DISCUSSIONS: "on",
           FEATURE_DISCUSSION_IMAGES: "on",
           FEATURE_PROFILES: "on",
+          FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
         // Discussion images: a local bucket for tests only (wrangler.jsonc binds FILES once R2 exists).

@@ -38,8 +38,9 @@
     "ENVIRONMENT": "production",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
     "FEATURE_PROFILES": "off",
+    "FEATURE_PROGRESSION": "off",
     "FEATURE_DISCUSSIONS": "off",
-    "FEATURE_DISCUSSION_IMAGES": "off"
+    "FEATURE_DISCUSSION_IMAGES": "off",
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -90,8 +91,9 @@
         "ENVIRONMENT": "staging",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
         "FEATURE_PROFILES": "on",
+        "FEATURE_PROGRESSION": "on",
         "FEATURE_DISCUSSIONS": "on",
-        "FEATURE_DISCUSSION_IMAGES": "off"
+        "FEATURE_DISCUSSION_IMAGES": "off",
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
