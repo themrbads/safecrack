@@ -143,6 +143,7 @@ createServer(async (req, res) => {
       if (!text) return json(res, 400, { error: "empty answer" });
       const line = { at: new Date().toISOString(), owner: new PublicKey(owner).toBase58(), rounds: Number(rounds) || 0, answer: text };
       appendFileSync(new URL("./logs/feedback.jsonl", import.meta.url), JSON.stringify(line) + "\n");
+      log("feedback", JSON.stringify(line)); // hosted disks are wiped on redeploy, so keep a copy in the logs
       return json(res, 200, { ok: true });
     }
     if (req.method === "POST" && req.url === "/relay") {
