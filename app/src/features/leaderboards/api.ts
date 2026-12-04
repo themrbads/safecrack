@@ -26,9 +26,13 @@ export type PeriodId = (typeof PERIODS)[number]["id"];
 
 export interface BoardRow {
   rank: number;
-  wallet: string;
+  /** Null when the player hides their wallet or profile; never use it to find yourself. */
+  wallet: string | null;
   handle: string | null;
   displayName: string | null;
+  avatar?: string | null;
+  /** Profile path (/u/...), or null for a private profile. */
+  href: string | null;
   score: number;
   calls: number;
   correct: number;
@@ -59,6 +63,14 @@ export interface Board {
   nextCursor: string | null;
 }
 
+export interface ExcludedTail {
+  id: number;
+  related: string;
+  reason: string;
+  status: string;
+  appealed_at: number | null;
+}
+
 export interface MyRank {
   wallet: string;
   rank: number | null;
@@ -72,6 +84,8 @@ export interface MyRank {
   tickets: number;
   minCalls: number;
   callsNeeded: number;
+  /** Tails that don't count toward your rank (they stay on chain and in your stats). */
+  excludedTails?: ExcludedTail[];
 }
 
 /** ".../api/v1" when the app talks to the Worker; null for the old round server (no boards). */
@@ -95,6 +109,18 @@ export async function fetchMyRank(scope: string, period: PeriodId | string, metr
   const j: unknown = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(errorText(j, r.status));
   return j as MyRank;
+}
+
+/** Ask a person to look at a tail that was left out of your rank. */
+export async function appealFlag(id: number, note: string, base = boardBase()): Promise<void> {
+  if (!base) throw new Error("Leaderboards need the Safecrack server");
+  const r = await fetch(`${base}/leaderboards/flags/${id}/appeal`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ note }),
+  });
+  if (!r.ok) throw new Error(errorText(await r.json().catch(() => ({})), r.status));
 }
 
 /** "just now", "2 minutes ago", "3 hours ago". */

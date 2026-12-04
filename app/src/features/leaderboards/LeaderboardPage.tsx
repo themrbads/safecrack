@@ -3,13 +3,15 @@
 // Behind the `leaderboards` flag; with it off the route shows the placeholder.
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFlag } from "../../lib/flags";
 import { plural, short } from "../../lib/format";
-import { useOwner } from "../../state/wallet";
 import { Placeholder } from "../placeholders/Placeholder";
 import {
+  appealFlag,
   type BoardRow,
+  type ExcludedTail,
   fetchBoard,
   fetchMyRank,
   METRICS,
@@ -32,8 +34,9 @@ export function LeaderboardPage() {
   return <Boards />;
 }
 
-const profilePath = (r: Pick<BoardRow, "handle" | "wallet">) => `/u/${encodeURIComponent(r.handle ?? r.wallet)}`;
-const nameOf = (r: Pick<BoardRow, "handle" | "displayName" | "wallet">) => r.displayName || (r.handle ? `@${r.handle}` : short(r.wallet));
+/** Hidden wallets and private profiles come without a name; the row still counts. */
+const nameOf = (r: Pick<BoardRow, "handle" | "displayName" | "wallet">) =>
+  r.displayName || (r.handle ? `@${r.handle}` : r.wallet ? short(r.wallet) : "Private player");
 
 function Boards() {
   const [params, setParams] = useSearchParams();
@@ -41,7 +44,6 @@ function Boards() {
   let metric: MetricId = isMetric(params.get("metric")) ? (params.get("metric") as MetricId) : "accuracy";
   if (metric === "improved" && period === "all") metric = "accuracy";
   const scope = params.get("scope") ?? "global";
-  const owner = useOwner();
   const set = (k: string, v: string) =>
     setParams(
       (p) => {
@@ -66,7 +68,9 @@ function Boards() {
   });
   const info = METRICS.find((m) => m.id === metric) ?? METRICS[0];
   const data = board.data;
-  const myRow = data?.items.find((r) => r.wallet === owner) ?? null;
+  // The board never says whose row is whose. Your rank comes from /me, and the row with that rank is you.
+  const myRank = mine.data?.inTop ? mine.data.rank : null;
+  const myRow = myRank == null ? null : (data?.items.find((r) => r.rank === myRank) ?? null);
 
   return (
     <section className="page lb" aria-labelledby="lb-h">
@@ -99,6 +103,8 @@ function Boards() {
 
       <BoardStatus loading={board.isPending} error={board.error} computedAt={data?.computedAt ?? null} stale={!!data?.stale} />
 
+      <ExcludedTails tails={mine.data?.excludedTails ?? []} />
+
       <MyRow metric={metric} period={period} row={myRow} me={mine.data ?? null} minCalls={data?.minCalls ?? 20} />
 
       {data && data.items.length === 0 && (
@@ -130,11 +136,11 @@ function Boards() {
           </thead>
           <tbody>
             {data.items.map((r) => (
-              <tr key={r.wallet} className={r.wallet === owner ? "is-me" : undefined}>
+              <tr key={r.rank} className={r.rank === myRank ? "is-me" : undefined}>
                 <td className="lb-rank num">{r.rank}</td>
                 <td className="lb-player">
-                  <Link to={profilePath(r)}>{nameOf(r)}</Link>
-                  {r.wallet === owner && <span className="lb-you">You</span>}
+                  {r.href ? <Link to={r.href}>{nameOf(r)}</Link> : <span>{nameOf(r)}</span>}
+                  {r.rank === myRank && <span className="lb-you">You</span>}
                 </td>
                 <td className="lb-score num">{scoreText(metric, r)}</td>
                 <td className="lb-calls num">
@@ -231,6 +237,53 @@ function MyRow({
     <section className="lb-me" aria-label="Your rank">
       <span className="label">You</span>
       {body}
+    </section>
+  );
+}
+
+/** Tails left out of your rank, with a way to ask for a second look. */
+function ExcludedTails({ tails }: { tails: ExcludedTail[] }) {
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const first = tails.find((t) => t.appealed_at == null && !sent.has(t.id));
+  if (tails.length === 0) return null;
+  const send = async (id: number) => {
+    setError(null);
+    try {
+      await appealFlag(id, note.trim());
+      setSent((s) => new Set(s).add(id));
+      setNote("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <section className="lb-excluded note" aria-label="Tails that don't count">
+      <b>{plural(tails.length, "tail")} left out of your rank.</b>
+      <p className="fine">
+        Tickets you copied from a wallet that looks linked to yours don't count toward the boards. They're still yours on chain. If this is
+        wrong, tell us why and we'll look.
+      </p>
+      {first ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(first.id);
+          }}
+        >
+          <label className="label" htmlFor="lb-appeal">
+            Why this is wrong
+          </label>
+          <textarea id="lb-appeal" value={note} maxLength={280} rows={2} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn btn-ghost" type="submit" disabled={note.trim().length === 0}>
+            Ask for a review
+          </button>
+        </form>
+      ) : (
+        <p className="fine">Your note is in. We'll look at it.</p>
+      )}
+      {error && <p className="note bad">{error}</p>}
     </section>
   );
 }

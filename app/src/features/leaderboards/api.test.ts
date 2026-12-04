@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchBoard, fetchMyRank, scoreText, updatedAgo } from "./api";
+import { appealFlag, fetchBoard, fetchMyRank, scoreText, updatedAgo } from "./api";
 
 const BASE = "https://w.test/api/v1";
 
@@ -33,5 +33,14 @@ describe("leaderboard helpers", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ error: { message: "Sign in first" } }, { status: 401 }));
     await expect(fetchMyRank("global", "weekly", "accuracy", BASE)).resolves.toBeNull();
     await expect(fetchMyRank("global", "weekly", "accuracy", null)).resolves.toBeNull();
+  });
+
+  it("sends an appeal note and surfaces a refusal", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ ok: true }));
+    await appealFlag(7, "same phone", BASE);
+    expect(String(fetch.mock.calls[0]?.[0])).toBe(`${BASE}/leaderboards/flags/7/appeal`);
+    expect(String(fetch.mock.calls[0]?.[1]?.body)).toBe('{"note":"same phone"}');
+    fetch.mockResolvedValueOnce(Response.json({ error: { message: "Too many appeals today" } }, { status: 429 }));
+    await expect(appealFlag(7, "again", BASE)).rejects.toThrow("Too many appeals today");
   });
 });
