@@ -24,6 +24,9 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
 
 - [ ] **H-W3. Wave 3 setup (about 10 min, orchestrator or Heris).** (1) R2 bucket `safecrack-files` for discussion images (10 GB free, but R2 may ask for a payment method on file: only do it if Heris agrees; see the R2 note below). Fallback: `discussions_images` stays off and posts are text and links only. (2) Web Push keys: run `node scripts/gen-vapid.mjs` (written by the `notifications` session) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` as Worker secrets for staging and production. Fallback: in-app inbox only, no push.
 
+- [ ] **H-VM. Vault modes on devnet (orchestrator, with the ops key; about 15 min of commands, then ~1h15 of waiting).** Agent sessions don't use the ops key. In order: apply D1 migration `0009_vault_modes`; set Worker vars `ADMIN_WALLETS=4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti` (the ops wallet) and, when ready to show it, `FEATURE_MODES=on`; then run the create and canary commands in `docs/research/vault-modes-canary.md` and copy the signatures into its table. Railway's crank `RPC_URL` is Helius today; with mode pools the crank alone passes Helius's free 1M credits a month, so point the crank at public devnet RPC (`docs/research/multi-pool-crank-cost.md`).
+  Fallback until then: only the classic vault runs; the `vault_modes` flag is off and `GET /api/v1/modes` returns an empty list.
+
 ## Not possible at $0 (decided, fallbacks in place)
 
 - **Email to players** (welcome, weekly summaries): Resend and similar need a verified domain we own, and `workers.dev` can't be verified. Fallback: in-app + Web Push. Unblocks the moment a domain exists (about $10 a year).
