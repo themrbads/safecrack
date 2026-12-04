@@ -5,3 +5,4 @@ export * from "./events";
 export * from "./legs";
 export * from "./pdas";
 export * from "./share";
+export * from "./stats";
