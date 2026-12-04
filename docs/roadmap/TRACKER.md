@@ -21,13 +21,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.2.02 | Vault Visual Experience | Dial with 60 ticks | — | existing | shipped |  |  |
 | F2.2.03 | Vault Visual Experience | Five prediction tumbler windows | — | existing | shipped |  |  |
 | F2.2.04 | Vault Visual Experience | Twelve vault bolts | — | existing | shipped |  |  |
-| F2.2.05 | Vault Visual Experience | Brass pointer | W1 | app-foundation | partial |  | pointer is an index triangle + brass ring |
+| F2.2.05 | Vault Visual Experience | Brass pointer | W1 | app-foundation | review | #12 | brass index pointer, larger with an engraved edge (`lib/vault.ts`) |
 | F2.2.06 | Vault Visual Experience | Animated dial progression | — | existing | shipped |  |  |
 | F2.2.07 | Vault Visual Experience | Tumbler results | — | existing | shipped |  |  |
 | F2.2.08 | Vault Visual Experience | Responsive visual detail | — | existing | shipped |  |  |
 | F2.2.09 | Vault Visual Experience | Reduced detail at smaller screen sizes | — | existing | shipped |  |  |
 | F2.3.01 | Ticket Builder | Five YES/NO prediction selections | — | existing | shipped |  |  |
-| F2.3.02 | Ticket Builder | Pin and key selection controls | W1 | app-foundation | partial |  | pin/key controls not confirmed |
+| F2.3.02 | Ticket Builder | Pin and key selection controls | W1 | app-foundation | review | #12 | pins in the dock + Yes/No keys; e2e and unit tests cover them |
 | F2.3.03 | Ticket Builder | Ticket purchase flow | — | existing | shipped |  |  |
 | F2.3.04 | Ticket Builder | Three-second undo period | — | existing | shipped |  |  |
 | F2.3.05 | Ticket Builder | Shorter undo period near the lock | — | existing | shipped |  |  |
@@ -38,17 +38,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.3.10 | Ticket Builder | Not-seen-yet receipt for unconfirmed transactions | — | existing | shipped |  |  |
 | F2.4.01 | Live Pot | Real-time pot display | — | existing | shipped |  |  |
 | F2.4.02 | Live Pot | Pot increment animations | — | existing | shipped |  |  |
-| F2.4.03 | Live Pot | New ticket indicators | W1 | app-foundation | partial |  | only the pot '+' chip, no per-ticket marker |
+| F2.4.03 | Live Pot | New ticket indicators | W1 | app-foundation | review | #12 | "New" marker on tickets that arrive while Tail is open (`features/tail/useFresh.ts`) |
 | F2.4.04 | Live Pot | Screen reader announcements | — | existing | shipped |  |  |
 | F2.4.05 | Live Pot | Controlled accessibility update frequency | — | existing | shipped |  |  |
 | F2.5.01 | Round Management | Round countdown | — | existing | shipped |  |  |
 | F2.5.02 | Round Management | Round status rail | — | existing | shipped |  |  |
 | F2.5.03 | Round Management | Round transitions | — | existing | shipped |  |  |
-| F2.5.04 | Round Management | Handoff animation | W1 | app-foundation | partial |  | handoff timing exists, no animation |
-| F2.5.05 | Round Management | Locking state | W1 | app-foundation | partial |  | last-call colour only, no distinct locking state |
+| F2.5.04 | Round Management | Handoff animation | W1 | app-foundation | review | #12 | vault number slides in and the head flashes when the target rolls to the next vault |
+| F2.5.05 | Round Management | Locking state | W1 | app-foundation | review | #12 | "Locking" chip and timer once a vault is past its lock time |
 | F2.5.06 | Round Management | Round history | — | existing | shipped |  |  |
 | F2.6.01 | Social And Crowd Features | Crowd prediction distribution | — | existing | shipped |  |  |
-| F2.6.02 | Social And Crowd Features | YES/NO participation percentages | W1 | app-foundation | partial |  | percentages not confirmed in UI |
+| F2.6.02 | Social And Crowd Features | YES/NO participation percentages | W1 | app-foundation | review | #12 | Yes N% · No M% per call on Tail (`features/tail/Crowd.tsx`) |
 | F2.6.03 | Social And Crowd Features | Ticket tailing | — | existing | shipped |  |  |
 | F2.6.04 | Social And Crowd Features | Copying another player's ticket | — | existing | shipped |  |  |
 | F2.7.01 | Player Experience | Current tickets | — | existing | shipped |  |  |
@@ -65,7 +65,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.9.01 | Sound And Haptics | Interactive sound effects | — | existing | shipped |  |  |
 | F2.9.02 | Sound And Haptics | Mobile vibration | — | existing | shipped |  |  |
 | F2.9.03 | Sound And Haptics | Sound activation after first user interaction | — | existing | shipped |  |  |
-| F2.9.04 | Sound And Haptics | Sound and haptic settings | W1 | app-foundation | partial |  | one switch for sound and vibration |
+| F2.9.04 | Sound And Haptics | Sound and haptic settings | W1 | app-foundation | review | #12 | separate Sound and Vibration switches on the You tab |
 | F2.10.01 | Visual Design | Light theme | — | existing | shipped |  |  |
 | F2.10.02 | Visual Design | Dark theme | — | existing | shipped |  |  |
 | F2.10.03 | Visual Design | System theme | — | existing | shipped |  |  |
@@ -445,17 +445,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | todo |  |  |
 | F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | todo |  |  |
 | F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | todo |  |  |
-| F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | todo |  |  |
-| F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | todo |  |  |
-| F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | todo |  |  |
-| F8.1.04 | Wallet Integrations | Solana Wallet Adapter | W1 | app-foundation | todo |  |  |
-| F8.1.05 | Wallet Integrations | Multiple wallet support | W1 | app-foundation | todo |  |  |
-| F8.1.06 | Wallet Integrations | Wallet authentication | W1 | app-foundation | todo |  |  |
-| F8.1.07 | Wallet Integrations | Wallet ownership verification | W1 | app-foundation | todo |  |  |
-| F8.1.08 | Wallet Integrations | Wallet-linked player profiles | W1 | app-foundation | todo |  |  |
-| F8.1.09 | Wallet Integrations | Wallet transaction history | W1 | app-foundation | todo |  |  |
-| F8.1.10 | Wallet Integrations | Optional embedded wallets | W1 | app-foundation | todo |  |  |
-| F8.1.11 | Wallet Integrations | Wallet session management | W1 | app-foundation | todo |  |  |
+| F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag; Lighthouse checks allowed |
+| F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag |
+| F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | review | #12 | `lib/wallets/standard.ts`; docs/research/wallet-standard.md |
+| F8.1.04 | Wallet Integrations | Solana Wallet Adapter | W1 | app-foundation | review | #12 | covered by the Wallet Standard (the old per-wallet adapters are deprecated); see research note |
+| F8.1.05 | Wallet Integrations | Multiple wallet support | W1 | app-foundation | review | #12 | any registered Standard wallet + the burner; switch on the You tab |
+| F8.1.06 | Wallet Integrations | Wallet authentication | W1 | app-foundation | review | #12 | SIWS against /api/v1/auth (`lib/auth.ts`), behind `sign-in` flag |
+| F8.1.07 | Wallet Integrations | Wallet ownership verification | W1 | app-foundation | review | #12 | server verifies the SIWS signature; burner link verified with two ed25519 checks |
+| F8.1.08 | Wallet Integrations | Wallet-linked player profiles | W1 | app-foundation | review | #12 | burner ↔ wallet link signed by both, local for now (`wallet-link` flag); server link endpoint later |
+| F8.1.09 | Wallet Integrations | Wallet transaction history | W1 | app-foundation | review | #12 | "View on explorer" link for the wallet in use |
+| F8.1.10 | Wallet Integrations | Optional embedded wallets | W1 | app-foundation | review | #12 | the burner is the embedded wallet (default) |
+| F8.1.11 | Wallet Integrations | Wallet session management | W1 | app-foundation | review | #12 | silent reconnect of the last wallet; HttpOnly session via /me and logout |
 | F8.2.01 | Solana Payment Infrastructure | SOL transaction handling | W1 | platform-core | review | #11 | relayer (platform hot key) pays fees and ticket rent; ADR 0002 |
 | F8.2.02 | Solana Payment Infrastructure | SPL token support | W1 | platform-core | review | #11 | faucet sends play-USDC with transferChecked, never mints |
 | F8.2.03 | Solana Payment Infrastructure | USDC integration | W1 | platform-core | review | #11 | play-USDC faucet and balance in /state `me.usdc` |
@@ -614,21 +614,21 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | todo |  |  |
 | F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | todo |  |  |
 | F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | todo |  |  |
-| F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | todo |  |  |
-| F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | todo |  |  |
-| F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | todo |  |  |
-| F10.5.04 | Product Analytics | First ticket completion | W1 | app-foundation | todo |  |  |
-| F10.5.05 | Product Analytics | Ticket submission conversion | W1 | app-foundation | todo |  |  |
-| F10.5.06 | Product Analytics | Repeat participation | W1 | app-foundation | todo |  |  |
-| F10.5.07 | Product Analytics | Vault participation frequency | W1 | app-foundation | todo |  |  |
-| F10.5.08 | Product Analytics | Daily active users | W1 | app-foundation | todo |  |  |
-| F10.5.09 | Product Analytics | Weekly active users | W1 | app-foundation | todo |  |  |
-| F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | todo |  |  |
-| F10.5.11 | Product Analytics | Retention | W1 | app-foundation | todo |  |  |
-| F10.5.12 | Product Analytics | Churn | W1 | app-foundation | todo |  |  |
-| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  |  |
-| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  |  |
-| F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | todo |  |  |
+| F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | review | #12 | `landing_viewed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | review | #12 | `practice_started`/`practice_completed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | review | #12 | `wallet_connected`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.04 | Product Analytics | First ticket completion | W1 | app-foundation | review | #12 | `ticket_built` → `ticket_confirmed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.05 | Product Analytics | Ticket submission conversion | W1 | app-foundation | review | #12 | `ticket_submitted`/`ticket_confirmed`/`ticket_failed(reason)`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.06 | Product Analytics | Repeat participation | W1 | app-foundation | review | #12 | identify by wallet; repeat `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.07 | Product Analytics | Vault participation frequency | W1 | app-foundation | review | #12 | `ticket_submitted.round` per player; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.08 | Product Analytics | Daily active users | W1 | app-foundation | review | #12 | identified persons per day; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.09 | Product Analytics | Weekly active users | W1 | app-foundation | review | #12 | identified persons per week; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | review | #12 | identified persons per month; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.11 | Product Analytics | Retention | W1 | app-foundation | review | #12 | PostHog retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.12 | Product Analytics | Churn | W1 | app-foundation | review | #12 | inverse of retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
+| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  | needs communities first; add events there using analytics-events.md |
+| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  | needs tournaments first; add events there using analytics-events.md |
+| F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | review | #12 | `share_clicked` → `ticket_tailed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | review | #11 | Hono /api/v1 |
 | F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | review | #11 | request ids, body limit, JSON logs |
 | F11.1.03 | Cloudflare Workers | Authentication checks | W1 | platform-core | review | #11 | SIWS + requireSession |

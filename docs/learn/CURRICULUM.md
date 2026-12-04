@@ -5,26 +5,26 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 
 | ID | Area | Topic | Where to learn it |
 |---|---|---|---|
-| L13.1.01 | Advanced Frontend Engineering | Advanced React |  |
-| L13.1.02 | Advanced Frontend Engineering | TypeScript |  |
-| L13.1.03 | Advanced Frontend Engineering | Component architecture |  |
-| L13.1.04 | Advanced Frontend Engineering | Component composition |  |
-| L13.1.05 | Advanced Frontend Engineering | State management |  |
-| L13.1.06 | Advanced Frontend Engineering | Zustand |  |
-| L13.1.07 | Advanced Frontend Engineering | Redux Toolkit |  |
-| L13.1.08 | Advanced Frontend Engineering | React Context |  |
-| L13.1.09 | Advanced Frontend Engineering | Custom hooks |  |
-| L13.1.10 | Advanced Frontend Engineering | Server state management |  |
-| L13.1.11 | Advanced Frontend Engineering | React Query / TanStack Query |  |
+| L13.1.01 | Advanced Frontend Engineering | Advanced React || [react-architecture-state](../research/react-architecture-state.md); `app/src/features/` |
+| L13.1.02 | Advanced Frontend Engineering | TypeScript || [react-architecture-state](../research/react-architecture-state.md) (TypeScript); `app/src/tsconfig` strict + `noUncheckedIndexedAccess` |
+| L13.1.03 | Advanced Frontend Engineering | Component architecture || [react-architecture-state](../research/react-architecture-state.md) (feature folders); `app/src/features/`, `app/src/components/` |
+| L13.1.04 | Advanced Frontend Engineering | Component composition || `app/src/app/AppShell.tsx` (shell + `<Outlet/>`), `app/src/features/vault/VaultPage.tsx` |
+| L13.1.05 | Advanced Frontend Engineering | State management || [react-architecture-state](../research/react-architecture-state.md) (three kinds of state); [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) |
+| L13.1.06 | Advanced Frontend Engineering | Zustand || [react-architecture-state](../research/react-architecture-state.md); `app/src/state/ui.ts`, `app/src/state/wallet.ts` |
+| L13.1.07 | Advanced Frontend Engineering | Redux Toolkit || [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) (why not Redux Toolkit) |
+| L13.1.08 | Advanced Frontend Engineering | React Context || [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) (why not Context for shared state) |
+| L13.1.09 | Advanced Frontend Engineering | Custom hooks || `app/src/state/game.ts` (`useGameState`), `app/src/lib/flags.ts` (`useFlag`), `app/src/features/tail/useFresh.ts` |
+| L13.1.10 | Advanced Frontend Engineering | Server state management || [react-architecture-state](../research/react-architecture-state.md) (TanStack Query + expectations); `app/src/state/game.ts` |
+| L13.1.11 | Advanced Frontend Engineering | React Query / TanStack Query || [react-architecture-state](../research/react-architecture-state.md); `app/src/state/game.ts` |
 | L13.1.12 | Advanced Frontend Engineering | Rendering lifecycle |  |
 | L13.1.13 | Advanced Frontend Engineering | Memoization |  |
 | L13.1.14 | Advanced Frontend Engineering | Performance optimization |  |
 | L13.1.15 | Advanced Frontend Engineering | Lazy loading |  |
 | L13.1.16 | Advanced Frontend Engineering | Code splitting |  |
-| L13.1.17 | Advanced Frontend Engineering | Error boundaries |  |
-| L13.1.18 | Advanced Frontend Engineering | Frontend architecture |  |
+| L13.1.17 | Advanced Frontend Engineering | Error boundaries || [react-architecture-state](../research/react-architecture-state.md) (errors and loading); `ScreenBoundary` in `app/src/app/AppShell.tsx` |
+| L13.1.18 | Advanced Frontend Engineering | Frontend architecture || [react-architecture-state](../research/react-architecture-state.md); [ADR 0006](../adr/0006-app-foundation-router-state-workspace.md) |
 | L13.1.19 | Advanced Frontend Engineering | Design patterns |  |
-| L13.1.20 | Advanced Frontend Engineering | API integration |  |
+| L13.1.20 | Advanced Frontend Engineering | API integration || `app/src/lib/api.ts`, `app/src/lib/chain.ts`, `app/src/lib/auth.ts` |
 | L13.1.21 | Advanced Frontend Engineering | Responsive design |  |
 | L13.1.22 | Advanced Frontend Engineering | Design systems |  |
 | L13.1.23 | Advanced Frontend Engineering | Design tokens |  |
@@ -39,18 +39,18 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
 | L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
 | L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
-| L13.1.35 | Advanced Frontend Engineering | Optimistic UI |  |
-| L13.1.36 | Advanced Frontend Engineering | Loading states |  |
-| L13.1.37 | Advanced Frontend Engineering | Error states |  |
+| L13.1.35 | Advanced Frontend Engineering | Optimistic UI || [react-architecture-state](../research/react-architecture-state.md) (expectations); `app/src/lib/game.ts` (`withExpected`) |
+| L13.1.36 | Advanced Frontend Engineering | Loading states || `app/src/app/AppShell.tsx` (skeleton), `app/src/features/ticket-builder/BuyTrack.tsx` |
+| L13.1.37 | Advanced Frontend Engineering | Error states || `app/src/app/AppShell.tsx` (offline, `ScreenBoundary`), `app/src/state/actions.ts` (`buyErrorText`) |
 | L13.1.38 | Advanced Frontend Engineering | Empty states |  |
-| L13.1.39 | Advanced Frontend Engineering / Frontend Testing | Vitest |  |
-| L13.1.40 | Advanced Frontend Engineering / Frontend Testing | React Testing Library |  |
-| L13.1.41 | Advanced Frontend Engineering / Frontend Testing | Playwright |  |
-| L13.1.42 | Advanced Frontend Engineering / Frontend Testing | Component testing |  |
-| L13.1.43 | Advanced Frontend Engineering / Frontend Testing | Integration testing |  |
-| L13.1.44 | Advanced Frontend Engineering / Frontend Testing | End-to-end testing |  |
-| L13.1.45 | Advanced Frontend Engineering / Frontend Testing | Visual regression testing |  |
-| L13.1.46 | Advanced Frontend Engineering / Frontend Testing | Accessibility testing |  |
+| L13.1.39 | Advanced Frontend Engineering / Frontend Testing | Vitest || [react-architecture-state](../research/react-architecture-state.md) (Testing); `app/src/**/*.test.ts(x)` |
+| L13.1.40 | Advanced Frontend Engineering / Frontend Testing | React Testing Library || `app/src/features/ticket-builder/Builder.test.tsx`, `app/src/features/reveal/Reveal.test.tsx` |
+| L13.1.41 | Advanced Frontend Engineering / Frontend Testing | Playwright || [react-architecture-state](../research/react-architecture-state.md) (Testing); `app/e2e/flow.spec.ts`, `app/playwright.config.ts` |
+| L13.1.42 | Advanced Frontend Engineering / Frontend Testing | Component testing || `app/src/features/reveal/Reveal.test.tsx` |
+| L13.1.43 | Advanced Frontend Engineering / Frontend Testing | Integration testing || `app/src/features/ticket-builder/Builder.test.tsx` (real shell, faked server) |
+| L13.1.44 | Advanced Frontend Engineering / Frontend Testing | End-to-end testing || `app/e2e/flow.spec.ts` with `app/e2e/mock-api.ts` |
+| L13.1.45 | Advanced Frontend Engineering / Frontend Testing | Visual regression testing || `app/e2e/screens.spec.ts`, `docs/research/app-foundation-screens/` |
+| L13.1.46 | Advanced Frontend Engineering / Frontend Testing | Accessibility testing || `app/e2e/flow.spec.ts` (axe WCAG 2 AA on every journey) |
 | L13.2.01 | Backend Engineering / Backend Fundamentals | Client-server architecture | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/index.ts` (one Worker serves app and API) |
 | L13.2.02 | Backend Engineering / Backend Fundamentals | HTTP | `docs/research/hono-workers-lifecycle.md`; `workers/platform/src/routes/` |
 | L13.2.03 | Backend Engineering / Backend Fundamentals | HTTPS | `docs/research/siws-sessions.md` (Secure and `__Host-` cookies need HTTPS) |
@@ -396,20 +396,20 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
 | L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
-| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking |  |
-| L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas |  |
-| L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification |  |
+| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts` |
+| L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas || [analytics-events](../research/analytics-events.md) (event table) |
+| L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |
 | L13.11.04 | Analytics And Data Engineering / Product Analytics | User segmentation |  |
-| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels |  |
+| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels || [analytics-events](../research/analytics-events.md) (the main funnel) |
 | L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis |  |
 | L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis |  |
 | L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis |  |
 | L13.11.09 | Analytics And Data Engineering / Product Analytics | Feature adoption |  |
-| L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys |  |
-| L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay |  |
+| L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys || [analytics-events](../research/analytics-events.md) (the main funnel) |
+| L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay || [analytics-events](../research/analytics-events.md) (privacy: masked inputs) |
 | L13.11.12 | Analytics And Data Engineering / Product Analytics | Heatmaps |  |
 | L13.11.13 | Analytics And Data Engineering / Product Analytics | A/B testing |  |
-| L13.11.14 | Analytics And Data Engineering / Product Analytics | Feature flags |  |
+| L13.11.14 | Analytics And Data Engineering / Product Analytics | Feature flags || [analytics-events](../research/analytics-events.md) (feature flags); `app/src/lib/flags.ts` |
 | L13.11.15 | Analytics And Data Engineering / Product Analytics | Experimentation |  |
 | L13.11.16 | Analytics And Data Engineering / Data Engineering | Data collection |  |
 | L13.11.17 | Analytics And Data Engineering / Data Engineering | Data ingestion |  |

@@ -1,0 +1,42 @@
+// URL routes for the app under /play/. Today's tabs, plus placeholders later waves fill in.
+// A shared link (?tail=) opens on Tail; ?api= is read before the router starts (lib/api).
+
+import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { LivePage } from "../features/live/LivePage";
+import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
+import { TailPage } from "../features/tail/TailPage";
+import { VaultPage } from "../features/vault/VaultPage";
+import { YouPage } from "../features/you/YouPage";
+import { AppShell } from "./AppShell";
+
+export const routes: RouteObject[] = [
+  {
+    element: <AppShell />,
+    // The index loader (the ?tail= redirect) runs before the first render; nothing to show meanwhile.
+    HydrateFallback: () => null,
+    children: [
+      {
+        index: true,
+        loader: ({ request }) => {
+          const url = new URL(request.url);
+          return url.searchParams.get("tail") ? redirect(`/tail${url.search}`) : null;
+        },
+        element: <VaultPage />,
+      },
+      { path: "tail", element: <TailPage /> },
+      { path: "live", element: <LivePage /> },
+      { path: "you", element: <YouPage /> },
+      { path: "vault/:roundId", element: <VaultRound /> },
+      { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
+      { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
+      { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
+      { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
+      { path: "*", loader: () => redirect("/") },
+    ],
+  },
+];
+
+/** The app lives at <base>play/, e.g. /play on the Worker and /safecrack/play on GitHub Pages. */
+export const basename = `${import.meta.env.BASE_URL}play`;
+
+export const makeRouter = () => createBrowserRouter(routes, { basename });
