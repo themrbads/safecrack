@@ -224,3 +224,12 @@ test("flag off: placeholder, no tab, no insights calls", async ({ page }) => {
   await expect(page.locator(".ins-curve")).toHaveCount(0);
   expect(seen).toEqual([]);
 });
+
+test("signed in: the compare card asks for 'me' (so a private profile sees its own card)", async ({ page }) => {
+  const seen = await setup(page);
+  await page.route(/\/api\/v1\/me$/, (route) => json(route, { wallet: "Me11111111111111111111111111111111111111111" }));
+  await page.goto("/play/insights?flags=insights");
+  await expect(page.getByText("You vs the crowd")).toBeVisible();
+  await expect.poll(() => seen.some((u) => u.pathname.endsWith("/insights/compare") && u.searchParams.get("wallet") === "me")).toBe(true);
+  await expect(page.getByText("Your calls right")).toBeVisible();
+});

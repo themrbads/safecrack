@@ -32,6 +32,7 @@ CREATE INDEX IF NOT EXISTS round_crowd_by_day ON round_crowd (day);
 CREATE INDEX IF NOT EXISTS round_crowd_by_round_id ON round_crowd (round_id, pool);
 CREATE INDEX IF NOT EXISTS round_crowd_by_pool_lock ON round_crowd (pool, lock_ts);
 CREATE INDEX IF NOT EXISTS round_crowd_by_state_lock ON round_crowd (state, lock_ts);
+CREATE INDEX IF NOT EXISTS round_crowd_by_crowd_lock ON round_crowd (crowd_wrong, lock_ts);
 
 -- Tickets per 2-minute bucket before lock (not cumulative: a new ticket rewrites one row).
 -- bucket = minutes before lock rounded up to an even number, capped at 30; 0 = at lock or later.

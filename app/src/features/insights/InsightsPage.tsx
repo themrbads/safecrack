@@ -9,6 +9,7 @@ import { track } from "../../lib/analytics";
 import { plural, two } from "../../lib/format";
 import { FIVE, yesShare } from "../../lib/game";
 import { useGame } from "../../state/game";
+import { useAccount } from "./useAccount";
 import { exportUrl, getCompare, getCrowd, getHistory, type HistoryFilters, type HistoryItem, insightsBase, pctText } from "./api";
 import { SplitBar, Sparkline } from "./charts";
 import "./insights.css";
@@ -142,9 +143,13 @@ function CrowdRecordCard() {
 
 function CompareCard() {
   const { owner } = useGame();
+  const account = useAccount();
+  // Signed in: ask for "me", so a private profile still sees its own card. Otherwise look the
+  // address up like anyone else (a private or hidden wallet then answers "not found").
+  const who = account ? "me" : owner;
   const q = useQuery({
-    queryKey: ["insights", "compare", owner, DAYS],
-    queryFn: () => getCompare(owner, DAYS),
+    queryKey: ["insights", "compare", who, account, DAYS],
+    queryFn: () => getCompare(who, DAYS),
     enabled: !!insightsBase,
     staleTime: 60_000,
   });

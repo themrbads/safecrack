@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { bucketOf, curveOf, majorityScore, pct, shiftOf, splitOf } from "../src/insights/crowd";
 import { csvField, csvLine } from "../src/insights/exports";
-import { CHUNK_ROUNDS, resetCrowdRollup, runCrowdRollup } from "../src/insights/rollup";
+import { CHUNK_ROUNDS, resetCrowdRollup, RUN_CALLS, runCrowdRollup } from "../src/insights/rollup";
+import { rateLimit } from "../src/lib/rate-limit";
 import type { Env } from "../src/lib/env";
 import { api, BASE, errorOf, randomAddress } from "./helpers";
 import {
@@ -292,6 +293,73 @@ describe("crowd rollup job", () => {
     expect(await rollupSnapshot()).toEqual(clean);
   });
 
+  it("saves the dirty days before the rows, so a run that dies between batches loses none", async () => {
+    await insertRounds(closeAll(makeRounds(12, { seed: 17, maxTickets: 9 })));
+    await settle();
+    const clean = await rollupSnapshot();
+    await resetCrowdRollup(env.DB);
+    let batches = 0;
+    const flaky = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "batch") {
+          // 1 first-run init, 2 reads, 3 first write batch, 4 second write batch: die there.
+          return (stmts: D1PreparedStatement[]) => {
+            if (++batches === 4) throw new Error("D1 went away");
+            return target.batch(stmts);
+          };
+        }
+        const v = Reflect.get(target, prop);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    await expect(runCrowdRollup(flaky, NOW)).rejects.toThrow("D1 went away");
+    const saved = await env.DB.prepare(
+      "SELECT value FROM indexer_cursor WHERE name = 'insights_days'",
+    ).first<{ value: string }>();
+    expect(JSON.parse(saved?.value ?? "[]").length).toBeGreaterThan(0);
+    await settle();
+    expect(await rollupSnapshot()).toEqual(clean);
+  });
+
+  it("stops reading events after a few D1 calls, even when none of them name a vault", async () => {
+    await runCrowdRollup(env.DB, NOW); // first run: cursor goes to the head
+    const stmts = Array.from({ length: 5000 / 100 }, (_, b) =>
+      env.DB.batch(
+        Array.from({ length: 100 }, (_, i) =>
+          env.DB.prepare(
+            `INSERT INTO chain_events (id, type, occurred_at, pool, round, envelope)
+             VALUES (?, 'PoolConfigured', ?, ?, NULL, '{}')`,
+          ).bind(`e${b}-${i}`, new Date().toISOString(), POOL),
+        ),
+      ),
+    );
+    await Promise.all(stmts);
+    const top = (
+      await env.DB.prepare("SELECT MAX(rowid) AS id FROM chain_events").first<{ id: number }>()
+    )?.id as number;
+    await runCrowdRollup(env.DB, NOW);
+    const cur = Number(
+      (
+        await env.DB.prepare(
+          "SELECT value FROM indexer_cursor WHERE name = 'insights_events'",
+        ).first<{ value: string }>()
+      )?.value,
+    );
+    expect(cur).toBeLessThan(top);
+    expect(top - cur).toBeGreaterThan(5000 - RUN_CALLS * 200 - 1);
+    // The next runs finish the backlog.
+    for (let i = 0; i < 6; i++) await runCrowdRollup(env.DB, NOW);
+    expect(
+      Number(
+        (
+          await env.DB.prepare(
+            "SELECT value FROM indexer_cursor WHERE name = 'insights_events'",
+          ).first<{ value: string }>()
+        )?.value,
+      ),
+    ).toBe(top);
+  });
+
   it("counts ties in the daily record but not as majority calls", async () => {
     const lockTs = T0 + 5 * ROUND_SECS;
     const tie: SeedRound = {
@@ -363,6 +431,10 @@ describe("insights API", () => {
     // No range means the last 30 days; these vaults are older than that.
     const recent = await get("/api/v1/rounds?limit=50");
     expect(((await recent.json()) as { items: unknown[] }).items).toEqual([]);
+    // A search is at most 90 days: from=0, a year, or a lone `to` far back all stay bounded.
+    expect((await get("/api/v1/rounds?from=0")).status).toBe(400);
+    expect((await get("/api/v1/rounds?from=2026-01-01&to=2026-12-01")).status).toBe(400);
+    expect((await get("/api/v1/rounds?to=2026-12-01")).status).toBe(200);
     const none = await get(`/api/v1/rounds?q=dogecoin&${since}`);
     expect(await none.json()).toEqual({ items: [], nextCursor: null });
     const nothingInRange = await get("/api/v1/rounds?from=2020-01-01&to=2020-01-02");
@@ -525,6 +597,20 @@ describe("insights API", () => {
     expect(await scope.json()).toMatchObject({ comingSoon: true });
   });
 
+  it("counts the subject once when it is also in wallets=", async () => {
+    const a = randomAddress();
+    const b = randomAddress();
+    await insertRounds(makeRounds(8, { seed: 51, wallets: [a, b] }));
+    await settle();
+    const q = "/api/v1/insights/compare?days=90&against=wallets&wallet=";
+    const alone = (await (await get(`${q}${a}&wallets=${b}`)).json()) as { you: { total: number } };
+    const dup = await get(`${q}${a}&wallets=${a},${b},${b}`);
+    const body = (await dup.json()) as { you: { total: number }; wallets: { wallet: string }[] };
+    expect(body.you.total).toBe(alone.you.total);
+    expect(body.wallets.map((w) => w.wallet)).toEqual([b]);
+    expect((await get(`${q}${a}&wallets=${a}`)).status).toBe(400);
+  });
+
   it("answers 404 for a hidden wallet or a private profile, wherever it is asked for", async () => {
     const a = randomAddress();
     const hidden = randomAddress();
@@ -682,6 +768,19 @@ describe("exports", () => {
     const res = await get(`/api/v1/exports/rounds.csv?${range}`);
     await res.text();
     expect(res.headers.get("cache-control")).toContain("max-age=60");
+  });
+
+  it("stops one wallet at 20 personal export pages a day", async () => {
+    const wallet = randomAddress();
+    for (let i = 0; i < 20; i++) await rateLimit(env, `export:me:day:${wallet}`, 20, 86_400);
+    const cookie = await sessionFor(wallet);
+    const res = await get("/api/v1/exports/me/tickets.csv", { cookie });
+    expect(res.status).toBe(429);
+    // Someone else still gets theirs.
+    const other = await get("/api/v1/exports/me/tickets.csv", {
+      cookie: await sessionFor(randomAddress()),
+    });
+    expect(other.status).toBe(200);
   });
 
   it("exports my tickets only with a session", async () => {

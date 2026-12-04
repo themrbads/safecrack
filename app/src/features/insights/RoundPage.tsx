@@ -8,6 +8,7 @@ import { Pins } from "../../components/Pins";
 import { track } from "../../lib/analytics";
 import { plural, two, usdc } from "../../lib/format";
 import { useGame } from "../../state/game";
+import { useAccount } from "./useAccount";
 import { bps, getRound, insightsBase, price, type RoundDetail } from "./api";
 import { SentimentCurve, SplitBar } from "./charts";
 import "./insights.css";
@@ -15,14 +16,15 @@ import "./insights.css";
 const STATE_TEXT = { open: "Open", settled: "Settled", void: "Cancelled" } as const;
 
 export function RoundPage() {
-  const { s, owner } = useGame();
+  const { s } = useGame();
+  const account = useAccount();
   const id = useParams().roundId ?? "";
   useEffect(() => {
     track("round_viewed", { round_id: id });
   }, [id]);
   const q = useQuery({
-    queryKey: ["insights", "round", id, s.pool.address, owner],
-    queryFn: () => getRound(id, s.pool.address),
+    queryKey: ["insights", "round", id, s.pool.address, account],
+    queryFn: () => getRound(id, s.pool.address, !!account),
     enabled: !!insightsBase && /^\w{1,44}$/.test(id),
     staleTime: 15_000,
   });

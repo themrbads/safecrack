@@ -53,6 +53,10 @@ export const MY_EXPORTS_PER_DAY = 500;
 const ROLLUP_VERSION = "r2";
 /** /rounds without from or to looks back this far. */
 const HISTORY_DEFAULT_SECS = 30 * 86_400;
+/** The widest window one /rounds search reads (about 8,600 vaults per pool). */
+export const HISTORY_MAX_SECS = 90 * 86_400;
+/** One wallet's personal export pages per day, so one wallet can't spend everyone's budget. */
+export const MY_EXPORTS_PER_WALLET_PER_DAY = 20;
 /** Per IP: exports per minute; and uncached exports per day for everyone. A full 5,000-row
  *  prices file reads about 25k D1 rows, so 100 of them stay near half the 5M daily reads (ADR 0008). */
 export const EXPORTS_PER_IP_PER_MINUTE = 6;
@@ -134,10 +138,14 @@ insights.get(
     const q = c.req.valid("query");
     const self = c.get("wallet") as string | undefined;
     const subject = q.wallet === "me" ? (self as string) : q.wallet;
+    // The subject is never compared with itself: drop it from the list (and repeats).
     const others =
-      q.against === "wallets" ? [...new Set((q.wallets ?? "").split(",").filter(Boolean))] : [];
+      q.against === "wallets"
+        ? [...new Set((q.wallets ?? "").split(",").filter(Boolean))].filter((w) => w !== subject)
+        : [];
     if (q.against === "wallets") {
-      if (others.length === 0) throw new ApiException("bad_request", "Add wallets=a,b,c");
+      if (others.length === 0)
+        throw new ApiException("bad_request", "Add other wallets: wallets=a,b,c");
       if (others.length > COMPARE_MAX_WALLETS) {
         throw new ApiException("bad_request", `At most ${COMPARE_MAX_WALLETS} wallets per compare`);
       }
@@ -215,13 +223,19 @@ insights.get("/rounds", queryParams(RoundsQuery), async (c) => {
   const q = c.req.valid("query");
   const cursor = decodeKey(q.cursor);
   if (cursor === null) throw new ApiException("bad_request", "Bad cursor");
-  // No date given: the last 30 days, so a bare search never walks all of history.
-  const from = q.from ?? (q.to === undefined ? nowSecs() - HISTORY_DEFAULT_SECS : undefined);
+  // Every search is a window of at most 90 days: no date means the last 30, a lone `to` means
+  // the 30 days before it, and a lone `from` runs to now. Filters (mode, crowd, ...) only ever
+  // scan inside that window, through the lock_ts indexes.
+  const to = q.to;
+  const from = q.from ?? (to === undefined ? nowSecs() : to) - HISTORY_DEFAULT_SECS;
+  if ((to ?? nowSecs()) - from > HISTORY_MAX_SECS) {
+    throw new ApiException("bad_request", "Search at most 90 days at a time: narrow from and to");
+  }
   const page = await searchRounds(
     c.env.DB,
     {
       from,
-      to: q.to,
+      to,
       asset: q.asset,
       mode: q.mode,
       state: q.state === undefined ? undefined : STATES.indexOf(q.state),
@@ -305,6 +319,7 @@ insights.get(
     const cursor = parseExportCursor(raw);
     if (cursor === null) throw new ApiException("bad_request", "cursor is <entry_slot>:<ticket>");
     await rateLimit(c.env, `export:me:${wallet}`, EXPORTS_PER_IP_PER_MINUTE, 60);
+    await rateLimit(c.env, `export:me:day:${wallet}`, MY_EXPORTS_PER_WALLET_PER_DAY, 86_400);
     await spendBudget(c.env, "exports-me", MY_EXPORTS_PER_DAY);
     const { rows, next } = await myTickets(c.env.DB, wallet, from, to, cursor);
     // The poster column names the wallet you tailed: blank it when that wallet is hidden.

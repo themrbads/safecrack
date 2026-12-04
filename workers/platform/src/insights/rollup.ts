@@ -33,6 +33,10 @@ import {
 export const CHUNK_ROUNDS = 10;
 export const RUN_ROUNDS = 20;
 const EVENT_PAGE = 200;
+/** D1 calls (each a subrequest) one run spends on events, backfill and sweep, on top of reading
+ *  the cursors (1) and the day rebuild (2). A 10-round chunk costs up to about 7, so a run stays
+ *  near 25 of the 50 subrequests the indexer and every other job share (jobs.ts). */
+export const RUN_CALLS = 14;
 /** crowd_daily days rebuilt per run (two D1 calls in total, whatever the number). */
 export const DAYS_PER_RUN = 8;
 /** The sweep looks at rounds that locked in the last 6 hours, plus open ones. */
@@ -91,6 +95,7 @@ export async function runCrowdRollup(
 ): Promise<RollupResult> {
   const max = opts.maxRounds ?? RUN_ROUNDS;
   let done = 0;
+  let calls = 0;
   let cur = await readCursors(db);
   // Dirty days, saved with every chunk that adds to them (see the header).
   const days = new Set(cur.days);
@@ -103,12 +108,14 @@ export async function runCrowdRollup(
       putCursor(db, CURSOR_EVENTS, String(top?.id ?? 0), now),
       putCursor(db, CURSOR_BACKFILL, "", now),
     ]);
+    calls += 2;
     cur = { events: String(top?.id ?? 0), backfill: "", days: cur.days };
   }
 
   // 1. New events, chunk by chunk.
   let eventsAt = Number(cur.events);
-  while (done < max) {
+  while (done < max && calls < RUN_CALLS) {
+    calls++;
     const evs = await db
       .prepare("SELECT rowid AS id, round FROM chain_events WHERE rowid > ? ORDER BY rowid LIMIT ?")
       .bind(eventsAt, EVENT_PAGE)
@@ -123,7 +130,9 @@ export async function runCrowdRollup(
       }
       upTo = e.id;
     }
-    await recompute(db, [...chunk], now, days, [putCursor(db, CURSOR_EVENTS, String(upTo), now)]);
+    calls += await recompute(db, [...chunk], now, days, [
+      putCursor(db, CURSOR_EVENTS, String(upTo), now),
+    ]);
     done += chunk.size;
     eventsAt = upTo;
     if (evs.results.length < EVENT_PAGE && upTo === evs.results[evs.results.length - 1]?.id) break;
@@ -131,7 +140,8 @@ export async function runCrowdRollup(
 
   // 2. Backfill: every round once, in address order.
   let backfill = cur.backfill ?? BACKFILL_DONE;
-  while (done < max && backfill !== BACKFILL_DONE) {
+  while (done < max && calls < RUN_CALLS && backfill !== BACKFILL_DONE) {
+    calls++;
     const n = Math.min(CHUNK_ROUNDS, max - done);
     const rows = await db
       .prepare("SELECT address FROM rounds WHERE address > ? ORDER BY address LIMIT ?")
@@ -139,14 +149,14 @@ export async function runCrowdRollup(
       .all<{ address: string }>();
     const list = rows.results.map((r) => r.address);
     backfill = list.length < n ? BACKFILL_DONE : (list[list.length - 1] as string);
-    await recompute(db, list, now, days, [putCursor(db, CURSOR_BACKFILL, backfill, now)]);
+    calls += await recompute(db, list, now, days, [putCursor(db, CURSOR_BACKFILL, backfill, now)]);
     done += list.length;
   }
 
   // 3. Sweep for changes that came without an event.
-  if (opts.sweep && done < max) {
+  if (opts.sweep && done < max && calls < RUN_CALLS) {
     const stale = await sweep(db, now, max - done);
-    await recompute(db, stale, now, days, []);
+    calls += 1 + (await recompute(db, stale, now, days, []));
     done += stale.length;
   }
 
@@ -255,11 +265,12 @@ async function recompute(
   now: number,
   days: Set<string>,
   extra: D1PreparedStatement[],
-): Promise<void> {
+): Promise<number> {
   if (rounds.length === 0) {
     if (extra.length) await db.batch(extra);
-    return;
+    return extra.length ? 1 : 0;
   }
+  let calls = 1;
   const daysBefore = days.size;
   const m = marks(rounds.length);
   const [srcRes, oldRes, priceRes] = await db.batch([
@@ -299,6 +310,7 @@ async function recompute(
   const locked = sources.filter((s) => s.lock_ts && (s.state !== 0 || s.lock_ts <= now));
   const ticketsBy = new Map<string, { picks: number; entry_at: number | null }[]>();
   if (locked.length) {
+    calls++;
     const rows = await db
       .prepare(
         `SELECT round, picks, entry_at FROM tickets
@@ -417,13 +429,18 @@ async function recompute(
       );
     }
   }
-  // Chunks of 50 like the indexer; the cursors (and the dirty days) ride in the last batch, after
-  // every row they cover.
+  // Chunks of 50 like the indexer. The dirty days go FIRST: if the run dies after some batches,
+  // the days are already saved (an extra dirty day only costs one rebuild), while the event and
+  // backfill cursors ride last, after every row they cover. A day can't be lost either way.
   const all = [...stmts, ...extra];
   if (days.size !== daysBefore) {
-    all.push(putCursor(db, CURSOR_DAYS, JSON.stringify([...days].sort()), now));
+    all.unshift(putCursor(db, CURSOR_DAYS, JSON.stringify([...days].sort()), now));
   }
-  for (let i = 0; i < all.length; i += 50) await db.batch(all.slice(i, i + 50));
+  for (let i = 0; i < all.length; i += 50) {
+    await db.batch(all.slice(i, i + 50));
+    calls++;
+  }
+  return calls;
 }
 
 function bucketStatements(db: D1Database, round: string, rows: BucketRow[]): D1PreparedStatement[] {

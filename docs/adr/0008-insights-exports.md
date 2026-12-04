@@ -20,7 +20,7 @@ Insights shows how the crowd calls each vault and whether it is right. It also l
   - **Backfill:** a one-time backfill walks old vaults by address.
   - **Sweep:** every 10 minutes (UTC minute % 10 = 7) it rechecks open and recent vaults and fills gaps (a lock time or prices the indexer filled in later).
   - **Limit:** at most 20 vaults per tick.
-- **Days:** a day of `crowd_daily` is rebuilt only when a vault's settled numbers change (an event on an open vault dirties nothing). Dirty days are saved in the `insights_days` cursor and the oldest 8 are rebuilt per tick, in two D1 calls whatever the number, so a long backfill never passes the 50-subrequest limit and no day is lost.
+- **Days:** a day of `crowd_daily` is rebuilt only when a vault's settled numbers change (an event on an open vault dirties nothing). Dirty days are saved in the `insights_days` cursor and the oldest 8 are rebuilt per tick, in two D1 calls whatever the number, so a long backfill never passes the 50-subrequest limit and no day is lost. The dirty-days cursor is written in the first batch of a chunk, before the rows and before the event or backfill cursor, so a run that dies between batches can only over-dirty a day, never lose one. A run also spends at most 14 D1 calls on events, backfill and sweep (`RUN_CALLS`; a 10-round chunk costs up to about 7), plus about 4 for cursors and days: near 25 of the 50 subrequests the indexer and the other jobs share.
 - **Safe to run twice.** Rows are recomputed from the source and upserted with `WHERE ... IS NOT excluded...`, so an unchanged row is never written. The cursor moves in the same D1 batch as the rows it covers, so a failed run resumes where it stopped. Tests prove all of these:
   - two runs give the same rows
   - rebuild equals incremental
@@ -54,17 +54,21 @@ Rejected:
 | Chunk | 500 rows per query, streamed |
 | Per IP | 6 exports a minute (Durable Object limiter) |
 | Everyone | 100 uncached exports a day; cache hits and 304s are free |
-| Personal tickets | session required, 500 rows a page with a `cursor` (`x-next-cursor`), 6 a minute per wallet, 500 pages a day for everyone (`exports-me`), `private, no-store` |
+| Personal tickets | session required, 500 rows a page with a `cursor` (`x-next-cursor`), 6 a minute and 20 pages a day per wallet, 500 pages a day for everyone (`exports-me`), `private, no-store` |
 | HTTP caching | ETag (SHA-256 of the request, the rollup version, and the rollup cursor while the range is live), 304 on match; `max-age` 86,400 s for final ranges, 60 s for live ones |
 | D1 cache | `export_cache`, for final ranges under 1.5 MB, pruned after 30 days. A range is **final** only when it ended 2 h or more ago, backfill is done, no vault in it is open (in `rounds` or `round_crowd`) and no unrolled chain event touches it |
-| Compare | at most 5 wallets and the last 200 tickets each; by-address lookups 10 a minute per IP and 200 multi-wallet compares a day for everyone; `wallet=me` needs a session |
-| History | `/rounds` with no `from`/`to` looks back 30 days; a wallet's tickets are shown only to a signed-in owner (`?wallet=` is ignored) |
+| Compare | at most 5 other wallets (the subject is never counted twice) and the last 200 tickets each; by-address lookups 10 a minute per IP and 200 multi-wallet compares a day for everyone; `wallet=me` needs a session |
+| History | `/rounds` with no `from`/`to` looks back 30 days, a lone `to` means the 30 days before it, and any window over 90 days (`from=0` included) is a 400. Mode and crowd filters only scan inside that window (indexes on `(pool, lock_ts)`, `(state, lock_ts)`, `(crowd_wrong, lock_ts)`); a wallet's tickets are shown only to a signed-in owner (`?wallet=` is ignored) |
 
 Worst case: 100 full prices files ≈ 2.5M D1 rows read, half the daily allowance. Typical files are far smaller (5,000 rows is 52 days of vaults).
 
 ### Privacy (review of PR #22)
 
 A wallet is **hidden** when its profile has `wallet_visibility = 'hidden'` or `profile_visibility = 'private'` (profiles core). Lookups by address in compare, for the subject and for `wallets=`, answer **404 "Wallet not found"** for a hidden wallet. The whole call fails, so there is no partial result and no count of what was left out. Your own wallet (`wallet=me`) is never hidden from you. A ticket's poster (the wallet you tailed) is blanked in the round page and in your ticket export when that wallet is hidden. If the check cannot run (for example the table is missing), every wallet asked about counts as hidden: it fails closed.
+
+### Cookies and CORS
+
+The Worker serves the app (static assets), so the signed-in app is **same-origin** and the session cookie is first-party (`app/src/lib/auth.ts` says the same: sign-in does not work from the GitHub Pages copy). Public reads (`/rounds/*`, `/insights/crowd`, exports) answer `access-control-allow-origin: *`, and browsers refuse `*` together with credentials, so the app sends the cookie (`credentials: "include"`) only on calls that need it: the round page and the compare card when signed in. The compare card then asks for `wallet=me`, so a wallet with a private profile still sees its own card; signed-out visitors look up by address like anyone else.
 
 ### D1 read budget
 

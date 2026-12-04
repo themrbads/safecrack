@@ -114,16 +114,20 @@ export function query(params: Record<string, string | number | undefined | null>
   return s ? `?${s}` : "";
 }
 
-async function get<T>(path: string): Promise<T> {
+// `session: true` sends the session cookie. Only signed-in calls do: public reads answer with
+// `access-control-allow-origin: *`, which browsers refuse to pair with credentials, and the
+// signed-in app is same-origin (the Worker serves it; see lib/auth.ts), so the cookie is first-party.
+async function get<T>(path: string, session = false): Promise<T> {
   if (!insightsBase) throw new Error("Insights need the Safecrack Worker");
-  const r = await fetch(insightsBase + path);
+  const r = await fetch(insightsBase + path, session ? { credentials: "include" } : undefined);
   const j: unknown = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(errorText(j, r.status));
   return j as T;
 }
 
 export const getCrowd = (days: number) => get<CrowdRecord>(`/insights/crowd${query({ days })}`);
-export const getCompare = (wallet: string, days: number) => get<Compare>(`/insights/compare${query({ wallet, days })}`);
+/** `wallet` is an address, or "me" for the signed-in wallet (also shows a private profile to its owner). */
+export const getCompare = (wallet: string, days: number) => get<Compare>(`/insights/compare${query({ wallet, days })}`, wallet === "me");
 export const getHistory = (f: HistoryFilters, cursor?: string | null) =>
   get<HistoryPage>(
     `/rounds${query({
@@ -138,7 +142,7 @@ export const getHistory = (f: HistoryFilters, cursor?: string | null) =>
     })}`,
   );
 // Your tickets come from the session cookie (same origin), not from a wallet in the URL.
-export const getRound = (id: string, pool: string) => get<RoundDetail>(`/rounds/${id}${query({ pool })}`);
+export const getRound = (id: string, pool: string, signedIn: boolean) => get<RoundDetail>(`/rounds/${id}${query({ pool })}`, signedIn);
 
 /** Export link for a dataset over the filter's date range (the Worker requires one). */
 export function exportUrl(dataset: "rounds" | "crowd" | "prices", format: "csv" | "json", f: HistoryFilters, today = new Date()): string {
