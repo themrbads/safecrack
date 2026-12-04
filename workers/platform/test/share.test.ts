@@ -230,7 +230,9 @@ describe("/og cards", () => {
         at += 12 + len;
       }
       const raw = await new Response(
-        new Blob(idat as Uint8Array<ArrayBuffer>[]).stream().pipeThrough(new DecompressionStream("deflate")),
+        new Blob(idat as Uint8Array<ArrayBuffer>[])
+          .stream()
+          .pipeThrough(new DecompressionStream("deflate")),
       ).arrayBuffer();
       expect(raw.byteLength).toBe(630 * 1201);
     }
