@@ -45,18 +45,3 @@ export const notifier = {
 };
 
 export const graph = { getPrivacy, isFollowing };
-
-/**
- * Wallet for a handle (group invites by handle). Reads profiles-stats' `profiles` table when it
- * exists. TODO(chat-shim): use its lookup helper once profiles-stats merges.
- */
-export async function walletForHandle(env: Env, handle: string): Promise<string | null> {
-  try {
-    const row = await env.DB.prepare("SELECT wallet FROM profiles WHERE handle = ?")
-      .bind(handle.trim().replace(/^@/, "").toLowerCase())
-      .first<{ wallet: string }>();
-    return row?.wallet ?? null;
-  } catch {
-    return null;
-  }
-}

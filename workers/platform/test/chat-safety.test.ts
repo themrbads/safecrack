@@ -1,7 +1,6 @@
 // chat against moderation's real safety contract (src/safety): block hook, guidelines gate,
 // sanctions, and the scope policies chat registers for "dm" and "group".
 import { env } from "cloudflare:workers";
-import { dmRef, roomIdFor } from "@safecrack/shared/chat";
 import { describe, expect, it } from "vitest";
 import { chatRoom } from "../src/chat/access";
 import { scopePolicy } from "../src/safety";
@@ -30,7 +29,7 @@ async function everyone(w: string) {
 }
 const openDm = async (me: User, other: string) =>
   (
-    (await (await api(`/api/v1/chat/dm/${other}`, { cookie: me.cookie })).json()) as {
+    (await (await api("/api/v1/chat/dm", { cookie: me.cookie, body: { who: other } })).json()) as {
       room: string;
     }
   ).room;
@@ -55,7 +54,7 @@ describe("chat with the real safety contract", () => {
       [a, b],
       [b, a],
     ] as const) {
-      const res = await api(`/api/v1/chat/dm/${other.wallet}`, { cookie: me.cookie });
+      const res = await api("/api/v1/chat/dm", { cookie: me.cookie, body: { who: other.wallet } });
       expect(res.status).toBe(404);
     }
     expect(await addBlock(env, b.wallet, a.wallet, 2)).toBe(false); // hook reruns, nothing breaks
@@ -85,11 +84,10 @@ describe("chat with the real safety contract", () => {
     const a = await user();
     const b = await user();
     await addBlock(env, a.wallet, b.wallet, 1);
-    const res = await api(`/api/v1/chat/dm/${b.wallet}/request`, {
+    const res = await api("/api/v1/chat/dm/request", {
       cookie: a.cookie,
-      body: { text: "hi" },
+      body: { who: b.wallet, text: "hi" },
     });
     expect(res.status).toBe(404);
-    expect(roomIdFor("dm", dmRef(a.wallet, b.wallet))).toContain("dm:");
   });
 });

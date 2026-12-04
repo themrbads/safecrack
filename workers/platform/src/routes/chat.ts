@@ -1,23 +1,27 @@
 // Owned by workstream: chat. /api/v1/chat/*: rooms, history, the live socket, DMs and requests,
 // groups, read markers, unread counts and settings (docs/adr/0015-chat.md). With FEATURE_CHAT off
 // every route answers 404 and no room object is woken; DMs and groups have their own flags.
+//
+// Nobody is named by wallet in a response: people are cards (profiles-stats' getProfileCards,
+// cut down to ChatPerson), DM rooms are opaque ids, group members are a card and a key.
 import {
   announceBody,
   CHAT_LIMITS,
+  type ChatPerson,
   type ChatRoomSummary,
   chatSettingsBody,
   createGroupBody,
-  dmMembers,
+  dmOpenBody,
   dmRequestBody,
   inviteBody,
-  isWallet,
   memberRoleBody,
   parseRoomId,
   readBody,
   roomIdFor,
 } from "@safecrack/shared/chat";
 import { type Context, Hono } from "hono";
-import { requireSession } from "../auth/session";
+import { getCookie } from "hono/cookie";
+import { hashToken, requireSession, SESSION_COOKIE } from "../auth/session";
 import {
   type Access,
   accessFor,
@@ -42,14 +46,19 @@ import {
   setRole,
   transfer,
 } from "../chat/groups";
+import { walletForKey, memberKey } from "../chat/ids";
+import { peopleFor } from "../chat/people";
 import "../chat/policies";
+import { peerOf } from "../chat/dm-pairs";
 import { postSystemMessage } from "../chat/rooms";
 import { KIND_RULES, receiptsOn } from "../chat/rules";
 import type { AppBindings, Env } from "../lib/env";
 import { ApiException, errorResponse } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
+import { rateLimit } from "../lib/rate-limit";
 import { jsonBody } from "../lib/validate";
 import { originAllowed, WindowCounter } from "../realtime/logic";
+import { addBlock } from "../safety/blocks";
 
 export const chatRoutes = new Hono<AppBindings>();
 
@@ -57,8 +66,6 @@ type C = Context<AppBindings>;
 
 /** Per-IP connects in this isolate, checked before a room is reached (as for vault sockets). */
 const connects = new WindowCounter(CHAT_LIMITS.connectsPerIpPerMinute, 60_000);
-/** Read markers over HTTP (polling clients): a few a minute per wallet is plenty. */
-const readMarks = new WindowCounter(6, 60_000);
 /** Public history pages reused for a few seconds, so polling readers rarely wake a room. */
 const historyCache = new Map<string, { at: number; body: string }>();
 const HISTORY_CACHE_MS = 3_000;
@@ -76,7 +83,8 @@ const groupsOn = (env: Env) => flagOn(env.FEATURE_CHAT_GROUPS);
 
 /** The room in the URL with this caller's access, or a response to send instead. */
 async function roomAccess(c: C, needWallet: boolean): Promise<Access | Response> {
-  const roomId = decodeURIComponent(c.req.param("roomId") ?? "");
+  // Hono has already decoded the path parameter; decoding again turns a stray "%" into a 500.
+  const roomId = c.req.param("roomId") ?? "";
   const parsed = parseRoomId(roomId);
   if (!parsed || !kindEnabled(c.env, parsed.kind)) return notAvailable(c);
   const wallet = await sessionWallet(c);
@@ -89,23 +97,26 @@ async function roomAccess(c: C, needWallet: boolean): Promise<Access | Response>
   return access;
 }
 
-/** Room row → what the app lists. */
-function summary(
-  r: {
-    id: string;
-    kind: string;
-    ref: string | null;
-    title: string | null;
-    status: string;
-    read_only: number;
-    head_seq: number;
-    last_message_at: number | null;
-    pinned_text: string | null;
-    last_read_seq?: number | null;
-    my_status?: string | null;
-  },
-  me: string | null,
-): ChatRoomSummary {
+type RoomListRow = {
+  id: string;
+  kind: string;
+  ref: string | null;
+  title: string | null;
+  status: string;
+  read_only: number;
+  head_seq: number;
+  last_message_at: number | null;
+  pinned_text: string | null;
+  last_read_seq?: number | null;
+  my_status?: string | null;
+  /** DMs: the pair (server side only; the response carries the other one's card). */
+  pa?: string | null;
+  pb?: string | null;
+};
+
+/** Room row → what the app lists. `peer` is filled in by `withPeers`. */
+function summary(r: RoomListRow): ChatRoomSummary {
+  const invited = r.my_status === "invited";
   const s: ChatRoomSummary = {
     id: r.id,
     kind: r.kind as ChatRoomSummary["kind"],
@@ -113,15 +124,35 @@ function summary(
     title: r.title,
     status: r.status as ChatRoomSummary["status"],
     read_only: !!r.read_only,
-    head_seq: r.head_seq,
-    last_message_at: r.last_message_at,
-    pinned_text: r.pinned_text,
+    // An invitee gets the group's name, not what is said in it.
+    head_seq: invited ? 0 : r.head_seq,
+    last_message_at: invited ? null : r.last_message_at,
+    pinned_text: invited ? null : r.pinned_text,
   };
-  if (r.last_read_seq !== undefined && r.last_read_seq !== null)
+  if (!invited && r.last_read_seq !== undefined && r.last_read_seq !== null)
     s.unread = Math.max(0, r.head_seq - r.last_read_seq);
-  if (r.kind === "dm" && me) s.peer = dmMembers(r.id)?.find((w) => w !== me);
   if (r.my_status) s.my_status = r.my_status;
   return s;
+}
+
+/** Adds each DM's other player (a card: handle, name, avatar, link; a wallet only if shown). */
+async function withPeers(
+  env: Env,
+  rows: RoomListRow[],
+  me: string,
+): Promise<{ list: ChatRoomSummary[]; peers: (string | null)[] }> {
+  const peerWallets = rows.map((r) =>
+    r.kind === "dm" ? ((r.pa === me ? r.pb : r.pa) ?? null) : null,
+  );
+  const wanted = peerWallets.filter((w): w is string => !!w);
+  const people = wanted.length ? await peopleFor(env, wanted, me) : [];
+  let next = 0;
+  const list = rows.map((r, i) => {
+    const s = summary(r);
+    if (peerWallets[i]) s.peer = people[next++] as ChatPerson;
+    return s;
+  });
+  return { list, peers: peerWallets };
 }
 
 // ------------------------------------------------------------------ rooms
@@ -134,35 +165,30 @@ describeRoute({
 });
 chatRoutes.get("/chat/rooms", async (c) => {
   const me = await sessionWallet(c);
+  // Public rooms keep no read marker on the server (the browser does), so no unread here.
   const pub = await c.env.DB.prepare(
-    `SELECT r.id, r.kind, r.ref, r.title, r.status, r.read_only, r.head_seq, r.last_message_at,
-            r.pinned_text, m.last_read_seq
-       FROM chat_rooms r LEFT JOIN chat_members m ON m.room_id = r.id AND m.wallet = ?1
-      WHERE r.kind IN ('global', 'asset', 'vault') AND r.status != 'closed'
-      ORDER BY r.kind = 'global' DESC, r.kind = 'asset' DESC, r.created_at DESC LIMIT 30`,
-  )
-    .bind(me ?? "")
-    .all();
-  const rooms = (pub.results as Parameters<typeof summary>[0][]).map((r) => summary(r, me));
+    `SELECT id, kind, ref, title, status, read_only, head_seq, last_message_at, pinned_text
+       FROM chat_rooms
+      WHERE kind IN ('global', 'asset', 'vault') AND status != 'closed'
+      ORDER BY kind = 'global' DESC, kind = 'asset' DESC, created_at DESC LIMIT 30`,
+  ).all<RoomListRow>();
+  const rooms = pub.results.map(summary);
   // Global and the asset rooms always show, even before their first message.
   for (const id of ["global", "asset:SOL", "asset:BTC"]) {
     if (!rooms.some((r) => r.id === id)) {
       const p = parseRoomId(id);
       rooms.push(
-        summary(
-          {
-            id,
-            kind: p?.kind ?? "global",
-            ref: p?.ref ?? null,
-            title: null,
-            status: "open",
-            read_only: 0,
-            head_seq: 0,
-            last_message_at: null,
-            pinned_text: null,
-          },
-          me,
-        ),
+        summary({
+          id,
+          kind: p?.kind ?? "global",
+          ref: p?.ref ?? null,
+          title: null,
+          status: "open",
+          read_only: 0,
+          head_seq: 0,
+          last_message_at: null,
+          pinned_text: null,
+        }),
       );
     }
   }
@@ -172,19 +198,22 @@ chatRoutes.get("/chat/rooms", async (c) => {
   if (groupsOn(c.env)) kinds.push("'group'");
   const own = await c.env.DB.prepare(
     `SELECT r.id, r.kind, r.ref, r.title, r.status, r.read_only, r.head_seq, r.last_message_at,
-            r.pinned_text, m.last_read_seq, m.status AS my_status
+            r.pinned_text, m.last_read_seq, m.status AS my_status, p.a AS pa, p.b AS pb
        FROM chat_members m JOIN chat_rooms r ON r.id = m.room_id
-      WHERE m.wallet = ? AND m.status IN ('active', 'invited') AND r.status != 'closed'
-        AND r.kind IN (${kinds.join(", ")})
+       LEFT JOIN chat_dm_pairs p ON p.room_id = r.id
+      WHERE m.wallet = ?1 AND r.status != 'closed' AND r.kind IN (${kinds.join(", ")})
+        AND (m.status = 'active' OR (m.status = 'invited' AND m.created_at > ?2))
       ORDER BY COALESCE(r.last_message_at, r.created_at) DESC LIMIT 100`,
   )
-    .bind(me)
-    .all();
+    .bind(me, nowSecs() - CHAT_LIMITS.inviteTtlSecs)
+    .all<RoomListRow>();
   const blocked = await safety.blockedSet(c.env, me);
-  const mine = (own.results as Parameters<typeof summary>[0][])
-    .map((r) => summary(r, me))
-    .filter((r) => !(r.peer && blocked.has(r.peer)));
-  return c.json({ rooms, mine });
+  const kept = own.results.filter((r) => {
+    const peer = r.kind === "dm" ? (r.pa === me ? r.pb : r.pa) : null;
+    return !(peer && blocked.has(peer));
+  });
+  const { list } = await withPeers(c.env, kept, me);
+  return c.json({ rooms, mine: list });
 });
 
 describeRoute({
@@ -196,13 +225,24 @@ describeRoute({
 chatRoutes.get("/chat/rooms/:roomId", async (c) => {
   const a = await roomAccess(c, false);
   if (a instanceof Response) return a;
+  const s = summary({ ...a.room, last_read_seq: a.member?.last_read_seq ?? null });
+  if (a.room.kind === "dm" && a.wallet) {
+    const peer = await peerOf(c.env, a.room.id, a.wallet);
+    if (peer) s.peer = (await peopleFor(c.env, [peer], a.wallet))[0];
+  }
   return c.json({
-    room: summary({ ...a.room, last_read_seq: a.member?.last_read_seq ?? null }, a.wallet),
+    room: s,
     can_write: a.refusal === null,
     refusal: a.refusal,
     staff: a.staff,
   });
 });
+
+/** DMs and groups: the wallets this reader and the room should not hear from each other. */
+async function blockedHeader(env: Env, wallet: string | null, kind: string): Promise<string> {
+  if (!wallet || !KIND_RULES[kind as keyof typeof KIND_RULES]?.membersOnly) return "";
+  return [...(await safety.blockedSet(env, wallet))].slice(0, 100).join(",");
+}
 
 describeRoute({
   method: "get",
@@ -229,7 +269,12 @@ chatRoutes.get("/chat/rooms/:roomId/history", async (c) => {
       "content-type": "application/json",
       "cache-control": "no-store",
     });
-  const res = await chatRoom(c.env, a.room.id).fetch(`https://chat-room/history?${qs}`);
+  const headers = new Headers();
+  const blocked = await blockedHeader(c.env, a.wallet, a.room.kind);
+  if (blocked) headers.set("x-chat-blocked", blocked);
+  const res = await chatRoom(c.env, a.room.id).fetch(
+    new Request(`https://chat-room/history?${qs}`, { headers }),
+  );
   const body = await res.text();
   if (cacheable && res.ok) {
     if (historyCache.size > 200) historyCache.clear();
@@ -261,12 +306,19 @@ chatRoutes.get("/chat/rooms/:roomId/ws", async (c) => {
   const headers = new Headers();
   for (const [k, v] of c.req.raw.headers)
     if (!k.toLowerCase().startsWith("x-chat-")) headers.set(k, v);
-  if (a.wallet) headers.set("x-chat-wallet", a.wallet);
+  if (a.wallet) {
+    headers.set("x-chat-wallet", a.wallet);
+    // The room re-checks the session every few minutes, so a logout ends the socket too.
+    const token = getCookie(c, SESSION_COOKIE);
+    if (token) headers.set("x-chat-sid", await hashToken(token));
+  }
   headers.set("x-chat-write", a.refusal ?? "");
   headers.set("x-chat-status", a.room.status);
   headers.set("x-chat-readonly", a.room.read_only ? "1" : "0");
   headers.set("x-chat-read", String(a.member?.last_read_seq ?? 0));
   if (a.staff) headers.set("x-chat-staff", "1");
+  const blocked = await blockedHeader(c.env, a.wallet, a.room.kind);
+  if (blocked) headers.set("x-chat-blocked", blocked);
   if (KIND_RULES[a.room.kind].receipts && a.wallet) {
     let on = true;
     if (a.room.kind === "group") {
@@ -291,25 +343,31 @@ chatRoutes.get("/chat/rooms/:roomId/ws", async (c) => {
 describeRoute({
   method: "post",
   path: "/api/v1/chat/rooms/{roomId}/read",
-  summary: "Read marker for clients without a socket",
+  summary: "Read marker for clients without a socket (DMs and groups; public rooms keep it local)",
   tags: ["chat"],
 });
 chatRoutes.post("/chat/rooms/:roomId/read", requireSession, jsonBody(readBody), async (c) => {
   const a = await roomAccess(c, true);
   if (a instanceof Response) return a;
-  if (!readMarks.hit(a.wallet ?? "", Date.now())) return c.json({ ok: true, skipped: true });
-  const upto = Math.min(c.req.valid("json").upto, a.room.head_seq);
-  const now = nowSecs();
+  // Public rooms keep no marker on the server: one D1 write per reader per flush would be most
+  // of the day's budget. The app keeps its own (localStorage).
+  if (!KIND_RULES[a.room.kind].membersOnly) return c.json({ ok: true, local: true });
+  // Six a minute per reader and room, counted by the rate-limit object so it holds everywhere.
+  try {
+    await rateLimit(c.env, `chat:read:${a.wallet}:${a.room.id}`, 6, 60);
+  } catch (err) {
+    if (err instanceof ApiException && err.code === "rate_limited")
+      return c.json({ ok: true, skipped: true });
+    throw err;
+  }
+  // The room's own head, not D1's copy (up to 30 s old), so a polling reader reaches 0 unread.
+  const head = await chatRoom(c.env, a.room.id).headSeqNow();
+  const upto = Math.min(c.req.valid("json").upto, head);
   await c.env.DB.prepare(
-    KIND_RULES[a.room.kind].membersOnly
-      ? `UPDATE chat_members SET last_read_seq = MAX(last_read_seq, ?1), updated_at = ?2
-         WHERE room_id = ?3 AND wallet = ?4`
-      : `INSERT INTO chat_members (room_id, wallet, role, status, last_read_seq, created_at, updated_at)
-         VALUES (?3, ?4, 'member', 'active', ?1, ?2, ?2)
-         ON CONFLICT (room_id, wallet) DO UPDATE SET
-           last_read_seq = MAX(last_read_seq, excluded.last_read_seq), updated_at = excluded.updated_at`,
+    `UPDATE chat_members SET last_read_seq = MAX(last_read_seq, ?1), updated_at = ?2
+      WHERE room_id = ?3 AND wallet = ?4`,
   )
-    .bind(upto, now, a.room.id, a.wallet)
+    .bind(upto, nowSecs(), a.room.id, a.wallet)
     .run();
   return c.json({ ok: true });
 });
@@ -348,9 +406,30 @@ chatRoutes.delete("/chat/rooms/:roomId/messages/:seq", requireSession, async (c)
   const room = chatRoom(c.env, a.room.id);
   const msg = await room.getMessage(seq);
   if (!msg) return notAvailable(c);
-  if (msg.from !== a.wallet && !a.staff)
+  const own = msg.from === a.wallet;
+  if (!own && !a.staff)
     return errorResponse(c, "forbidden", "You can only delete your own messages");
-  await room.remove(seq);
+  // An author deleting their own message keeps nothing; an admin's removal keeps the original
+  // for moderators (restore, reports) until retention drops it.
+  await room.remove(seq, false, { dropOriginal: own });
+  return c.json({ ok: true });
+});
+
+describeRoute({
+  method: "post",
+  path: "/api/v1/chat/rooms/{roomId}/messages/{seq}/block",
+  summary: "Block the author of a message, without learning who they are",
+  tags: ["chat"],
+});
+chatRoutes.post("/chat/rooms/:roomId/messages/:seq/block", requireSession, async (c) => {
+  const a = await roomAccess(c, true);
+  if (a instanceof Response) return a;
+  const seq = Number(c.req.param("seq"));
+  if (!Number.isInteger(seq) || seq < 1) return errorResponse(c, "bad_request", "Bad seq");
+  const msg = await chatRoom(c.env, a.room.id).getMessage(seq);
+  if (!msg || msg.from === a.wallet || msg.from === "system") return notAvailable(c);
+  await rateLimit(c.env, `blocks:${a.wallet}`, 20, 3600);
+  await addBlock(c.env, a.wallet as string, msg.from, nowSecs());
   return c.json({ ok: true });
 });
 
@@ -359,7 +438,8 @@ chatRoutes.delete("/chat/rooms/:roomId/messages/:seq", requireSession, async (c)
 describeRoute({
   method: "get",
   path: "/api/v1/chat/unread",
-  summary: "Unread messages per room (head_seq minus your read marker) and pending requests",
+  summary:
+    "Unread messages per DM and group (head_seq minus your read marker) and pending requests",
   tags: ["chat"],
 });
 chatRoutes.get("/chat/unread", requireSession, async (c) => {
@@ -400,6 +480,7 @@ chatRoutes.get("/chat/settings", requireSession, async (c) => {
 
 chatRoutes.put("/chat/settings", requireSession, jsonBody(chatSettingsBody), async (c) => {
   const { read_receipts } = c.req.valid("json");
+  await rateLimit(c.env, `chat:settings:${c.var.wallet}`, 10, 3600);
   await c.env.DB.prepare(
     `INSERT INTO chat_settings (wallet, read_receipts, updated_at) VALUES (?1, ?2, ?3)
      ON CONFLICT (wallet) DO UPDATE SET read_receipts = ?2, updated_at = ?3`,
@@ -428,18 +509,27 @@ function dmError(c: C, err: unknown): Response {
     return errorResponse(c, "bad_request", "Message requests are 1 to 300 characters", {
       reason: err.message,
     });
+  if (err.code === "blocked_content")
+    return errorResponse(c, "bad_request", "That message can't be sent", { reason: err.code });
+  if (err.code === "sanctioned" || err.code === "guidelines")
+    return errorResponse(c, "forbidden", "You can't send messages right now", {
+      reason: err.code,
+    });
   return notAvailable(c);
 }
 
 describeRoute({
-  method: "get",
-  path: "/api/v1/chat/dm/{wallet}",
-  summary: "Find or open the DM with a wallet: open, request_new, request_sent or request_received",
+  method: "post",
+  path: "/api/v1/chat/dm",
+  summary:
+    "Find or open the DM with a wallet or handle (in the body): open, request_new, request_sent or request_received",
   tags: ["chat"],
 });
-chatRoutes.get("/chat/dm/:wallet", dmGuard, requireSession, async (c) => {
+chatRoutes.post("/chat/dm", dmGuard, requireSession, jsonBody(dmOpenBody), async (c) => {
   try {
-    return c.json(await resolveDm(c.env, c.var.wallet as string, c.req.param("wallet")));
+    // Opening a DM writes rows, so it is limited like any write: 60 an hour per player.
+    await rateLimit(c.env, `chat:dm-open:${c.var.wallet}`, 60, 3600);
+    return c.json(await resolveDm(c.env, c.var.wallet as string, c.req.valid("json").who));
   } catch (err) {
     return dmError(c, err);
   }
@@ -447,29 +537,19 @@ chatRoutes.get("/chat/dm/:wallet", dmGuard, requireSession, async (c) => {
 
 describeRoute({
   method: "post",
-  path: "/api/v1/chat/dm/{wallet}/request",
+  path: "/api/v1/chat/dm/request",
   summary: "Send a message request (one message, up to 300 characters)",
   tags: ["chat"],
 });
-chatRoutes.post(
-  "/chat/dm/:wallet/request",
-  dmGuard,
-  requireSession,
-  jsonBody(dmRequestBody),
-  async (c) => {
-    try {
-      const out = await sendRequest(
-        c.env,
-        c.var.wallet as string,
-        c.req.param("wallet"),
-        c.req.valid("json").text,
-      );
-      return c.json(out);
-    } catch (err) {
-      return dmError(c, err);
-    }
-  },
-);
+chatRoutes.post("/chat/dm/request", dmGuard, requireSession, jsonBody(dmRequestBody), async (c) => {
+  try {
+    await rateLimit(c.env, `chat:dm-request:${c.var.wallet}`, 30, 3600);
+    const { who, text } = c.req.valid("json");
+    return c.json(await sendRequest(c.env, c.var.wallet as string, who, text));
+  } catch (err) {
+    return dmError(c, err);
+  }
+});
 
 chatRoutes.get("/chat/requests", dmGuard, requireSession, async (c) =>
   c.json({ requests: await listRequests(c.env, c.var.wallet as string) }),
@@ -481,12 +561,7 @@ for (const [path, accept] of [
 ] as const) {
   chatRoutes.post(`/chat/requests/:roomId/${path}`, dmGuard, requireSession, async (c) => {
     try {
-      await answerRequest(
-        c.env,
-        c.var.wallet as string,
-        decodeURIComponent(c.req.param("roomId")),
-        accept,
-      );
+      await answerRequest(c.env, c.var.wallet as string, c.req.param("roomId"), accept);
       return c.json({ ok: true });
     } catch (err) {
       return dmError(c, err);
@@ -507,12 +582,30 @@ async function groupCall(c: C, fn: () => Promise<unknown>): Promise<Response> {
     return c.json(out ?? { ok: true });
   } catch (err) {
     if (err instanceof GroupRefused) {
-      const code = err.code === "limit" ? "conflict" : err.code;
+      const code =
+        err.code === "limit"
+          ? "conflict"
+          : err.code === "sanctioned" || err.code === "guidelines"
+            ? "forbidden"
+            : err.code;
       return errorResponse(c, code, err.message, { reason: err.code });
     }
     throw err;
   }
 }
+
+/** A group as a response: no owner wallet (the owner is a member like the rest). */
+const publicGroup = (g: {
+  id: string;
+  name: string;
+  about: string | null;
+  member_count: number;
+}) => ({
+  id: g.id,
+  name: g.name,
+  about: g.about,
+  member_count: g.member_count,
+});
 
 describeRoute({
   method: "post",
@@ -522,36 +615,68 @@ describeRoute({
 });
 chatRoutes.post("/chat/groups", groupGuard, requireSession, jsonBody(createGroupBody), (c) =>
   groupCall(c, async () => {
+    await rateLimit(c.env, `chat:group-create:${c.var.wallet}`, 10, 3600);
     const g = await createGroup(c.env, c.var.wallet as string, c.req.valid("json"));
-    return { group: g, room: roomIdFor("group", g.id) };
+    return { group: publicGroup(g), room: roomIdFor("group", g.id) };
   }),
 );
 
 chatRoutes.get("/chat/groups/:id", groupGuard, requireSession, async (c) => {
   const id = c.req.param("id");
-  const g = await loadGroup(c.env, id);
+  let g: Awaited<ReturnType<typeof loadGroup>>;
+  try {
+    g = await loadGroup(c.env, id);
+  } catch {
+    return notAvailable(c);
+  }
   if (!g) return notAvailable(c);
+  const me = c.var.wallet as string;
   const members = await listMembers(c.env, id);
-  const me = members.find((m) => m.wallet === c.var.wallet);
-  if (!me && !adminWallets(c.env).has(c.var.wallet as string)) return notAvailable(c);
+  const mine = members.find((m) => m.wallet === me);
+  if (!mine && !adminWallets(c.env).has(me)) return notAvailable(c);
+  // An invitee sees the group's name and size, and who it is from, not who else is in it.
+  const shown = mine?.status === "active" ? members : [];
+  const people = await peopleFor(
+    c.env,
+    shown.map((m) => m.wallet),
+    me,
+  );
+  const list = await Promise.all(
+    shown.map(async (m, i) => ({
+      key: await memberKey(c.env, id, m.wallet),
+      role: m.role,
+      status: m.status,
+      you: m.wallet === me,
+      person: people[i] as ChatPerson,
+    })),
+  );
   return c.json({
-    group: g,
+    group: publicGroup(g),
     room: roomIdFor("group", id),
-    me: me ?? null,
-    // An invitee sees who's in it only after joining.
-    members: me?.status === "active" ? members : [],
+    me: mine ? { role: mine.role, status: mine.status } : null,
+    members: list,
   });
 });
 
+/** The wallet a member key names in this group (the caller must belong to it). */
+async function memberFromKey(c: C, groupId: string, key: string): Promise<string> {
+  const members = await listMembers(c.env, groupId);
+  const wallet = await walletForKey(
+    c.env,
+    groupId,
+    key,
+    members.map((m) => m.wallet),
+  );
+  if (!wallet) throw new GroupRefused("not_found", "Not in the group");
+  return wallet;
+}
+
 chatRoutes.post("/chat/groups/:id/invite", groupGuard, requireSession, jsonBody(inviteBody), (c) =>
-  groupCall(c, async () => ({
-    invited: await invite(
-      c.env,
-      c.var.wallet as string,
-      c.req.param("id"),
-      c.req.valid("json").who,
-    ),
-  })),
+  groupCall(c, async () => {
+    await rateLimit(c.env, `chat:invite:${c.var.wallet}`, 60, 3600);
+    await invite(c.env, c.var.wallet as string, c.req.param("id"), c.req.valid("json").who);
+    return { invited: true };
+  }),
 );
 chatRoutes.post("/chat/groups/:id/accept", groupGuard, requireSession, (c) =>
   groupCall(c, () => respond(c.env, c.var.wallet as string, c.req.param("id"), true)),
@@ -562,29 +687,39 @@ chatRoutes.post("/chat/groups/:id/decline", groupGuard, requireSession, (c) =>
 chatRoutes.post("/chat/groups/:id/leave", groupGuard, requireSession, (c) =>
   groupCall(c, () => leave(c.env, c.var.wallet as string, c.req.param("id"))),
 );
-chatRoutes.post("/chat/groups/:id/members/:wallet/remove", groupGuard, requireSession, (c) =>
-  groupCall(c, () => kick(c.env, c.var.wallet as string, c.req.param("id"), c.req.param("wallet"))),
+chatRoutes.post("/chat/groups/:id/members/:member/remove", groupGuard, requireSession, (c) =>
+  groupCall(c, async () =>
+    kick(
+      c.env,
+      c.var.wallet as string,
+      c.req.param("id"),
+      await memberFromKey(c, c.req.param("id"), c.req.param("member")),
+    ),
+  ),
 );
 chatRoutes.post(
-  "/chat/groups/:id/members/:wallet/role",
+  "/chat/groups/:id/members/:member/role",
   groupGuard,
   requireSession,
   jsonBody(memberRoleBody),
   (c) =>
-    groupCall(c, () =>
+    groupCall(c, async () =>
       setRole(
         c.env,
         c.var.wallet as string,
         c.req.param("id"),
-        c.req.param("wallet"),
+        await memberFromKey(c, c.req.param("id"), c.req.param("member")),
         c.req.valid("json").role,
       ),
     ),
 );
-chatRoutes.post("/chat/groups/:id/transfer/:wallet", groupGuard, requireSession, (c) =>
-  groupCall(c, () => {
-    const target = c.req.param("wallet");
-    if (!isWallet(target)) throw new ApiException("bad_request", "Not a wallet");
-    return transfer(c.env, c.var.wallet as string, c.req.param("id"), target);
-  }),
+chatRoutes.post("/chat/groups/:id/transfer/:member", groupGuard, requireSession, (c) =>
+  groupCall(c, async () =>
+    transfer(
+      c.env,
+      c.var.wallet as string,
+      c.req.param("id"),
+      await memberFromKey(c, c.req.param("id"), c.req.param("member")),
+    ),
+  ),
 );

@@ -6,7 +6,8 @@ import { z } from "zod";
  *
  * Room ids (contract 4 in docs/roadmap/briefs/wave3-contracts.md):
  *   global · vault:<pool> · asset:<SYMBOL> · tournament:<id> · community:<id> · group:<id>
- *   dm:<walletA>:<walletB>   (the two wallets sorted, so both sides name the same room)
+ *   dm:<24 hex>              (opaque: random, kept with the two wallets in D1 `chat_dm_pairs`, so a
+ *                             room id, URL or log line never names a wallet)
  */
 export const ROOM_KINDS = [
   "global",
@@ -29,14 +30,16 @@ const SYMBOL = /^[A-Z0-9]{2,10}$/;
 
 export const isWallet = (s: string): boolean => BASE58.test(s);
 
-/** Sorted `a:b`, so a DM between two wallets has one id whoever starts it. */
+const DM_REF = /^[a-f0-9]{24}$/;
+
+/** Sorted `a:b`: the key of a pair of wallets (D1 `chat_dm_pairs`), never part of a room id. */
 export function dmRef(a: string, b: string): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
 /**
  * Room id for a kind and its ref. Throws on a ref that doesn't fit the kind, so a bad id never
- * reaches `idFromName`. `dm` takes `"<walletA>:<walletB>"` in any order.
+ * reaches `idFromName`. `dm` takes the 24-hex ref `chat_dm_pairs` made for the pair.
  */
 export function roomIdFor(kind: RoomKind, ref?: string): string {
   switch (kind) {
@@ -55,12 +58,9 @@ export function roomIdFor(kind: RoomKind, ref?: string): string {
     case "group":
       if (ref && SLUG.test(ref)) return `${kind}:${ref}`;
       break;
-    case "dm": {
-      const [a, b, extra] = (ref ?? "").split(":");
-      if (a && b && extra === undefined && a !== b && BASE58.test(a) && BASE58.test(b))
-        return `dm:${dmRef(a, b)}`;
+    case "dm":
+      if (ref && DM_REF.test(ref)) return `dm:${ref}`;
       break;
-    }
   }
   throw new Error(`bad chat room ref for ${kind}: ${String(ref)}`);
 }
@@ -80,14 +80,6 @@ export function parseRoomId(id: string): { kind: RoomKind; ref?: string } | null
   }
 }
 
-/** The two wallets of a DM room id. */
-export function dmMembers(roomId: string): [string, string] | null {
-  const p = parseRoomId(roomId);
-  if (p?.kind !== "dm" || !p.ref) return null;
-  const [a, b] = p.ref.split(":") as [string, string];
-  return [a, b];
-}
-
 /** Sender id of messages the platform posts (announcements, joins, kicks). */
 export const SYSTEM_SENDER = "system";
 
@@ -100,8 +92,8 @@ export const CHAT_LIMITS = {
   newlinesMax: 6,
   /** A DM request: one message of at most 300 characters until the recipient accepts. */
   requestTextMax: 300,
-  /** Largest inbound frame in bytes; bigger closes the socket with 1009. */
-  maxFrameBytes: 2_048,
+  /** Largest inbound frame in bytes; bigger closes the socket with 1009 (1,000 quotes escape to 2,000+). */
+  maxFrameBytes: 4_096,
   /** Messages per history page and per snapshot. */
   pageSize: 50,
   /** A resume gap bigger than this gets a snapshot instead of a replay. */
@@ -109,6 +101,16 @@ export const CHAT_LIMITS = {
   /** Messages kept by public rooms (a ring), and by global. */
   publicKeep: 300,
   globalKeep: 500,
+  /** DMs and groups are rings too, so storage can't grow without bound. */
+  dmKeep: 2_000,
+  groupKeep: 3_000,
+  /** Messages one wallet may post in one room per UTC day (kept in the room, not the socket). */
+  dailyPerWalletPrivate: 300,
+  dailyPerWalletPublic: 600,
+  /** Held messages kept per room (the oldest go first). */
+  heldMax: 200,
+  /** Recent removals a reconnecting client is told about (it may have missed the `del`). */
+  removalLog: 50,
   /** Sends per socket and wallet: 5 per 10 s. Global also has a 3 s slow mode. */
   sendsPerWindow: 5,
   sendWindowMs: 10_000,
@@ -122,15 +124,24 @@ export const CHAT_LIMITS = {
   strikeWindowMs: 300_000,
   cooldownMs: 60_000,
   /** Sockets: per room, per wallet per room. Connects per IP per minute. */
-  maxSockets: 2_000,
+  maxSockets: 300,
   socketsPerWallet: 2,
   connectsPerIpPerMinute: 30,
   /** A socket silent this long is closed by the room (clients ping every 25 s). */
   socketIdleMs: 90_000,
   /** The room's alarm: zombie reaping, typing expiry, D1 flushes. Only while sockets exist. */
   alarmMs: 30_000,
-  /** D1 writes per room (head) and per member (read marker): at most one per this. */
+  /** D1 writes per room (head): at most one per this. */
   flushMs: 30_000,
+  /**
+   * Read markers go to D1 only for DMs and groups: when the reader leaves, and at most this often
+   * while they stay. Public rooms keep their marker in the browser (no D1 write at all).
+   */
+  readFlushMs: 600_000,
+  /** A reader's receipt reaches the others at most this often (the last one waits for the alarm). */
+  receiptEveryMs: 5_000,
+  /** Sockets are checked against the session table this often (logout and revocation). */
+  sessionCheckMs: 300_000,
   /** Blocks are re-checked in DMs every this many messages. */
   blockRecheckEvery: 20,
   /** Groups. */
@@ -139,6 +150,8 @@ export const CHAT_LIMITS = {
   groupNameMax: 40,
   groupAboutMax: 200,
   invitesPerDay: 20,
+  /** A group invite not answered in this long is gone. */
+  inviteTtlSecs: 14 * 86_400,
   /** Read receipts are off in groups bigger than this. */
   receiptsMaxMembers: 20,
   /** DM requests. */
@@ -156,8 +169,20 @@ export const chatMessage = z.object({
   seq: z.number().int().min(1),
   /** `<roomId>#<seq>`: the id moderation and reports use. */
   id: z.string(),
-  /** Sender wallet, or "system". */
+  /**
+   * Author id, or "system". The sender's wallet when they show it, else a `~` alias that is
+   * different in every room, so a hidden wallet never leaves the server.
+   */
   from: z.string(),
+  /** How to show the author (handle, name, avatar, link); never a wallet. */
+  author: z
+    .object({
+      handle: z.string().nullable(),
+      name: z.string().nullable(),
+      avatar: z.string().nullable(),
+      href: z.string().nullable(),
+    })
+    .optional(),
   text: z.string(),
   /** Server time, ms. */
   at: z.number().int(),
@@ -256,6 +281,7 @@ export const CHAT_ERROR_CODES = [
   "sanctioned",
   "guidelines",
   "blocked_content", // the content check refused it
+  "daily_limit", // posted the most this room allows a wallet in one day
   "storage", // the room couldn't store the message; resend later
   "cooldown", // disconnected for repeated limit hits
 ] as const;
@@ -291,6 +317,15 @@ export type ChatServerFrame =
 
 // ---------------------------------------------------------------- HTTP shapes
 
+/** A player as chat shows them in lists. `wallet` is null when they hide it. */
+export interface ChatPerson {
+  wallet: string | null;
+  handle: string | null;
+  name: string | null;
+  avatar: string | null;
+  href: string | null;
+}
+
 export interface ChatRoomSummary {
   id: string;
   kind: RoomKind;
@@ -303,8 +338,8 @@ export interface ChatRoomSummary {
   pinned_text: string | null;
   /** Signed in only: head minus your read marker. */
   unread?: number;
-  /** DMs: the other wallet. */
-  peer?: string;
+  /** DMs: the other player, as they chose to show themselves. */
+  peer?: ChatPerson;
   /** DMs and groups: your membership status (active, request, invited). */
   my_status?: string;
 }
@@ -317,6 +352,12 @@ export const inviteBody = z.object({
   /** A wallet or a handle. */
   who: z.string().trim().min(3).max(44),
 });
+/** Open a DM, or send its message request: the wallet or handle goes in the body, not the URL. */
+export const dmOpenBody = z.object({ who: z.string().trim().min(3).max(44) });
+export const dmRequestBody = z.object({
+  who: z.string().trim().min(3).max(44),
+  text: z.string().max(4000),
+});
 export const memberRoleBody = z.object({ role: z.enum(["admin", "member"]) });
 export const chatSettingsBody = z.object({ read_receipts: z.boolean() });
 export const announceBody = z.object({
@@ -324,8 +365,6 @@ export const announceBody = z.object({
   /** Keep it on top of the room and the room list (F5.2.04, F5.2.16, F5.2.27). */
   pinned: z.boolean().optional(),
 });
-/** The one message of a DM request (the server cleans it and checks 300 characters). */
-export const dmRequestBody = z.object({ text: z.string().max(4000) });
 /** Read marker for clients without a socket (polling fallback). */
 export const readBody = z.object({ upto: z.number().int().min(0) });
 export type DmState = "open" | "request_new" | "request_sent" | "request_received";

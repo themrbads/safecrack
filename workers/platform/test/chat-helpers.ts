@@ -1,6 +1,7 @@
 // Test helpers for chat: users with sessions, sockets on a room object or through the Worker.
 import { acceptGuidelines } from "../src/safety";
 import { env } from "cloudflare:workers";
+import { handleKey } from "@safecrack/shared/handles";
 import { expect } from "vitest";
 import { hashToken, SESSION_COOKIE } from "../src/auth/session";
 import { chatRoom } from "../src/chat/access";
@@ -112,3 +113,17 @@ let c = 0;
 export const cid = () => `cid-test-${++c}-${Math.random().toString(36).slice(2, 8)}`;
 export const say = (cl: Client, text: string, extra: Record<string, unknown> = {}) =>
   cl.send({ t: "send", cid: cid(), text, ...extra });
+
+/** Gives a wallet a profile that hides its wallet; returns the handle it shows instead. */
+export async function hideWallet(wallet: string, handle?: string): Promise<string> {
+  const h = handle ?? `ghost_${Math.random().toString(36).slice(2, 8)}`;
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    `INSERT OR REPLACE INTO profiles (wallet, handle, handle_key, display_name, wallet_visibility,
+       profile_visibility, created_at, updated_at)
+     VALUES (?1, ?2, ?3, ?4, 'hidden', 'public', ?5, ?5)`,
+  )
+    .bind(wallet, h, handleKey(h), `Name ${h}`, now)
+    .run();
+  return h;
+}

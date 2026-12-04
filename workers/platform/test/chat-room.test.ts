@@ -68,7 +68,7 @@ describe("ChatRoom: sockets, sending, ordering", () => {
     ca.send({ t: "nope" });
     await until(() => ca.of("error").length === 2);
     expect(ca.of("error")[0].code).toBe("bad_frame");
-    ca.ws.send(JSON.stringify({ t: "send", cid: cid(), text: "x".repeat(3000) }));
+    ca.ws.send(JSON.stringify({ t: "send", cid: cid(), text: "x".repeat(5000) }));
     await until(() => ca.closed() !== null);
     expect(ca.closed()).toBe(1009);
   });
@@ -303,12 +303,21 @@ describe("ChatRoom: zombies, presence, D1 batches", () => {
     expect((await head())?.head_seq).toBe(3);
   });
 
-  it("writes a reader's marker to D1 at most once per flush and on close", async () => {
-    const r = fresh();
+  it("writes a reader's marker to D1 when they leave (groups); public rooms never do", async () => {
+    const now = Math.floor(Date.now() / 1000);
     const a = randomAddress();
-    const ca = await connectRoom(r, a);
+    const g = `group:rd${Math.random().toString(36).slice(2, 8)}`;
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO chat_rooms (id, kind, ref, created_at, updated_at) VALUES (?1, 'group', ?2, 1, 1)",
+      ).bind(g, g.slice(6)),
+      env.DB.prepare(
+        "INSERT INTO chat_members (room_id, wallet, role, status, created_at, updated_at) VALUES (?, ?, 'member', 'active', ?3, ?3)",
+      ).bind(g, a, now),
+    ]);
+    const ca = await connectRoom(g, a);
     await ca.resume();
-    await runInDurableObject(chatRoom(env, r), async (o: ChatRoom) => {
+    await runInDurableObject(chatRoom(env, g), async (o: ChatRoom) => {
       await o.system("one");
       await o.system("two");
     });
@@ -321,9 +330,26 @@ describe("ChatRoom: zombies, presence, D1 batches", () => {
     const row = await env.DB.prepare(
       "SELECT last_read_seq FROM chat_members WHERE room_id = ? AND wallet = ?",
     )
-      .bind(r, a)
+      .bind(g, a)
       .first<{ last_read_seq: number }>();
     expect(row?.last_read_seq).toBe(2);
+
+    // A public room: the same read, no row.
+    const r = fresh();
+    const cp = await connectRoom(r, a);
+    await cp.resume();
+    await runInDurableObject(chatRoom(env, r), async (o: ChatRoom) => {
+      await o.system("one");
+    });
+    await until(() => cp.of("msg").length === 1);
+    cp.send({ t: "read", upto: 1 });
+    cp.ws.close();
+    await until(() => cp.closed() !== null);
+    await new Promise((x) => setTimeout(x, 50));
+    const none = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_members WHERE room_id = ?")
+      .bind(r)
+      .first<{ n: number }>();
+    expect(none?.n).toBe(0);
   });
 });
 

@@ -61,7 +61,12 @@ describe("room rules table", () => {
       null,
     ],
     ["group non-member", { ...base, kind: "group" }, false, "not_available"],
-    ["group invited", { ...base, kind: "group", member: member("invited") }, true, "not_available"],
+    [
+      "group invited",
+      { ...base, kind: "group", member: member("invited") },
+      false,
+      "not_available",
+    ],
     ["group member", { ...base, kind: "group", member: member("active") }, true, null],
     [
       "group removed",

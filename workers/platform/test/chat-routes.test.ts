@@ -1,4 +1,4 @@
-import { dmRef, roomIdFor } from "@safecrack/shared/chat";
+import { roomIdFor } from "@safecrack/shared/chat";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { chatRoom } from "../src/chat/access";
@@ -76,13 +76,9 @@ describe("chat routes: flags, access and sockets", () => {
     const res = await connectApi("global", null, { "cf-connecting-ip": "203.0.113.5" });
     expect(res.status).toBe(101);
     wrap(res.webSocket as WebSocket).ws.close();
-    const dm = await connectApi(
-      roomIdFor("dm", dmRef((await user()).wallet, (await user()).wallet)),
-      null,
-      {
-        "cf-connecting-ip": "203.0.113.6",
-      },
-    );
+    const dm = await connectApi(roomIdFor("dm", "a".repeat(24)), null, {
+      "cf-connecting-ip": "203.0.113.6",
+    });
     expect(dm.status).toBe(401);
     const g = await connectApi("group:abc", null, { "cf-connecting-ip": "203.0.113.7" });
     expect(g.status).toBe(401);
@@ -150,25 +146,57 @@ describe("chat routes: unread, markers, settings, announce, delete", () => {
     expect((await api("/api/v1/chat/unread")).status).toBe(401);
   });
 
-  it("read marker over HTTP moves forward only and never past head", async () => {
+  it("read marker over HTTP (groups): forward only, never past the live head; public rooms write nothing", async () => {
     const u = await user();
-    await env.DB.prepare(
-      "INSERT INTO chat_rooms (id, kind, ref, head_seq, created_at, updated_at) VALUES ('asset:MRK', 'asset', 'MRK', 7, 1, 1)",
-    ).run();
+    const res = await api("/api/v1/chat/groups", { cookie: u.cookie, body: { name: "marker" } });
+    const { room } = (await res.json()) as { room: string };
+    const stub = chatRoom(env, room);
+    for (let i = 0; i < 7; i++) await stub.system(`line ${i}`);
+    const head = await stub.headSeqNow();
+    expect(head).toBeGreaterThanOrEqual(7);
     const mark = (upto: number) =>
-      api("/api/v1/chat/rooms/asset%3AMRK/read", { cookie: u.cookie, body: { upto } });
-    await mark(5);
+      api(`/api/v1/chat/rooms/${encodeURIComponent(room)}/read`, {
+        cookie: u.cookie,
+        body: { upto },
+      });
     const get = () =>
-      env.DB.prepare(
-        "SELECT last_read_seq AS n FROM chat_members WHERE room_id = 'asset:MRK' AND wallet = ?",
-      )
-        .bind(u.wallet)
+      env.DB.prepare("SELECT last_read_seq AS n FROM chat_members WHERE room_id = ? AND wallet = ?")
+        .bind(room, u.wallet)
         .first<{ n: number }>();
+    await mark(5);
     expect((await get())?.n).toBe(5);
     await mark(3);
     expect((await get())?.n).toBe(5);
-    await mark(99);
-    expect((await get())?.n).toBe(7);
+    await mark(9999);
+    expect((await get())?.n).toBe(head);
+
+    // A public room: answered, remembered by the app, and not a single D1 write.
+    const pub = await api("/api/v1/chat/rooms/asset%3ASOL/read", {
+      cookie: u.cookie,
+      body: { upto: 3 },
+    });
+    expect(await pub.json()).toEqual({ ok: true, local: true });
+    const n = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM chat_members WHERE room_id = 'asset:SOL'",
+    ).first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it("the REST read marker is rate-limited per reader and room (6 a minute)", async () => {
+    const u = await user();
+    const res = await api("/api/v1/chat/groups", { cookie: u.cookie, body: { name: "limit" } });
+    const { room } = (await res.json()) as { room: string };
+    const bodies: unknown[] = [];
+    for (let i = 0; i < 8; i++)
+      bodies.push(
+        await (
+          await api(`/api/v1/chat/rooms/${encodeURIComponent(room)}/read`, {
+            cookie: u.cookie,
+            body: { upto: 1 },
+          })
+        ).json(),
+      );
+    expect(bodies.filter((b) => (b as { skipped?: boolean }).skipped)).toHaveLength(2);
   });
 
   it("read receipts setting round-trips", async () => {

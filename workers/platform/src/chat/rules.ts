@@ -7,8 +7,8 @@ export interface KindRules {
   readPublic: boolean;
   /** Only members (chat_members, status active) read and write. */
   membersOnly: boolean;
-  /** Messages kept in the room: a ring of this many, or null for full history. */
-  keep: number | null;
+  /** Messages kept in the room: a ring of this many (every kind is bounded). */
+  keep: number;
   /** Minimum gap between two messages from one wallet. */
   slowModeMs: number;
   /** Most members (groups, DMs); null for open rooms. */
@@ -68,7 +68,7 @@ export const KIND_RULES: Record<RoomKind, KindRules> = {
   group: {
     readPublic: false,
     membersOnly: true,
-    keep: null,
+    keep: CHAT_LIMITS.groupKeep,
     slowModeMs: 0,
     maxMembers: CHAT_LIMITS.groupMembersMax,
     receipts: true,
@@ -77,7 +77,7 @@ export const KIND_RULES: Record<RoomKind, KindRules> = {
   dm: {
     readPublic: false,
     membersOnly: true,
-    keep: null,
+    keep: CHAT_LIMITS.dmKeep,
     slowModeMs: 0,
     maxMembers: 2,
     receipts: true,
@@ -108,9 +108,10 @@ export function canRead(a: AccessInput): boolean {
   if (a.status === "closed") return false;
   if (r.membersOnly) {
     // A DM recipient who hasn't accepted a request can read it (to decide); a sender can read
-    // their own request. Declined, left and removed can't.
+    // their own request. A group invitee sees the group's name and size (the groups route), not
+    // its messages: only members read. Declined, left, removed and expired can't.
     const s = a.member?.status;
-    return !!a.wallet && (s === "active" || s === "request" || s === "invited");
+    return !!a.wallet && (s === "active" || (a.kind === "dm" && s === "request"));
   }
   if (a.policyRead === false) return false;
   return r.readPublic || !!a.wallet;

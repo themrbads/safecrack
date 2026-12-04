@@ -1,17 +1,22 @@
 // Owned by workstream: chat. One ChatRoom Durable Object per room id (global, vault:<round>,
-// asset:SOL, dm:<a>:<b>, group:<id> ...), over hibernating WebSockets. Patterns copied from
+// asset:SOL, dm:<opaque>, group:<id> ...), over hibernating WebSockets. Patterns copied from
 // vault-room.ts (ADR 0005); protocol, storage and costs in ADR 0015.
 //
 // Trust: the Worker route checks Origin, session, read access and the per-IP connect limit, then
 // forwards the upgrade with the wallet and its rights in x-chat-* headers. This object is not
 // reachable from outside, and the route strips any x-chat-* header a client sent.
 //
+// Wallets stay in here. Every frame that leaves goes through `view`, which swaps the stored wallet
+// for an author id (the wallet if its owner shows it, else a `~` alias that differs per room) and
+// the profile's card; typing and read frames use the same ids.
+//
 // Storage (this object's SQLite), shaped so one message costs one row write:
-//   msgs(slot PK, seq, body)  public rooms: slot = seq % keep (a ring, no deletes);
-//                             DMs and groups: slot = seq (full history)
-//   held(n PK, body)          messages the content check held (author-only, no seq)
+//   msgs(slot PK, seq, body)  a ring: slot = seq % keep (300 public, 500 global, 2,000 DMs,
+//                             3,000 groups), so nothing grows and nothing needs deleting
+//   held(n PK, wallet, at, body)  messages the content check held (author-only, no seq, 200 kept)
 //   meta(k PK, v)             room state, written on state changes and every 32 messages
 //   cooldown(wallet PK, until)
+//   quota(wallet PK, day, n)  posts per wallet per UTC day, saved every 10th post
 import { DurableObject } from "cloudflare:workers";
 import {
   CHAT_LIMITS,
@@ -22,7 +27,6 @@ import {
   type ChatServerFrame,
   chatClientFrame,
   cleanMessage,
-  dmMembers,
   heldMessageId,
   messageId,
   parseRoomId,
@@ -30,15 +34,28 @@ import {
   type RoomStatus,
   SYSTEM_SENDER,
 } from "@safecrack/shared/chat";
+import { dmPeers } from "../chat/dm-pairs";
 import { notifier, safety } from "../chat/deps";
 import { KIND_RULES, scopeFor } from "../chat/rules";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import { getProfileCards } from "../profiles/cards";
 
 /** Head is saved to meta at least every this many messages; wake-up scans at most this many. */
 const HEAD_CHECKPOINT = 32;
 /** Frames of any kind per socket per minute before it is closed (1008). */
 const FRAMES_PER_MINUTE = 120;
+/** The daily post count is saved every this many posts (and padded by this much after a wake-up). */
+const QUOTA_SAVE_EVERY = 10;
+/** A profile card (and so a hidden-wallet alias) is looked up again after this long. */
+const AUTHOR_TTL_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+interface Removal {
+  seq: number;
+  id: string;
+  at: number;
+}
 
 interface Meta {
   status: RoomStatus;
@@ -46,15 +63,23 @@ interface Meta {
   pinned: ChatMessage | null;
   /** Head as of the last checkpoint (the real head is found on wake-up, see loadHead). */
   head: number;
+  /** Newest message that isn't a join/leave line: what D1's head_seq (and so unread) follows. */
+  loud?: number;
   /** Head last written to D1, and when. */
   flushedHead: number;
   flushedAt: number;
+  /** Read markers last written to D1 (DMs and groups only). */
+  readFlushedAt?: number;
   /** Held messages so far (ids h1, h2 ...). */
   heldN: number;
   /** DM request in progress: the sender may post `sent` < 1 message until accepted. */
-  request: { from: string; sent: number } | null;
+  request: { from: string; sent: number; attempt?: number } | null;
   /** Last head at which the DM block check ran. */
   blockCheckedAt?: number;
+  /** Secret salt of this room's hidden-wallet aliases. */
+  salt?: string;
+  /** The latest removals, so a client that reconnects learns about the ones it missed. */
+  removed?: Removal[];
 }
 
 /** Per socket, kept through hibernation (serializeAttachment, max 16 KB). */
@@ -83,27 +108,52 @@ interface Att {
   /** Read marker: latest seen, latest written to D1. */
   ru: number;
   rf: number;
-  /** Said resume (gets broadcasts). */
+  /** Receipt: last one broadcast (ms), and one is waiting for the alarm. */
+  rb: number;
+  rp?: 1;
+  /** Said resume (gets the hello and the replay). */
   h?: 1;
   /** Receipts off: their own setting, or a group of over 20 (the route decides). */
   nr?: 1;
+  /** Session id (hash) and when it was last checked against the session table. */
+  sid?: string;
+  sk: number;
+  /** DMs and groups: wallets this reader blocked or was blocked by; their messages are not sent. */
+  bl?: string[];
 }
 
-type StoredMessage = ChatMessage & { orig?: string };
+type StoredMessage = ChatMessage & { orig?: string; q?: 1 };
+
+type Author = NonNullable<ChatMessage["author"]>;
+
+/** Held rows keep the sender and their client id (retries must not make a second row). */
+type HeldMessage = StoredMessage & { cid?: string };
 
 const toPublic = (m: StoredMessage): ChatMessage => {
-  const { orig: _o, ...rest } = m;
+  const { orig: _o, q: _q, ...rest } = m;
   return rest;
 };
+
+const hex = (buf: ArrayBuffer) =>
+  [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 export class ChatRoom extends DurableObject<Env> {
   private meta: Meta | null = null;
   private headSeq: number | null = null;
+  private loudSeq = 0;
   /** Recent messages in memory: cid dedupe and fast replay. */
   private recent: StoredMessage[] | null = null;
   private typingUntil = new Map<string, number>();
   private alarmAt: number | null | undefined = undefined;
   private lastPresence = -1;
+  /** wallet → how to show them (id and card), looked up through profiles' cards. */
+  private authors = new Map<string, { at: number; id: string; card: Author }>();
+  /** `wallet:cid` of sends being checked right now. */
+  private inflight = new Set<string>();
+  private quota = new Map<string, { day: number; n: number; saved: number }>();
+  private peers: [string, string] | null | undefined;
+  /** Sockets that said resume (rebuilt from their attachments once after a wake-up). */
+  private resumed: Set<WebSocket> | null = null;
   /** Replaced in tests. */
   idleMs: number = CHAT_LIMITS.socketIdleMs;
 
@@ -120,9 +170,14 @@ export class ChatRoom extends DurableObject<Env> {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS msgs (slot INTEGER PRIMARY KEY, seq INTEGER NOT NULL, body TEXT NOT NULL)",
     );
-    sql.exec("CREATE TABLE IF NOT EXISTS held (n INTEGER PRIMARY KEY, body TEXT NOT NULL)");
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS held (n INTEGER PRIMARY KEY, wallet TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL)",
+    );
     sql.exec(
       "CREATE TABLE IF NOT EXISTS cooldown (wallet TEXT PRIMARY KEY, until INTEGER NOT NULL)",
+    );
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS quota (wallet TEXT PRIMARY KEY, day INTEGER NOT NULL, n INTEGER NOT NULL)",
     );
   }
 
@@ -140,6 +195,73 @@ export class ChatRoom extends DurableObject<Env> {
     return KIND_RULES[this.kind].keep;
   }
 
+  private get membersOnly(): boolean {
+    return KIND_RULES[this.kind].membersOnly;
+  }
+
+  // ------------------------------------------------------------------ how authors are shown
+
+  private async alias(wallet: string): Promise<string> {
+    const m = this.state();
+    if (!m.salt) {
+      m.salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer as ArrayBuffer);
+      this.saveMeta();
+    }
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`${m.salt}:${wallet}`),
+    );
+    return `~${hex(digest).slice(0, 12)}`;
+  }
+
+  /** Looks up the cards of these wallets (one D1 batch for the ones not seen in the last minute). */
+  private async prime(wallets: Iterable<string>): Promise<void> {
+    const now = Date.now();
+    const need = [...new Set([...wallets].filter((w) => w && w !== SYSTEM_SENDER))].filter(
+      (w) => (this.authors.get(w)?.at ?? 0) < now - AUTHOR_TTL_MS,
+    );
+    if (!need.length) return;
+    let cards: Awaited<ReturnType<typeof getProfileCards>>;
+    try {
+      cards = await getProfileCards(this.env, need);
+    } catch (e) {
+      // D1 down: keep what we know; a wallet never seen is shown by alias, never by wallet.
+      log("warn", "chat.cards_failed", { err: String(e) });
+      cards = new Map();
+    }
+    for (const w of need) {
+      const c = cards.get(w);
+      const known = this.authors.get(w);
+      const id = c ? (c.wallet ? w : await this.alias(w)) : (known?.id ?? (await this.alias(w)));
+      this.authors.set(w, {
+        at: c ? now : now - AUTHOR_TTL_MS + 5_000,
+        id,
+        card: c
+          ? { handle: c.handle, name: c.displayName, avatar: c.avatar, href: c.href }
+          : (known?.card ?? { handle: null, name: null, avatar: null, href: null }),
+      });
+    }
+  }
+
+  /** A stored message as the client gets it. Call `prime` for its author first. */
+  private view(m: StoredMessage): ChatMessage {
+    const pub = toPublic(m);
+    if (pub.from === SYSTEM_SENDER) return pub;
+    const a = this.authors.get(pub.from);
+    return { ...pub, from: a?.id ?? "~unknown", author: a?.card };
+  }
+
+  private async views(msgs: StoredMessage[], bl?: string[]): Promise<ChatMessage[]> {
+    const shown = bl?.length ? msgs.filter((m) => !bl.includes(m.from)) : msgs;
+    await this.prime(shown.map((m) => m.from));
+    return shown.map((m) => this.view(m));
+  }
+
+  /** The id other clients see for this wallet (after `prime`). */
+  private idOf(wallet: string): string | null {
+    return this.authors.get(wallet)?.id ?? null;
+  }
+
   // ------------------------------------------------------------------ entry points
 
   async fetch(request: Request): Promise<Response> {
@@ -150,15 +272,17 @@ export class ChatRoom extends DurableObject<Env> {
       const before = Number(url.searchParams.get("before_seq") ?? "");
       const after = Number(url.searchParams.get("after_seq") ?? "");
       const head = this.head();
-      let messages: ChatMessage[];
+      let raw: StoredMessage[];
       if (Number.isInteger(after) && url.searchParams.has("after_seq")) {
-        messages = this.range(after + 1, Math.min(head, after + CHAT_LIMITS.pageSize));
+        raw = this.rawRange(after + 1, Math.min(head, after + CHAT_LIMITS.pageSize));
       } else {
         const to = Number.isInteger(before) && before > 0 ? Math.min(before - 1, head) : head;
-        messages = this.range(to - CHAT_LIMITS.pageSize + 1, to);
+        raw = this.rawRange(to - CHAT_LIMITS.pageSize + 1, to);
       }
+      const bl = (request.headers.get("x-chat-blocked") ?? "").split(",").filter(Boolean);
+      const messages = await this.views(raw, this.membersOnly ? bl : undefined);
       return Response.json(
-        { head_seq: head, messages, pinned: this.state().pinned },
+        { head_seq: head, messages, pinned: this.pinnedView() },
         { headers: { "cache-control": "no-store" } },
       );
     }
@@ -204,13 +328,13 @@ export class ChatRoom extends DurableObject<Env> {
         this.sendText(ws, CHAT_PONG);
         return;
       case "resume":
-        this.resume(ws, att, f.data.since_seq);
+        await this.resume(ws, att, f.data.since_seq);
         return;
       case "read":
-        this.read(ws, att, f.data.upto);
+        await this.read(ws, att, f.data.upto, now);
         return;
       case "typing":
-        this.typing(ws, att, now);
+        await this.typing(ws, att, now);
         return;
       case "send":
         await this.onSend(ws, att, f.data.cid, f.data.text, f.data.reply_to, now);
@@ -235,28 +359,49 @@ export class ChatRoom extends DurableObject<Env> {
     this.alarmAt = null; // it just fired
     const now = Date.now();
     this.closeIdleSockets(now);
+    await this.checkSessions(now);
     this.expireTyping(now);
+    await this.sendPendingReceipts(now);
     const live = this.sockets();
+    if (live.length) await this.prime(live.map((s) => this.att(s)?.w ?? ""));
     if (live.length !== this.lastPresence) this.presence();
     await this.flush(now);
-    if (Math.random() < 0.05)
+    if (Math.random() < 0.05) {
       this.ctx.storage.sql.exec("DELETE FROM cooldown WHERE until < ?", now);
+      this.ctx.storage.sql.exec("DELETE FROM quota WHERE day < ?", Math.floor(now / DAY_MS));
+    }
     if (live.length) await this.schedule(now + CHAT_LIMITS.alarmMs);
     // No sockets: nothing is rescheduled; the room sleeps until someone connects.
   }
 
   // ------------------------------------------------------------------ RPC (from the Worker)
 
-  /** An announcement or a join/leave line, sender "system". Pinned ones stay on top. */
-  async system(text: string, opts: { pinned?: boolean } = {}): Promise<ChatMessage | null> {
+  /** The real head, for read markers sent over HTTP (D1's copy can be 30 s old). */
+  async headSeqNow(): Promise<number> {
+    return this.head();
+  }
+
+  /**
+   * An announcement or a join/leave line, sender "system". Pinned ones stay on top. A `quiet`
+   * line (join, leave) takes a seq but doesn't count as unread.
+   */
+  async system(
+    text: string,
+    opts: { pinned?: boolean; quiet?: boolean } = {},
+  ): Promise<ChatMessage | null> {
     const { text: body, problem } = cleanMessage(text, CHAT_LIMITS.textMax);
     if (problem) return null;
-    const msg = this.store({ from: SYSTEM_SENDER, text: body, pinned: opts.pinned || undefined });
+    const msg = this.store({
+      from: SYSTEM_SENDER,
+      text: body,
+      pinned: opts.pinned || undefined,
+      quiet: opts.quiet,
+    });
     if (opts.pinned) {
       this.state().pinned = msg;
       this.saveMeta();
     }
-    this.broadcast({ t: "msg", ...toPublic(msg) });
+    await this.fanout(msg);
     if (!this.sockets().length) await this.flush(Date.now(), true);
     return toPublic(msg);
   }
@@ -273,7 +418,10 @@ export class ChatRoom extends DurableObject<Env> {
     if (note) await this.system(note);
   }
 
-  /** Vault rooms after their cooldown: drop everything and close every socket. */
+  /**
+   * Drops everything and closes every socket: vault rooms after their cooldown, a group that was
+   * closed, a DM that was removed. D1's head and read markers go back to zero with it.
+   */
   async clear(): Promise<void> {
     for (const ws of this.sockets()) this.close(ws, 1000, "room closed");
     await this.ctx.storage.deleteAlarm();
@@ -281,22 +429,42 @@ export class ChatRoom extends DurableObject<Env> {
     this.initSchema(); // closing sockets still run their close handlers
     this.meta = null;
     this.headSeq = null;
+    this.loudSeq = 0;
     this.recent = null;
     this.alarmAt = null;
+    this.authors.clear();
+    this.resumed = null;
+    this.quota.clear();
+    this.inflight.clear();
+    try {
+      await this.env.DB.batch([
+        this.env.DB.prepare(
+          "UPDATE chat_rooms SET head_seq = 0, last_message_at = NULL, pinned_text = NULL, prune_at = NULL WHERE id = ?",
+        ).bind(this.roomId),
+        this.env.DB.prepare("UPDATE chat_members SET last_read_seq = 0 WHERE room_id = ?").bind(
+          this.roomId,
+        ),
+      ]);
+    } catch (e) {
+      log("warn", "chat.clear_d1_failed", { err: String(e) });
+    }
   }
 
   /**
-   * A DM request's one message (route-checked: privacy, blocks, daily and per-pair caps). Until
-   * the recipient accepts, the sender's further sends get `request_pending`. Null if the text
-   * is refused (empty, over 300 characters, too many lines).
+   * A DM request's one message (route-checked: privacy, blocks, content, daily and per-pair
+   * caps). Until the recipient accepts, the sender's further sends get `request_pending`. Null if
+   * the text is refused (empty, over 300 characters, too many lines) or the request is already
+   * in (a repeat call stores nothing).
    */
-  async requestMessage(from: string, text: string): Promise<ChatMessage | null> {
+  async requestMessage(from: string, text: string, attempt = 1): Promise<ChatMessage | null> {
+    const cur = this.state().request;
+    if (cur?.from === from && (cur.attempt ?? 1) === attempt) return null;
     const { text: body, problem } = cleanMessage(text, CHAT_LIMITS.requestTextMax);
     if (problem) return null;
     const msg = this.store({ from, text: body });
-    this.state().request = { from, sent: 1 };
+    this.state().request = { from, sent: 1, attempt };
     this.saveMeta();
-    this.broadcast({ t: "msg", ...toPublic(msg) });
+    await this.fanout(msg);
     return toPublic(msg);
   }
 
@@ -309,9 +477,13 @@ export class ChatRoom extends DurableObject<Env> {
 
   /**
    * A member's rights changed (DM accepted, group kick, leave, role, block). `cw` "" means they
-   * may post now. "gone" closes their sockets.
+   * may post now. "gone" closes their sockets. `blocks` adds wallets whose messages they no
+   * longer get (a block in a group both are in).
    */
-  async memberChanged(wallet: string, change: { cw?: string; staff?: boolean; gone?: boolean }) {
+  async memberChanged(
+    wallet: string,
+    change: { cw?: string; staff?: boolean; gone?: boolean; blocks?: string[] },
+  ) {
     for (const ws of this.ctx.getWebSockets(wallet)) {
       if (change.gone) {
         this.close(ws, 4003, "not available");
@@ -321,8 +493,10 @@ export class ChatRoom extends DurableObject<Env> {
       if (!att) continue;
       if (change.cw !== undefined) att.cw = change.cw;
       if (change.staff !== undefined) att.st = change.staff ? 1 : undefined;
+      if (change.blocks?.length)
+        att.bl = [...new Set([...(att.bl ?? []), ...change.blocks])].slice(0, MAX_BLOCKED);
       ws.serializeAttachment(att);
-      if (att.h) this.hello(ws, att);
+      if (att.h) await this.hello(ws, att);
     }
   }
 
@@ -342,22 +516,58 @@ export class ChatRoom extends DurableObject<Env> {
     return this.rawRange(seq, seq)[0] ?? null;
   }
 
-  /** Moderator or room admin removal: a tombstone and a `del` frame. Idempotent. */
-  async remove(seq: number, held = false): Promise<boolean> {
+  /**
+   * Moderator or room admin removal: a tombstone and a `del` frame, the original kept for a
+   * moderator to restore. `dropOriginal` (the author deleting their own message) keeps nothing.
+   * Idempotent.
+   */
+  async remove(seq: number, held = false, opts: { dropOriginal?: boolean } = {}): Promise<boolean> {
     if (held) {
       this.ctx.storage.sql.exec("DELETE FROM held WHERE n = ?", seq);
       return true;
     }
     const m = this.rawRange(seq, seq)[0];
     if (!m) return false;
-    if (m.deleted) return true;
-    this.writeMessage({ ...m, deleted: true, orig: m.text, text: "" });
-    if (this.state().pinned?.seq === seq) {
-      this.state().pinned = null;
-      this.saveMeta();
+    if (m.deleted) {
+      if (opts.dropOriginal && m.orig !== undefined) {
+        const { orig: _o, ...rest } = m;
+        this.writeMessage(rest);
+      }
+      return true;
     }
+    const { orig: _o, ...rest } = m;
+    this.writeMessage({
+      ...rest,
+      deleted: true,
+      text: "",
+      ...(opts.dropOriginal ? {} : { orig: m.text }),
+    });
+    const meta = this.state();
+    meta.removed = [
+      ...(meta.removed ?? []).filter((r) => r.seq !== seq),
+      { seq, id: m.id, at: Date.now() },
+    ].slice(-CHAT_LIMITS.removalLog);
+    const wasPinned = meta.pinned?.seq === seq;
+    if (wasPinned) meta.pinned = null;
+    this.saveMeta();
     this.broadcast({ t: "del", seq, id: m.id });
+    this.ctx.waitUntil(this.markD1(wasPinned, !opts.dropOriginal));
     return true;
+  }
+
+  /** D1 follows a removal: the room list's pinned text, and when retention should look here. */
+  private async markD1(clearPinned: boolean, prune: boolean): Promise<void> {
+    try {
+      await this.env.DB.prepare(
+        `UPDATE chat_rooms SET pinned_text = CASE WHEN ?2 THEN NULL ELSE pinned_text END,
+                               prune_at = CASE WHEN ?3 THEN COALESCE(prune_at, ?4) ELSE prune_at END
+          WHERE id = ?1`,
+      )
+        .bind(this.roomId, clearPinned ? 1 : 0, prune ? 1 : 0, Math.floor(Date.now() / 1000))
+        .run();
+    } catch (e) {
+      log("warn", "chat.mark_failed", { err: String(e) });
+    }
   }
 
   /** Undo a removal, or publish a held message (it gets a new seq). Idempotent. */
@@ -367,7 +577,7 @@ export class ChatRoom extends DurableObject<Env> {
       if (!h) return false;
       this.ctx.storage.sql.exec("DELETE FROM held WHERE n = ?", seq);
       const msg = this.store({ from: h.from, text: h.text, reply_to: h.reply_to });
-      this.broadcast({ t: "msg", ...toPublic(msg) });
+      await this.fanout(msg);
       return true;
     }
     const m = this.rawRange(seq, seq)[0];
@@ -375,8 +585,48 @@ export class ChatRoom extends DurableObject<Env> {
     const { orig, deleted: _d, ...rest } = m;
     const back: StoredMessage = { ...rest, text: orig };
     this.writeMessage(back);
-    this.broadcast({ t: "msg", ...toPublic(back) });
+    const meta = this.state();
+    meta.removed = (meta.removed ?? []).filter((r) => r.seq !== seq);
+    this.saveMeta();
+    await this.fanout(back);
     return true;
+  }
+
+  /**
+   * Retention: held messages older than `cutoffs.held` go, and so does the original text of
+   * messages removed before `cutoffs.removed` (unix seconds). Returns how many changed.
+   */
+  async prune(cutoffs: { removed: number; held: number }, limit: number): Promise<number> {
+    let changed = 0;
+    const sql = this.ctx.storage.sql;
+    const cut = sql.exec("DELETE FROM held WHERE at < ?", cutoffs.held * 1000);
+    changed += cut.rowsWritten;
+    const meta = this.state();
+    for (const r of meta.removed ?? []) {
+      if (changed >= limit) break;
+      if (r.at >= cutoffs.removed * 1000) continue;
+      const m = this.rawRange(r.seq, r.seq)[0];
+      if (m?.deleted && m.orig !== undefined) {
+        const { orig: _o, ...rest } = m;
+        this.writeMessage(rest);
+        changed++;
+      }
+    }
+    const left =
+      (meta.removed ?? []).some((r) => {
+        const m = this.rawRange(r.seq, r.seq)[0];
+        return !!m?.deleted && m.orig !== undefined;
+      }) || sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM held").one().n > 0;
+    if (!left) {
+      try {
+        await this.env.DB.prepare("UPDATE chat_rooms SET prune_at = NULL WHERE id = ?")
+          .bind(this.roomId)
+          .run();
+      } catch {
+        /* the next run tries again */
+      }
+    }
+    return changed;
   }
 
   // ------------------------------------------------------------------ sockets
@@ -414,9 +664,17 @@ export class ChatRoom extends DurableObject<Env> {
       k: [],
       ru: 0,
       rf: Number(request.headers.get("x-chat-read") ?? 0) || 0,
+      rb: 0,
+      sk: now,
     };
     if (request.headers.get("x-chat-staff") === "1") att.st = 1;
     if (request.headers.get("x-chat-receipts") === "0") att.nr = 1;
+    const sid = request.headers.get("x-chat-sid");
+    if (wallet && sid) att.sid = sid;
+    if (this.membersOnly) {
+      const bl = (request.headers.get("x-chat-blocked") ?? "").split(",").filter(Boolean);
+      if (bl.length) att.bl = bl.slice(0, MAX_BLOCKED);
+    }
     att.ru = att.rf;
     server.serializeAttachment(att);
     await this.schedule(now + CHAT_LIMITS.alarmMs);
@@ -428,14 +686,21 @@ export class ChatRoom extends DurableObject<Env> {
     return this.ctx.getWebSockets().filter(open);
   }
 
+  /** The sockets that get broadcasts: no attachment is read per frame, so a busy room stays cheap. */
+  private listeners(): WebSocket[] {
+    if (!this.resumed) this.resumed = new Set(this.sockets().filter((ws) => this.att(ws)?.h));
+    return [...this.resumed].filter(open);
+  }
+
   private att(ws: WebSocket): Att | null {
     return ws.deserializeAttachment() as Att | null;
   }
 
   private async socketGone(ws: WebSocket): Promise<void> {
     const att = this.att(ws);
-    // Write this reader's marker once on leave (D1), and the head if the room just emptied.
-    if (att?.w && att.ru > att.rf) {
+    this.resumed?.delete(ws);
+    // A DM or group reader's marker is written once when they leave; public rooms keep no marker.
+    if (att?.w && this.membersOnly && att.ru > att.rf) {
       att.rf = att.ru;
       ws.serializeAttachment(att);
       await this.flushReads([{ wallet: att.w, upto: att.ru }]);
@@ -459,6 +724,44 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
+  /**
+   * A socket outlives the request that opened it, so a logout, a revoked or an expired session
+   * would keep working. Every 5 minutes the sessions of the signed-in sockets are looked up in D1
+   * (one batch); a socket whose session is gone is closed (4001) and reconnects signed out.
+   */
+  private async checkSessions(now: number): Promise<void> {
+    const due: { ws: WebSocket; att: Att }[] = [];
+    for (const ws of this.sockets()) {
+      const att = this.att(ws);
+      if (att?.sid && now - att.sk >= CHAT_LIMITS.sessionCheckMs) due.push({ ws, att });
+    }
+    if (!due.length) return;
+    const ids = [...new Set(due.map((d) => d.att.sid as string))];
+    const alive = new Set<string>();
+    try {
+      for (let i = 0; i < ids.length; i += 90) {
+        const chunk = ids.slice(i, i + 90);
+        const { results } = await this.env.DB.prepare(
+          `SELECT id FROM sessions WHERE expires_at > ? AND id IN (${chunk.map(() => "?").join(",")})`,
+        )
+          .bind(Math.floor(now / 1000), ...chunk)
+          .all<{ id: string }>();
+        for (const r of results) alive.add(r.id);
+      }
+    } catch (e) {
+      log("warn", "chat.session_check_failed", { err: String(e) });
+      return; // checked again on the next alarm
+    }
+    for (const { ws, att } of due) {
+      if (!alive.has(att.sid as string)) {
+        this.close(ws, 4001, "session ended");
+        continue;
+      }
+      att.sk = now;
+      ws.serializeAttachment(att);
+    }
+  }
+
   private close(ws: WebSocket, code: number, reason: string): void {
     try {
       ws.close(code, reason);
@@ -479,23 +782,41 @@ export class ChatRoom extends DurableObject<Env> {
     this.sendText(ws, JSON.stringify(frame));
   }
 
-  /** To every socket that said resume (the others get history when they do). */
-  private broadcast(frame: ChatServerFrame, except?: WebSocket): void {
+  /**
+   * To every socket that said resume (the others get history when they do). In a DM or group,
+   * `from` is the wallet of whoever the frame is about: a reader who blocked them (or was blocked
+   * by them) doesn't get it.
+   */
+  private broadcast(frame: ChatServerFrame, except?: WebSocket, from?: string): void {
     const text = JSON.stringify(frame);
-    for (const ws of this.sockets()) {
-      if (ws !== except && this.att(ws)?.h) this.sendText(ws, text);
+    const filter = !!from && this.membersOnly;
+    for (const ws of this.listeners()) {
+      if (ws === except) continue;
+      if (filter && this.att(ws)?.bl?.includes(from as string)) continue;
+      this.sendText(ws, text);
     }
   }
 
-  private presence(extra?: WebSocket, gone?: WebSocket): void {
+  /** A stored message to everyone in the room, each as the client should see it. */
+  private async fanout(msg: StoredMessage, except?: WebSocket): Promise<void> {
+    await this.prime([msg.from]);
+    this.broadcast({ t: "msg", ...this.view(msg) }, except, msg.from);
+  }
+
+  private presence(_extra?: WebSocket, gone?: WebSocket): void {
     const count = this.sockets().filter((s) => s !== gone).length;
     this.lastPresence = count;
     this.broadcast({ t: "presence", count }, gone);
-    if (extra && !this.att(extra)?.h) return;
   }
 
-  private hello(ws: WebSocket, att: Att): void {
+  private pinnedView(): ChatMessage | null {
+    const p = this.state().pinned;
+    return p ? this.view(p) : null;
+  }
+
+  private async hello(ws: WebSocket, att: Att): Promise<void> {
     const m = this.state();
+    await this.prime(att.w ? [att.w] : []);
     const canWrite =
       !!att.w &&
       (att.cw === "" || (att.cw === "read_only" && !!att.st)) &&
@@ -509,63 +830,102 @@ export class ChatRoom extends DurableObject<Env> {
       status: m.status,
       read_only: m.readOnly,
       can_write: canWrite,
-      you: att.w,
-      pinned: m.pinned ? toPublic(m.pinned) : null,
+      you: att.w ? this.idOf(att.w) : null,
+      pinned: this.pinnedView(),
       receipts: KIND_RULES[this.kind].receipts && !att.nr,
     });
   }
 
   // ------------------------------------------------------------------ frames
 
-  private resume(ws: WebSocket, att: Att, since: number): void {
+  private async resume(ws: WebSocket, att: Att, since: number): Promise<void> {
     const first = !att.h;
     att.h = 1;
     ws.serializeAttachment(att);
-    this.hello(ws, att);
+    this.listeners(); // build the set before adding to it
+    this.resumed?.add(ws);
+    await this.hello(ws, att);
     const head = this.head();
     if (since > head) since = 0; // the room was cleared or the client is confused
     if (since === 0 || head - since > CHAT_LIMITS.resumeMaxGap) {
-      this.snapshot(ws, head);
+      await this.snapshot(ws, att, head);
     } else if (since < head) {
-      const missed = this.range(since + 1, head);
+      const missed = this.rawRange(since + 1, head);
       // Replay only if the room still has every message of the gap; else a snapshot.
       if (missed.length && missed[0]?.seq === since + 1) {
-        for (const m of missed) this.send(ws, { t: "msg", ...m });
-      } else this.snapshot(ws, head);
+        for (const m of await this.views(missed, att.bl)) this.send(ws, { t: "msg", ...m });
+      } else await this.snapshot(ws, att, head);
     }
+    // Removals the client may have missed while it was away (idempotent for it).
+    if (since > 0)
+      for (const r of this.state().removed ?? [])
+        if (r.seq <= since) this.send(ws, { t: "del", seq: r.seq, id: r.id });
     if (first && att.w) {
       // The author's own held messages (only they see them).
       const rows = this.ctx.storage.sql
-        .exec<{ body: string }>("SELECT body FROM held ORDER BY n DESC LIMIT 20")
+        .exec<{ body: string }>(
+          "SELECT body FROM held WHERE wallet = ? ORDER BY n DESC LIMIT 20",
+          att.w,
+        )
         .toArray();
       for (const r of rows.reverse()) {
         const h = JSON.parse(r.body) as StoredMessage;
-        if (h.from === att.w) this.send(ws, { t: "held", id: h.id, text: h.text, at: h.at });
+        this.send(ws, { t: "held", id: h.id, text: h.text, at: h.at });
       }
     }
   }
 
-  private snapshot(ws: WebSocket, head: number): void {
+  private async snapshot(ws: WebSocket, att: Att, head: number): Promise<void> {
     this.send(ws, {
       t: "snapshot",
       head_seq: head,
-      messages: this.range(head - CHAT_LIMITS.pageSize + 1, head),
+      messages: await this.views(
+        this.rawRange(head - CHAT_LIMITS.pageSize + 1, head),
+        this.membersOnly ? att.bl : undefined,
+      ),
     });
   }
 
-  private read(ws: WebSocket, att: Att, upto: number): void {
+  private async read(ws: WebSocket, att: Att, upto: number, now: number): Promise<void> {
     if (!att.w) return;
     const head = this.head();
     const v = Math.min(upto, head);
     if (v <= att.ru) return;
     att.ru = v;
+    // Receipts: DMs and small groups only, never for signed-out readers, and at most one a few
+    // seconds apart per reader (the newest waits for the alarm), so a busy group isn't a fan-out.
+    if (KIND_RULES[this.kind].receipts && !att.nr) {
+      if (now - att.rb >= CHAT_LIMITS.receiptEveryMs) {
+        att.rb = now;
+        att.rp = undefined;
+        ws.serializeAttachment(att);
+        await this.receipt(ws, att);
+        return;
+      }
+      att.rp = 1;
+    }
     ws.serializeAttachment(att);
-    // Receipts: DMs and small groups only, never for signed-out readers.
-    if (KIND_RULES[this.kind].receipts && !att.nr)
-      this.broadcast({ t: "read", who: att.w, upto: v }, ws);
   }
 
-  private typing(ws: WebSocket, att: Att, now: number): void {
+  private async receipt(ws: WebSocket, att: Att): Promise<void> {
+    if (!att.w) return;
+    await this.prime([att.w]);
+    const who = this.idOf(att.w);
+    if (who) this.broadcast({ t: "read", who, upto: att.ru }, ws, att.w);
+  }
+
+  private async sendPendingReceipts(now: number): Promise<void> {
+    for (const ws of this.sockets()) {
+      const att = this.att(ws);
+      if (!att?.rp || !att.w) continue;
+      att.rp = undefined;
+      att.rb = now;
+      ws.serializeAttachment(att);
+      await this.receipt(ws, att);
+    }
+  }
+
+  private async typing(ws: WebSocket, att: Att, now: number): Promise<void> {
     if (!att.w || att.cw !== "") return;
     if (now - att.tw >= 60_000) {
       att.tw = now;
@@ -579,11 +939,17 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const had = (this.typingUntil.get(att.w) ?? 0) > now;
     this.typingUntil.set(att.w, now + CHAT_LIMITS.typingTtlMs);
-    if (!had) this.broadcastTyping(now, ws);
+    if (!had) {
+      await this.prime([...this.typingUntil.keys()]);
+      this.broadcastTyping(now, ws);
+    }
   }
 
   private broadcastTyping(now: number, except?: WebSocket): void {
-    const who = [...this.typingUntil.entries()].filter(([, t]) => t > now).map(([w]) => w);
+    const who = [...this.typingUntil.entries()]
+      .filter(([, t]) => t > now)
+      .map(([w]) => this.idOf(w))
+      .filter((id): id is string => !!id);
     this.broadcast({ t: "typing", who: who.slice(0, 10) }, except);
   }
 
@@ -624,7 +990,89 @@ export class ChatRoom extends DurableObject<Env> {
     this.send(ws, { t: "error", code, cid, retry_ms: retryMs });
   }
 
+  /** Why this socket can't post right now, from its (current) attachment and the room's state. */
+  private postRefusal(att: Att): ChatErrorCode | null {
+    const m = this.state();
+    if (att.cw === "not_available") return "not_available";
+    const staffWrite = !!att.st && (att.cw === "" || att.cw === "read_only");
+    if (m.status !== "open" || (m.readOnly && !att.st) || (att.cw !== "" && !staffWrite))
+      return "read_only";
+    return null;
+  }
+
+  // ------------------------------------------------------------------ the daily cap
+
+  /**
+   * Posts by this wallet today. Kept here (not on the socket, which a reconnect replaces) and
+   * saved every 10th post, so it costs a tenth of a row write; after a wake-up it starts 9
+   * above the saved count, so waking the room never gives anyone free posts.
+   */
+  private quotaOf(wallet: string, now: number) {
+    const day = Math.floor(now / DAY_MS);
+    let q = this.quota.get(wallet);
+    if (!q || q.day !== day) {
+      const row = q
+        ? undefined
+        : this.ctx.storage.sql
+            .exec<{ day: number; n: number }>("SELECT day, n FROM quota WHERE wallet = ?", wallet)
+            .toArray()[0];
+      const saved = row?.day === day ? row.n : 0;
+      q = { day, n: saved ? saved + QUOTA_SAVE_EVERY - 1 : 0, saved };
+      this.quota.set(wallet, q);
+    }
+    return q;
+  }
+
+  private countPost(wallet: string, now: number): void {
+    const q = this.quotaOf(wallet, now);
+    q.n += 1;
+    if (q.n - q.saved >= QUOTA_SAVE_EVERY || q.saved === 0) {
+      q.saved = q.n;
+      this.ctx.storage.sql.exec(
+        "INSERT INTO quota (wallet, day, n) VALUES (?, ?, ?) ON CONFLICT(wallet) DO UPDATE SET day = excluded.day, n = excluded.n",
+        wallet,
+        q.day,
+        q.n,
+      );
+    }
+  }
+
+  private get dailyCap(): number {
+    return this.membersOnly ? CHAT_LIMITS.dailyPerWalletPrivate : CHAT_LIMITS.dailyPerWalletPublic;
+  }
+
+  // ------------------------------------------------------------------ sending
+
   private async onSend(
+    ws: WebSocket,
+    att: Att,
+    cid: string,
+    rawText: string,
+    replyTo: number | undefined,
+    now: number,
+  ): Promise<void> {
+    const wallet = att.w;
+    if (!wallet) return this.send(ws, { t: "error", code: "read_only", cid });
+    // A retried send with the same cid gets the original back, not a second copy: whether the
+    // first one is stored, held, or still being checked (then its answer is on its way).
+    const dup = this.recentMessages().find((x) => x.from === wallet && x.cid === cid);
+    if (dup) {
+      await this.prime([wallet]);
+      return this.send(ws, { t: "msg", ...this.view(dup) });
+    }
+    const held = this.heldByCid(wallet, cid);
+    if (held) return this.send(ws, { t: "held", id: held.id, cid, text: held.text, at: held.at });
+    const key = `${wallet}:${cid}`;
+    if (this.inflight.has(key)) return;
+    this.inflight.add(key);
+    try {
+      await this.process(ws, att, cid, rawText, replyTo, now);
+    } finally {
+      this.inflight.delete(key);
+    }
+  }
+
+  private async process(
     ws: WebSocket,
     att: Att,
     cid: string,
@@ -634,16 +1082,10 @@ export class ChatRoom extends DurableObject<Env> {
   ): Promise<void> {
     const err = (code: ChatErrorCode, retryMs?: number) =>
       this.send(ws, { t: "error", code, cid, retry_ms: retryMs });
-    const wallet = att.w;
+    const wallet = att.w as string;
     const m = this.state();
-    if (!wallet) return err("read_only");
-    // A retried send with the same cid gets the original message back, not a second copy.
-    const dup = this.recentMessages().find((x) => x.from === wallet && x.cid === cid);
-    if (dup) return this.send(ws, { t: "msg", ...toPublic(dup) });
-    if (att.cw === "not_available") return err("not_available");
-    const staffWrite = !!att.st && (att.cw === "" || att.cw === "read_only");
-    if (m.status !== "open" || (m.readOnly && !att.st) || (att.cw !== "" && !staffWrite))
-      return err("read_only");
+    const refusal = this.postRefusal(att);
+    if (refusal) return err(refusal);
 
     // DM request: one message, 300 characters, until the recipient accepts.
     const req = this.kind === "dm" && m.request?.from === wallet ? m.request : null;
@@ -653,6 +1095,10 @@ export class ChatRoom extends DurableObject<Env> {
       req ? CHAT_LIMITS.requestTextMax : CHAT_LIMITS.textMax,
     );
     if (problem) return err(problem);
+
+    // Posts per wallet per day in this room (a reconnect doesn't reset it).
+    if (this.quotaOf(wallet, now).n >= this.dailyCap)
+      return err("daily_limit", (Math.floor(now / DAY_MS) + 1) * DAY_MS - now);
 
     // Rate: 5 per 10 s across this wallet's sockets; slow mode by kind.
     const mine = this.ctx.getWebSockets(wallet).map((s) => (s === ws ? att : this.att(s)));
@@ -678,8 +1124,10 @@ export class ChatRoom extends DurableObject<Env> {
 
     // Safety: sanctions and scope policy, the DM block re-check, then the content check.
     const scope = scopeFor(this.kind, parseRoomId(this.roomId)?.ref);
+    let held: { labels: string[] } | null = null;
     try {
-      const v = await safety.canPostIn(this.env, wallet, scope, replyTo ? "reply" : "message");
+      // Replies are chat messages like any other: the new-account limit is for kinds like posts.
+      const v = await safety.canPostIn(this.env, wallet, scope, "message");
       if (!v.ok) {
         return err(
           v.reason === "sanctioned"
@@ -694,8 +1142,10 @@ export class ChatRoom extends DurableObject<Env> {
       if (this.kind === "dm") {
         const head = this.head();
         if (head - (m.blockCheckedAt ?? 0) >= CHAT_LIMITS.blockRecheckEvery) {
-          const peer = dmMembers(this.roomId)?.find((w) => w !== wallet) ?? "";
-          const ok = await safety.canInteract(this.env, wallet, peer, "reply");
+          const peer = await this.peerOf(wallet);
+          const ok = peer
+            ? await safety.canInteract(this.env, wallet, peer, "reply")
+            : { ok: false };
           m.blockCheckedAt = head;
           if (!ok.ok) {
             for (const s of this.sockets()) this.close(s, 4003, "not available");
@@ -705,26 +1155,36 @@ export class ChatRoom extends DurableObject<Env> {
       }
       const check = await safety.checkContent(this.env, { wallet, scope, kind: "message", text });
       if (check.verdict === "block") return err("blocked_content");
-      if (check.verdict === "hold") {
-        const h = this.storeHeld({ from: wallet, text, reply_to: replyTo, cid });
-        this.send(ws, { t: "held", id: h.id, cid, text: h.text, at: h.at });
-        this.ctx.waitUntil(
-          safety
-            .reportHeld(this.env, {
-              kind: "message",
-              id: h.id,
-              scope,
-              author: wallet,
-              text,
-              labels: check.labels,
-            })
-            .catch((e) => log("warn", "chat.report_held_failed", { err: String(e) })),
-        );
-        return;
-      }
+      if (check.verdict === "hold") held = { labels: check.labels };
     } catch (e) {
       log("warn", "chat.safety_failed", { room: this.kind, err: String(e) });
       return err("storage", 3_000);
+    }
+
+    // The checks above awaited: the socket may have been removed or demoted meanwhile, and the
+    // same message may have arrived twice. Look again at the socket as it is now.
+    const cur = this.att(ws);
+    if (!cur) return;
+    const nowRefusal = this.postRefusal(cur);
+    if (nowRefusal) return err(nowRefusal);
+
+    if (held) {
+      const h = this.storeHeld({ from: wallet, text, reply_to: replyTo, cid });
+      this.countPost(wallet, now);
+      this.send(ws, { t: "held", id: h.id, cid, text: h.text, at: h.at });
+      this.ctx.waitUntil(
+        safety
+          .reportHeld(this.env, {
+            kind: "message",
+            id: h.id,
+            scope,
+            author: wallet,
+            text,
+            labels: held.labels,
+          })
+          .catch((e) => log("warn", "chat.report_held_failed", { err: String(e) })),
+      );
+      return;
     }
 
     let msg: StoredMessage;
@@ -735,22 +1195,32 @@ export class ChatRoom extends DurableObject<Env> {
       log("error", "chat.store_failed", { room: this.kind, err: String(e) });
       return err("storage", 3_000);
     }
+    this.countPost(wallet, now);
     if (req) {
       req.sent += 1;
       this.saveMeta();
     }
     this.typingUntil.delete(wallet);
-    this.broadcast({ t: "msg", ...toPublic(msg) });
-    if (!att.h) this.send(ws, { t: "msg", ...toPublic(msg) });
-    // The sender has read their own message.
-    att.ru = Math.max(att.ru, msg.seq);
-    ws.serializeAttachment(att);
+    await this.fanout(msg);
+    // The sender has read their own message (the attachment as it is now, not our stale copy).
+    const fresh = this.att(ws);
+    if (fresh) {
+      if (!fresh.h) this.send(ws, { t: "msg", ...this.view(msg) });
+      fresh.ru = Math.max(fresh.ru, msg.seq);
+      ws.serializeAttachment(fresh);
+    }
     if (this.kind === "dm" && !req) this.ctx.waitUntil(this.notifyDm(wallet, msg.seq));
+  }
+
+  /** The other wallet of this DM (server side; the room id doesn't contain it). */
+  private async peerOf(wallet: string): Promise<string | null> {
+    if (this.peers === undefined) this.peers = await dmPeers(this.env, this.roomId);
+    return this.peers?.find((w) => w !== wallet) ?? null;
   }
 
   /** A normal DM notifies only a recipient with no live socket here, once per 5-minute bucket. */
   private async notifyDm(from: string, seq: number): Promise<void> {
-    const peer = dmMembers(this.roomId)?.find((w) => w !== from);
+    const peer = await this.peerOf(from);
     if (!peer || this.ctx.getWebSockets(peer).some(open)) return;
     const bucket = Math.floor(Date.now() / CHAT_LIMITS.dmNotifyBucketMs);
     await notifier.notify(this.env, {
@@ -790,6 +1260,7 @@ export class ChatRoom extends DurableObject<Env> {
   private saveMeta(): void {
     const m = this.state();
     m.head = Math.max(m.head, this.headSeq ?? 0);
+    m.loud = Math.max(m.loud ?? 0, this.loudSeq);
     this.ctx.storage.sql.exec(
       "INSERT INTO meta (k, v) VALUES ('room', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
       JSON.stringify(m),
@@ -820,10 +1291,17 @@ export class ChatRoom extends DurableObject<Env> {
    */
   private head(): number {
     if (this.headSeq !== null) return this.headSeq;
-    const base = this.state().head;
+    const m = this.state();
+    const base = m.head;
     let head = base;
-    for (const r of this.slotRows(base + 1, base + HEAD_CHECKPOINT)) head = Math.max(head, r.seq);
+    let loud = m.loud ?? 0;
+    for (const r of this.slotRows(base + 1, base + HEAD_CHECKPOINT)) {
+      if (r.seq <= base) continue; // an older lap of the ring
+      head = Math.max(head, r.seq);
+      if (!(JSON.parse(r.body) as StoredMessage).q) loud = Math.max(loud, r.seq);
+    }
     this.headSeq = head;
+    this.loudSeq = Math.max(this.loudSeq, loud);
     return head;
   }
 
@@ -864,10 +1342,6 @@ export class ChatRoom extends DurableObject<Env> {
       .map((r) => JSON.parse(r.body) as StoredMessage);
   }
 
-  private range(from: number, to: number): ChatMessage[] {
-    return this.rawRange(from, to).map(toPublic);
-  }
-
   private recentMessages(): StoredMessage[] {
     if (!this.recent) {
       const head = this.head();
@@ -896,6 +1370,7 @@ export class ChatRoom extends DurableObject<Env> {
     reply_to?: number;
     cid?: string;
     pinned?: boolean;
+    quiet?: boolean;
   }): StoredMessage {
     const seq = this.head() + 1;
     const msg: StoredMessage = {
@@ -908,8 +1383,10 @@ export class ChatRoom extends DurableObject<Env> {
     if (input.reply_to && input.reply_to < seq) msg.reply_to = input.reply_to;
     if (input.cid) msg.cid = input.cid;
     if (input.pinned) msg.pinned = true;
+    if (input.quiet) msg.q = 1;
     this.writeMessage(msg);
     this.headSeq = seq;
+    if (!input.quiet) this.loudSeq = seq;
     const recent = this.recentMessages();
     if (recent.at(-1)?.seq !== seq) recent.push(msg);
     if (recent.length > CHAT_LIMITS.pageSize)
@@ -918,15 +1395,29 @@ export class ChatRoom extends DurableObject<Env> {
     return msg;
   }
 
+  private heldByCid(wallet: string, cid: string): HeldMessage | null {
+    const rows = this.ctx.storage.sql
+      .exec<{ body: string }>(
+        "SELECT body FROM held WHERE wallet = ? ORDER BY n DESC LIMIT 20",
+        wallet,
+      )
+      .toArray();
+    for (const r of rows) {
+      const h = JSON.parse(r.body) as HeldMessage;
+      if (h.cid === cid) return h;
+    }
+    return null;
+  }
+
   private storeHeld(input: {
     from: string;
     text: string;
     reply_to?: number;
     cid?: string;
-  }): StoredMessage {
+  }): HeldMessage {
     const m = this.state();
     m.heldN += 1;
-    const msg: StoredMessage = {
+    const msg: HeldMessage = {
       seq: m.heldN,
       id: heldMessageId(this.roomId, m.heldN),
       from: input.from,
@@ -935,59 +1426,79 @@ export class ChatRoom extends DurableObject<Env> {
       held: true,
     };
     if (input.reply_to) msg.reply_to = input.reply_to;
-    this.ctx.storage.sql.exec(
-      "INSERT INTO held (n, body) VALUES (?, ?)",
+    if (input.cid) msg.cid = input.cid;
+    const sql = this.ctx.storage.sql;
+    sql.exec(
+      "INSERT INTO held (n, wallet, at, body) VALUES (?, ?, ?, ?)",
       m.heldN,
+      msg.from,
+      msg.at,
       JSON.stringify(msg),
     );
+    // Only the newest 200 are kept (a held message nobody reviewed isn't worth unbounded rows).
+    if (m.heldN > CHAT_LIMITS.heldMax)
+      sql.exec("DELETE FROM held WHERE n <= ?", m.heldN - CHAT_LIMITS.heldMax);
     this.saveMeta();
+    this.ctx.waitUntil(this.markD1(false, true));
     return msg;
   }
 
   // ------------------------------------------------------------------ D1 batches
 
   /**
-   * Writes the room head (and every reader's marker) to D1, at most once per 30 s unless
-   * `force` (room emptied). D1 down: live chat keeps working and the next alarm retries.
+   * Writes the room head to D1 at most once per 30 s (unless `force`: the room emptied), and
+   * DM and group read markers at most once per 10 minutes (and when a reader leaves). Public
+   * rooms write no read marker at all: the browser keeps it. D1 down: live chat keeps working and
+   * the next alarm retries.
    */
   private async flush(now: number, force = false): Promise<void> {
     const m = this.state();
-    const head = this.head();
-    const reads: { wallet: string; upto: number }[] = [];
-    for (const ws of this.sockets()) {
-      const att = this.att(ws);
-      if (att?.w && att.ru > att.rf) reads.push({ wallet: att.w, upto: att.ru });
-    }
-    if (head <= m.flushedHead && !reads.length) return;
-    if (!force && now - m.flushedAt < CHAT_LIMITS.flushMs) return;
-    const db = this.env.DB;
+    this.head();
+    const loud = Math.max(this.loudSeq, m.loud ?? 0);
     const stmts: D1PreparedStatement[] = [];
-    if (head > m.flushedHead) {
-      const last = this.recentMessages().at(-1);
+    const db = this.env.DB;
+    const headDue = loud > m.flushedHead && (force || now - m.flushedAt >= CHAT_LIMITS.flushMs);
+    if (headDue) {
+      const last = [...this.recentMessages()].reverse().find((x) => !x.q);
       stmts.push(
         db
           .prepare(
             "UPDATE chat_rooms SET head_seq = MAX(head_seq, ?1), last_message_at = ?2, updated_at = ?3 WHERE id = ?4",
           )
-          .bind(head, Math.floor((last?.at ?? now) / 1000), Math.floor(now / 1000), this.roomId),
+          .bind(loud, Math.floor((last?.at ?? now) / 1000), Math.floor(now / 1000), this.roomId),
       );
     }
-    stmts.push(...this.readStatements(reads, now));
+    const reads: { wallet: string; upto: number }[] = [];
+    const readsDue =
+      this.membersOnly && (force || now - (m.readFlushedAt ?? 0) >= CHAT_LIMITS.readFlushMs);
+    if (readsDue) {
+      for (const ws of this.sockets()) {
+        const att = this.att(ws);
+        if (att?.w && att.ru > att.rf) reads.push({ wallet: att.w, upto: att.ru });
+      }
+      stmts.push(...this.readStatements(reads, now));
+    }
+    if (!stmts.length) return;
     try {
       await db.batch(stmts);
     } catch (e) {
       log("warn", "chat.flush_failed", { room: this.kind, err: String(e) });
       return; // retried on the next alarm
     }
-    for (const ws of this.sockets()) {
-      const att = this.att(ws);
-      if (att?.w && att.ru > att.rf) {
-        att.rf = att.ru;
-        ws.serializeAttachment(att);
+    if (reads.length) {
+      for (const ws of this.sockets()) {
+        const att = this.att(ws);
+        if (att?.w && att.ru > att.rf) {
+          att.rf = att.ru;
+          ws.serializeAttachment(att);
+        }
       }
     }
-    m.flushedHead = head;
-    m.flushedAt = now;
+    if (readsDue) m.readFlushedAt = now;
+    if (headDue) {
+      m.flushedHead = loud;
+      m.flushedAt = now;
+    }
     this.saveMeta();
   }
 
@@ -995,25 +1506,20 @@ export class ChatRoom extends DurableObject<Env> {
     reads: { wallet: string; upto: number }[],
     now: number,
   ): D1PreparedStatement[] {
+    if (!this.membersOnly) return [];
     const t = Math.floor(now / 1000);
-    const membersOnly = KIND_RULES[this.kind].membersOnly;
     return reads.map((r) =>
-      membersOnly
-        ? this.env.DB.prepare(
-            "UPDATE chat_members SET last_read_seq = MAX(last_read_seq, ?1), updated_at = ?2 WHERE room_id = ?3 AND wallet = ?4",
-          ).bind(r.upto, t, this.roomId, r.wallet)
-        : this.env.DB.prepare(
-            `INSERT INTO chat_members (room_id, wallet, role, status, last_read_seq, created_at, updated_at)
-             VALUES (?3, ?4, 'member', 'active', ?1, ?2, ?2)
-             ON CONFLICT (room_id, wallet) DO UPDATE SET
-               last_read_seq = MAX(last_read_seq, excluded.last_read_seq), updated_at = excluded.updated_at`,
-          ).bind(r.upto, t, this.roomId, r.wallet),
+      this.env.DB.prepare(
+        "UPDATE chat_members SET last_read_seq = MAX(last_read_seq, ?1), updated_at = ?2 WHERE room_id = ?3 AND wallet = ?4",
+      ).bind(r.upto, t, this.roomId, r.wallet),
     );
   }
 
   private async flushReads(reads: { wallet: string; upto: number }[]): Promise<void> {
+    const stmts = this.readStatements(reads, Date.now());
+    if (!stmts.length) return;
     try {
-      await this.env.DB.batch(this.readStatements(reads, Date.now()));
+      await this.env.DB.batch(stmts);
     } catch (e) {
       log("warn", "chat.read_flush_failed", { err: String(e) });
     }
@@ -1028,6 +1534,9 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 }
+
+/** Most wallets a reader's attachment carries as blocked (the attachment is 16 KB at most). */
+const MAX_BLOCKED = 100;
 
 const open = (ws: WebSocket) =>
   ws.readyState !== WebSocket.CLOSING && ws.readyState !== WebSocket.CLOSED;

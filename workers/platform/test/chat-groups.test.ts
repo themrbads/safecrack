@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { CHAT_LIMITS, roomIdFor } from "@safecrack/shared/chat";
 import { describe, expect, it, vi } from "vitest";
 import { notifier } from "../src/chat/deps";
+import { memberKey } from "../src/chat/ids";
 import { api } from "./helpers";
 import { connectApi, say, until, user, wrap, type User } from "./chat-helpers";
 
@@ -133,15 +134,32 @@ describe("groups", () => {
     const { id, room } = await group(owner);
     for (const u of [admin, admin2, member]) await join(owner, id, u);
     expect(
-      (await post(owner, `/groups/${id}/members/${admin.wallet}/role`, { role: "admin" })).status,
+      (
+        await post(owner, `/groups/${id}/members/${await memberKey(env, id, admin.wallet)}/role`, {
+          role: "admin",
+        })
+      ).status,
     ).toBe(200);
     expect(
-      (await post(owner, `/groups/${id}/members/${admin2.wallet}/role`, { role: "admin" })).status,
+      (
+        await post(owner, `/groups/${id}/members/${await memberKey(env, id, admin2.wallet)}/role`, {
+          role: "admin",
+        })
+      ).status,
     ).toBe(200);
     const cm = await sock(room, member);
-    expect((await post(admin, `/groups/${id}/members/${admin2.wallet}/remove`)).status).toBe(403);
-    expect((await post(member, `/groups/${id}/members/${admin.wallet}/remove`)).status).toBe(403);
-    expect((await post(admin, `/groups/${id}/members/${member.wallet}/remove`)).status).toBe(200);
+    expect(
+      (await post(admin, `/groups/${id}/members/${await memberKey(env, id, admin2.wallet)}/remove`))
+        .status,
+    ).toBe(403);
+    expect(
+      (await post(member, `/groups/${id}/members/${await memberKey(env, id, admin.wallet)}/remove`))
+        .status,
+    ).toBe(403);
+    expect(
+      (await post(admin, `/groups/${id}/members/${await memberKey(env, id, member.wallet)}/remove`))
+        .status,
+    ).toBe(200);
     await until(() => cm.closed() !== null);
     expect(cm.closed()).toBe(4003);
     expect(
@@ -163,8 +181,12 @@ describe("groups", () => {
     const { id, room } = await group(owner);
     await join(owner, id, next);
     expect((await post(owner, `/groups/${id}/leave`)).status).toBe(409);
-    expect((await post(next, `/groups/${id}/transfer/${next.wallet}`)).status).toBe(403);
-    expect((await post(owner, `/groups/${id}/transfer/${next.wallet}`)).status).toBe(200);
+    expect(
+      (await post(next, `/groups/${id}/transfer/${await memberKey(env, id, next.wallet)}`)).status,
+    ).toBe(403);
+    expect(
+      (await post(owner, `/groups/${id}/transfer/${await memberKey(env, id, next.wallet)}`)).status,
+    ).toBe(200);
     expect((await post(owner, `/groups/${id}/leave`)).status).toBe(200);
     expect(
       (
@@ -174,9 +196,12 @@ describe("groups", () => {
       ).status,
     ).toBe(404);
     const g = (await (await api(`/api/v1/chat/groups/${id}`, { cookie: next.cookie })).json()) as {
-      group: { owner: string; member_count: number };
+      group: { member_count: number };
+      me: { role: string };
     };
-    expect(g.group).toMatchObject({ owner: next.wallet, member_count: 1 });
+    expect(g.me.role).toBe("owner");
+    expect(g.group.member_count).toBe(1);
+    expect(JSON.stringify(g)).not.toContain(owner.wallet);
     expect((await post(next, `/groups/${id}/leave`)).status).toBe(200);
     expect((await api(`/api/v1/chat/groups/${id}`, { cookie: next.cookie })).status).toBe(404);
   });

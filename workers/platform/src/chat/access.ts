@@ -3,17 +3,12 @@
 // before anything reaches the ChatRoom object (the object trusts the headers the route sets).
 import { getCookie } from "hono/cookie";
 import type { Context } from "hono";
-import {
-  ASSET_ROOMS,
-  dmMembers,
-  parseRoomId,
-  type RoomKind,
-  type RoomStatus,
-} from "@safecrack/shared/chat";
+import { ASSET_ROOMS, parseRoomId, type RoomKind, type RoomStatus } from "@safecrack/shared/chat";
 import { hashToken, SESSION_COOKIE } from "../auth/session";
 import type { AppBindings, Env } from "../lib/env";
 import type { ChatRoom } from "../realtime/chat-room";
 import { adminWallets, safety } from "./deps";
+import { peerOf } from "./dm-pairs";
 import { ensureRoom } from "./rooms";
 import {
   canRead,
@@ -110,11 +105,12 @@ export interface MemberRow {
   status: MemberStatus;
   role: MemberRole;
   last_read_seq: number;
+  created_at: number;
 }
 
 export function memberOf(env: Env, roomId: string, wallet: string): Promise<MemberRow | null> {
   return env.DB.prepare(
-    "SELECT status, role, last_read_seq FROM chat_members WHERE room_id = ? AND wallet = ?",
+    "SELECT status, role, last_read_seq, created_at FROM chat_members WHERE room_id = ? AND wallet = ?",
   )
     .bind(roomId, wallet)
     .first<MemberRow>();
@@ -152,7 +148,7 @@ export async function accessFor(env: Env, room: RoomRow, wallet: string | null):
   }
   let blocked = false;
   if (room.kind === "dm" && wallet && member) {
-    const peer = dmMembers(room.id)?.find((w) => w !== wallet);
+    const peer = await peerOf(env, room.id, wallet);
     if (peer) blocked = !(await safety.canInteract(env, wallet, peer, "reply")).ok;
   }
   const input = {

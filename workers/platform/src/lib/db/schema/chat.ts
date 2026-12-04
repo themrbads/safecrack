@@ -1,4 +1,4 @@
-// Owned by workstream: chat. Drizzle mirror of migrations/0013_chat.sql.
+// Owned by workstream: chat. Drizzle mirror of migrations/0013_chat.sql and 0023_chat_dm_pairs.sql.
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const chatRooms = sqliteTable(
@@ -16,6 +16,7 @@ export const chatRooms = sqliteTable(
     lastMessageAt: integer("last_message_at"),
     pinnedText: text("pinned_text"),
     pinnedAt: integer("pinned_at"),
+    pruneAt: integer("prune_at"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -80,3 +81,14 @@ export const chatSettings = sqliteTable("chat_settings", {
   readReceipts: integer("read_receipts").notNull().default(1),
   updatedAt: integer("updated_at").notNull(),
 });
+
+export const chatDmPairs = sqliteTable(
+  "chat_dm_pairs",
+  {
+    a: text("a").notNull(),
+    b: text("b").notNull(),
+    roomId: text("room_id").notNull().unique(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.a, t.b] })],
+);

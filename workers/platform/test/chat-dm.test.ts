@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { dmRef, roomIdFor } from "@safecrack/shared/chat";
 import { describe, expect, it, vi } from "vitest";
 import { chatRoom } from "../src/chat/access";
+import { dmRoomFor } from "../src/chat/dm-pairs";
 import { onBlock } from "../src/chat/policies";
 import { notifier, safety } from "../src/chat/deps";
 import { clearGraphCache } from "../src/social/graph";
@@ -24,9 +24,10 @@ async function follow(a: string, b: string) {
     .run();
   clearGraphCache();
 }
-const open = (me: User, other: string) => api(`/api/v1/chat/dm/${other}`, { cookie: me.cookie });
-const request = (me: User, other: string, text: string) =>
-  api(`/api/v1/chat/dm/${other}/request`, { cookie: me.cookie, body: { text } });
+const open = (me: User, who: string) =>
+  api("/api/v1/chat/dm", { cookie: me.cookie, body: { who } });
+const request = (me: User, who: string, text: string) =>
+  api("/api/v1/chat/dm/request", { cookie: me.cookie, body: { who, text } });
 let ip = 100;
 const sock = async (room: string, u: User) => {
   const res = await connectApi(room, u, { "cf-connecting-ip": `203.0.114.${++ip % 250}` });
@@ -43,7 +44,8 @@ describe("DM matrix", () => {
     await setDm(b.wallet, "everyone");
     const res = await open(a, b.wallet);
     const body = (await res.json()) as { room: string; state: string };
-    expect(body).toEqual({ room: roomIdFor("dm", dmRef(a.wallet, b.wallet)), state: "open" });
+    expect(body).toEqual({ room: await dmRoomFor(env, a.wallet, b.wallet), state: "open" });
+    expect(body.room).toMatch(/^dm:[a-f0-9]{24}$/);
     const ca = await sock(body.room, a);
     const cb = await sock(body.room, b);
     say(ca, "hey");
@@ -100,9 +102,11 @@ describe("DM matrix", () => {
 
     // The recipient sees it in the inbox and can read, but not write.
     const inbox = (await (await api("/api/v1/chat/requests", { cookie: b.cookie })).json()) as {
-      requests: { from: string; room: string }[];
+      requests: { from: { wallet: string | null }; room: string }[];
     };
-    expect(inbox.requests).toEqual([expect.objectContaining({ from: a.wallet, room })]);
+    expect(inbox.requests).toEqual([
+      expect.objectContaining({ from: expect.objectContaining({ wallet: a.wallet }), room }),
+    ]);
     const cb = await sock(room, b);
     expect(cb.of("hello")[0].can_write).toBe(false);
     expect(cb.of("snapshot")[0]?.messages ?? cb.of("msg")).toHaveLength(1);

@@ -49,13 +49,14 @@ export async function ensureRoom(env: Pick<Env, "DB">, input: EnsureRoomInput): 
 /**
  * Posts an announcement into a room as the "system" sender, through the room's live object so
  * open sockets see it at once. `pinned` keeps it at the top of the room (F5.2.04, F5.2.16,
- * F5.2.27) and on the room list (D1 `pinned_text`). Creates the room's metadata if needed.
+ * F5.2.27) and on the room list (D1 `pinned_text`). A `quiet` line (join, leave) isn't unread.
+ * Creates the room's metadata if needed.
  */
 export async function postSystemMessage(
   env: Pick<Env, "DB" | "CHAT_ROOM">,
   roomId: string,
   text: string,
-  opts: { pinned?: boolean } = {},
+  opts: { pinned?: boolean; quiet?: boolean } = {},
 ): Promise<void> {
   const parsed = parseRoomId(roomId);
   if (!parsed) throw new Error(`unknown chat room id: ${roomId}`);

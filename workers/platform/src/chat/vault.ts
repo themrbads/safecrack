@@ -64,6 +64,16 @@ interface RoomRow {
   closes_at: number | null;
 }
 
+/** Room objects woken per tick at most (the rest wait for the next tick, in a rotating order). */
+export const MAX_ROOM_CALLS = 8;
+
+/** The same list starting somewhere else each minute, so no room waits behind the same ones. */
+const rotate = <T>(list: T[], nowSecs: number): T[] => {
+  if (list.length < 2) return list;
+  const at = Math.floor(nowSecs / 60) % list.length;
+  return [...list.slice(at), ...list.slice(0, at)];
+};
+
 export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
   if (!flagOn(env.FEATURE_CHAT)) return 0;
   const now = Math.floor(nowMs / 1000);
@@ -84,9 +94,10 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
   ]);
   const existing = new Map(((rooms?.results ?? []) as RoomRow[]).map((r) => [r.id, r]));
   let changed = 0;
+  let calls = 0;
   const seen = new Set<string>();
-  for (const round of (rounds?.results ?? []) as RoundRow[]) {
-    if (!isLivePool(env, round.pool)) continue;
+  const live = ((rounds?.results ?? []) as RoundRow[]).filter((r) => isLivePool(env, r.pool));
+  for (const round of rotate(live, now)) {
     const id = roomIdFor("vault", round.address);
     seen.add(id);
     const want = vaultRoomState(round, now);
@@ -113,6 +124,8 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
       continue;
     }
     if (have.status === want.status && !!have.read_only === want.readOnly) continue;
+    if (calls >= MAX_ROOM_CALLS) continue; // D1 keeps the old state: the next tick gets it
+    calls++;
     try {
       const stub = chatRoom(env, id);
       if (want.status === "closed") await stub.clear();
@@ -134,8 +147,10 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
     changed++;
   }
   // A room whose round fell out of the window (missed ticks): close it once its time is up.
-  for (const room of existing.values()) {
+  for (const room of rotate([...existing.values()], now)) {
     if (seen.has(room.id) || room.closes_at === null || room.closes_at > now) continue;
+    if (calls >= MAX_ROOM_CALLS) break;
+    calls++;
     try {
       await chatRoom(env, room.id).clear();
     } catch (err) {
