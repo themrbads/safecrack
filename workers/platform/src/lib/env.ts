@@ -27,6 +27,11 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Vault modes (workstream: vault-modes)
+  /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
+  FEATURE_MODES?: string;
+  /** Wallets (comma separated) allowed to use /api/v1/admin/*. Empty: nobody. */
+  ADMIN_WALLETS?: string;
 }
 
 export type AppBindings = {

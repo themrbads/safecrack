@@ -1,0 +1,355 @@
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+import { modeForPool } from "@safecrack/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { applyTransactions } from "../src/indexer/apply";
+import type { DecodedTx } from "../src/indexer/decode";
+import worker from "../src/index";
+import type { Env } from "../src/lib/env";
+import { MAX_LIVE_POOLS, modeIndexFor, resetModesCache } from "../src/modes/registry";
+import { BASE, newWallet, randomAddress, randomSignature, signText } from "./helpers";
+
+const MAIN = "4yF8dthFGGqmy6rQoPkUdL3C71gpgXjNVveW7tS6Ttns";
+const ON: Partial<Env> = { FEATURE_MODES: "on" };
+const now = () => Math.floor(Date.now() / 1000);
+
+async function call(
+  path: string,
+  overrides: Partial<Env> = {},
+  init: { body?: unknown; cookie?: string } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    "cf-connecting-ip": `10.7.${(Math.random() * 250) | 0}.${(Math.random() * 250) | 0}`,
+  };
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  if (init.cookie) headers.cookie = init.cookie;
+  const ctx = createExecutionContext();
+  const req = new Request(`${BASE}${path}`, {
+    method: init.body === undefined ? "GET" : "POST",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const res = await worker.fetch(
+    req as Parameters<typeof worker.fetch>[0],
+    { ...env, ...overrides },
+    ctx,
+  );
+  await waitOnExecutionContext(ctx);
+  return res;
+}
+
+async function signIn(): Promise<{ wallet: string; cookie: string }> {
+  const w = await newWallet();
+  const start = (await (
+    await call("/api/v1/auth/nonce", {}, { body: { address: w.address } })
+  ).json()) as {
+    message: string;
+  };
+  const signature = await signText(w, start.message);
+  const res = await call(
+    "/api/v1/auth/verify",
+    {},
+    {
+      body: { address: w.address, message: start.message, signature },
+    },
+  );
+  expect(res.status).toBe(200);
+  return { wallet: w.address, cookie: (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "" };
+}
+
+const legs = (off = 0) =>
+  JSON.stringify(
+    Array.from({ length: 5 }, (_, i) => ({
+      kind: i >= 5 - off ? 4 : 0,
+      a: 0,
+      b: 0,
+      bps: 0,
+      label: `call ${i}`,
+    })),
+  );
+
+async function addPool(address: string, o: { off?: number; carry?: number } = {}) {
+  await env.DB.prepare(
+    `INSERT INTO pools (address, pool_id, creator, kind, mint, vault, stake, poster_cut_bps, round_secs,
+       price_window_secs, valve_rounds, n_feeds, resolver, first_lock_ts, legs, carry, created_sig, created_slot)
+     VALUES (?, 9, ?, 0, ?, ?, 5000000, 500, 300, 180, 8, 2, ?, 0, ?, ?, ?, 1)`,
+  )
+    .bind(
+      address,
+      randomAddress(),
+      randomAddress(),
+      randomAddress(),
+      randomAddress(),
+      legs(o.off),
+      o.carry ?? 0,
+      randomSignature(),
+    )
+    .run();
+}
+
+async function addMode(pool: string, o: Record<string, unknown> = {}) {
+  const row = {
+    mode: "beginner",
+    title: "Starter vault",
+    theme: "{}",
+    schedule: '{"type":"always"}',
+    starts_at: null,
+    ends_at: null,
+    sponsor_wallet: null,
+    sponsor_name: null,
+    status: "live",
+    ...o,
+  };
+  await env.DB.prepare(
+    `INSERT INTO vault_modes (pool, mode, title, theme, schedule, starts_at, ends_at, sponsor_wallet,
+       sponsor_name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
+  )
+    .bind(
+      pool,
+      row.mode,
+      row.title,
+      row.theme,
+      row.schedule,
+      row.starts_at,
+      row.ends_at,
+      row.sponsor_wallet,
+      row.sponsor_name,
+      row.status,
+    )
+    .run();
+}
+
+function fundTx(
+  pool: string,
+  funder: string,
+  amount: number,
+  carry: number,
+  slot = 100,
+): DecodedTx {
+  return {
+    signature: randomSignature(),
+    slot,
+    blockTime: now(),
+    ok: true,
+    logsComplete: true,
+    tokenDeltas: new Map(),
+    ixs: [
+      {
+        ixIndex: 1,
+        call: 0,
+        inner: false,
+        name: "fund_pot",
+        args: { amount: BigInt(amount) },
+        accounts: {
+          pool,
+          funder,
+          funder_token: randomAddress(),
+          vault: randomAddress(),
+          mint: randomAddress(),
+        },
+        events: [
+          {
+            name: "PotFunded",
+            data: { pool, funder, amount: BigInt(amount), carry: BigInt(carry) },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+type ModesBody = {
+  enabled: boolean;
+  items: {
+    id: string;
+    mode: string;
+    phase: string;
+    sponsor: unknown;
+    opensAt: number | null;
+    pool: { liveCalls: number; pot: string };
+  }[];
+};
+
+beforeEach(async () => {
+  resetModesCache();
+  await env.DB.batch(
+    ["vault_modes", "pools", "rounds", "chain_events", "indexed_txs"].map((t) =>
+      env.DB.prepare(`DELETE FROM ${t}`),
+    ),
+  );
+});
+
+describe("GET /api/v1/modes", () => {
+  it("shows classic only (no items) while FEATURE_MODES is off", async () => {
+    const pool = randomAddress();
+    await addPool(pool);
+    await addMode(pool);
+    const body = (await (await call("/api/v1/modes")).json()) as ModesBody;
+    expect(body).toMatchObject({ enabled: false, items: [] });
+    expect((await call(`/api/v1/modes/${pool}`)).status).toBe(404);
+  });
+
+  it("lists live and upcoming modes, hides drafts, ended ones and rows whose pool is missing", async () => {
+    const live = randomAddress();
+    const soon = randomAddress();
+    const draft = randomAddress();
+    const over = randomAddress();
+    const missing = randomAddress();
+    for (const p of [live, soon, draft, over])
+      await addPool(p, { off: p === live ? 2 : 0, carry: 7 });
+    await addMode(live);
+    await addMode(soon, { mode: "limited_time", starts_at: now() + 3600 });
+    await addMode(draft, { status: "draft" });
+    await addMode(over, { mode: "event", ends_at: now() - 1 });
+    await addMode(missing);
+    const body = (await (await call("/api/v1/modes", ON)).json()) as ModesBody;
+    expect(body.items.map((i) => [i.id, i.phase])).toEqual([
+      [live, "live"],
+      [soon, "upcoming"],
+    ]);
+    expect(body.items[0]?.pool).toMatchObject({ liveCalls: 3, pot: "7" });
+    expect(body.items[1]?.opensAt).toBeGreaterThan(now());
+    expect((await call(`/api/v1/modes/${missing}`, ON)).status).toBe(404);
+    expect((await call(`/api/v1/modes/${draft}`, ON)).status).toBe(404);
+    expect((await call(`/api/v1/modes/${live}`, ON)).status).toBe(200);
+  });
+
+  it("shows a sponsor only when an indexed PotFunded from that wallet exists", async () => {
+    const pool = randomAddress();
+    const sponsor = randomAddress();
+    await addPool(pool);
+    await addMode(pool, { mode: "sponsored", sponsor_wallet: sponsor, sponsor_name: "Acme" });
+    const get = async () => {
+      resetModesCache();
+      return ((await (await call(`/api/v1/modes/${pool}`, ON)).json()) as { sponsor: unknown })
+        .sponsor;
+    };
+    expect(await get()).toBeNull();
+    // Somebody else funding the pot does not prove the claimed sponsor.
+    await applyTransactions(env.DB, [fundTx(pool, randomAddress(), 1_000_000, 1_000_000)], "poll");
+    expect(await get()).toBeNull();
+    await applyTransactions(env.DB, [fundTx(pool, sponsor, 10_000_000, 11_000_000, 101)], "poll");
+    expect(await get()).toEqual({ wallet: sponsor, name: "Acme", url: null, funded: "10000000" });
+  });
+});
+
+describe("fund_pot in the indexer", () => {
+  it("stores one PotFunded event and the new carry, and is safe to apply twice", async () => {
+    const pool = randomAddress();
+    await addPool(pool);
+    const tx = fundTx(pool, randomAddress(), 2_000_000, 2_000_000, 50);
+    await applyTransactions(env.DB, [tx], "poll");
+    await applyTransactions(env.DB, [tx], "webhook");
+    await applyTransactions(env.DB, [tx], "backfill", { force: true });
+    const events = await env.DB.prepare(`SELECT id, type FROM chain_events WHERE pool = ?`)
+      .bind(pool)
+      .all();
+    expect(events.results).toEqual([{ id: `${tx.signature}:1:PotFunded`, type: "PotFunded" }]);
+    const row = await env.DB.prepare(`SELECT carry, carry_slot FROM pools WHERE address = ?`)
+      .bind(pool)
+      .first();
+    expect(row).toEqual({ carry: 2_000_000, carry_slot: 50 });
+    // An older funding seen later does not roll the carry back.
+    await applyTransactions(env.DB, [fundTx(pool, randomAddress(), 1, 1, 40)], "backfill");
+    expect(
+      await env.DB.prepare(`SELECT carry FROM pools WHERE address = ?`).bind(pool).first("carry"),
+    ).toBe(2_000_000);
+  });
+});
+
+describe("modeIndexFor + modeForPool", () => {
+  it("keeps the main pool classic and tags mode pools", async () => {
+    const pool = randomAddress();
+    await addPool(pool);
+    await addMode(pool, { status: "draft" });
+    const index = await modeIndexFor(env);
+    expect(modeForPool(MAIN, index)).toBe("classic");
+    expect(modeForPool(pool, index)).toBe("beginner");
+  });
+
+  it("leaves the main pool's vault reads alone", async () => {
+    await addPool(MAIN);
+    const res = await call(`/api/v1/vaults?pool=${MAIN}`, ON);
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("admin", () => {
+  const config = (pool: string) => ({ mode: "beginner", pool, title: "Starter vault" });
+
+  it("needs a session and an admin wallet", async () => {
+    expect((await call("/api/v1/admin/modes", {}, { body: config(randomAddress()) })).status).toBe(
+      401,
+    );
+    const { cookie } = await signIn();
+    expect(
+      (await call("/api/v1/admin/modes", {}, { body: config(randomAddress()), cookie })).status,
+    ).toBe(403);
+  });
+
+  it("creates a draft, rejects a second create of the same pool, flips status with a cap", async () => {
+    const { wallet, cookie } = await signIn();
+    const admin = { ADMIN_WALLETS: `${randomAddress()}, ${wallet}`, ...ON };
+    const pool = randomAddress();
+    const first = await call("/api/v1/admin/modes", admin, { body: config(pool), cookie });
+    expect(first.status).toBe(201);
+    const again = await call("/api/v1/admin/modes", admin, {
+      body: { ...config(pool), mode: "sponsored" },
+      cookie,
+    });
+    expect(again.status).toBe(409);
+    expect(
+      await env.DB.prepare(`SELECT mode FROM vault_modes WHERE pool = ?`).bind(pool).first("mode"),
+    ).toBe("beginner");
+
+    // Not indexed yet: can't go live.
+    const early = await call(`/api/v1/admin/modes/${pool}/status`, admin, {
+      body: { status: "live" },
+      cookie,
+    });
+    expect(early.status).toBe(409);
+    await addPool(pool);
+    for (let i = 0; i < MAX_LIVE_POOLS; i++) {
+      const p = randomAddress();
+      await addPool(p);
+      await addMode(p);
+    }
+    const capped = await call(`/api/v1/admin/modes/${pool}/status`, admin, {
+      body: { status: "live" },
+      cookie,
+    });
+    expect(capped.status).toBe(409);
+    await env.DB.prepare(`UPDATE vault_modes SET status = 'ended' WHERE pool != ?`)
+      .bind(pool)
+      .run();
+    const ok = await call(`/api/v1/admin/modes/${pool}/status`, admin, {
+      body: { status: "live" },
+      cookie,
+    });
+    expect(ok.status).toBe(200);
+    const listed = (await (await call("/api/v1/modes", admin)).json()) as ModesBody;
+    expect(listed.items.map((i) => i.id)).toEqual([pool]);
+    expect(
+      (
+        await call(`/api/v1/admin/modes/${randomAddress()}/status`, admin, {
+          body: { status: "ended" },
+          cookie,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("rejects markup and classic in the config", async () => {
+    const { wallet, cookie } = await signIn();
+    const admin = { ADMIN_WALLETS: wallet };
+    const bad = await call("/api/v1/admin/modes", admin, {
+      body: { ...config(randomAddress()), title: "<script>x</script>" },
+      cookie,
+    });
+    expect(bad.status).toBe(400);
+    const classic = await call("/api/v1/admin/modes", admin, {
+      body: { ...config(randomAddress()), mode: "classic" },
+      cookie,
+    });
+    expect(classic.status).toBe(400);
+  });
+});

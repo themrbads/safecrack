@@ -144,6 +144,17 @@ export const modeConfigSchema = z
   });
 export type ModeConfig = z.infer<typeof modeConfigSchema>;
 
+/**
+ * Leg kind of a switched-off call (beginner vaults): always "no", tickets must pick "no".
+ * Same value as `LEG_OFF` in chain-v2 (ADR 0004 A); named differently so both exports coexist.
+ */
+export const OFF_LEG = 4;
+
+/** Bits of the switched-off legs. A ticket's picks must not set any of them. */
+export function offLegMask(legs: readonly { kind: number }[]): number {
+  return legs.reduce((m, leg, i) => (leg.kind === OFF_LEG ? m | (1 << i) : m), 0);
+}
+
 /** pool address -> mode. Build it once (e.g. per isolate, from the registry) and reuse it. */
 export type ModeIndex = ReadonlyMap<string, ModeId>;
 

@@ -1,0 +1,151 @@
+// Owned by workstream: vault-modes. Special vaults (roadmap 3.1).
+//
+//   GET  /modes                       live and upcoming mode vaults (empty while FEATURE_MODES is off)
+//   GET  /modes/:id                   one mode vault by pool address
+//   POST /admin/modes                 register a mode pool as a draft (ADMIN_WALLETS + session)
+//   POST /admin/modes/:id/status      flip draft / live / ended (ADMIN_WALLETS + session)
+//
+// The registry is display data. It never changes a round or a payout: the program pays per pool,
+// and the crank's opening schedule comes from deployments/devnet.json (ADR 0012).
+import { MODE_STATUSES, modeConfigSchema } from "@safecrack/shared";
+import { Hono, type MiddlewareHandler } from "hono";
+import { z } from "zod";
+import { requireSession } from "../auth/session";
+import type { AppBindings, Env } from "../lib/env";
+import { ApiException } from "../lib/errors";
+import { describeRoute } from "../lib/openapi";
+import { jsonBody } from "../lib/validate";
+import { MAX_LIVE_POOLS, resetModesCache, snapshot, view, views } from "../modes/registry";
+
+export const modes = new Hono<AppBindings>();
+
+const POOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const nowSecs = () => Math.floor(Date.now() / 1000);
+export const modesOn = (env: Env) => env.FEATURE_MODES === "on";
+
+describeRoute({
+  method: "get",
+  path: "/api/v1/modes",
+  summary: "Live and upcoming special vaults, with their next start or end time",
+  tags: ["modes"],
+});
+modes.get("/modes", async (c) => {
+  c.header("cache-control", "public, max-age=30");
+  if (!modesOn(c.env)) return c.json({ enabled: false, now: nowSecs(), items: [] });
+  const now = nowSecs();
+  return c.json({ enabled: true, now, items: views(await snapshot(c.env), now) });
+});
+
+describeRoute({
+  method: "get",
+  path: "/api/v1/modes/{id}",
+  summary: "One special vault by its pool address",
+  tags: ["modes"],
+});
+modes.get("/modes/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!modesOn(c.env) || !POOL.test(id)) throw new ApiException("not_found", "No such vault mode");
+  const snap = await snapshot(c.env);
+  const row = snap.rows.find((r) => r.pool === id && r.status !== "draft");
+  const v = row && view(snap, row, nowSecs());
+  if (!v) throw new ApiException("not_found", "No such vault mode");
+  c.header("cache-control", "public, max-age=30");
+  return c.json(v);
+});
+
+/** Session wallet must be in ADMIN_WALLETS (comma or space separated). */
+const requireAdmin: MiddlewareHandler<AppBindings> = async (c, next) => {
+  const admins = new Set((c.env.ADMIN_WALLETS ?? "").split(/[\s,]+/).filter(Boolean));
+  const wallet = c.get("wallet");
+  if (!wallet || !admins.has(wallet)) throw new ApiException("forbidden", "Admins only");
+  await next();
+};
+
+const CreateBody = modeConfigSchema;
+
+describeRoute({
+  method: "post",
+  path: "/api/v1/admin/modes",
+  summary: "Register a mode pool (as a draft). One mode per pool: a second create is rejected.",
+  tags: ["modes", "admin"],
+  body: CreateBody,
+  auth: true,
+});
+modes.post("/admin/modes", requireSession, requireAdmin, jsonBody(CreateBody), async (c) => {
+  const m = c.req.valid("json");
+  const now = nowSecs();
+  const res = await c.env.DB.prepare(
+    `INSERT INTO vault_modes (pool, mode, title, theme, schedule, starts_at, ends_at, owner, tag,
+       sponsor_wallet, sponsor_name, sponsor_url, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
+     ON CONFLICT(pool) DO NOTHING RETURNING pool`,
+  )
+    .bind(
+      m.pool,
+      m.mode,
+      m.title,
+      JSON.stringify(m.theme),
+      JSON.stringify(m.schedule),
+      m.startsAt,
+      m.endsAt,
+      m.owner,
+      m.tag,
+      m.sponsor?.wallet ?? null,
+      m.sponsor?.name ?? null,
+      m.sponsor?.url ?? null,
+      now,
+      now,
+    )
+    .all();
+  if (!res.results.length) throw new ApiException("conflict", "This pool already has a mode");
+  resetModesCache();
+  return c.json({ pool: m.pool, status: "draft" }, 201);
+});
+
+const StatusBody = z.object({ status: z.enum(MODE_STATUSES) }).strict();
+
+describeRoute({
+  method: "post",
+  path: "/api/v1/admin/modes/{id}/status",
+  summary: `Set a mode pool to draft, live or ended (at most ${MAX_LIVE_POOLS} live at once)`,
+  tags: ["modes", "admin"],
+  body: StatusBody,
+  auth: true,
+});
+modes.post(
+  "/admin/modes/:id/status",
+  requireSession,
+  requireAdmin,
+  jsonBody(StatusBody),
+  async (c) => {
+    const pool = c.req.param("id");
+    const { status } = c.req.valid("json");
+    const db = c.env.DB;
+    const now = nowSecs();
+    if (status === "live") {
+      const [indexed, live] = await db.batch([
+        db.prepare(`SELECT 1 AS ok FROM pools WHERE address = ?`).bind(pool),
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM vault_modes
+             WHERE status = 'live' AND pool != ? AND (ends_at IS NULL OR ends_at > ?)`,
+          )
+          .bind(pool, now),
+      ]);
+      if (!indexed?.results.length) {
+        throw new ApiException("conflict", "The indexer has not seen this pool yet");
+      }
+      const n = (live?.results[0] as { n: number } | undefined)?.n ?? 0;
+      if (n >= MAX_LIVE_POOLS) {
+        throw new ApiException("conflict", `At most ${MAX_LIVE_POOLS} mode pools can be live`);
+      }
+    }
+    const res = await db
+      .prepare(`UPDATE vault_modes SET status = ?, updated_at = ? WHERE pool = ? RETURNING pool`)
+      .bind(status, now, pool)
+      .all();
+    if (!res.results.length) throw new ApiException("not_found", "No such vault mode");
+    resetModesCache();
+    return c.json({ pool, status });
+  },
+);
