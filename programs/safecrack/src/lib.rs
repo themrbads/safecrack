@@ -9,6 +9,7 @@ pub mod oracle;
 pub mod state;
 
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, TransferChecked};
 
 use error::SafecrackError;
@@ -483,7 +484,8 @@ pub mod safecrack {
         pool.carry = pool
             .carry
             .checked_add(amount)
-            .ok_or(SafecrackError::MathOverflow)?;
+            .filter(|carry| *carry <= MAX_CARRY)
+            .ok_or(SafecrackError::PotTooLarge)?;
         emit!(PotFunded {
             pool: pool.key(),
             funder: ctx.accounts.funder.key(),
@@ -502,6 +504,10 @@ pub mod safecrack {
         opponent: Pubkey,
     ) -> Result<()> {
         require!(stake > 0, SafecrackError::ZeroAmount);
+        let one_token = 10u64
+            .checked_pow(ctx.accounts.mint.decimals as u32)
+            .ok_or(SafecrackError::MathOverflow)?;
+        require!(stake >= one_token, SafecrackError::StakeTooSmall);
         let round = &ctx.accounts.round;
         require!(round.state == ROUND_OPEN, SafecrackError::RoundNotOpen);
         require!(
@@ -594,7 +600,8 @@ pub mod safecrack {
 
     /// Each player points the duel at one of their own tickets for the round,
     /// before it locks. The picks are copied, so closing the ticket later
-    /// does not matter. Linking again before the lock replaces the picks.
+    /// does not matter. Each side links once; the second linker can see the
+    /// first side's picks (ADR 0004 B).
     pub fn link_duel_ticket(ctx: Context<LinkDuelTicket>) -> Result<()> {
         let player = ctx.accounts.player.key();
         let picks = ctx.accounts.ticket.picks;
@@ -604,8 +611,16 @@ pub mod safecrack {
             SafecrackError::RoundLocked
         );
         if player == duel.challenger {
+            require!(
+                duel.challenger_picks == NOT_LINKED,
+                SafecrackError::AlreadyLinked
+            );
             duel.challenger_picks = picks;
         } else if duel.state == DUEL_ACCEPTED && player == duel.opponent {
+            require!(
+                duel.opponent_picks == NOT_LINKED,
+                SafecrackError::AlreadyLinked
+            );
             duel.opponent_picks = picks;
         } else {
             return err!(SafecrackError::NotDuelPlayer);
@@ -619,9 +634,9 @@ pub mod safecrack {
         Ok(())
     }
 
-    /// After the round settles, more calls right takes the whole escrow; a
-    /// side with no linked ticket scores below zero; a tie or a voided round
-    /// gives both stakes back. Anyone can call it. Closes the duel.
+    /// After the round settles, more calls right takes the whole escrow. A tie,
+    /// a voided round, or a side that never linked a ticket gives both stakes
+    /// back. Anyone can call it. Closes the duel.
     pub fn settle_duel(ctx: Context<SettleDuel>) -> Result<()> {
         let duel = &ctx.accounts.duel;
         let round = &ctx.accounts.round;
@@ -634,9 +649,17 @@ pub mod safecrack {
             ROUND_VOID => (0, 0),
             _ => return err!(SafecrackError::RoundNotFinished),
         };
+        let refund = round.state == ROUND_VOID
+            || duel.challenger_picks == NOT_LINKED
+            || duel.opponent_picks == NOT_LINKED;
+        let (paid_challenger, paid_opponent) = if refund {
+            (0, 0)
+        } else {
+            (challenger_score, opponent_score)
+        };
         let held = ctx.accounts.escrow.amount;
         let (to_challenger, to_opponent) =
-            math::duel_payout(challenger_score, opponent_score, duel.stake, held);
+            math::duel_payout(paid_challenger, paid_opponent, duel.stake, held);
 
         let id = duel.duel_id.to_le_bytes();
         let seeds: &[&[u8]] = &[
@@ -674,7 +697,7 @@ pub mod safecrack {
             &[seeds],
         )?;
 
-        let winner = match challenger_score.cmp(&opponent_score) {
+        let winner = match paid_challenger.cmp(&paid_opponent) {
             std::cmp::Ordering::Greater => duel.challenger,
             std::cmp::Ordering::Less => duel.opponent,
             std::cmp::Ordering::Equal => Pubkey::default(),
@@ -737,7 +760,10 @@ pub mod safecrack {
     }
 
     /// Open a prize escrow for a tournament scored off-chain from on-chain
-    /// tickets. `rules_hash` commits to the published scoring script.
+    /// tickets. `rules_hash` commits to the published scoring script. The
+    /// deadline leaves `POST_GRACE_SECS` to post prizes after the end, then
+    /// `MIN_CLAIM_WINDOW_SECS` to claim them. `start_ts` is informational:
+    /// the scorer uses it to pick rounds, the program only checks the order.
     pub fn create_tournament(
         ctx: Context<CreateTournament>,
         tournament_id: u64,
@@ -747,7 +773,7 @@ pub mod safecrack {
         rules_hash: [u8; 32],
     ) -> Result<()> {
         let earliest_deadline = end_ts
-            .checked_add(MIN_CLAIM_WINDOW_SECS)
+            .checked_add(POST_GRACE_SECS + MIN_CLAIM_WINDOW_SECS)
             .ok_or(SafecrackError::MathOverflow)?;
         require!(
             start_ts < end_ts && claim_deadline >= earliest_deadline,
@@ -777,12 +803,17 @@ pub mod safecrack {
         Ok(())
     }
 
-    /// Add to the prize pool. Anyone can, until the prizes are posted.
+    /// Add to the prize pool. Anyone can, until the prizes are posted or the
+    /// claim deadline passes.
     pub fn fund_tournament(ctx: Context<FundTournament>, amount: u64) -> Result<()> {
         require!(amount > 0, SafecrackError::ZeroAmount);
         let t = &ctx.accounts.tournament;
         require!(!t.has_root, SafecrackError::RootAlreadyPosted);
         require!(!t.reclaimed, SafecrackError::AlreadyReclaimed);
+        require!(
+            Clock::get()?.unix_timestamp <= t.claim_deadline,
+            SafecrackError::ClaimsClosed
+        );
         token::transfer_checked(
             CpiContext::new(
                 ctx.accounts.token_program.key(),
@@ -811,7 +842,10 @@ pub mod safecrack {
     }
 
     /// Organizer posts the merkle root of (wallet, amount) once the window
-    /// has ended. Only once, and never for more than the vault holds.
+    /// has ended. Only once, never for more than the vault holds, and only
+    /// while winners still get the full claim window before the deadline.
+    /// The program can't check that the leaves add up to `prize_total`; the
+    /// organizer is trusted for that (ADR 0004 C).
     pub fn post_tournament_root(
         ctx: Context<PostTournamentRoot>,
         merkle_root: [u8; 32],
@@ -821,6 +855,10 @@ pub mod safecrack {
         let t = &mut ctx.accounts.tournament;
         require!(now >= t.end_ts, SafecrackError::TournamentNotEnded);
         require!(now <= t.claim_deadline, SafecrackError::ClaimsClosed);
+        require!(
+            t.claim_deadline.saturating_sub(now) >= MIN_CLAIM_WINDOW_SECS,
+            SafecrackError::ClaimWindowTooShort
+        );
         require!(!t.has_root, SafecrackError::RootAlreadyPosted);
         require!(!t.reclaimed, SafecrackError::AlreadyReclaimed);
         require!(
@@ -931,6 +969,17 @@ pub mod safecrack {
         });
         Ok(())
     }
+}
+
+/// A wallet's associated token account for `mint` under the classic Token
+/// program. Payouts only go there, so a caller can't pick some other account
+/// the wallet owns (one with a delegate or a close authority, say).
+fn ata(wallet: &Pubkey, mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[wallet.as_ref(), token::ID.as_ref(), mint.as_ref()],
+        &AssociatedToken::id(),
+    )
+    .0
 }
 
 /// Pay `amount` out of a PDA-owned token account (no-op for zero).
@@ -1236,12 +1285,14 @@ pub struct SettleDuel<'info> {
         mut,
         constraint = challenger_token.mint == duel.mint @ SafecrackError::WrongMint,
         constraint = challenger_token.owner == duel.challenger @ SafecrackError::WrongTokenOwner,
+        constraint = challenger_token.key() == ata(&duel.challenger, &duel.mint) @ SafecrackError::NotAssociatedTokenAccount,
     )]
     pub challenger_token: Account<'info, TokenAccount>,
     #[account(
         mut,
         constraint = opponent_token.mint == duel.mint @ SafecrackError::WrongMint,
         constraint = opponent_token.owner == duel.opponent @ SafecrackError::WrongTokenOwner,
+        constraint = opponent_token.key() == ata(&duel.opponent, &duel.mint) @ SafecrackError::NotAssociatedTokenAccount,
     )]
     pub opponent_token: Account<'info, TokenAccount>,
     #[account(address = duel.mint)]
@@ -1262,6 +1313,7 @@ pub struct CancelDuel<'info> {
         mut,
         constraint = challenger_token.mint == duel.mint @ SafecrackError::WrongMint,
         constraint = challenger_token.owner == duel.challenger @ SafecrackError::WrongTokenOwner,
+        constraint = challenger_token.key() == ata(&duel.challenger, &duel.mint) @ SafecrackError::NotAssociatedTokenAccount,
     )]
     pub challenger_token: Account<'info, TokenAccount>,
     #[account(address = duel.mint)]
@@ -1332,10 +1384,12 @@ pub struct ClaimPrize<'info> {
     pub tournament: Account<'info, Tournament>,
     #[account(mut, address = tournament.vault)]
     pub vault: Account<'info, TokenAccount>,
-    /// The winner's token account; its owner is the wallet in the merkle leaf.
+    /// The winner's associated token account; its owner is the wallet in the
+    /// merkle leaf.
     #[account(
         mut,
         constraint = wallet_token.mint == tournament.mint @ SafecrackError::WrongMint,
+        constraint = wallet_token.key() == ata(&wallet_token.owner, &tournament.mint) @ SafecrackError::NotAssociatedTokenAccount,
     )]
     pub wallet_token: Account<'info, TokenAccount>,
     #[account(
