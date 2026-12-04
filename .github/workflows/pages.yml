@@ -33,7 +33,7 @@ jobs:
         env:
           BASE: /safecrack/
           VITE_API_URL: ${{ vars.API_URL }}
-          VITE_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+          VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
       # Pages has no SPA fallback: unknown paths (/safecrack/play/tail, ...) get 404.html,
       # so make that the app. Its asset URLs are absolute, so it loads from any path.
       - run: cp app/dist/play/index.html app/dist/404.html
