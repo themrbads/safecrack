@@ -241,6 +241,24 @@ describe("lists", () => {
     expect(p2.nextCursor).toBeNull();
   });
 
+  it("a hidden wallet is followed by handle and never shown in a list", async () => {
+    const [t, v] = [await player(), await player()];
+    const handle = `hid${Math.floor(Math.random() * 1e6)}`;
+    await db
+      .prepare(
+        `INSERT INTO profiles (wallet, handle, wallet_visibility, created_at, updated_at)
+         VALUES (?, ?, 'hidden', 1, 1)`,
+      )
+      .bind(t.wallet, handle)
+      .run();
+    expect((await followP(v, t.wallet)).status).toBe(404);
+    expect(await (await followP(v, handle)).json()).toEqual({ state: "following", bell: false });
+    const list = await (await call(null, `/players/${v.wallet}/following`)).text();
+    expect(list).not.toContain(t.wallet);
+    expect(JSON.parse(list).items[0].player.handle).toBe(handle);
+    expect(JSON.parse(list).items[0].target).toBe(handle);
+  });
+
   it("a hidden list returns the count only, the owner still sees it", async () => {
     const [t, f, v] = [await player(), await player(), await player()];
     await followP(f, t);

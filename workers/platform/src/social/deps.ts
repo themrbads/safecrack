@@ -1,10 +1,17 @@
-// Owned by workstream: social-graph. Thin shims for contracts other Wave 3 / Wave 2 sessions own,
-// with the documented signatures (docs/roadmap/briefs/wave3-contracts.md). Each one is replaced
-// by a re-export of the real helper after `wt sync` brings it in.
+// Owned by workstream: social-graph. The other workstreams' helpers this feature calls, in one
+// place (docs/roadmap/briefs/wave3-contracts.md). Merged ones call the real helper; the rest are
+// thin shims with the documented signature and a TODO, switched after `wt sync`.
 //
 // The functions sit on exported objects so tests can spy on them (vi.spyOn(safety, "canInteract")).
+import { handleProblem, type NotifyInput, normalizeHandle } from "@safecrack/shared";
+import { communityIdsOf } from "../communities/policy";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import { notify } from "../notifications/notify";
+import { getProfileCards } from "../profiles/cards";
+import { targetByHandle, targetByWallet, walletHidden } from "../profiles/store";
+
+export type { ProfileCard } from "@safecrack/shared";
 
 type DepsEnv = Pick<Env, "DB">;
 
@@ -62,123 +69,32 @@ export const safety = {
   },
 };
 
-// TODO(notify-stub): replace with notifications' notify().
-export interface NotifyInput {
-  kind: string;
-  to: string;
-  actor?: string;
-  ref?: { type: string; id: string };
-  dedupeKey: string;
-  groupKey?: string;
-  data?: Record<string, unknown>;
-}
-
+// notifications' notify(): never throws, dedupes on dedupeKey, checks blocks and preferences.
 export const notifier = {
-  /** Shim: logs. The real one never throws, dedupes on dedupeKey and checks blocks and prefs. */
-  async notify(_env: DepsEnv, n: NotifyInput): Promise<void> {
-    log("info", "social.notify_stub", { kind: n.kind, key: n.dedupeKey });
-  },
+  notify: (env: Env, n: NotifyInput) => notify(env, n),
 };
 
-// TODO(profiles-stub): replace with profiles-stats' getProfileCards (src/profiles/cards.ts, PR #28)
-// and ProfileCard from @safecrack/shared (handles.ts). Same shape. Never send a wallet next to a
-// card: a hidden wallet would leak.
-export interface ProfileCard {
-  /** Null when the owner hid it and the viewer isn't them. Never show or link it then. */
-  wallet: string | null;
-  handle: string | null;
-  displayName: string | null;
-  avatar: string;
-  walletHidden: boolean;
-  private: boolean;
-  hideFromBoards: boolean;
-  href: string | null;
-}
-
-interface ProfileRow {
-  wallet: string;
-  handle: string | null;
-  display_name: string | null;
-  avatar: string | null;
-  wallet_visibility: string | null;
-  profile_visibility: string | null;
-  hide_from_boards: number | null;
-}
-
-const defaultCard = (wallet: string): ProfileCard => ({
-  wallet,
-  handle: null,
-  displayName: null,
-  avatar: "ring-0",
-  walletHidden: false,
-  private: false,
-  hideFromBoards: false,
-  href: `/u/${wallet}`,
-});
-
+// profiles-stats' cards (src/profiles/cards.ts). Never send a wallet next to a card: a hidden
+// wallet would leak. Send the card alone; its `wallet` is null when hidden.
 export const profiles = {
-  async getProfileCards(
-    env: DepsEnv,
-    wallets: string[],
-    viewer?: string,
-  ): Promise<Map<string, ProfileCard>> {
-    const out = new Map<string, ProfileCard>();
-    const unique = [...new Set(wallets)];
-    try {
-      for (let i = 0; i < unique.length; i += 100) {
-        const chunk = unique.slice(i, i + 100);
-        const { results } = await env.DB.prepare(
-          `SELECT wallet, handle, display_name, avatar, wallet_visibility, profile_visibility,
-             hide_from_boards FROM profiles WHERE wallet IN (${chunk.map(() => "?").join(",")})`,
-        )
-          .bind(...chunk)
-          .all<ProfileRow>();
-        for (const r of results) {
-          const hidden = r.wallet_visibility === "hidden";
-          const wallet = hidden && r.wallet !== viewer ? null : r.wallet;
-          out.set(r.wallet, {
-            wallet,
-            handle: r.handle,
-            displayName: r.display_name,
-            avatar: r.avatar ?? "ring-0",
-            walletHidden: hidden,
-            private: r.profile_visibility === "private",
-            hideFromBoards: r.hide_from_boards === 1,
-            href: r.handle ? `/u/${r.handle}` : wallet ? `/u/${wallet}` : null,
-          });
-        }
-      }
-    } catch (err) {
-      if (!missingTable(err)) throw err;
-    }
-    for (const w of unique) if (!out.has(w)) out.set(w, defaultCard(w));
-    return out;
-  },
+  getProfileCards: (env: DepsEnv, wallets: string[], viewer?: string) =>
+    getProfileCards(env, wallets, viewer),
 
   /** A handle (or a public wallet address) to the wallet behind it; null if unknown or hidden. */
   async resolve(env: DepsEnv, handleOrWallet: string): Promise<string | null> {
-    const isWallet = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(handleOrWallet);
-    try {
-      if (isWallet) {
-        const row = await env.DB.prepare("SELECT wallet_visibility FROM profiles WHERE wallet = ?")
-          .bind(handleOrWallet)
-          .first<{ wallet_visibility: string }>();
-        return row?.wallet_visibility === "hidden" ? null : handleOrWallet;
-      }
-      const row = await env.DB.prepare("SELECT wallet FROM profiles WHERE handle = ?")
-        .bind(handleOrWallet.toLowerCase())
-        .first<{ wallet: string }>();
-      return row?.wallet ?? null;
-    } catch (err) {
-      if (missingTable(err)) return isWallet ? handleOrWallet : null;
-      throw err;
+    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(handleOrWallet)) {
+      const t = await targetByWallet(env.DB, handleOrWallet);
+      return t && walletHidden(t) ? null : handleOrWallet;
     }
+    if (handleProblem(normalizeHandle(handleOrWallet))) return null;
+    return (await targetByHandle(env.DB, handleOrWallet))?.wallet ?? null;
   },
 };
 
-// TODO(communities-stub), TODO(discussions-stub): the two reads behind GET /feed/communities
-// (F4.4.09). communities: which communities these wallets belong to (one query); discussions:
-// newest posts in those communities. Until both merge the feed is empty and tests use fakes.
+// The two reads behind GET /feed/communities (F4.4.09): communities says which public communities
+// these wallets belong to (one query); discussions gives the newest posts in them.
+// TODO(discussions-stub): recentPosts -> discussions' scopedRecentPosts once it merges; until then
+// the feed is empty and tests use fakes.
 export interface CommunityPost {
   id: string;
   communityId: string;
@@ -189,9 +105,7 @@ export interface CommunityPost {
 
 export const communityFeed = {
   /** communities' policy.ts: wallet -> public, non-archived communities it's an active member of. */
-  async communityIdsOf(_env: DepsEnv, _wallets: readonly string[]): Promise<Map<string, string[]>> {
-    return new Map();
-  },
+  communityIdsOf: (env: DepsEnv, wallets: readonly string[]) => communityIdsOf(env, wallets),
   async recentPosts(
     _env: DepsEnv,
     _communityIds: string[],
