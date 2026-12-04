@@ -18,9 +18,9 @@ const MINT: &str = "4m6RasYPotduEiQqBZAgcrVuSNtCFmPCXfkHSXZv2grg";
 const POOL_DATA: &[u8] = include_bytes!("fixtures/pool.bin");
 const VAULT_DATA: &[u8] = include_bytes!("fixtures/vault.bin");
 const MINT_DATA: &[u8] = include_bytes!("fixtures/mint.bin");
-const ROUND_SETTLED: &[u8] = include_bytes!("fixtures/round_settled.bin");
-const ROUND_OPEN: &[u8] = include_bytes!("fixtures/round_open.bin");
-const TICKET: &[u8] = include_bytes!("fixtures/ticket.bin");
+const SETTLED_DATA: &[u8] = include_bytes!("fixtures/round_settled.bin");
+const OPEN_DATA: &[u8] = include_bytes!("fixtures/round_open.bin");
+const TICKET_DATA: &[u8] = include_bytes!("fixtures/ticket.bin");
 
 /// Decode with the new structs, encode again: the bytes must not change.
 fn roundtrip<T: AccountDeserialize + AccountSerialize + Space>(data: &[u8]) -> T {
@@ -43,16 +43,16 @@ fn live_accounts_keep_their_layout() {
     assert_eq!(pool.vault, VAULT.parse::<Pubkey>().unwrap());
     assert_eq!(off_mask(&pool.legs), 0);
 
-    let settled: Round = roundtrip(ROUND_SETTLED);
+    let settled: Round = roundtrip(SETTLED_DATA);
     assert_eq!(settled.state, ROUND_SETTLED);
     assert_eq!(settled.id, 64);
     assert_eq!(settled.pool, POOL.parse::<Pubkey>().unwrap());
 
-    let open: Round = roundtrip(ROUND_OPEN);
+    let open: Round = roundtrip(OPEN_DATA);
     assert_eq!(open.state, ROUND_OPEN);
     assert_eq!(open.id, pool.last_opened);
 
-    let ticket: Ticket = roundtrip(TICKET);
+    let ticket: Ticket = roundtrip(TICKET_DATA);
     assert!(ticket.picks <= ALL_LEGS_MASK);
 }
 
