@@ -8,6 +8,146 @@
   },
   "instructions": [
     {
+      "name": "accept_duel",
+      "docs": [
+        "Match the stake before the round locks."
+      ],
+      "discriminator": [
+        80,
+        52,
+        90,
+        135,
+        172,
+        221,
+        175,
+        102
+      ],
+      "accounts": [
+        {
+          "name": "duel",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  117,
+                  101,
+                  108,
+                  95,
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "duel"
+              }
+            ]
+          }
+        },
+        {
+          "name": "opponent",
+          "signer": true
+        },
+        {
+          "name": "opponent_token",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "cancel_duel",
+      "docs": [
+        "Take back an unaccepted duel: the challenger any time, anyone once",
+        "the round has locked. Closes the duel."
+      ],
+      "discriminator": [
+        83,
+        124,
+        224,
+        237,
+        235,
+        44,
+        38,
+        57
+      ],
+      "accounts": [
+        {
+          "name": "duel",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  117,
+                  101,
+                  108,
+                  95,
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "duel"
+              }
+            ]
+          }
+        },
+        {
+          "name": "rent_payer",
+          "writable": true
+        },
+        {
+          "name": "challenger_token",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "The challenger, or anyone once the round has locked."
+          ],
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "claim",
       "docs": [
         "Pay out (or refund) a ticket and close it. Anyone can call it, so a",
@@ -69,6 +209,227 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "claim_prize",
+      "docs": [
+        "Pay a winner with a proof of (wallet, amount). Anyone can submit it,",
+        "the money only goes to a token account the wallet owns. The receipt",
+        "account makes a second claim fail."
+      ],
+      "discriminator": [
+        157,
+        233,
+        139,
+        121,
+        246,
+        62,
+        234,
+        235
+      ],
+      "accounts": [
+        {
+          "name": "tournament",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "wallet_token",
+          "docs": [
+            "The winner's token account; its owner is the wallet in the merkle leaf."
+          ],
+          "writable": true
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  105,
+                  122,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "tournament"
+              },
+              {
+                "kind": "account",
+                "path": "wallet_token.owner",
+                "account": "TokenAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "proof",
+          "type": {
+            "vec": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_duel",
+      "docs": [
+        "Challenge someone (or anyone, with the default pubkey) to a duel on a",
+        "round that has not locked yet. The stake moves into the duel's escrow."
+      ],
+      "discriminator": [
+        49,
+        28,
+        93,
+        11,
+        75,
+        242,
+        69,
+        165
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round"
+        },
+        {
+          "name": "duel",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  117,
+                  101,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "round"
+              },
+              {
+                "kind": "account",
+                "path": "challenger"
+              },
+              {
+                "kind": "arg",
+                "path": "duel_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  117,
+                  101,
+                  108,
+                  95,
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "duel"
+              }
+            ]
+          }
+        },
+        {
+          "name": "challenger",
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "docs": [
+            "Pays rent and fees and gets the rent back when the duel closes."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "challenger_token",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "duel_id",
+          "type": "u64"
+        },
+        {
+          "name": "stake",
+          "type": "u64"
+        },
+        {
+          "name": "opponent",
+          "type": "pubkey"
+        }
+      ]
     },
     {
       "name": "create_pool",
@@ -162,6 +523,135 @@
       ]
     },
     {
+      "name": "create_tournament",
+      "docs": [
+        "Open a prize escrow for a tournament scored off-chain from on-chain",
+        "tickets. `rules_hash` commits to the published scoring script."
+      ],
+      "discriminator": [
+        158,
+        137,
+        233,
+        231,
+        73,
+        132,
+        191,
+        68
+      ],
+      "accounts": [
+        {
+          "name": "organizer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tournament",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  111,
+                  117,
+                  114,
+                  110,
+                  97,
+                  109,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "organizer"
+              },
+              {
+                "kind": "arg",
+                "path": "tournament_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  111,
+                  117,
+                  114,
+                  110,
+                  97,
+                  109,
+                  101,
+                  110,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "tournament"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "Classic SPL Token mints only, like pools."
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tournament_id",
+          "type": "u64"
+        },
+        {
+          "name": "start_ts",
+          "type": "i64"
+        },
+        {
+          "name": "end_ts",
+          "type": "i64"
+        },
+        {
+          "name": "claim_deadline",
+          "type": "i64"
+        },
+        {
+          "name": "rules_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "enter",
       "docs": [
         "Buy a ticket. `poster` is the wallet whose ticket this one tails",
@@ -234,6 +724,140 @@
           "type": "pubkey"
         }
       ]
+    },
+    {
+      "name": "fund_pot",
+      "docs": [
+        "A sponsor adds play-USDC to a pool's pot. It joins the carry, so the",
+        "next round to settle pays it out (or rolls it on). Anyone can call it."
+      ],
+      "discriminator": [
+        128,
+        40,
+        51,
+        21,
+        246,
+        133,
+        100,
+        196
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "funder_token",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "fund_tournament",
+      "docs": [
+        "Add to the prize pool. Anyone can, until the prizes are posted."
+      ],
+      "discriminator": [
+        56,
+        61,
+        181,
+        195,
+        208,
+        101,
+        198,
+        134
+      ],
+      "accounts": [
+        {
+          "name": "tournament",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "funder_token",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "link_duel_ticket",
+      "docs": [
+        "Each player points the duel at one of their own tickets for the round,",
+        "before it locks. The picks are copied, so closing the ticket later",
+        "does not matter. Linking again before the lock replaces the picks."
+      ],
+      "discriminator": [
+        61,
+        105,
+        237,
+        193,
+        255,
+        87,
+        146,
+        93
+      ],
+      "accounts": [
+        {
+          "name": "duel",
+          "writable": true
+        },
+        {
+          "name": "round",
+          "relations": [
+            "duel",
+            "ticket"
+          ]
+        },
+        {
+          "name": "ticket"
+        },
+        {
+          "name": "player",
+          "signer": true
+        }
+      ],
+      "args": []
     },
     {
       "name": "open_round",
@@ -313,6 +937,104 @@
           "type": "i64"
         }
       ]
+    },
+    {
+      "name": "post_tournament_root",
+      "docs": [
+        "Organizer posts the merkle root of (wallet, amount) once the window",
+        "has ended. Only once, and never for more than the vault holds."
+      ],
+      "discriminator": [
+        199,
+        94,
+        6,
+        181,
+        142,
+        104,
+        245,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "tournament",
+          "writable": true
+        },
+        {
+          "name": "vault"
+        },
+        {
+          "name": "organizer",
+          "signer": true,
+          "relations": [
+            "tournament"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "merkle_root",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "prize_total",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "reclaim_tournament",
+      "docs": [
+        "After the claim deadline the organizer takes back whatever is left",
+        "(everything, if prizes were never posted) and the vault closes."
+      ],
+      "discriminator": [
+        203,
+        103,
+        43,
+        231,
+        83,
+        250,
+        70,
+        29
+      ],
+      "accounts": [
+        {
+          "name": "tournament",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "organizer",
+          "docs": [
+            "Gets the leftover prizes and the vault's rent."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "tournament"
+          ]
+        },
+        {
+          "name": "organizer_token",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
     },
     {
       "name": "record_price",
@@ -442,6 +1164,84 @@
       "args": []
     },
     {
+      "name": "settle_duel",
+      "docs": [
+        "After the round settles, more calls right takes the whole escrow; a",
+        "side with no linked ticket scores below zero; a tie or a voided round",
+        "gives both stakes back. Anyone can call it. Closes the duel."
+      ],
+      "discriminator": [
+        148,
+        90,
+        251,
+        130,
+        217,
+        144,
+        190,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "duel",
+          "writable": true
+        },
+        {
+          "name": "round",
+          "relations": [
+            "duel"
+          ]
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  117,
+                  101,
+                  108,
+                  95,
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "duel"
+              }
+            ]
+          }
+        },
+        {
+          "name": "rent_payer",
+          "writable": true
+        },
+        {
+          "name": "challenger_token",
+          "writable": true
+        },
+        {
+          "name": "opponent_token",
+          "writable": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "void_round",
       "docs": [
         "Cancel a round whose prices never came (or a manual round nobody",
@@ -479,6 +1279,19 @@
   ],
   "accounts": [
     {
+      "name": "Duel",
+      "discriminator": [
+        126,
+        229,
+        210,
+        60,
+        177,
+        135,
+        124,
+        224
+      ]
+    },
+    {
       "name": "Pool",
       "discriminator": [
         241,
@@ -489,6 +1302,19 @@
         177,
         109,
         188
+      ]
+    },
+    {
+      "name": "PrizeReceipt",
+      "discriminator": [
+        98,
+        39,
+        154,
+        242,
+        132,
+        132,
+        160,
+        0
       ]
     },
     {
@@ -516,6 +1342,19 @@
         235,
         200
       ]
+    },
+    {
+      "name": "Tournament",
+      "discriminator": [
+        175,
+        139,
+        119,
+        242,
+        115,
+        194,
+        57,
+        92
+      ]
     }
   ],
   "events": [
@@ -530,6 +1369,71 @@
         150,
         248,
         33
+      ]
+    },
+    {
+      "name": "DuelAccepted",
+      "discriminator": [
+        237,
+        234,
+        86,
+        197,
+        103,
+        136,
+        209,
+        66
+      ]
+    },
+    {
+      "name": "DuelCancelled",
+      "discriminator": [
+        138,
+        79,
+        20,
+        163,
+        207,
+        11,
+        111,
+        213
+      ]
+    },
+    {
+      "name": "DuelCreated",
+      "discriminator": [
+        137,
+        77,
+        22,
+        196,
+        90,
+        147,
+        23,
+        37
+      ]
+    },
+    {
+      "name": "DuelSettled",
+      "discriminator": [
+        254,
+        160,
+        50,
+        193,
+        155,
+        112,
+        122,
+        64
+      ]
+    },
+    {
+      "name": "DuelTicketLinked",
+      "discriminator": [
+        1,
+        2,
+        237,
+        157,
+        144,
+        16,
+        107,
+        71
       ]
     },
     {
@@ -559,6 +1463,19 @@
       ]
     },
     {
+      "name": "PotFunded",
+      "discriminator": [
+        167,
+        33,
+        106,
+        47,
+        69,
+        169,
+        85,
+        68
+      ]
+    },
+    {
       "name": "PriceRecorded",
       "discriminator": [
         107,
@@ -569,6 +1486,19 @@
         231,
         5,
         164
+      ]
+    },
+    {
+      "name": "RoundOpened",
+      "discriminator": [
+        99,
+        173,
+        228,
+        72,
+        142,
+        57,
+        109,
+        178
       ]
     },
     {
@@ -608,6 +1538,71 @@
         251,
         13,
         242
+      ]
+    },
+    {
+      "name": "TournamentCreated",
+      "discriminator": [
+        102,
+        32,
+        240,
+        45,
+        52,
+        64,
+        97,
+        0
+      ]
+    },
+    {
+      "name": "TournamentFunded",
+      "discriminator": [
+        188,
+        106,
+        80,
+        161,
+        234,
+        145,
+        220,
+        6
+      ]
+    },
+    {
+      "name": "TournamentPrizeClaimed",
+      "discriminator": [
+        154,
+        237,
+        249,
+        4,
+        72,
+        239,
+        196,
+        101
+      ]
+    },
+    {
+      "name": "TournamentReclaimed",
+      "discriminator": [
+        170,
+        193,
+        82,
+        57,
+        99,
+        23,
+        215,
+        160
+      ]
+    },
+    {
+      "name": "TournamentRootPosted",
+      "discriminator": [
+        203,
+        219,
+        81,
+        94,
+        183,
+        207,
+        211,
+        35
       ]
     }
   ],
@@ -781,6 +1776,91 @@
       "code": 6033,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6034,
+      "name": "ZeroAmount",
+      "msg": "Amount must be above zero"
+    },
+    {
+      "code": 6035,
+      "name": "DuelNotOpen",
+      "msg": "Duel is not waiting for an opponent"
+    },
+    {
+      "code": 6036,
+      "name": "DuelNotAccepted",
+      "msg": "Duel has not been accepted"
+    },
+    {
+      "code": 6037,
+      "name": "NotInvited",
+      "msg": "This duel was offered to someone else"
+    },
+    {
+      "code": 6038,
+      "name": "SelfDuel",
+      "msg": "You cannot duel yourself"
+    },
+    {
+      "code": 6039,
+      "name": "NotDuelPlayer",
+      "msg": "Only the two players can do this"
+    },
+    {
+      "code": 6040,
+      "name": "WrongTicket",
+      "msg": "Ticket is for another round or owner"
+    },
+    {
+      "code": 6041,
+      "name": "CannotCancelYet",
+      "msg": "Only the challenger can cancel before the round locks"
+    },
+    {
+      "code": 6042,
+      "name": "BadTournamentTimes",
+      "msg": "Tournament times are not valid"
+    },
+    {
+      "code": 6043,
+      "name": "TournamentNotEnded",
+      "msg": "The tournament window has not ended"
+    },
+    {
+      "code": 6044,
+      "name": "RootAlreadyPosted",
+      "msg": "Prizes are already posted"
+    },
+    {
+      "code": 6045,
+      "name": "NoRoot",
+      "msg": "Prizes are not posted yet"
+    },
+    {
+      "code": 6046,
+      "name": "PrizeTooLarge",
+      "msg": "Prize total is more than the vault holds"
+    },
+    {
+      "code": 6047,
+      "name": "BadProof",
+      "msg": "Merkle proof does not match"
+    },
+    {
+      "code": 6048,
+      "name": "ClaimsClosed",
+      "msg": "The claim period is over"
+    },
+    {
+      "code": 6049,
+      "name": "ClaimsStillOpen",
+      "msg": "The claim period is still running"
+    },
+    {
+      "code": 6050,
+      "name": "AlreadyReclaimed",
+      "msg": "Prizes were already taken back"
     }
   ],
   "types": [
@@ -900,6 +1980,219 @@
           {
             "name": "first_lock_ts",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Duel",
+      "docs": [
+        "Head-to-head escrow: two players stake the same amount on one round and",
+        "whoever's linked ticket gets more calls right takes both stakes."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "duel_id",
+            "type": "u64"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "challenger",
+            "type": "pubkey"
+          },
+          {
+            "name": "opponent",
+            "docs": [
+              "Invited opponent, or default (anyone may accept) until accepted."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          },
+          {
+            "name": "lock_ts",
+            "docs": [
+              "Copied from the round; accepting and linking stop here."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "challenger_picks",
+            "docs": [
+              "Picks copied from each side's ticket at link time, because the",
+              "crank closes tickets after paying them. `NOT_LINKED` until then."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "opponent_picks",
+            "type": "u8"
+          },
+          {
+            "name": "rent_payer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "escrow_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DuelAccepted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "duel",
+            "type": "pubkey"
+          },
+          {
+            "name": "opponent",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DuelCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "duel",
+            "type": "pubkey"
+          },
+          {
+            "name": "refunded",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DuelCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "duel",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "challenger",
+            "type": "pubkey"
+          },
+          {
+            "name": "opponent",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DuelSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "duel",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "voided",
+            "type": "bool"
+          },
+          {
+            "name": "challenger_score",
+            "type": "i16"
+          },
+          {
+            "name": "opponent_score",
+            "type": "i16"
+          },
+          {
+            "name": "winner",
+            "docs": [
+              "Default pubkey on a tie or a voided round."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "to_challenger",
+            "type": "u64"
+          },
+          {
+            "name": "to_opponent",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DuelTicketLinked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "duel",
+            "type": "pubkey"
+          },
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "ticket",
+            "type": "pubkey"
+          },
+          {
+            "name": "picks",
+            "type": "u8"
           }
         ]
       }
@@ -1123,6 +2416,33 @@
       }
     },
     {
+      "name": "PotFunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "funder",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "carry",
+            "docs": [
+              "Pool carry after this funding."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "PricePoint",
       "type": {
         "kind": "struct",
@@ -1173,6 +2493,33 @@
           {
             "name": "publish_ts",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PrizeReceipt",
+      "docs": [
+        "Exists once a wallet has claimed its prize, so a second claim fails."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tournament",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -1283,6 +2630,38 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "round_id",
+            "type": "u64"
+          },
+          {
+            "name": "prev",
+            "type": "u64"
+          },
+          {
+            "name": "lock_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
           }
         ]
       }
@@ -1421,6 +2800,235 @@
           {
             "name": "poster",
             "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tournament",
+      "docs": [
+        "Prize escrow for a tournament scored off-chain. After the window the",
+        "organizer posts a merkle root of (wallet, amount); winners claim with a proof."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          },
+          {
+            "name": "tournament_id",
+            "type": "u64"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "claim_deadline",
+            "docs": [
+              "After this, claims stop and the organizer can take back the rest."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "rules_hash",
+            "docs": [
+              "Hash of the published scoring rules, so anyone can recompute the root."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "funded",
+            "type": "u64"
+          },
+          {
+            "name": "has_root",
+            "type": "bool"
+          },
+          {
+            "name": "merkle_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "prize_total",
+            "docs": [
+              "Sum of every amount in the tree."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "claimed",
+            "type": "u64"
+          },
+          {
+            "name": "claims",
+            "type": "u32"
+          },
+          {
+            "name": "reclaimed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TournamentCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tournament",
+            "type": "pubkey"
+          },
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          },
+          {
+            "name": "tournament_id",
+            "type": "u64"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "claim_deadline",
+            "type": "i64"
+          },
+          {
+            "name": "rules_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "TournamentFunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tournament",
+            "type": "pubkey"
+          },
+          {
+            "name": "funder",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "funded",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TournamentPrizeClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tournament",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TournamentReclaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tournament",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TournamentRootPosted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tournament",
+            "type": "pubkey"
+          },
+          {
+            "name": "merkle_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "prize_total",
+            "type": "u64"
           }
         ]
       }
