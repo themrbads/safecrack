@@ -120,7 +120,7 @@ function tick() {
   const run = state.running;
   const left = next ? next.lock - nowChain() : run ? run.end - nowChain() : 0;
   const last = next && left > 0 && left <= 60;
-  $("b-timer-label").textContent = next ? (last ? "Last call · closes in" : "Closes in") : run ? "Settles in" : "Next vault";
+  $("b-timer-label").textContent = next ? "Closes in" : run ? "Settles in" : "Next vault";
   $("b-timer").textContent = next || run ? mmss(left) : "--:--";
   board.dataset.last = last ? "1" : "0";
   $("f-close").textContent = next ? mmss(left) : "a few minutes";

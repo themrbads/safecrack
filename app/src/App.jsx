@@ -3,6 +3,7 @@ import { loadWallet, resetWallet, faucet, buyTicket, sendFeedback } from "./chai
 import { getState, usdc, short, mmss, explorer } from "./api.js";
 import { renderRoll } from "./roll.js";
 import { setVault } from "./vault.js";
+import { SYMBOL, LOCKUP, WORD } from "./logo.js";
 import * as feel from "./feel.js";
 import * as theme from "./theme.js";
 import { useDevice } from "./device.js";
@@ -12,7 +13,7 @@ const TAB_LABEL = { Play: "Vault", Tail: "Tail", Live: "Live", You: "You" };
 const FEEDS = ["SOL", "BTC"];
 const FIVE = [0, 1, 2, 3, 4];
 const EMPTY = [null, null, null, null, null];
-const LAST_CALL = 60; // seconds before the lock when the vault says "Last call"
+const LAST_CALL = 60; // seconds before the lock when the timer turns to the signal colour
 const HANDOFF = 10; // under this, a new ticket goes into the following vault instead
 const MILESTONES = [300, 60, 30, 10];
 // A ticket waits this long before it is sent, with an Undo button, so a wrong tap costs
@@ -113,7 +114,7 @@ function legHelp(leg) {
   if (leg.kind === 0) return `Yes if ${a} is higher when the vault settles than at the lock.`;
   if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to settle is bigger than ${FEEDS[leg.b]}'s.`;
   if (leg.kind === 2) return `Yes if ${a} moves more than ${(leg.bps / 100).toFixed(2)}% between lock and settle, up or down.`;
-  return "Settled by the resolver from the posted source.";
+  return "Yes or no is set when the vault settles.";
 }
 
 /** Where a round stands, as the one status vocabulary used everywhere. */
@@ -265,7 +266,7 @@ function Pot({ s, round }) {
 
   return (
     <div className="pot">
-      <span className="label">{round ? `In vault #${round.id}` : "In the vault"}</span>
+      <span className="label">{round ? `Pot · vault #${round.id}` : "Pot"}</span>
       <div className="pot-line">
         <Figure value={usdc(pot)} className="pot-num" />
         {bump && (
@@ -304,7 +305,7 @@ function RoundRail({ s, now }) {
             <span className="round-id num">#{r.id}</span>
             <Chip status={st} />
             <span className={`round-timer ${last ? "is-last" : ""}`}>
-              <span className="round-tl">{last ? "Last call" : label}</span>
+              <span className="round-tl">{label}</span>
               {value && <b className="num">{value}</b>}
             </span>
           </li>
@@ -363,7 +364,7 @@ function Strip({ s, now }) {
     <div className="strip">
       <span className="num">Vault #{next.id}</span>
       <span className={`strip-timer ${left < LAST_CALL ? "is-last" : ""}`}>
-        {left < LAST_CALL ? "Last call" : "Closes in"} <b className="num">{mmss(left)}</b>
+        Closes in <b className="num">{mmss(left)}</b>
       </span>
       <span className="strip-pot">
         <b className="num">{usdc(s.pool.carry + next.stakes)}</b> in the pot
@@ -601,7 +602,7 @@ function Play({ s, me, now, target, onBuy, queued, onUndo, step, lastBuy, onShar
       ) : (
         left < LAST_CALL && (
           <p className="note signal">
-            <b>Last call.</b> Vault #{round.id} closes in <span className="num">{mmss(left)}</span>.
+            Vault #{round.id} closes in <span className="num">{mmss(left)}</span>. A ticket set in the last {HANDOFF} seconds goes into the next vault.
           </p>
         )
       )}
@@ -937,7 +938,7 @@ function Live({ s, me, now, history }) {
                     <td>{x.state === 1 ? <Pins picks={x.result} small labels={labels} /> : "–"}</td>
                     <td className="num">
                       {x.state === 2
-                        ? "A price was late. Every stake was refunded."
+                        ? "A price was late. Every ticket was refunded."
                         : x.winners > 0
                           ? `${plural(x.winners, "ticket")} split ${usdc(x.pot)}${x.paidScore < 5 ? ` (best score ${x.paidScore} of 5)` : ""}`
                           : `${usdc(x.pot)} carried over`}
@@ -1209,7 +1210,7 @@ function Reveal({ round, s, entries, onClose }) {
   const lamps = voided ? [] : FIVE.map((i) => (i < shown ? (hitAt(i) ? "hit" : "miss") : bit(picks, i) ? "y" : "n"));
   const figure = voided ? `${usdc(paid)}` : won > 0 ? `+${usdc(won)}` : "0.00";
   const verdict = voided
-    ? "Refunded. A price was late, so every stake went back."
+    ? "Refunded. A price was late, so every ticket got its play-USDC back."
     : won > 0
       ? profit
         ? round.paidScore === 5
@@ -1311,12 +1312,13 @@ function useInstall() {
 function Brand() {
   return (
     <a className="brand" href="../" aria-label="Safecrack, about">
-      <svg className="mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="10.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M12 1.75v3.5" stroke="var(--brass)" strokeWidth="2" strokeLinecap="round" />
+      <svg className="lockup" viewBox={LOCKUP.viewBox} fill="currentColor" aria-hidden="true">
+        <g transform={LOCKUP.symbol}>
+          <path d={SYMBOL.sm.ring} />
+          <path className="idx" d={SYMBOL.sm.index} />
+        </g>
+        <path transform={LOCKUP.word} d={WORD} />
       </svg>
-      <span>Safecrack</span>
       <span className="badge">Devnet</span>
     </a>
   );
@@ -1502,7 +1504,7 @@ export default function App() {
       if (dev.mobile && navigator.share)
         await navigator.share({
           title: "Tail my Safecrack ticket",
-          text: "Five calls, one vault. Tail my ticket:",
+          text: t.roundId ? `My five calls for Safecrack vault #${t.roundId}. Tail my ticket:` : "My five calls on Safecrack. Tail my ticket:",
           url,
         });
       else {
