@@ -334,6 +334,31 @@ describe("VaultRoom", () => {
     expect(chain.reads).toBe(reads);
   });
 
+  it("broadcasts presence, throttled, as watchers join and leave", async () => {
+    const pool = POOLS[0] as string;
+    await useChain(pool, fakeChain());
+    const a = await connect(pool);
+    await a.hello();
+    const b = await connect(pool);
+    await b.hello();
+    const presence = () => a.msgs.filter((m) => m.t === "presence");
+    const presenceDue = () =>
+      runInDurableObject(stubFor(pool), async (room: VaultRoom) => {
+        (room as unknown as { s: { lastPresenceAt: number } }).s.lastPresenceAt = 0;
+        await room.alarm();
+      });
+    // Inside the throttle window nothing is sent; the alarm sends it.
+    await presenceDue();
+    await until(() => presence().at(-1)?.watchers === 2);
+    b.ws.close();
+    await new Promise((r) => setTimeout(r, 50));
+    await presenceDue();
+    await until(() => presence().at(-1)?.watchers === 1);
+    // Presence never advances seq.
+    expect(new Set(presence().map((m) => m.seq)).size).toBe(1);
+    a.ws.close();
+  });
+
   it("closes a socket that floods messages", async () => {
     const pool = POOLS[8] as string;
     await useChain(pool, fakeChain());
