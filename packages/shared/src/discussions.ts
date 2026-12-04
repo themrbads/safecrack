@@ -274,18 +274,17 @@ export function checkBody(body: string): BodyCheck {
   return { ok: true, links, mentions, hold };
 }
 
+// Control, soft-hyphen, bidi, zero-width and byte-order characters: none belongs in a post.
+const INVISIBLE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point
+  /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
 /** Plain text only: drop control and direction-override characters, trim, cap blank lines. */
 export function cleanBody(s: string): string {
-  return (
-    s
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point
-      .replace(
-        /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,
-        "",
-      )
-      .replace(/\n{3,}/g, "\n\n")
-      .trim()
-  );
+  return s
+    .replace(INVISIBLE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 // ---------------------------------------------------------------------------------------------
