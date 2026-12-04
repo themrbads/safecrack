@@ -1642,3 +1642,12 @@ a.tab {
     grid-column: 1 / -1;
   }
 }
+/* With the bell there are four buttons in the header; keep them inside a 360 px screen. */
+@media (max-width: 480px) {
+  .top-end:has(.bell) {
+    gap: 0;
+  }
+  .top-end:has(.bell) .icon-btn {
+    width: 34px;
+  }
+}

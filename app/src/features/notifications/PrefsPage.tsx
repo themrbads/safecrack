@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useFlag } from "../../lib/flags";
-import { getPrefs, type KindInfo, type NotificationSettings, NotifyError, notifyBase, pause, putPrefs } from "./api";
+import { getPrefs, type KindInfo, type PrefsResponse, type NotificationSettings, NotifyError, notifyBase, pause, putPrefs } from "./api";
 import { fromTime, KIND_LABELS, SECTION_LABELS, SECTION_ORDER, toTime } from "./labels";
 import { type PushState, usePush } from "./usePush";
 
@@ -112,8 +112,26 @@ export function PrefsPage() {
   const enabled = on && !!notifyBase();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: PREFS_KEY, queryFn: getPrefs, enabled, retry: false });
+  // Optimistic: a switch moves at once, and goes back if the server says no.
   const save = useMutation({
     mutationFn: putPrefs,
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: PREFS_KEY });
+      const before = qc.getQueryData<PrefsResponse>(PREFS_KEY);
+      if (before)
+        qc.setQueryData<PrefsResponse>(PREFS_KEY, {
+          ...before,
+          settings: { ...before.settings, ...body.settings },
+          overrides: [
+            ...before.overrides.filter((o) => !body.prefs?.some((p) => p.kind === o.kind && p.channel === o.channel)),
+            ...(body.prefs ?? []),
+          ],
+        });
+      return { before };
+    },
+    onError: (_e, _body, ctx) => {
+      if (ctx?.before) qc.setQueryData(PREFS_KEY, ctx.before);
+    },
     onSettled: () => void qc.invalidateQueries({ queryKey: PREFS_KEY }),
   });
   const pausing = useMutation({

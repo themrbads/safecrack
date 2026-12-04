@@ -17,6 +17,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
+  // The Worker serves /api/ from this origin too: account and inbox data are never cached here.
+  if (url.pathname.includes("/api/")) return;
 
   if (req.mode === "navigate") {
     e.respondWith(
