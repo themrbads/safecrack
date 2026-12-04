@@ -45,7 +45,8 @@ export function chainEventId(signature: string, ixIndex: number, type: EventType
 
 const pubkey = z.string().min(32).max(44);
 const u64 = z.string().regex(/^\d+$/); // u64 as decimal string, JSON-safe
-const roundRef = z.object({ pool: pubkey, roundId: u64 });
+// `round` (the Round account address) is optional and additive; the indexer always sets it.
+const roundRef = z.object({ pool: pubkey, roundId: u64, round: pubkey.optional() });
 
 export const eventData = {
   VaultCreated: z.object({ pool: pubkey, creator: pubkey, poolId: z.number().int() }),
@@ -56,7 +57,13 @@ export const eventData = {
     owner: pubkey,
     picks: z.number().int().min(0).max(31),
   }),
-  TicketConfirmed: roundRef.extend({ ticket: pubkey, owner: pubkey }),
+  TicketConfirmed: roundRef.extend({
+    ticket: pubkey,
+    owner: pubkey,
+    // Added by the indexer (optional, additive): the chain tx carries them.
+    picks: z.number().int().min(0).max(31).optional(),
+    poster: pubkey.optional(),
+  }),
   PriceSnapshotRecorded: roundRef.extend({
     phase: z.enum(["start", "end"]),
     prices: z.array(

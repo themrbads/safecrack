@@ -29,6 +29,8 @@ Mark an item done with `[x]` and paste any key into the place it says (never int
   4. `npm run deploy:staging`, then `node ../../scripts/smoke.mjs https://<staging url>`.
   Optional on staging: a free Turnstile widget, then `wrangler secret put TURNSTILE_SECRET` (only once the app shows the widget). **Required on production:** with `ENVIRONMENT=production` and no `TURNSTILE_SECRET`, the faucet stays closed. Production also needs its own `HOT_KEY`, `RPC_URL` and `NONCE_SECRET`.
   Fallback until then: local `wrangler dev` with a public-devnet proxy. Reads, sign-in and building tickets work; the faucet and relayer fail because the local key has no funds. The live game still runs on Railway.
+- [ ] **H5. Helius webhook for the indexer (about 5 min, after H0, H1 and H4).** So vault pages and tickets update within seconds instead of within a minute. In the Helius dashboard: Webhooks → New webhook → type **Raw**, network **Devnet**, transaction type **Any**, account address `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`, webhook URL `https://<your worker>.workers.dev/api/v1/internal/helius`, auth header = a long random string. Put the same string in the Worker with `npx wrangler secret put HELIUS_WEBHOOK_SECRET` (from `workers/platform`). Details: `docs/research/helius-webhooks.md`.
+  Fallback until then: the Worker's cron polls the chain every minute (needs `RPC_URL` from H1).
 - [ ] **H3. Hackathon submission (Tue 8 Dec, before 10:00 pm Lagos):** record the voice-over for the drafted 3-minute video, then submit the drafted write-up.
 
 ## Not possible at $0 (decided, fallbacks in place)

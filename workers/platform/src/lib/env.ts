@@ -1,4 +1,5 @@
 // Shared helpers (platform-core owns; any workstream may add small helpers here).
+import type { SafecrackEvent } from "@safecrack/shared";
 import type { RateLimiter } from "./rate-limit";
 
 export interface Env {
@@ -19,6 +20,13 @@ export interface Env {
   NONCE_SECRET?: string;
   /** Secret. Turnstile secret key. Unset: staging/dev skip the check, production refuses. */
   TURNSTILE_SECRET?: string;
+  // Indexer (workstream: indexer)
+  EVENTS: Queue<{ events: SafecrackEvent[] }>;
+  PROGRAM_ID: string;
+  /** Secret. The Helius webhook's authHeader value. */
+  HELIUS_WEBHOOK_SECRET?: string;
+  /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
+  INDEXER_ADMIN_SECRET?: string;
 }
 
 export type AppBindings = {
