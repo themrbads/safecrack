@@ -1,6 +1,6 @@
 # Leaderboards on D1 and the Workers free plan
 
-Written 2026-12-04 by workstream leaderboards. Code: `workers/platform/src/leaderboards/` (job, rebuild, SQL), `workers/platform/src/routes/leaderboards.ts`, migration `0008_leaderboards.sql`. Decision: `docs/adr/0011-leaderboard-ranking-and-wash-tails.md`.
+Written 2026-12-04 by workstream leaderboards. Code: `workers/platform/src/leaderboards/` (job, rebuild, SQL), `workers/platform/src/routes/leaderboards.ts`, migration `0018_leaderboards.sql`. Decision: `docs/adr/0011-leaderboard-ranking-and-wash-tails.md`.
 
 ## The problem
 
