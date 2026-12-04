@@ -31,6 +31,9 @@ export interface Env {
   ADMIN_WALLETS?: string;
   /** Var. "heuristic" (default) or "ai" (Wave 5 Workers AI classifier, capped, heuristic fallback). */
   MODERATION_CLASSIFIER?: string;
+  // Profiles (workstream: profiles-stats)
+  /** Var. "off" turns every /api/v1/profiles route into a 404. */
+  FEATURE_PROFILES?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
   /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
   FEATURE_NOTIFICATIONS?: string;

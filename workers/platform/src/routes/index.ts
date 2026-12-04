@@ -5,6 +5,7 @@ import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { game } from "./game";
+import { profileRoutes } from "./profiles";
 import { chainRoutes } from "./chain";
 import { realtimeRoutes } from "./realtime";
 import { safety } from "./safety";
@@ -19,6 +20,8 @@ routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", auth);
 routes.route("/", game);
+// Profiles and player statistics (workstream: profiles-stats).
+routes.route("/", profileRoutes);
 routes.route("/", realtimeRoutes);
 routes.route("/", safety);
 // Indexer read model + internal endpoints (workstream: indexer).
