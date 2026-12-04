@@ -95,7 +95,7 @@ export async function computeTrending(
         .bind(...ids, oldEnough),
       db
         .prepare(
-          `SELECT post_id, wallet FROM (
+          `SELECT x.post_id, x.wallet FROM (
              SELECT r.post_id, r.wallet FROM reposts r WHERE r.post_id IN (${q})
              UNION
              SELECT quote_id AS post_id, author AS wallet FROM posts

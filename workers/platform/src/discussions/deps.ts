@@ -1,118 +1,126 @@
 // Owned by workstream: discussions. Everything discussions needs from other Wave 3 workstreams,
-// in one file, with the signatures from docs/roadmap/briefs/wave3-contracts.md.
+// in one file, with the signatures from docs/roadmap/briefs/wave3-contracts.md. Tests swap single
+// entries with setDeps().
 //
-// TODO(wave3-contracts): these are thin local shims until the real contracts merge. After
-// `wt sync`, replace each body with a re-export:
-//   safety (moderation):      canInteract, blockedSet, canPostIn, checkContent, registerContentAdapter
-//   notify (notifications):   notify
-//   graph (social-graph #26): followingIds, recordActivity, mutedSet
-//   profiles (profiles-stats #21): getProfileCards, walletsByHandles
-//   policy (communities):     community members to notify
-// Shims fail closed where it matters: a scope other than public can't be read or posted to
-// until a scope policy is registered.
+// Real today: notify (notifications), followingIds / mutedSet / recordActivity (social-graph),
+// community scope policy and memberIds (communities).
+// TODO(safety-stub): canInteract, blockedSet, canPostIn, checkContent, reportHeld, canModerate and
+// registerContentAdapter are local stand-ins until moderation's contract (PR #31) merges; then
+// import them from "../safety" and read scope policies through its scopePolicy().
+// TODO(profiles-stub): getProfileCards / walletsByHandles read the `profiles` table directly until
+// profiles-stats (PR #21) merges and exports a bulk lookup.
 import type { AuthorCard } from "@safecrack/shared/discussions";
+import type { NotifyInput } from "@safecrack/shared/notifications";
+import type { ActivityInput, MuteScope } from "@safecrack/shared/social";
+// Loads the community scope policy (it registers itself).
+import "../communities/policy";
+import { type ScopePolicy, scopePolicies } from "../communities/safety-shim";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
+import { notify } from "../notifications/notify";
+import { followingIds, mutedSet, recordActivity } from "../social/graph";
 
+export type { NotifyInput };
 export type ScopeRef = {
   kind: "public" | "community" | "group" | "tournament" | "dm";
   id?: string;
 };
-export type Verdict =
-  | { ok: true }
-  | { ok: false; reason: "blocked" | "sanctioned" | "privacy" | "rate" | "held" };
+export type RefusalReason = "blocked" | "sanctioned" | "privacy" | "rate" | "held" | "guidelines";
+export type Verdict = { ok: true } | { ok: false; reason: RefusalReason };
 export type InteractAction = "follow" | "dm" | "reply" | "mention" | "react" | "invite";
-export type ContentVerdict = {
-  verdict: "allow" | "hold" | "block";
-  labels: string[];
-  score: number;
-};
+export type ContentKind = "post" | "reply" | "message" | "community" | "profile";
+export type ContentVerdict = { verdict: "allow" | "hold" | "block"; labels: string[]; score: number };
+export interface ContentInfo {
+  author: string;
+  scope: ScopeRef;
+  text: string;
+  createdAt: number;
+  url?: string;
+  removed?: boolean;
+  held?: boolean;
+}
 export interface ContentAdapter {
-  describe(env: Env, id: string): Promise<unknown>;
+  describe(env: Env, id: string): Promise<ContentInfo | null>;
   remove(env: Env, id: string, reason: string): Promise<void>;
   restore(env: Env, id: string): Promise<void>;
-}
-export interface ScopePolicy {
-  canRead(env: Env, wallet: string | undefined, scope: ScopeRef): Promise<boolean>;
-  canPost(env: Env, wallet: string, scope: ScopeRef): Promise<boolean>;
-  canModerate(env: Env, wallet: string, scope: ScopeRef): Promise<boolean>;
-}
-export type NotifyKind = "reply" | "comment" | "mention" | "reaction_summary" | "community_post";
-export interface NotifyInput {
-  kind: NotifyKind;
-  to: string;
-  actor?: string;
-  ref?: { type: string; id: string };
-  dedupeKey: string;
-  groupKey?: string;
-  data?: Record<string, unknown>;
-}
-export interface ActivityInput {
-  actor: string;
-  kind: "post";
-  ref: { type: "post"; id: string };
-  payload?: { title?: string; scope?: string };
-  dedupeKey: string;
+  hold?(env: Env, id: string): Promise<void>;
+  prune?(env: Env, cutoffs: { removed: number; held: number; deleted: number }, limit: number): Promise<number>;
 }
 
-const ok: Verdict = { ok: true };
-const policies = new Map<string, ScopePolicy>();
+const OK: Verdict = { ok: true };
+/** Discussions only knows public and community scopes; any other kind stays closed. */
+const policyFor = (kind: string): ScopePolicy | undefined =>
+  kind === "public"
+    ? {
+        canRead: async () => true,
+        canPost: async () => OK,
+        canModerate: async () => false,
+      }
+    : scopePolicies.get(kind as never);
 const adapters = new Map<string, ContentAdapter>();
 
-const shims = {
+const real = {
   async canInteract(
     env: Env,
     actor: string,
     target: string,
     _action: InteractAction,
   ): Promise<Verdict> {
-    if (actor === target) return ok;
+    if (actor === target) return OK;
     const blocked = await deps.blockedSet(env, actor);
-    return blocked.has(target) ? { ok: false, reason: "blocked" } : ok;
+    return blocked.has(target) ? { ok: false, reason: "blocked" } : OK;
   },
   async blockedSet(_env: Env, _wallet: string): Promise<Set<string>> {
     return new Set();
   },
-  async canPostIn(env: Env, actor: string, scope: ScopeRef, _kind: string): Promise<Verdict> {
-    if (scope.kind === "public") return ok;
-    const p = policies.get(scope.kind);
-    return p && (await p.canPost(env, actor, scope)) ? ok : { ok: false, reason: "privacy" };
+  async canPostIn(
+    env: Env,
+    actor: string,
+    scope: ScopeRef,
+    kind: "post" | "reply" | "message",
+  ): Promise<Verdict> {
+    const p = policyFor(scope.kind);
+    return p ? p.canPost(env, actor, scope.id, kind) : { ok: false, reason: "privacy" };
   },
   async canRead(env: Env, wallet: string | undefined, scope: ScopeRef): Promise<boolean> {
-    if (scope.kind === "public") return true;
-    const p = policies.get(scope.kind);
-    return p ? p.canRead(env, wallet, scope) : false;
-  },
-  async canModerate(env: Env, wallet: string, scope: ScopeRef): Promise<boolean> {
-    const admins = ((env as { ADMIN_WALLETS?: string }).ADMIN_WALLETS ?? "").split(",");
-    if (admins.includes(wallet)) return true;
-    const p = policies.get(scope.kind);
-    return p ? p.canModerate(env, wallet, scope) : false;
+    const p = policyFor(scope.kind);
+    return p ? p.canRead(env, wallet ?? null, scope.id) : false;
   },
   async checkContent(
     _env: Env,
-    _input: { wallet: string; scope: ScopeRef; kind: string; text: string; links?: string[] },
+    _input: { wallet: string; scope: ScopeRef; kind: ContentKind; text: string; links?: string[] },
   ): Promise<ContentVerdict> {
     return { verdict: "allow", labels: [], score: 0 };
   },
-  async notify(_env: Env, _input: NotifyInput): Promise<void> {},
-  async recordActivity(_env: Env, _input: ActivityInput): Promise<void> {},
-  async followingIds(_env: Env, _wallet: string): Promise<string[]> {
-    return [];
-  },
-  async mutedSet(_env: Env, _wallet: string, _scope: "feed" | "all" = "all"): Promise<Set<string>> {
-    return new Set();
-  },
-  /** Community members who opted in to post notifications (communities). */
-  async communityNotifyIds(_env: Env, _communityId: string): Promise<string[]> {
-    return [];
+  async reportHeld(
+    _env: Env,
+    _held: { kind: ContentKind; id: string; scope: ScopeRef; author: string; text: string; labels: string[] },
+  ): Promise<void> {},
+  notify: (env: Env, input: NotifyInput) => notify(env, input),
+  recordActivity: (env: Env, input: ActivityInput) => recordActivity(env, input),
+  followingIds: (env: Env, wallet: string) => followingIds(env, wallet),
+  mutedSet: (env: Env, wallet: string, scope: MuteScope = "all") => mutedSet(env, wallet, scope),
+  /**
+   * Members who chose "all" for this community's notifications, at most 200 (notify() then applies
+   * their preferences and daily caps). TODO(communities): move into communities/policy.ts as a
+   * helper; until then this is the one read of a community table in discussions.
+   */
+  async communityNotifyIds(env: Env, communityId: string): Promise<string[]> {
+    const { results } = await env.DB.prepare(
+      `SELECT wallet FROM community_members WHERE community_id = ? AND status = 'active'
+       AND notify_pref = 'all' LIMIT 200`,
+    )
+      .bind(communityId)
+      .all<{ wallet: string }>();
+    return results.map((r) => r.wallet);
   },
   /** Profile cards for many wallets, one query; hidden wallets come back as wallet: null. */
   async getProfileCards(env: Env, wallets: string[]): Promise<Map<string, AuthorCard>> {
     const out = new Map<string, AuthorCard>();
     const unique = [...new Set(wallets)];
-    for (const w of unique)
+    for (const w of unique) {
       out.set(w, { wallet: w, handle: null, displayName: null, avatar: "ring-0" });
+    }
     if (!unique.length) return out;
     try {
       for (let i = 0; i < unique.length; i += 90) {
@@ -161,33 +169,27 @@ const shims = {
   },
 };
 
-/** The functions discussions calls. Tests swap single entries with `setDeps`. */
-export const deps = { ...shims };
-export type Deps = typeof shims;
+/** The functions discussions calls. */
+export const deps = { ...real };
+export type Deps = typeof real;
 
 export function setDeps(over: Partial<Deps>): void {
   Object.assign(deps, over);
 }
 export function resetDeps(): void {
-  Object.assign(deps, shims);
+  Object.assign(deps, real);
 }
 
-export function registerScopePolicy(kind: string, policy: ScopePolicy): void {
-  policies.set(kind, policy);
-}
-export function clearScopePolicies(): void {
-  policies.clear();
-}
-export function registerContentAdapter(kind: string, adapter: ContentAdapter): void {
+export function registerContentAdapter(kind: ContentKind, adapter: ContentAdapter): void {
   adapters.set(kind, adapter);
 }
-export function contentAdapter(kind: string): ContentAdapter | undefined {
+export function contentAdapter(kind: ContentKind): ContentAdapter | undefined {
   return adapters.get(kind);
 }
 
-/** notify() never throws by contract; keep it that way here too. */
+/** notify() never throws by contract; keep it that way even if a test double does. */
 export function notifySafe(env: Env, input: NotifyInput): Promise<void> {
-  return deps.notify(env, input).catch((err) => {
+  return deps.notify(env, input).catch((err: unknown) => {
     log("warn", "discussions.notify_failed", { kind: input.kind, err: String(err) });
   });
 }

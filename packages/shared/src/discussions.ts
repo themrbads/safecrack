@@ -73,7 +73,7 @@ export const REACTION_WEIGHT: Record<ReactionKind, number> = {
 
 export const scopeSchema = z
   .string()
-  .regex(/^(public|community:[a-z0-9_-]{1,40})$/, "scope is public or community:<id>");
+  .regex(/^(public|community:[A-Za-z0-9_-]{1,40})$/, "scope is public or community:<id>");
 export type ScopeString = z.infer<typeof scopeSchema>;
 
 export function parseScope(scope: string): { kind: "public" | "community"; id: string } {

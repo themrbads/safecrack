@@ -4,7 +4,7 @@ import { env } from "cloudflare:test";
 import type { PostPage, PostView } from "@safecrack/shared/discussions";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetDeps, setDeps } from "../src/discussions/deps";
-import { call, cid, get, player, post, recount } from "./discussions-helpers";
+import { call, cid, community, get, player, post, recount } from "./discussions-helpers";
 
 afterEach(() => resetDeps());
 
@@ -79,7 +79,6 @@ describe("reposts and quotes", () => {
   it("refuses reposts and quotes of private-scope posts", async () => {
     const a = await player();
     const b = await player();
-    // Write a community post directly (no community policy exists yet).
     await env.DB.prepare(
       `INSERT INTO posts (id, author, scope_kind, scope_id, root_id, body, created_at)
        VALUES ('01JPRVATE0000000000000000A', ?, 'community', 'club', '01JPRVATE0000000000000000A',
@@ -87,20 +86,11 @@ describe("reposts and quotes", () => {
     )
       .bind(a.wallet)
       .run();
-    const { registerScopePolicy, clearScopePolicies } = await import("../src/discussions/deps");
-    registerScopePolicy("community", {
-      canRead: async () => true,
-      canPost: async () => true,
-      canModerate: async () => false,
-    });
-    try {
-      const res = await call("POST", "/api/v1/posts/01JPRVATE0000000000000000A/repost", b, {});
-      expect(res.status).toBe(403);
-      const quote = await post(b, { quoteId: "01JPRVATE0000000000000000A" });
-      expect(quote.status).toBe(400);
-    } finally {
-      clearScopePolicies();
-    }
+    await community("club", a.wallet, "public");
+    const res = await call("POST", "/api/v1/posts/01JPRVATE0000000000000000A/repost", b, {});
+    expect(res.status).toBe(403);
+    const quote = await post(b, { quoteId: "01JPRVATE0000000000000000A" });
+    expect(quote.status).toBe(400);
   });
 });
 

@@ -17,7 +17,14 @@ import { nowSecs } from "../lib/db";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
 import { rateLimit } from "../lib/rate-limit";
-import { contentAdapter, deps, notifySafe, registerContentAdapter, type ScopeRef } from "./deps";
+import {
+  type ContentInfo,
+  deps,
+  notifySafe,
+  type RefusalReason,
+  registerContentAdapter,
+  type ScopeRef,
+} from "./deps";
 import {
   COLS,
   type DiscussionEnv,
@@ -74,9 +81,20 @@ export async function hourlyLimit(
   );
 }
 
-function refuse(reason: string): never {
-  // A blocked pair never learns who blocked whom.
-  throw new ApiException("forbidden", reason === "blocked" ? NOT_AVAILABLE : "You can't post here");
+const REFUSALS: Record<RefusalReason, string> = {
+  blocked: NOT_AVAILABLE,
+  privacy: NOT_AVAILABLE,
+  sanctioned: "You can't post right now",
+  rate: "Slow down a little",
+  held: "Your last post is waiting for a moderator",
+  guidelines: "Read and accept the community guidelines first",
+};
+
+/** Same mapping as moderation's assertAllowed(): a blocked pair never learns who blocked whom. */
+function refuse(reason: RefusalReason): never {
+  if (reason === "blocked" || reason === "privacy") throw notAvailable();
+  if (reason === "rate") throw new ApiException("rate_limited", REFUSALS.rate);
+  throw new ApiException("forbidden", REFUSALS[reason], { reason });
 }
 
 /** Statements that move a reply's or quote's counters by `d` (only while the row exists). */
@@ -311,6 +329,18 @@ export async function createPost(
   }
   const saved = (await getRow(env, id)) as PostRow;
   if (!held) ctx.waitUntil(afterPost(env, saved, parent, rules.mentions));
+  else {
+    ctx.waitUntil(
+      deps.reportHeld(env, {
+        kind: isReply ? "reply" : "post",
+        id,
+        scope,
+        author,
+        text: body,
+        labels: rules.hold ? [...content.labels, "link_hold"] : content.labels,
+      }),
+    );
+  }
   return { post: (await toViews(env, [saved], author))[0] as PostView, created: true };
 }
 
@@ -325,8 +355,11 @@ export async function afterPost(
     const isPublic = post.scope_kind === "public";
     const ref = { type: "post", id: post.id };
     const told = new Set<string>([post.author]);
-    // Private scopes: notification text never carries the body.
-    const data = isPublic ? { excerpt: post.body.slice(0, 120) } : { scope: scopeOf(post) };
+    // Private scopes: notification text never carries the body (only who and where).
+    const url = `/discuss/${post.id}`;
+    const data: Record<string, unknown> = isPublic
+      ? { url, snippet: post.body.slice(0, 120), title: post.body.slice(0, 60) }
+      : { url, community: post.scope_id, communityId: post.scope_id };
     const jobs: Promise<void>[] = [];
     if (parent) {
       const to = post.reply_to ?? parent.author;
@@ -353,7 +386,9 @@ export async function afterPost(
               ref: { type: "post", id: root.id },
               dedupeKey: `comment:${post.id}`,
               groupKey: `comment:${root.id}`,
-              data,
+              data: isPublic
+                ? { url: `/discuss/${root.id}`, title: root.body.slice(0, 60) }
+                : { ...data, url: `/discuss/${root.id}` },
             }),
           );
         }
@@ -390,7 +425,7 @@ export async function afterPost(
             ref,
             dedupeKey: `community_post:${post.id}:${to}`,
             groupKey: `community_post:${post.scope_id}`,
-            data,
+            data: { ...data, title: post.body.slice(0, 60) },
           }),
         );
       }
@@ -547,31 +582,38 @@ export async function thread(
 // Moderation adapter: remove = tombstone + hide images, restore = put it back (also how a held
 // post is approved). Counters follow `held`, not removal, so recounts stay exact.
 
+async function describePost(env: DiscussionEnv, id: string): Promise<ContentInfo | null> {
+  const r = await env.DB.prepare(
+    `SELECT author, scope_kind, scope_id, body, removed_body, held, created_at, deleted_at,
+       removed_at FROM posts WHERE id = ?`,
+  )
+    .bind(id)
+    .first<{
+      author: string;
+      body: string;
+      removed_body: string | null;
+      scope_kind: string;
+      scope_id: string;
+      held: number;
+      created_at: number;
+      deleted_at: number | null;
+      removed_at: number | null;
+    }>();
+  // Deleted by the author counts as gone.
+  if (!r || r.deleted_at !== null) return null;
+  return {
+    author: r.author,
+    scope: scopeRef(r),
+    text: r.removed_body ?? r.body,
+    createdAt: r.created_at,
+    url: `/discuss/${id}`,
+    removed: r.removed_at !== null,
+    held: r.held === 1,
+  };
+}
+
 export const postAdapter = {
-  async describe(env: DiscussionEnv, id: string) {
-    const r = await env.DB.prepare(
-      "SELECT id, author, scope_kind, scope_id, body, removed_body, held, created_at FROM posts WHERE id = ?",
-    )
-      .bind(id)
-      .first<{
-        author: string;
-        body: string;
-        removed_body: string | null;
-        scope_kind: string;
-        scope_id: string;
-        held: number;
-        created_at: number;
-      }>();
-    if (!r) return null;
-    return {
-      id,
-      author: r.author,
-      scope: scopeOf(r),
-      text: r.removed_body ?? r.body,
-      held: r.held === 1,
-      createdAt: r.created_at,
-    };
-  },
+  describe: describePost,
   async remove(env: DiscussionEnv, id: string, reason: string) {
     const now = nowSecs();
     await env.DB.batch([
@@ -585,6 +627,7 @@ export const postAdapter = {
     ]);
     log("info", "discussions.removed", { post: id, reason });
   },
+  /** Undo a remove or a hold. A post that comes out of hold counts and notifies now. */
   async restore(env: DiscussionEnv, id: string) {
     const row = await getRow(env, id);
     if (!row) return;
@@ -604,7 +647,33 @@ export const postAdapter = {
       await afterPost(env, saved, parent, checkBody(saved.body).mentions);
     }
   },
+  /** Report brigading: hide from everyone but the author until a moderator decides. */
+  async hold(env: DiscussionEnv, id: string) {
+    const row = await getRow(env, id);
+    if (!row || row.held) return;
+    await env.DB.batch([
+      ...counterStatements(env, row, -1),
+      env.DB.prepare("UPDATE posts SET held = 1 WHERE id = ?").bind(id),
+    ]);
+  },
+  /** Retention: drop kept text of posts removed or held (unreviewed) before the cutoffs. */
+  async prune(
+    env: DiscussionEnv,
+    cutoffs: { removed: number; held: number; deleted: number },
+    limit: number,
+  ): Promise<number> {
+    const [removed, held] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE posts SET removed_body = NULL WHERE seq IN (SELECT seq FROM posts
+           WHERE removed_at IS NOT NULL AND removed_at < ? AND removed_body IS NOT NULL LIMIT ?)`,
+      ).bind(cutoffs.removed, limit),
+      env.DB.prepare(
+        `UPDATE posts SET body = '', removed_at = created_at WHERE seq IN (SELECT seq FROM posts
+           WHERE held = 1 AND removed_at IS NULL AND created_at < ? LIMIT ?)`,
+      ).bind(cutoffs.held, limit),
+    ]);
+    return (removed?.meta.changes ?? 0) + (held?.meta.changes ?? 0);
+  },
 };
 
-registerContentAdapter("post", postAdapter as never);
-export const _adapterRegistered = () => contentAdapter("post") !== undefined;
+registerContentAdapter("post", postAdapter);

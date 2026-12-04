@@ -92,3 +92,28 @@ export async function recount(id: string) {
     },
   };
 }
+
+/** A community with `owner` as an active owner; `members` join as active members. */
+export async function community(
+  id: string,
+  owner: string,
+  visibility: "public" | "private",
+  members: { wallet: string; notify?: "all" | "announcements" | "none" }[] = [],
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    `INSERT INTO communities (id, slug, name, visibility, owner, created_at, updated_at, last_active_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, id, id, visibility, owner, now, now, now)
+    .run();
+  for (const m of [{ wallet: owner, role: "owner" }, ...members]) {
+    await env.DB.prepare(
+      `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at, notify_pref)
+       VALUES (?, ?, ?, 'active', ?, ?, ?)`,
+    )
+      .bind(id, m.wallet, "role" in m ? m.role : "member", now, now, ("notify" in m && m.notify) || "announcements")
+      .run();
+  }
+  return `community:${id}`;
+}

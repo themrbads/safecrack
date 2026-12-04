@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type NotifyInput, resetDeps, setDeps } from "../src/discussions/deps";
 import { postAdapter } from "../src/discussions/posts";
 import { api } from "./helpers";
-import { call, cid, get, player, post, recount, uniq } from "./discussions-helpers";
+import { call, cid, community, get, player, post, recount } from "./discussions-helpers";
 
 type Thread = { post: PostView; ancestors: PostView[]; items: PostView[]; nextCursor: string | null };
 
@@ -79,9 +79,24 @@ describe("posting", () => {
     expect((await post(a)).status).toBe(403);
   });
 
-  it("private scopes are refused until a scope policy exists", async () => {
-    const a = await player();
-    expect((await post(a, { scope: "community:abc" })).status).toBe(403);
+  it("community posts: members only, and a private community is invisible to others", async () => {
+    const owner = await player();
+    const member = await player();
+    const outsider = await player();
+    expect((await post(owner, { scope: "community:nope" })).status).toBe(404);
+    const scope = await community("pclub", owner.wallet, "private", [{ wallet: member.wallet }]);
+    const p = await post(member, { scope });
+    expect(p.status).toBe(201);
+    expect(p.post.scope).toBe(scope);
+    expect((await post(outsider, { scope })).status).toBe(404);
+    expect((await post(outsider, { parentId: p.post.id })).status).toBe(404);
+    expect((await get(`/api/v1/posts/${p.post.id}`, outsider)).status).toBe(404);
+    expect((await get(`/api/v1/posts?scope=${scope}`, outsider)).status).toBe(404);
+    const feed = await get<{ items: PostView[] }>(`/api/v1/posts?scope=${scope}`, owner);
+    expect(feed.body.items.map((x) => x.id)).toEqual([p.post.id]);
+    // Never in the public feed.
+    const pub = await get<{ items: PostView[] }>("/api/v1/feed/public", member);
+    expect(pub.body.items.some((x) => x.id === p.post.id)).toBe(false);
   });
 
   it("rate limits new accounts harder (2 posts in the first hour)", async () => {
