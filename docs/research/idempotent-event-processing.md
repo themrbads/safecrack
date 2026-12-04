@@ -22,7 +22,16 @@ Each column is written by exactly one instruction. `enter` owns `owner`, `picks`
 
 ### 3. Recompute, don't increment
 
-Counts and outcomes (`rounds.tickets`, `pick_counts`, `stakes`, `tickets.outcome`, `pools.carry`) are never `+1`. After every batch, `deriveRounds` / `derivePools` recompute them from the rows with one SQL statement per round. Running it again gives the same answer. Running it after a reordered delivery gives the same answer. This is the event-sourcing idea in small: the transactions are the log, the tables are a view you can rebuild at any time (`scripts/reindex.mjs` does exactly that and checks the result against the chain).
+Counts and outcomes (`rounds.tickets`, `pick_counts`, `tickets.outcome`, `pools.carry`) are never `+1`. After every batch, `deriveRounds` / `derivePools` recompute them from the rows with one SQL statement per round. Running it again gives the same answer. Running it after a reordered delivery gives the same answer. This is the event-sourcing idea in small: the transactions are the log, the tables are a view you can rebuild at any time (`scripts/reindex.mjs` does exactly that and checks the result against the chain).
+
+### 3b. Recompute cheaply: D1 bills matched rows
+
+D1 counts every row an `UPDATE` matches as a write, even if the new value equals the old one. A naive "recompute every outcome in the round" after each ticket would rewrite 1 + 2 + … + 100 = 5,050 rows for a 100-ticket vault. So:
+
+- Every derived `UPDATE` has `WHERE … AND (column IS NOT new_value)`, so an unchanged row isn't matched and costs nothing. Running derive twice writes zero rows the second time (tested).
+- Ticket outcomes are recomputed only where they can change: all tickets of a round that settled or voided in this batch, and the single ticket entered or claimed.
+- A round's total stakes aren't stored at all: they're always `tickets × pool.stake`, so the API computes them when reading.
+- Measured for a 100-ticket round (index writes included): ~11 rows per entry, 114 for the settle, 8 per claim. The 100th entry costs the same as the first (test: `indexer-robustness.test.ts`).
 
 ### 4. Publish only what's new
 
@@ -34,7 +43,11 @@ When context is missing (a `VaultOpened` whose pool hasn't been seen yet), the i
 
 ### 6. One transaction per batch
 
-All writes for a batch go into one `db.batch([...])`, which D1 runs as a single SQL transaction. A crash mid-batch leaves nothing half-written, and the retry starts clean.
+All row writes for a batch, including each transaction's `indexed_txs` row, go into one `db.batch([...])`, which D1 runs as a single SQL transaction. A crash there leaves nothing half-written, and the retry starts clean. The derived fields (counts, outcomes, carry) are recomputed in a second step right after, because they need the rows the first step wrote. If the Worker dies between the two, the next transaction for that round recomputes them: every round sees a settle or void and then one claim per ticket after its entries. A rebuild (`reindex.mjs`) always fixes it too.
+
+### 7. A cursor that only moves past finished work
+
+The cron step remembers its place in `indexer_cursor` (`head` for the forward poll, `backfill_before` going back). If the RPC drops in the middle of a run, the step still writes the cursor up to the last transaction it applied and then fails. The next run carries on from there (tested: a run that dies after 3 transactions, then resumes, ends up with exactly the same tables as a clean run). One signature the RPC can't return would block that forever, so after 3 tries and 5 minutes it's skipped and recorded in `indexer_missing` for a later retry.
 
 ## Queues: at least once
 
@@ -47,7 +60,8 @@ Our consumer validates each event with the shared zod schema, drops invalid ones
 ## Race conditions we thought about
 
 - **Webhook and poll at the same moment:** both may fetch the same transaction. The signature check and upserts make the second write a no-op, and `RETURNING` publishes the event once.
-- **Two cron runs overlapping:** the cursor moves only after a successful batch; a step that loses the race re-applies work that's already there, harmlessly.
+- **Two cron runs overlapping:** the cursor moves only past applied work; a step that loses the race re-applies work that's already there, harmlessly.
+- **Reconcile reading an old account:** an RPC node a few slots behind can return a Round account from before its settle. Reconcile never moves state backwards (`WHERE state <= ?`), reports it as `stale_account`, and leaves the row alone (tested).
 - **Chain moving during a rebuild:** `reindex.mjs` catches up until no newer signatures remain before verifying.
 
 ## Alternatives

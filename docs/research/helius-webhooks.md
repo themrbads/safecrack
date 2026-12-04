@@ -35,6 +35,8 @@ A delivery is a POST with a **JSON array** of transactions, each shaped like a `
 | Out of order | Writes are order-free upserts: each column is owned by one instruction, and counts are recomputed from rows (see `idempotent-event-processing.md`). |
 | Lost deliveries | The cron forward poll (`getSignaturesForAddress until: head`) every minute catches anything missed, and skips what the webhook already stored without fetching it again. |
 | Auto-disable | The endpoint answers 200 fast and does the publishing in `waitUntil`. Bad items in the array are ignored, not errors. `GET /api/v1/indexer/status` shows, per source (webhook, poll, backfill), how many transactions came in and the newest slot, so a quiet webhook is visible. |
+| Big deliveries vs. 10 ms CPU | At most 1 MB (413 above that) and 10 new transactions applied per request. If a delivery holds more, the first 10 are applied and the answer is 503 with `remaining`; Helius retries, the applied ones are skipped, and the next 10 go in. If retries run out, the cron poll picks up the rest. Devnet deliveries are usually one transaction, so this rarely happens and can't push the failure rate toward auto-disable. |
+| Failed transactions | Recorded as seen (`ok = 0`) and nothing else, exactly like the cron poll. |
 | Credits | Devnet traffic is ~100–300 transactions a day, so webhooks use under 10k credits a month. |
 
 ## Alternatives
@@ -46,7 +48,7 @@ A delivery is a POST with a **JSON array** of transactions, each shaped like a `
 
 ## Setup (one-time, needs Heris's Helius login)
 
-See `docs/roadmap/HUMAN-NEEDED.md`. In the Helius dashboard: Webhooks → New → type *Raw*, network *Devnet*, transaction type *Any*, address `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`, URL as above, auth header = the value set with `wrangler secret put HELIUS_WEBHOOK_SECRET`.
+See `docs/roadmap/HUMAN-NEEDED.md`, item H5. In the Helius dashboard: Webhooks → New → type *Raw*, network *Devnet*, transaction type *Any*, address `67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`, URL as above, auth header = the value set with `wrangler secret put HELIUS_WEBHOOK_SECRET`.
 
 ## Sources (read 2026-12-04)
 
