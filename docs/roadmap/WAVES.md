@@ -23,7 +23,7 @@ Helius free RPC (+ webhooks) → indexer → D1
 
 | | Local | Staging | Production |
 |---|---|---|---|
-| Worker | `wt run npx wrangler dev` in `workers/platform` (port from `wt`) | https://safecrack-staging.badairoinioluwa578.workers.dev | `safecrack` on workers.dev |
+| Worker | `wt run npx wrangler dev` in `workers/platform` (port from `wt`) | https://safecrack-staging.playsafecrack.workers.dev | `safecrack` on workers.dev |
 | D1 | local SQLite (`npm run db:migrate:local -w @safecrack/platform`) | `safecrack-staging` | `safecrack` |
 | Chain | devnet | devnet | devnet (mainnet is not planned) |
 | RPC | `node scripts/devnet-rpc-proxy.mjs` → `RPC_URL=http://127.0.0.1:<port>` in `.dev.vars` (public devnet blocks Workers) | Helius `RPC_URL` secret | Helius `RPC_URL` secret |
