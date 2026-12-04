@@ -33,7 +33,7 @@ A board is a sorted list over every ticket in a period. Sorting on every page vi
 
 ## Scopes
 
-The tables and the API carry `scope` (`global`, `community:<id>`, `tournament:<id>`, `team:<id>`). Only `global` is filled now. Communities, tournaments and teams call `rebuildBoard(db, scope, period, { members, now })` with their member list (passed to SQL as one JSON parameter through `json_each`, so the 100-parameter limit doesn't apply). The same `board_meta` row gives participation (players, tickets) and accuracy totals for that scope.
+The tables and the API carry `scope` (`global`, `community:<id>`, `tournament:<id>`, `team:<id>`). Only `global` is filled now. Communities, tournaments and teams call `rebuildScope(db, scope, members, now)` (all four open periods) or `rebuildBoard(db, scope, period, { members, now })` with their member list (passed to SQL as one JSON parameter through `json_each`, so the 100-parameter limit doesn't apply). The same `board_meta` row gives participation (players, tickets) and accuracy totals for that scope.
 
 ## Sources (read 2026-12-04)
 

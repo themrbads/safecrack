@@ -48,6 +48,7 @@ The top 200 of each board is precomputed into `board_entries` by the `leaderboar
 - Reads per rebuild grow with tickets per period. Fine up to roughly 1,000 tickets a day; past that, build week, month and all-time from per-wallet daily totals (noted in the architecture research note).
 - "My rank" below 200 is exact only for accuracy, correct and tickets, and only once profiles-stats' `player_stats_daily` exists; otherwise it says `approx`.
 - "By mode" boards wait for vault-modes' pool registry (every pool is classic until then). The scope string can carry it later (`global` → a mode filter) without a table change.
+- Other workstreams reuse the link rule through `isLinkedTail(db, owner, poster)` in `leaderboards/flags.ts` (progression's XP).
 - `wallet_links` has no writer yet: the burner link lives in the browser. Whoever adds the server endpoint (platform-core or app-foundation) should verify both signatures and insert `a < b, source = 'burner'`.
 
 ## Alternatives considered
