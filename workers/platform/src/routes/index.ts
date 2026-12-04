@@ -7,9 +7,11 @@ import { auth } from "./auth";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
+import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { safety } from "./safety";
 
 export const VERSION = "0.1.0";
 
@@ -24,7 +26,9 @@ routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
 routes.route("/", leaderboards);
+routes.route("/", insights);
 routes.route("/", realtimeRoutes);
+routes.route("/", safety);
 // XP, levels, streaks, quests, achievements (workstream: progression).
 routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).

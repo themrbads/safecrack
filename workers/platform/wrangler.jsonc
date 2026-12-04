@@ -39,6 +39,7 @@
     "FEATURE_LEADERBOARDS": "off",
     "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
     "FEATURE_PROFILES": "off",
+    "FEATURE_INSIGHTS": "off",
     "FEATURE_PROGRESSION": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -91,6 +92,7 @@
         "FEATURE_LEADERBOARDS": "off",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
         "FEATURE_PROFILES": "on",
+        "FEATURE_INSIGHTS": "off",
         "FEATURE_PROGRESSION": "on"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

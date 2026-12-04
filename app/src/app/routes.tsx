@@ -3,6 +3,7 @@
 
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
+import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { QuestsPage } from "../features/progression/QuestsPage";
@@ -29,8 +30,9 @@ export const routes: RouteObject[] = [
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
       { path: "leaderboard", element: <LeaderboardPage /> },
+      { path: "insights", element: <InsightsRoute /> },
+      { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },
-      { path: "vault/:roundId", element: <VaultRound /> },
       { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
       { path: "c/:community", element: <Placeholder title="Community" what="Communities" /> },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },

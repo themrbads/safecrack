@@ -65,6 +65,8 @@ export const MIN_STAKE = USDC;
 export const MIN_OWNERS = 2;
 /** A round with tickets whose entry isn't indexed yet is retried at most this often. */
 const PENDING_RETRY_SECS = 600;
+/** ...and not at all once the round is a day old (a ticket whose owner never shows up). */
+const PENDING_GIVE_UP_SECS = 86_400;
 /** D1 allows 100 bound parameters per statement. */
 const PARAMS = 90;
 
@@ -124,7 +126,11 @@ export function needsEval(r: RoundRow, now: number): boolean {
   if (r.state !== 1 && r.state !== 2) return false;
   if (notReady(r)) return false;
   if (r.fingerprint !== fingerprint(r) || r.rules_version !== RULES_VERSION) return true;
-  return (r.pending ?? 0) > 0 && (r.evaluated_at ?? 0) < now - PENDING_RETRY_SECS;
+  return (
+    (r.pending ?? 0) > 0 &&
+    (r.evaluated_at ?? 0) < now - PENDING_RETRY_SECS &&
+    roundTime(r) > now - PENDING_GIVE_UP_SECS
+  );
 }
 
 /** Does this round count for progression at all? */
@@ -532,56 +538,111 @@ export async function walletHistory(db: D1Database, wallet: string): Promise<Fol
   );
 }
 
-/** Full refold of one wallet from its whole history; writes only rows that differ. */
+/** Most statements one full refold writes per tick. A bigger difference finishes over later ticks. */
+export const MAX_FULL_STMTS = 200;
+
+/**
+ * Full refold of one wallet from its whole history. Only rows that differ from what is stored
+ * become statements. Returns false when the difference is bigger than MAX_FULL_STMTS: the first
+ * part is written, the wallet's saved state is not (so the next tick refolds it again and
+ * writes the rest, which is safe because every row has a deterministic id).
+ */
 export async function planFull(
   db: D1Database,
   wallet: string,
   seasons: Season[],
   now: number,
   plan: Plan,
-): Promise<void> {
-  // What's stored now, in one query: derived ledger ids, badges, periods and the quest XP total.
+): Promise<boolean> {
+  // What's stored now, in one query: a fingerprint of each derived row, plus the quest XP total.
   const [history, stored] = await Promise.all([
     walletHistory(db, wallet),
     db
       .prepare(
-        `SELECT 'l' AS k, id AS v FROM xp_ledger WHERE wallet = ?1 AND source != 'quest'
-         UNION ALL SELECT 'a', achievement_id FROM achievements_earned WHERE wallet = ?1
-         UNION ALL SELECT 'p', period_key FROM progression_periods WHERE wallet = ?1
-         UNION ALL SELECT 'q', CAST(COALESCE(SUM(amount), 0) AS TEXT) FROM xp_ledger
+        `SELECT 'l' AS k, id AS v, amount || '|' || reason || '|' || COALESCE(signature, '') || '|' || created_at || '|' || rules_version AS x
+           FROM xp_ledger WHERE wallet = ?1 AND source != 'quest'
+         UNION ALL SELECT 'a', achievement_id, tier || '|' || earned_at || '|' || COALESCE(round, '') || '|' || evidence
+           FROM achievements_earned WHERE wallet = ?1
+         UNION ALL SELECT 'p', period_key, rounds || '|' || tickets || '|' || calls || '|' || correct || '|' || data
+           FROM progression_periods WHERE wallet = ?1
+         UNION ALL SELECT 'q', CAST(COALESCE(SUM(amount), 0) AS TEXT), '' FROM xp_ledger
            WHERE wallet = ?1 AND source = 'quest'`,
       )
       .bind(wallet)
-      .all<{ k: "l" | "a" | "p" | "q"; v: string }>(),
+      .all<{ k: "l" | "a" | "p" | "q"; v: string; x: string }>(),
   ]);
-  const of = (k: string) => stored.results.filter((r) => r.k === k).map((r) => r.v);
+  const of = (k: string) => new Map(stored.results.filter((r) => r.k === k).map((r) => [r.v, r.x]));
+  const have = { l: of("l"), a: of("a"), p: of("p") };
   const res = fold(wallet, emptyState(), history, seasons);
   const keepLedger = new Set(res.ledger.map((e) => e.id));
   const keepAch = new Set(res.achievements.map((a) => a.id));
-  for (const id of of("l")) {
-    if (!keepLedger.has(id))
-      plan.stmts.push(db.prepare("DELETE FROM xp_ledger WHERE id = ?").bind(id));
+  const diff: D1PreparedStatement[] = [];
+  for (const id of have.l.keys()) {
+    if (!keepLedger.has(id)) diff.push(db.prepare("DELETE FROM xp_ledger WHERE id = ?").bind(id));
   }
-  for (const id of of("a")) {
+  for (const id of have.a.keys()) {
     if (!keepAch.has(id))
-      plan.stmts.push(
+      diff.push(
         db
           .prepare("DELETE FROM achievements_earned WHERE wallet = ? AND achievement_id = ?")
           .bind(wallet, id),
       );
   }
-  for (const key of of("p")) {
+  for (const key of have.p.keys()) {
     if (!res.periods.has(key))
-      plan.stmts.push(
+      diff.push(
         db
           .prepare("DELETE FROM progression_periods WHERE wallet = ? AND period_key = ?")
           .bind(wallet, key),
       );
   }
-  for (const e of res.ledger) plan.stmts.push(insertLedger(db, wallet, e, true));
-  for (const a of res.achievements) plan.stmts.push(insertAchievement(db, wallet, a, true));
-  for (const [k, p] of res.periods) plan.stmts.push(upsertPeriod(db, wallet, k, p));
-  plan.stmts.push(upsertProgress(db, wallet, res.state, Number(of("q")[0] ?? 0), now));
+  for (const e of res.ledger) {
+    const mine = `${e.amount}|${e.reason}|${e.signature ?? ""}|${e.createdAt}|${RULES_VERSION}`;
+    if (have.l.get(e.id) !== mine) diff.push(insertLedger(db, wallet, e, true));
+  }
+  for (const a of res.achievements) {
+    const mine = `${a.tier}|${a.earnedAt}|${a.round ?? ""}|${JSON.stringify(a.evidence)}`;
+    if (have.a.get(a.id) !== mine) diff.push(insertAchievement(db, wallet, a, true));
+  }
+  for (const [k, p] of res.periods) {
+    const r = periodRow(p);
+    const mine = `${r.rounds}|${r.tickets}|${r.calls}|${r.correct}|${r.data}`;
+    if (have.p.get(k) !== mine) diff.push(upsertPeriod(db, wallet, k, p));
+  }
+  const quests = Number(stored.results.find((r) => r.k === "q")?.v ?? 0);
+  if (diff.length > MAX_FULL_STMTS) {
+    plan.stmts.push(...diff.slice(0, MAX_FULL_STMTS));
+    return false;
+  }
+  plan.stmts.push(...diff, upsertProgress(db, wallet, res.state, quests, now));
+  return true;
+}
+
+/**
+ * Wallets whose saved state already holds every ticket the chain data has for them (the same
+ * count, over the pools and rounds that count). A full refold of those would change nothing, so
+ * a crawl that reaches an old round of such a wallet can skip it. Counts only: a wallet with
+ * tails dropped as linked, or any other mismatch, is simply not listed and refolds as before.
+ */
+async function upToDate(db: D1Database, folded: Map<string, number>): Promise<Set<string>> {
+  const out = new Set<string>();
+  await loadPools(db, [...PROGRESSION_POOLS]);
+  const pools = [...PROGRESSION_POOLS].filter((p) => (poolCache.get(p)?.stake ?? 0) >= MIN_STAKE);
+  if (!pools.length) return out;
+  for (const ws of chunk([...folded.keys()], PARAMS - pools.length)) {
+    const rows = await db
+      .prepare(
+        `SELECT t.owner, COUNT(*) AS n FROM tickets t JOIN rounds r ON r.address = t.round
+         WHERE t.owner IN (${marks(ws.length)}) AND t.picks IS NOT NULL
+           AND r.state = 1 AND r.result_mask IS NOT NULL AND r.tickets >= ${MIN_OWNERS}
+           AND r.pool IN (${marks(pools.length)})
+         GROUP BY t.owner`,
+      )
+      .bind(...ws, ...pools)
+      .all<{ owner: string; n: number }>();
+    for (const r of rows.results) if (folded.get(r.owner) === r.n) out.add(r.owner);
+  }
+  return out;
 }
 
 const markRound = (
@@ -692,6 +753,22 @@ export async function evaluateRounds(
   // its rules are old or a round comes at or before what it has already folded.
   const mode = new Map<string, "inc" | "full">();
   const lastKey = new Map<string, [number, string] | null>();
+  // A wallet whose saved state already holds all its tickets needs nothing for a round it never
+  // folded as such (an old round the crawl reaches late): count it done without a refold.
+  const fresh = (r: RoundRow) => r.evaluated_at === null || parseWip(r) !== null;
+  const folded = new Map<string, number>();
+  for (const r of rounds) {
+    if (!fresh(r.row)) continue;
+    const key: [number, string] = [roundTime(r.row), r.row.address];
+    for (const w of r.wallets) {
+      const row = saved.get(w);
+      const st = row && stateOf(w);
+      if (row && st && row.rules_version === RULES_VERSION && st.v === RULES_VERSION)
+        if (st.last && compareKey(key, st.last) <= 0 && folded.size < MAX_WALLETS)
+          folded.set(w, st.tickets);
+    }
+  }
+  const same = folded.size ? await upToDate(db, folded) : new Set<string>();
   const taken: { row: RoundRow; wallets: string[] }[] = [];
   let full = 0;
   let stop = false;
@@ -710,6 +787,10 @@ export async function evaluateRounds(
       const needsFull =
         (row !== undefined && (row.rules_version !== RULES_VERSION || st.v !== RULES_VERSION)) ||
         (last !== null && compareKey(key, last) <= 0);
+      if (needsFull && same.has(w) && fresh(r.row)) {
+        got.push(w);
+        continue;
+      }
       if (cur === undefined && mode.size >= MAX_WALLETS) stop = true;
       else if (needsFull && full >= MAX_FULL) stop = true;
       if (stop) break;
@@ -728,6 +809,21 @@ export async function evaluateRounds(
 
   const plan: Plan = { stmts: [], achievementStmts: [] };
   const seasons = mode.size ? await loadSeasons(db, now) : [];
+  // Full refolds first: one that can't finish this tick (a heavy wallet) cuts the tick short at
+  // its first pair, so its round stays part done and the next tick takes it up again.
+  const unfinished = new Set<string>();
+  for (const [w, m] of mode) {
+    if (m === "full" && !(await planFull(db, w, seasons, now, plan))) unfinished.add(w);
+  }
+  if (unfinished.size) {
+    const at = taken.findIndex((t) => t.wallets.some((w) => unfinished.has(w)));
+    const cut = taken[at] as (typeof taken)[number];
+    cut.wallets = cut.wallets.slice(
+      0,
+      cut.wallets.findIndex((w) => unfinished.has(w)),
+    );
+    taken.length = at + 1;
+  }
   const incremental: { wallet: string; state: FoldState; xpQuests: number; rounds: FoldRound[] }[] =
     [];
   for (const [w, m] of mode) {
@@ -744,8 +840,8 @@ export async function evaluateRounds(
         }),
     });
   }
-  if (incremental.length) await planIncremental(db, incremental, seasons, now, plan);
-  for (const [w, m] of mode) if (m === "full") await planFull(db, w, seasons, now, plan);
+  const active = incremental.filter((i) => i.rounds.length);
+  if (active.length) await planIncremental(db, active, seasons, now, plan);
 
   for (const t of taken) {
     const r = rounds.find((x) => x.row.address === t.row.address) as (typeof rounds)[number];
