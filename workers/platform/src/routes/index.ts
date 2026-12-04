@@ -7,6 +7,7 @@ import { auth } from "./auth";
 import { chatRoutes } from "./chat";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
+import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
@@ -24,6 +25,7 @@ routes.route("/", chatRoutes);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
+routes.route("/", insights);
 routes.route("/", realtimeRoutes);
 // XP, levels, streaks, quests, achievements (workstream: progression).
 routes.route("/", progressionRoutes);

@@ -28,6 +28,7 @@ export default defineConfig(async () => ({
           FEATURE_CHAT: "on",
           FEATURE_CHAT_DMS: "on",
           FEATURE_CHAT_GROUPS: "on",
+          FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
           FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
