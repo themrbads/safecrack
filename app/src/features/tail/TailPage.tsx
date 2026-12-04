@@ -69,7 +69,9 @@ export function TailPage() {
         <div className="shared">
           <span className="label">Shared with you</span>
           <div className="tail-row">
-            <span className="mono">{shared.owner === me?.address ? "Your ticket" : short(shared.owner)}</span>
+            <span className="mono" data-addr>
+              {shared.owner === me?.address ? "Your ticket" : short(shared.owner)}
+            </span>
             <Pins picks={shared.picks} labels={labels} />
             <div className="tail-act">
               {shared.owner === me?.address ? (
@@ -95,7 +97,7 @@ export function TailPage() {
                 {two(n)}
               </span>
               <span className="tail-who">
-                <span className="mono">
+                <span className="mono" data-addr>
                   {short(t.owner)}
                   {fresh.has(t.address) && <span className="new-mark">New</span>}
                 </span>

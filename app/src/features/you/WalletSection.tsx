@@ -21,7 +21,9 @@ function Address({ address }: { address: string }) {
   }
   return (
     <div className="addr">
-      <span className="mono">{address}</span>
+      <span className="mono" data-addr>
+        {address}
+      </span>
       <button type="button" className="btn btn-ghost btn-small" onClick={copy}>
         {copied ? "Copied" : "Copy"}
       </button>
@@ -147,7 +149,11 @@ function SignIn() {
   if (account === owner)
     return (
       <p className="fine">
-        Signed in as <span className="mono">{short(account)}</span>.{" "}
+        Signed in as{" "}
+        <span className="mono" data-addr>
+          {short(account)}
+        </span>
+        .{" "}
         <button type="button" className="btn-link" onClick={() => void signOut().then(() => setAccount(null))}>
           Sign out
         </button>
@@ -175,7 +181,9 @@ export function WalletSection() {
         {connected
           ? `Your ${connected.wallet.name} wallet on devnet. You approve each ticket in ${connected.wallet.name}, and Safecrack pays the network fees.`
           : "A throwaway devnet wallet kept in this browser. Play money only, and Safecrack pays the network fees. Clearing your browser data loses it."}{" "}
-        <a href={explorer(owner)}>View on explorer</a>
+        <a href={explorer(owner)} data-addr-link>
+          View on explorer
+        </a>
       </p>
       {connectOn && <Wallets />}
       {connectOn && linkOn && <LinkBurner />}

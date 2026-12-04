@@ -17,7 +17,14 @@ export function Pending({ queued, onUndo, cut }: { queued: Queued; onUndo: () =>
         <i style={{ animationDuration: `${queued.wait}s` }} />
       </span>
       <span className="pending-text" aria-hidden="true">
-        {poster ? `Tailing ${short(poster)} in` : "Locking your ticket in"} <b className="num">{left}</b>
+        {poster ? (
+          <>
+            Tailing <span data-addr>{short(poster)}</span> in
+          </>
+        ) : (
+          "Locking your ticket in"
+        )}{" "}
+        <b className="num">{left}</b>
         {poster && cut != null && <span className="fine"> If it wins, {cut}% of your share goes to them.</span>}
       </span>
       <button
@@ -25,7 +32,7 @@ export function Pending({ queued, onUndo, cut }: { queued: Queued; onUndo: () =>
         ref={undo}
         className="btn btn-ghost btn-small"
         onClick={onUndo}
-        aria-label={`Undo. ${poster ? "This tail" : "Your ticket"} sends in ${queued.wait} seconds${poster && cut != null ? `, and if it wins ${cut}% of your share goes to ${short(poster)}` : ""}.`}
+        aria-label={`Undo. ${poster ? "This tail" : "Your ticket"} sends in ${queued.wait} seconds${poster && cut != null ? `, and if it wins ${cut}% of your share goes to the player you tail` : ""}.`}
       >
         Undo
       </button>

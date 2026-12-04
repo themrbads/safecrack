@@ -56,7 +56,7 @@ export async function initAnalytics() {
       autocapture: false,
       capture_pageview: "history_change",
       capture_exceptions: true,
-      session_recording: { maskAllInputs: true, maskTextSelector: ".mono" },
+      session_recording: { maskAllInputs: true, maskTextSelector: ".mono, [data-addr]", blockSelector: "[data-addr-link]" },
     });
     posthog.onFeatureFlags(() => flagListeners.forEach((fn) => fn()));
     ph = posthog;
