@@ -375,14 +375,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.31 | Social And Community Engineering | Notification systems |  |
 | L13.9.32 | Social And Community Engineering | Social sharing |  |
 | L13.9.33 | Social And Community Engineering | Deep linking |  |
-| L13.10.01 | Gamification And Competitive Systems | Game loops |  |
-| L13.10.02 | Gamification And Competitive Systems | Progression systems |  |
-| L13.10.03 | Gamification And Competitive Systems | Experience points |  |
-| L13.10.04 | Gamification And Competitive Systems | Achievement systems |  |
-| L13.10.05 | Gamification And Competitive Systems | Streak mechanics |  |
-| L13.10.06 | Gamification And Competitive Systems | Challenge systems |  |
-| L13.10.07 | Gamification And Competitive Systems | Player levels |  |
-| L13.10.08 | Gamification And Competitive Systems | Reward systems |  |
+| L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts` |
+| L13.10.02 | Gamification And Competitive Systems | Progression systems | [progression-xp-curves](../research/progression-xp-curves.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md); `packages/shared/src/progression.ts` |
+| L13.10.03 | Gamification And Competitive Systems | Experience points | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (XP table); [idempotent-ledgers](../research/idempotent-ledgers.md); `XP` in `packages/shared/src/progression.ts` |
+| L13.10.04 | Gamification And Competitive Systems | Achievement systems | [progression-xp-curves](../research/progression-xp-curves.md) (achievement design); `ACHIEVEMENTS` in `packages/shared/src/progression.ts`; `app/src/features/progression/AchievementShelf.tsx` |
+| L13.10.05 | Gamification And Competitive Systems | Streak mechanics | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (streak definitions); `fold.ts`, `liveStreaks` in `workers/platform/src/routes/progression.ts` |
+| L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
+| L13.10.07 | Gamification And Competitive Systems | Player levels | [progression-xp-curves](../research/progression-xp-curves.md) (XP curves); `xpForLevel`/`levelForXp` in `packages/shared/src/progression.ts` |
+| L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
 | L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
 | L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
@@ -393,9 +393,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
 | L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
-| L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
+| L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
-| L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
+| L13.10.21 | Gamification And Competitive Systems | Responsible game design | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); calm wording in `app/src/features/progression/logic.ts` |
 | L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts` |
 | L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas || [analytics-events](../research/analytics-events.md) (event table) |
 | L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |

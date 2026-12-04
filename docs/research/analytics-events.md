@@ -42,6 +42,7 @@ All names are `object_verb` in snake case, matching the roadmap. Properties are 
 | `share_clicked` | Share on a receipt or ticket | `method` (`sheet`/`copy`), `round` |
 | `install_prompted` | the player tapped Install | |
 | `installed` | the browser reports the app installed | |
+| `quest_claimed` | a player claims a finished challenge's XP on /quests (progression flag) | `quest` (challenge id), `xp`, `again` (a repeat claim) |
 
 The list lives in `EVENTS` in `analytics.ts`. `track()` only accepts those names, so a typo fails the typecheck. When the server-side event envelope (`packages/shared/src/events.ts`) grows client events, these names should be reused there.
 

@@ -35,6 +35,8 @@ export interface Env {
   FEATURE_LEADERBOARDS?: string;
   /** Comma-separated wallets allowed to read and review /api/v1/admin/leaderboards/flags. */
   ADMIN_WALLETS?: string;
+  /** "on" turns on the progression API and its cron job (workstream: progression). */
+  FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
   /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
   FEATURE_NOTIFICATIONS?: string;
