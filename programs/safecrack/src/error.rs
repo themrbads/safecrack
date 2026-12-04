@@ -105,4 +105,14 @@ pub enum SafecrackError {
     ClaimsStillOpen,
     #[msg("Prizes were already taken back")]
     AlreadyReclaimed,
+    #[msg("Less than the minimum claim window is left before the deadline")]
+    ClaimWindowTooShort,
+    #[msg("This side of the duel has already linked a ticket")]
+    AlreadyLinked,
+    #[msg("Payouts go only to the owner's associated token account")]
+    NotAssociatedTokenAccount,
+    #[msg("The pot would grow past its cap")]
+    PotTooLarge,
+    #[msg("Duel stake is below the minimum of one whole token")]
+    StakeTooSmall,
 }
