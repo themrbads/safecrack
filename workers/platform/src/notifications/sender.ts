@@ -4,6 +4,7 @@
 // ADR 0014 has the numbers.
 import { DurableObject } from "cloudflare:workers";
 import { nowSecs } from "../lib/db";
+import type { CronBudget } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import type { CallBudget } from "./budget";
@@ -62,7 +63,12 @@ export interface DrainResult {
 
 /** Sends up to `limit` due pushes and records each outcome. Safe to run twice at once:
  *  a row is deleted or rescheduled by id, so the worst case is one duplicate push. */
-export async function drainOutbox(env: Env, now: number, limit: number): Promise<DrainResult> {
+export async function drainOutbox(
+  env: Env,
+  now: number,
+  limit: number,
+  send?: typeof fetch,
+): Promise<DrainResult> {
   const out: DrainResult = { sent: 0, gone: 0, retried: 0, dropped: 0, more: false, nextAt: null };
   const keys = pushEnabled(env) ? vapidKeys(env) : null;
   if (!keys) return out;
@@ -90,6 +96,7 @@ export async function drainOutbox(env: Env, now: number, limit: number): Promise
             urgency: r.urgent ? "high" : "normal",
             topic: await topicFor(payload.tag),
             now,
+            fetch: send,
           },
         );
         // Status only: the endpoint is a secret capability and is never logged.
@@ -190,8 +197,15 @@ export async function kickSender(env: Env, at: number): Promise<void> {
 }
 
 /** Cron fallback: if pushes are overdue by 2+ minutes the DO missed them; send a few and wake it. */
-export async function pushOutboxJob(env: Env, now: number, budget?: CallBudget): Promise<void> {
+export async function pushOutboxJob(
+  env: Env,
+  now: number,
+  budget?: CallBudget,
+  cronBudget?: CronBudget,
+): Promise<void> {
   if (!pushEnabled(env) || !vapidKeys(env)) return;
+  // Leave delivery attempts untouched when the indexer used the remaining allowance.
+  if (cronBudget && cronBudget.remaining < CRON_BATCH) return;
   // 1 check, then at most: 1 read, CRON_BATCH sends, 1 write, 1 next-due read, 1 kick.
   if (budget && budget.left < CRON_BATCH + 5) return;
   budget?.spend();
@@ -200,6 +214,6 @@ export async function pushOutboxJob(env: Env, now: number, budget?: CallBudget):
     .first();
   if (!overdue) return;
   budget?.spend(CRON_BATCH + 4);
-  const r = await drainOutbox(env, now, CRON_BATCH);
+  const r = await drainOutbox(env, now, CRON_BATCH, cronBudget?.fetch);
   if (r.more || r.nextAt !== null) await kickSender(env, r.nextAt ?? now);
 }

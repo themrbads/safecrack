@@ -195,9 +195,11 @@ export async function runMediaCleanup(env: DiscussionEnv, nowMs = Date.now()): P
 
 export const mediaCleanupJob: Job = {
   name: "discussions-media-cleanup",
-  run: async (env, _ctx, scheduledTime) => {
+  run: async (env, _ctx, scheduledTime, budget) => {
     if ((env as DiscussionEnv).FEATURE_DISCUSSIONS !== "on") return;
     if (Math.floor(scheduledTime / 60_000) % 10 !== 3) return;
+    // Keep a write slot after removing objects from the bucket.
+    budget?.d1.require(2);
     const n = await runMediaCleanup(env as DiscussionEnv, scheduledTime);
     if (n) log("info", "discussions.media_cleanup", { deleted: n });
   },
