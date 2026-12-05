@@ -76,6 +76,20 @@ export async function createReport(
     throw new ApiException("conflict", "You've already reported this");
   }
 
+  const spendReporterLimit = () =>
+    rateLimit(
+      env,
+      `reports:${reporter}`,
+      REPORTS_PER_DAY,
+      86_400,
+      "You've reached today's report limit",
+    );
+  if (adapter.authorizeReport) {
+    if (!(await adapter.authorizeReport(env, reporter, body.targetId))) {
+      throw new ApiException("not_found", NOT_AVAILABLE);
+    }
+    await spendReporterLimit();
+  }
   const info = await adapter.describe(env, body.targetId);
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);
   // A reporter who can't read the room gets the same answer as for something that isn't there,
@@ -92,13 +106,7 @@ export async function createReport(
   // Accounts under an hour old (and no ticket) can report, but their reports weigh nothing
   // towards a hold and draw on a small separate budget.
   const fresh = await isNewAccount(env, reporter);
-  await rateLimit(
-    env,
-    `reports:${reporter}`,
-    REPORTS_PER_DAY,
-    86_400,
-    "You've reached today's report limit",
-  );
+  if (!adapter.authorizeReport) await spendReporterLimit();
   const budget = fresh
     ? { name: "reports-new", perDay: REPORTS_PER_DAY_NEW }
     : { name: "reports", perDay: REPORTS_PER_DAY_GLOBAL - REPORTS_PER_DAY_NEW };

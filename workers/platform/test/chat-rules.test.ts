@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { roomIdFor } from "@safecrack/shared/chat";
 import { describe, expect, it } from "vitest";
 import { chatRoom } from "../src/chat/access";
+import { ensureRoom } from "../src/chat/rooms";
 import { messageAdapter } from "../src/chat/policies";
 import { canRead, receiptsOn, scopeFor, writeRefusal, type AccessInput } from "../src/chat/rules";
 import { connectRoom, say, until } from "./chat-helpers";
@@ -119,6 +120,7 @@ describe("room rules table", () => {
 describe("message content adapter (moderation)", () => {
   it("describes, removes and restores a message through its room", async () => {
     const id = "asset:BTC";
+    await ensureRoom(env, { kind: "asset", ref: "BTC" });
     const w = randomAddress();
     const c = await connectRoom(id, w);
     await c.resume();
@@ -126,6 +128,7 @@ describe("message content adapter (moderation)", () => {
     await until(() => c.of("msg").length === 1);
     const mid = c.of("msg")[0].id as string;
     expect(mid).toBe(`${id}#${c.of("msg")[0].seq}`);
+    expect(await messageAdapter.describe({ ...env, FEATURE_CHAT: "off" }, mid)).toBeNull();
     expect(await messageAdapter.describe(env, mid)).toMatchObject({
       author: w,
       text: "report me",

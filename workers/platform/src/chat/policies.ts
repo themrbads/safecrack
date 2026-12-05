@@ -5,7 +5,7 @@
 import { parseMessageId, parseRoomId, roomIdFor } from "@safecrack/shared/chat";
 import { type Permission, permissionsFor } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
-import { chatRoom, memberOf } from "./access";
+import { chatRoom, kindEnabled, memberOf } from "./access";
 import { safety, type Verdict } from "./deps";
 import { findDmRoom } from "./dm-pairs";
 import { scopeFor } from "./rules";
@@ -84,12 +84,30 @@ export const dmPolicy = {
     participantOf(env, reporter, targetId),
 };
 
+async function reportableMessage(env: Env, id: string) {
+  const target = parseMessageId(id);
+  const room = target && parseRoomId(target.roomId);
+  if (!target || !room || !kindEnabled(env, room.kind)) return null;
+  const exists = await env.DB.prepare("SELECT 1 FROM chat_rooms WHERE id = ? AND kind = ?")
+    .bind(target.roomId, room.kind)
+    .first();
+  return exists ? { target, room } : null;
+}
+
 /** Message ids are "<roomId>#<seq>" (or "#h<n>" for a held one). */
 export const messageAdapter = {
+  async authorizeReport(env: Env, reporter: string, id: string): Promise<boolean> {
+    const parsed = await reportableMessage(env, id);
+    if (!parsed) return false;
+    const { room } = parsed;
+    if (room.kind === "dm" || room.kind === "group") return participantOf(env, reporter, id);
+    const scope = scopeFor(room.kind, room.ref);
+    return safety.scopePolicy(scope.kind).canRead(env, reporter, scope.id);
+  },
   async describe(env: Env, id: string) {
-    const p = parseMessageId(id);
-    const room = p && parseRoomId(p.roomId);
-    if (!p || !room) return null;
+    const parsed = await reportableMessage(env, id);
+    if (!parsed) return null;
+    const { target: p, room } = parsed;
     const m = await chatRoom(env, p.roomId).getMessage(p.seq, p.held);
     if (!m) return null;
     return {

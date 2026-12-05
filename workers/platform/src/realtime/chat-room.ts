@@ -226,7 +226,7 @@ export class ChatRoom extends DurableObject<Env> {
     return `~${hex(digest).slice(0, 12)}`;
   }
 
-  /** Looks up the cards of these wallets (one D1 batch for the ones not seen in the last minute). */
+  /** Looks up the cards of these wallets (one D1 batch for cards past their TTL). */
   private async prime(wallets: Iterable<string>): Promise<void> {
     const now = Date.now();
     const need = [...new Set([...wallets].filter((w) => w && w !== SYSTEM_SENDER))].filter(
@@ -237,20 +237,19 @@ export class ChatRoom extends DurableObject<Env> {
     try {
       cards = await getProfileCards(this.env, need);
     } catch (e) {
-      // D1 down: keep what we know; a wallet never seen is shown by alias, never by wallet.
+      // A failed refresh must not extend disclosure from an expired card.
       log("warn", "chat.cards_failed", { err: String(e) });
       cards = new Map();
     }
     for (const w of need) {
       const c = cards.get(w);
-      const known = this.authors.get(w);
-      const id = c ? (c.wallet ? w : await this.alias(w)) : (known?.id ?? (await this.alias(w)));
+      const id = c?.wallet ? w : await this.alias(w);
       this.authors.set(w, {
         at: now,
         id,
         card: c
           ? { handle: c.handle, name: c.displayName, avatar: c.avatar, href: c.href }
-          : (known?.card ?? { handle: null, name: null, avatar: null, href: null }),
+          : { handle: null, name: null, avatar: null, href: null },
       });
     }
   }
