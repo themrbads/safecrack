@@ -58,7 +58,7 @@ import { describeRoute } from "../lib/openapi";
 import { rateLimit } from "../lib/rate-limit";
 import { jsonBody } from "../lib/validate";
 import { originAllowed, WindowCounter } from "../realtime/logic";
-import { addBlock } from "../safety/blocks";
+import { addBlock, blockRefFor } from "../safety/blocks";
 
 export const chatRoutes = new Hono<AppBindings>();
 
@@ -443,8 +443,9 @@ chatRoutes.post("/chat/rooms/:roomId/messages/:seq/block", requireSession, async
   const msg = await chatRoom(c.env, a.room.id).getMessage(seq);
   if (!msg || msg.from === a.wallet || msg.from === "system") return notAvailable(c);
   await rateLimit(c.env, `blocks:${a.wallet}`, 20, 3600);
-  await addBlock(c.env, a.wallet as string, msg.from, nowSecs());
-  return c.json({ ok: true });
+  const blocker = a.wallet as string;
+  await addBlock(c.env, blocker, msg.from, nowSecs());
+  return c.json({ ok: true, ref: await blockRefFor(c.env, blocker, msg.from) });
 });
 
 // ------------------------------------------------------------------ unread and settings

@@ -3,12 +3,26 @@
 // the other, and each is hidden from the other's lists. blockedSet() is the one read every
 // list and write path uses; it is cached for 30 s per isolate and dropped on a new block.
 import type { Env } from "../lib/env";
+import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
 
 export const BLOCK_CACHE_MS = 30_000;
 /** Most blocks one wallet can make (keeps blockedSet small enough to filter lists with). */
 export const MAX_BLOCKS = 1_000;
 const CACHE_MAX_KEYS = 5_000;
+export const isBlockRef = (value: string): boolean => /^b_[a-f0-9]{32}$/.test(value);
+
+interface BlockView {
+  wallet: string | null;
+  ref: string;
+  createdAt: number;
+}
+
+// Read wallet visibility with the block in one query. A cached public profile must not
+// reveal a wallet that has since been hidden.
+const VIEW = `CASE WHEN p.wallet_visibility = 'hidden' THEN NULL ELSE b.blocked END AS wallet,
+  b.block_ref AS ref, b.created_at AS createdAt
+  FROM blocks b LEFT JOIN profiles p ON p.wallet = b.blocked`;
 
 const cache = new Map<string, { set: Set<string>; at: number }>();
 
@@ -62,7 +76,8 @@ export async function addBlock(
   now: number,
 ): Promise<boolean> {
   const r = await env.DB.prepare(
-    "INSERT OR IGNORE INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, ?3)",
+    `INSERT OR IGNORE INTO blocks (blocker, blocked, created_at, block_ref)
+     VALUES (?1, ?2, ?3, 'b_' || lower(hex(randomblob(16))))`,
   )
     .bind(blocker, blocked, now)
     .run();
@@ -84,8 +99,21 @@ export async function hasBlocked(env: Env, blocker: string, blocked: string): Pr
   return row !== null;
 }
 
+/** Raw address writes may not be used to link a hidden wallet to a block reference. */
+export async function hidesBlockWallet(env: Env, wallet: string): Promise<boolean> {
+  const hidden = await env.DB.prepare(
+    "SELECT 1 FROM profiles WHERE wallet = ?1 AND wallet_visibility = 'hidden'",
+  )
+    .bind(wallet)
+    .first();
+  return hidden !== null;
+}
+
 export async function removeBlock(env: Env, blocker: string, blocked: string): Promise<boolean> {
-  const r = await env.DB.prepare("DELETE FROM blocks WHERE blocker = ?1 AND blocked = ?2")
+  const r = await env.DB.prepare(
+    `DELETE FROM blocks WHERE blocker = ?1 AND blocked = ?2
+     AND NOT EXISTS (SELECT 1 FROM profiles WHERE wallet = ?2 AND wallet_visibility = 'hidden')`,
+  )
     .bind(blocker, blocked)
     .run();
   forgetBlocks(blocker, blocked);
@@ -99,18 +127,46 @@ export async function countBlocks(env: Env, blocker: string): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** The people `blocker` blocked (only one direction: you never see who blocked you). */
-export async function listBlocks(
-  env: Env,
-  blocker: string,
-  limit: number,
-  before?: number,
-): Promise<{ wallet: string; createdAt: number }[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT blocked AS wallet, created_at AS createdAt FROM blocks
-     WHERE blocker = ?1 AND created_at < ?2 ORDER BY created_at DESC LIMIT ?3`,
+/** A ref for a block just created by chat. No wallet or profile data goes back to chat. */
+export async function blockRefFor(env: Env, blocker: string, blocked: string): Promise<string> {
+  const ref = await env.DB.prepare(
+    "SELECT block_ref FROM blocks WHERE blocker = ?1 AND blocked = ?2",
   )
-    .bind(blocker, before ?? Number.MAX_SAFE_INTEGER, limit)
-    .all<{ wallet: string; createdAt: number }>();
+    .bind(blocker, blocked)
+    .first<string>("block_ref");
+  if (!ref) throw new ApiException("not_found", "Block not available");
+  return ref;
+}
+
+/** Refs address the block relation, scoped to its creator, never the blocked wallet. */
+export async function removeBlockByRef(env: Env, blocker: string, ref: string): Promise<void> {
+  const wallet = await env.DB.prepare(
+    "DELETE FROM blocks WHERE blocker = ?1 AND block_ref = ?2 RETURNING blocked",
+  )
+    .bind(blocker, ref)
+    .first<string>("blocked");
+  if (wallet) forgetBlocks(blocker, wallet);
+}
+
+/** The accounts the caller blocked, newest first. */
+export async function listBlocks(env: Env, blocker: string, limit: number): Promise<BlockView[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${VIEW} WHERE b.blocker = ?1 ORDER BY b.created_at DESC LIMIT ?2`,
+  )
+    .bind(blocker, limit)
+    .all<BlockView>();
   return results;
+}
+
+/** Keyset by the random block ref so the export cursor never carries a wallet. */
+export async function exportBlocks(env: Env, blocker: string, after: string | null, limit: number) {
+  if (after !== null && !isBlockRef(after)) throw new ApiException("bad_request", "Bad cursor");
+  const { results } = await env.DB.prepare(
+    `SELECT ${VIEW} WHERE b.blocker = ?1 AND b.block_ref > ?2 ORDER BY b.block_ref LIMIT ?3`,
+  )
+    .bind(blocker, after ?? "", limit + 1)
+    .all<BlockView>();
+  const rows = results.slice(0, limit);
+  const last = rows[rows.length - 1];
+  return { rows, next: results.length > limit && last ? last.ref : null };
 }

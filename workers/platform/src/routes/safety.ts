@@ -63,9 +63,12 @@ import {
   addBlock,
   countBlocks,
   hasBlocked,
+  hidesBlockWallet,
+  isBlockRef,
   listBlocks,
   MAX_BLOCKS,
   removeBlock,
+  removeBlockByRef,
 } from "../safety/blocks";
 
 export const BLOCKS_PER_HOUR = 60;
@@ -81,8 +84,11 @@ const walletParam = (raw: string) => {
 };
 
 const BlockResponse = z.object({ wallet: z.string(), blocked: z.boolean() });
+const UnblockResponse = z.object({ wallet: z.string().nullable(), blocked: z.boolean() });
 const BlocksResponse = z.object({
-  blocks: z.array(z.object({ wallet: z.string(), createdAt: z.number() })),
+  blocks: z.array(
+    z.object({ wallet: z.string().nullable(), ref: z.string(), createdAt: z.number() }),
+  ),
 });
 
 describeRoute({
@@ -98,6 +104,7 @@ safety.post("/blocks/:wallet", requireSession, async (c) => {
   const target = walletParam(c.req.param("wallet"));
   if (target === me) throw new ApiException("bad_request", "You can't block yourself");
   await rateLimit(c.env, `blocks:${me}`, BLOCKS_PER_HOUR, 3600);
+  if (await hidesBlockWallet(c.env, target)) throw new ApiException("not_found", "Not available");
   const already = await hasBlocked(c.env, me, target);
   if (!already && (await countBlocks(c.env, me)) >= MAX_BLOCKS) {
     throw new ApiException("conflict", `You can block up to ${MAX_BLOCKS} wallets`);
@@ -109,23 +116,25 @@ safety.post("/blocks/:wallet", requireSession, async (c) => {
 describeRoute({
   method: "delete",
   path: "/api/v1/blocks/{wallet}",
-  summary: "Unblock a wallet. Follows are not restored.",
+  summary: "Unblock an account by wallet or block reference. Follows are not restored.",
   tags: ["safety"],
   auth: true,
-  response: BlockResponse,
+  response: UnblockResponse,
 });
 safety.delete("/blocks/:wallet", requireSession, async (c) => {
   const me = c.get("wallet") as string;
-  const target = walletParam(c.req.param("wallet"));
+  const value = c.req.param("wallet");
+  const target = isBlockRef(value) ? null : walletParam(value);
   await rateLimit(c.env, `blocks:${me}`, BLOCKS_PER_HOUR, 3600);
-  await removeBlock(c.env, me, target);
+  if (target === null) await removeBlockByRef(c.env, me, value);
+  else await removeBlock(c.env, me, target);
   return c.json({ wallet: target, blocked: false });
 });
 
 describeRoute({
   method: "get",
   path: "/api/v1/blocks",
-  summary: "Wallets you blocked, newest first (never who blocked you).",
+  summary: "Accounts you blocked, newest first. Hidden wallets have an opaque block reference.",
   tags: ["safety"],
   auth: true,
   response: BlocksResponse,
