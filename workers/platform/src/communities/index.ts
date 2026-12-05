@@ -42,9 +42,10 @@ export const communitiesJob: Job = {
     const now = Math.floor(scheduledTime / 1000);
     // One budget read per tick, shared by both fan-outs.
     const room = Math.min(NOTIFY_PER_TICK, await notifyBudget(env, now));
-    let sent = room > 0 ? await runEventReminders(env, now, room) : 0;
-    if (room - sent > 0) sent += await runAnnouncementFanout(env, now, room - sent);
-    if (sent > 0) return;
+    const attempts = { left: room };
+    if (attempts.left > 0) await runEventReminders(env, now, attempts);
+    if (attempts.left > 0) await runAnnouncementFanout(env, now, attempts);
+    if (attempts.left < room) return;
     await runStatsRollup(env, now);
     if (minute(scheduledTime) % 5 === 0) await runBoardFeeder(env, now);
   },

@@ -1209,6 +1209,57 @@ describe("review fixes, round 2", () => {
     expect(await count("community_announcement")).toBe(1);
   });
 
+  it("spends a failed reminder attempt and retries that wallet on the next invocation", async () => {
+    await env.DB.exec("DELETE FROM community_job_state WHERE name LIKE 'notify:%'");
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const ev = await newEvent(owner, c.slug, "Retry night");
+    const wallets = [randomAddress(), randomAddress()].sort();
+    await env.DB.batch(wallets.map((wallet) => addMember(c.id, wallet)));
+    await env.DB.batch(
+      wallets.map((wallet) =>
+        env.DB.prepare(
+          "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?, ?, 1)",
+        ).bind(ev.id, wallet),
+      ),
+    );
+    await call(owner, "PATCH", `/communities/${c.slug}/me`, { notifyPref: "none" });
+    await call(owner, "POST", `/communities/${c.slug}/announcements`, {
+      text: "Shared attempt budget",
+    });
+    await env.DB.batch([
+      env.DB.prepare("UPDATE community_events SET reminded_at = 1 WHERE id != ?").bind(ev.id),
+      env.DB.prepare(
+        "UPDATE community_announcements SET notified_at = 1 WHERE community_id != ?",
+      ).bind(c.id),
+    ]);
+
+    let attempts = 0;
+    const failingDb = new Proxy(env.DB, {
+      get(db, key) {
+        if (key === "prepare")
+          return (sql: string) => {
+            if (sql.includes("FROM notification_keys") && ++attempts === 2) {
+              throw new Error("D1_ERROR: database busy");
+            }
+            return db.prepare(sql);
+          };
+        const value = Reflect.get(db, key);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    await communitiesJob.run({ ...env, DB: failingDb }, ctx, Date.now());
+    expect(attempts).toBe(2);
+    const pending = await env.DB.prepare(
+      "SELECT reminder_cursor, reminded_at FROM community_events WHERE id = ?",
+    )
+      .bind(ev.id)
+      .first();
+    expect(pending).toEqual({ reminder_cursor: wallets[0], reminded_at: null });
+    expect(await runEventReminders(env, nowSecs())).toBe(1);
+  });
+
   it("announcements go out a page at a time, once per member, then stop", async () => {
     await env.DB.exec("DELETE FROM community_job_state WHERE name LIKE 'notify:%'");
     const owner = await creator();
