@@ -8,7 +8,7 @@ import { PROGRAM_ID } from "../src/indexer/idl-coder";
 import { reconcile } from "../src/indexer/reconcile";
 import { accountsRpc } from "../src/indexer/rpc";
 import { MISSING_MIN_AGE_SECS, readCursor, retryMissing, syncStep } from "../src/indexer/sync";
-import { CronBudgetExceeded } from "../src/lib/cron-budget";
+import { CronBudget, CronBudgetExceeded } from "../src/lib/cron-budget";
 import { WEBHOOK_MAX_TXS } from "../src/routes/chain";
 import { ACCOUNTS, fakeRpc, resetDb, sigOf, snapshot, TXS } from "./indexer-helpers";
 
@@ -195,6 +195,67 @@ describe("the cron keeps going", () => {
     expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[21] as RawTx));
     const next = await syncStep(deps(rpc), { maxTx: 40 });
     expect(next.forward.applied).toBe(bySlot.length - 22);
+  });
+
+  it("does not apply a forward page when its D1 writes and cursor cannot finish together", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    const baseline = await snapshot();
+    const before = await readCursor(env.DB);
+    const budget = new CronBudget();
+    const db = budget.d1.bind(env.DB, 2);
+    while (budget.d1.remaining > 8) await db.prepare("SELECT 1").run();
+    await expect(
+      syncStep(
+        {
+          ...deps(rpc),
+          db,
+          ensureD1: (calls) => budget.d1.require(calls, 2),
+        },
+        { maxTx: 2 },
+      ),
+    ).rejects.toBeInstanceOf(CronBudgetExceeded);
+    expect(await snapshot()).toEqual(baseline);
+    expect(await readCursor(env.DB)).toEqual(before);
+
+    const next = await syncStep(deps(rpc), { maxTx: 2 });
+    expect(next.forward.applied).toBe(2);
+    expect(next.newEvents.length).toBeGreaterThan(0);
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[21] as RawTx));
+  });
+
+  it("returns committed forward events when the backfill page cannot start", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    await syncStep(deps(rpc), { maxTx: 1 });
+    const before = await readCursor(env.DB);
+    expect(before.backfillDone).toBe(false);
+    state.txs = bySlot.slice(0, 22).reverse();
+    let backfill = false;
+    const watched = {
+      ...rpc,
+      getSignatures: (...args: Parameters<typeof rpc.getSignatures>) => {
+        if (args[1].commitment === "finalized" && args[1].before) backfill = true;
+        return rpc.getSignatures(...args);
+      },
+    };
+    const result = await syncStep(
+      {
+        ...deps(watched),
+        ensureD1: () => {
+          if (backfill) throw new CronBudgetExceeded("D1");
+        },
+      },
+      { maxTx: 3 },
+    );
+    expect(result.deferred).toBe(true);
+    expect(result.forward.applied).toBe(2);
+    expect(result.newEvents.length).toBeGreaterThan(0);
+    expect(await readCursor(env.DB)).toMatchObject({
+      head: sigOf(bySlot[21] as RawTx),
+      backfillBefore: before.backfillBefore,
+      backfillDone: false,
+    });
   });
 
   it("waits for a signature it can't fetch, then skips it, and a retry applies it later", async () => {

@@ -1,4 +1,4 @@
-// The minute cron runs the indexer first. Jobs share its external request budget and
+// The minute cron runs the indexer first. Jobs share its external and D1 request budgets and
 // stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
@@ -51,10 +51,15 @@ export async function runJobs(
   budget = new CronBudget(),
 ): Promise<void> {
   const minute = new Date(scheduledTime).getUTCMinutes();
+  const jobsEnv = { ...env, DB: budget.d1.bind(env.DB) };
   for (const job of list) {
     if (job.due && !job.due(minute)) continue;
+    if (budget.d1.remaining === 0) {
+      log("warn", "jobs.deferred", { from: job.name });
+      return;
+    }
     try {
-      await job.run(env, ctx, scheduledTime, budget);
+      await job.run(jobsEnv, ctx, scheduledTime, budget);
     } catch (err) {
       if (isSubrequestLimit(err)) {
         log("warn", "job.deferred", { job: job.name });

@@ -19,6 +19,8 @@ const STEP_MAX_TX = 10;
 // A recovered transaction uses more D1 calls than one transaction in the batched poll.
 // Keep reconciliation below the 50-query limit and leave room for lock publication.
 const RECONCILE_MAX_RETRIES = 2;
+// lockDueRounds needs one select and, when rounds are due, one write batch.
+const LOCK_D1_RESERVE = 2;
 
 export const isReconcileTick = (scheduledTime: number) =>
   new Date(scheduledTime).getUTCMinutes() % 10 === 5;
@@ -42,11 +44,15 @@ export async function scheduled(
     return;
   }
   const rpc = httpRpc(env.RPC_URL, { fetch: budget?.fetch });
-  const deps = { db: env.DB, rpc, programId: env.PROGRAM_ID };
+  const db = budget?.d1.bind(env.DB, LOCK_D1_RESERVE) ?? env.DB;
+  const ensureD1 = budget
+    ? (calls: number) => budget.d1.require(calls, LOCK_D1_RESERVE)
+    : undefined;
+  const deps = { db, rpc, programId: env.PROGRAM_ID, ensureD1 };
   if (isReconcileTick(controller.scheduledTime)) {
     // ~1 getMultipleAccounts per 100 accounts, then bounded D1 recovery work.
     try {
-      await reconcile(env.DB, rpc);
+      await reconcile(db, rpc, { ensureD1 });
     } catch (err) {
       logCronError("reconcile", err);
     }
@@ -77,7 +83,8 @@ export async function scheduled(
     }
   }
   try {
-    await publish(env, await lockDueRounds(env.DB, Math.floor(controller.scheduledTime / 1000)));
+    const lockDb = budget?.d1.bind(env.DB) ?? env.DB;
+    await publish(env, await lockDueRounds(lockDb, Math.floor(controller.scheduledTime / 1000)));
   } catch (err) {
     logCronError("lock", err);
   }

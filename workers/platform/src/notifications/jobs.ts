@@ -360,7 +360,7 @@ export const notificationsJob: Job = {
     if (env.FEATURE_NOTIFICATIONS !== "on") return;
     const now = Math.floor(scheduledTime / 1000);
     const minute = Math.floor(scheduledTime / 60_000);
-    const total = new Budget(NOTIFY_CALLS);
+    const total = new Budget(Math.min(NOTIFY_CALLS, cronBudget?.d1.remaining ?? NOTIFY_CALLS));
     const outbox = async () => {
       await pushOutboxJob(env, now, total.share(CRON_OUTBOX_CALLS), cronBudget);
       return false;

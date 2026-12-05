@@ -90,6 +90,7 @@ async function ingest(
   programId: string,
   commitment: Commitment,
   now = Math.floor(Date.now() / 1000),
+  ensureCompletion?: (calls: number) => void,
 ): Promise<Ingested> {
   const known = new Set<string>();
   const missing = new Map<string, number>();
@@ -168,8 +169,12 @@ async function ingest(
     log("warn", "indexer.tx_skipped", { signature: s.signature, attempts, reason });
     consumed++;
   }
+  const cleanupCalls = recovered.length ? 1 : 0;
+  ensureCompletion?.(Number(writes.length > 0) + cleanupCalls);
   if (writes.length) await db.batch(writes);
-  const r = await applyTransactions(db, decoded, source);
+  const r = await applyTransactions(db, decoded, source, {
+    ensureD1: ensureCompletion ? (calls) => ensureCompletion(calls + cleanupCalls) : undefined,
+  });
   if (recovered.length) {
     try {
       await db.batch(recovered);
@@ -186,7 +191,7 @@ async function ingest(
  * can now be fetched is applied and leaves `indexer_missing`.
  */
 export async function retryMissing(
-  deps: { db: D1Database; rpc: Rpc; programId: string },
+  deps: { db: D1Database; rpc: Rpc; programId: string; ensureD1?: (calls: number) => void },
   limit = 5,
 ): Promise<{ retried: number; applied: number; newEvents: SafecrackEvent[]; deferred?: boolean }> {
   const rows = await deps.db
@@ -204,7 +209,16 @@ export async function retryMissing(
     const sig = { signature: row.signature, slot: row.slot, err: null, blockTime: row.block_time };
     let r: Ingested;
     try {
-      r = await ingest(deps.db, deps.rpc, [sig], "poll", deps.programId, "finalized", now);
+      r = await ingest(
+        deps.db,
+        deps.rpc,
+        [sig],
+        "poll",
+        deps.programId,
+        "finalized",
+        now,
+        deps.ensureD1,
+      );
     } catch (err) {
       if (isSubrequestLimit(err)) return { retried, applied, newEvents, deferred: true };
       throw err;
@@ -219,10 +233,12 @@ export async function retryMissing(
 }
 
 export async function syncStep(
-  deps: { db: D1Database; rpc: Rpc; programId: string },
+  deps: { db: D1Database; rpc: Rpc; programId: string; ensureD1?: (calls: number) => void },
   opts: { maxTx?: number; backfill?: boolean; now?: number } = {},
 ): Promise<StepResult> {
-  const { db, rpc, programId } = deps;
+  const { db, rpc, programId, ensureD1 } = deps;
+  // An ingest that applies rows must always be able to checkpoint its cursor.
+  const ensurePage = ensureD1 ? (calls: number) => ensureD1(calls + 1) : undefined;
   let budget = opts.maxTx ?? 10;
   const cursor = await readCursor(db);
   const result: StepResult = {
@@ -240,7 +256,16 @@ export async function syncStep(
       await writeCursor(db, cursor);
       return result;
     }
-    const r = await ingest(db, rpc, [newest], "backfill", programId, "finalized", opts.now);
+    const r = await ingest(
+      db,
+      rpc,
+      [newest],
+      "backfill",
+      programId,
+      "finalized",
+      opts.now,
+      ensurePage,
+    );
     if (r.error) throw r.error;
     if (!r.consumed) return result; // not fetchable yet: try again next step
     result.backfill.applied += r.applied;
@@ -266,7 +291,7 @@ export async function syncStep(
   result.forward.pending = oldestFirst.length;
   const take = oldestFirst.slice(0, Math.max(0, budget));
   if (take.length) {
-    const r = await ingest(db, rpc, take, "poll", programId, "confirmed", opts.now);
+    const r = await ingest(db, rpc, take, "poll", programId, "confirmed", opts.now, ensurePage);
     result.forward.applied = r.applied;
     result.newEvents.push(...r.newEvents);
     if (r.consumed) {
@@ -283,17 +308,18 @@ export async function syncStep(
   // cursor can stop part-way.
   if (opts.backfill !== false && !cursor.backfillDone && budget > 0) {
     let page: SignatureInfo[];
+    let r: Ingested;
     try {
       page = await rpc.getSignatures(programId, {
         before: cursor.backfillBefore ?? undefined,
         limit: budget,
         commitment: "finalized",
       });
+      r = await ingest(db, rpc, page, "backfill", programId, "finalized", opts.now, ensurePage);
     } catch (error) {
       if (isSubrequestLimit(error)) return { ...result, deferred: true };
       throw error;
     }
-    const r = await ingest(db, rpc, page, "backfill", programId, "finalized", opts.now);
     result.backfill.applied += r.applied;
     if (r.consumed) cursor.backfillBefore = (page[r.consumed - 1] as SignatureInfo).signature;
     if (r.consumed === page.length && page.length < budget) cursor.backfillDone = true;
