@@ -1171,6 +1171,32 @@
         "duelSettled"
       ],
       "at": "2026-12-05T07:18:37.784Z"
+    },
+    {
+      "name": "tournament T1: root refused after the deadline",
+      "rejected": "ClaimsClosed",
+      "expected": "ClaimsClosed"
+    },
+    {
+      "name": "tournament T1: funding after the deadline",
+      "rejected": "ClaimsClosed",
+      "expected": "ClaimsClosed"
+    },
+    {
+      "name": "tournament T1: reclaim 5 play-USDC and close its vault",
+      "sig": "3pA7zXwP2KRpLffVnVX6EpWfydxWKEZEGKwzwVvrCzVJqwFH3yvP9DnHm6TbequpxqEY1TbLuu2ALaL1DmzraPKB",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-05T14:32:30.957Z"
+    },
+    {
+      "name": "tournament T2: reclaim 0 play-USDC and close its vault",
+      "sig": "4b1dM79nHSWNiuYSwETciLNDkwmGBKFTSHFTXK9MC7JxmGMWJr34zCnch1uneYjCf9HGLMY2ZZH4zyaeQLgbDo9b",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-05T14:32:32.910Z"
     }
   ],
   "players": {

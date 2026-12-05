@@ -87,7 +87,7 @@ After the tournament deadline, root posting and funding returned `ClaimsClosed`.
 
 Round 227 recorded both oracle prices and settled with result `00111`. None of the three tickets matched all calls, so the 15 play-USDC pot carried over. All three tickets closed. The duel rejected the stray token account and then refunded 10 play-USDC to each side after one participant did not link a ticket. The canary vault and carry matched at 15.
 
-The organizer's tournament prize list of 20 and 10 play-USDC was checked before posting. A claim to a stray token account was refused. Both winners claimed to their associated token accounts. The follow-up reclaim run waits for the posting grace and claim deadline so it can check the new pair of tournaments at both boundaries.
+The organizer's tournament prize list of 20 and 10 play-USDC was checked before posting. A claim to a stray token account was refused. Both winners claimed to their associated token accounts. The follow-up ran after the claim deadline. Root posting and funding were refused with `ClaimsClosed`. T1 returned its unclaimed 5 play-USDC and T2 had nothing left after both prizes were paid. Both vaults closed. The grace-only boundary was not re-run live. The existing LiteSVM tournament tests cover `ClaimWindowTooShort`.
 
 | Check | Devnet transaction |
 |---|---|
@@ -95,3 +95,6 @@ The organizer's tournament prize list of 20 and 10 play-USDC was checked before 
 | Both prizes paid | `3VatPYnzN5b4X7unDFJdP1XAG4bsR3Av9uKvb4Qw99Re48Swfa9u9yQqMPo5kQevgFsENMSCtJUsjkhNGvAG5QJ3` |
 | Round 227 settled | `2DUwUWzxbWKuCSjHUzB3iMmxYLLnw8KsDeDrgqTet8AJR4mH5vfugkT9YiDzXhSeyvN14qJQJxsSLaDmqgb5Mbkh` |
 | Duel refunds after settlement | `62xchGSD53R5xyqx9WiG6MtmnCJ3X5BWWWTXQZ3KPMFi4opsV2sNNvGoRpWYP5UwKb1Tnq5MbqAW68gChhn2dU7L` |
+
+| T1 prize funds returned after the deadline | `3pA7zXwP2KRpLffVnVX6EpWfydxWKEZEGKwzwVvrCzVJqwFH3yvP9DnHm6TbequpxqEY1TbLuu2ALaL1DmzraPKB` |
+| Fully paid T2 vault closed | `4b1dM79nHSWNiuYSwETciLNDkwmGBKFTSHFTXK9MC7JxmGMWJr34zCnch1uneYjCf9HGLMY2ZZH4zyaeQLgbDo9b` |
