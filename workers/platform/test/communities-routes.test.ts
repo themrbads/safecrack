@@ -247,7 +247,8 @@ describe("join and leave", () => {
     const list = await res(await call(owner, "GET", `/communities/${c.slug}/requests`));
     expect(list.requests).toHaveLength(1);
     const ref = list.requests[0].ref as string;
-    expect(JSON.stringify(list)).not.toContain(p.wallet.slice(0, 12) + "x");
+    expect(ref).toMatch(/^m_[A-Za-z0-9_-]+$/);
+    expect(list.requests[0].card.wallet).toBe(p.wallet);
     const done = await call(owner, "POST", `/communities/${c.slug}/requests`, {
       wallets: [ref],
       action: "accept",
