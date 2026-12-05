@@ -2,9 +2,10 @@
 // (accept a request, ban, change a role), but a member who hid their wallet must not have it in
 // any response (contract 6). A ref is the wallet sealed with AES-GCM under a key derived from
 // NONCE_SECRET, bound to the community id, so it is useless anywhere else and can't be read.
-// Endpoints that take a member accept either a wallet or a ref.
+// Endpoints accept a plain wallet only while its profile exposes that address.
 import { isAddress } from "@solana/kit";
 import type { Env } from "../lib/env";
+import { getProfileCards } from "../profiles/cards";
 
 const PREFIX = "m_";
 let cached: { secret: string; key: Promise<CryptoKey> } | null = null;
@@ -54,8 +55,7 @@ export async function memberRef(
   return PREFIX + b64url(out);
 }
 
-/** The wallet behind a ref (or a plain wallet passed through), else null. */
-export async function resolveMember(
+async function decodeMember(
   env: Pick<Env, "NONCE_SECRET">,
   communityId: string,
   value: string,
@@ -78,4 +78,32 @@ export async function resolveMember(
   } catch {
     return null;
   }
+}
+
+type MemberEnv = Pick<Env, "DB" | "NONCE_SECRET">;
+
+/** Decode refs and check public wallet selectors in one profile batch. */
+export async function resolveMembers(
+  env: MemberEnv,
+  communityId: string,
+  values: readonly string[],
+): Promise<(string | null)[]> {
+  const wallets = await Promise.all(values.map((value) => decodeMember(env, communityId, value)));
+  const raw = wallets.flatMap((wallet, index) =>
+    wallet && !values[index]?.startsWith(PREFIX) ? [wallet] : [],
+  );
+  const cards = await getProfileCards(env, raw);
+  return wallets.map((wallet, index) =>
+    wallet && (values[index]?.startsWith(PREFIX) || cards.get(wallet)?.wallet === wallet)
+      ? wallet
+      : null,
+  );
+}
+
+export async function resolveMember(
+  env: MemberEnv,
+  communityId: string,
+  value: string,
+): Promise<string | null> {
+  return (await resolveMembers(env, communityId, [value]))[0] ?? null;
 }

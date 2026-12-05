@@ -12,6 +12,7 @@ import {
   NOTIFY_PER_TICK,
   runAnnouncementFanout,
   runEventReminders,
+  setRsvp,
 } from "../src/communities/events";
 import { resetAccessCache } from "../src/communities/policy";
 import { BOARD_DAILY_CAP, runBoardFeeder, runStatsRollup } from "../src/communities/stats";
@@ -246,7 +247,8 @@ describe("join and leave", () => {
     const list = await res(await call(owner, "GET", `/communities/${c.slug}/requests`));
     expect(list.requests).toHaveLength(1);
     const ref = list.requests[0].ref as string;
-    expect(JSON.stringify(list)).not.toContain(p.wallet.slice(0, 12) + "x");
+    expect(ref).toMatch(/^m_[A-Za-z0-9_-]+$/);
+    expect(list.requests[0].card.wallet).toBe(p.wallet);
     const done = await call(owner, "POST", `/communities/${c.slug}/requests`, {
       wallets: [ref],
       action: "accept",
@@ -1084,6 +1086,67 @@ describe("review fixes, round 2", () => {
     expect(members.members.some((m: Json) => typeof m.ref === "string")).toBe(true);
   });
 
+  it("rejects an RSVP write even if the caller was authorized before membership changed", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const member = await signIn();
+    await env.DB.batch([addMember(c.id, member.wallet)]);
+    const ev = await newEvent(owner, c.slug, "Concurrent departure");
+    // Mimic a departure on another isolate, after the request's earlier membership check.
+    await env.DB.prepare("DELETE FROM community_members WHERE community_id = ? AND wallet = ?")
+      .bind(c.id, member.wallet)
+      .run();
+    await expect(setRsvp(env, c.id, ev.id, member.wallet, true, nowSecs())).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const recorded = await env.DB.prepare(
+      "SELECT 1 FROM event_rsvps WHERE event_id = ? AND wallet = ?",
+    )
+      .bind(ev.id, member.wallet)
+      .first();
+    expect(recorded).toBeNull();
+  });
+
+  it("requires a scoped ref to select an event host or transfer recipient who hides their wallet", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const target = await signIn();
+    await env.DB.batch([addMember(c.id, target.wallet)]);
+    await hide(target.wallet);
+    const listing = await res(await call(owner, "GET", `/communities/${c.slug}/members`));
+    const ref = listing.members.find((m: Json) => m.card.wallet === null)?.ref;
+    expect(typeof ref).toBe("string");
+    const foreign = await memberRef(env, `other-${c.id}`, target.wallet);
+    const startsAt = nowSecs() + 600;
+    const hostEvent = (host: string) =>
+      call(owner, "POST", `/communities/${c.slug}/events`, {
+        kind: "special_prediction",
+        title: "SOL call night",
+        startsAt,
+        endsAt: startsAt + 3600,
+        host,
+      });
+    const transfer = (wallet: string) =>
+      call(owner, "POST", `/communities/${c.slug}/transfer`, { wallet });
+    for (const invalid of [target.wallet, foreign]) {
+      const rejected = await hostEvent(invalid);
+      expect(rejected.status).toBe(400);
+      expect((await errorOf(rejected)).message).toBe(
+        "The host has to be a member of this community.",
+      );
+    }
+    const event = await hostEvent(ref);
+    expect(event.status, await event.clone().text()).toBe(201);
+    expect(await event.text()).not.toContain(target.wallet);
+
+    expect((await transfer(target.wallet)).status).toBe(404);
+    expect((await transfer(foreign)).status).toBe(404);
+    expect((await transfer(ref)).status).toBe(200);
+    const shown = await call(owner, "GET", `/communities/${c.slug}`);
+    expect(shown.status).toBe(200);
+    expect(await shown.text()).not.toContain(target.wallet);
+  });
+
   it("the daily notify budget stops sends at 2,000 and counts what was spent", async () => {
     await setBudget(2_000);
     const owner = await creator();
@@ -1145,6 +1208,57 @@ describe("review fixes, round 2", () => {
     // One reminder (its only RSVP) leaves one slot of the two for the announcement.
     expect(await count("system")).toBe(1);
     expect(await count("community_announcement")).toBe(1);
+  });
+
+  it("spends a failed reminder attempt and retries that wallet on the next invocation", async () => {
+    await env.DB.exec("DELETE FROM community_job_state WHERE name LIKE 'notify:%'");
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const ev = await newEvent(owner, c.slug, "Retry night");
+    const wallets = [randomAddress(), randomAddress()].sort();
+    await env.DB.batch(wallets.map((wallet) => addMember(c.id, wallet)));
+    await env.DB.batch(
+      wallets.map((wallet) =>
+        env.DB.prepare(
+          "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?, ?, 1)",
+        ).bind(ev.id, wallet),
+      ),
+    );
+    await call(owner, "PATCH", `/communities/${c.slug}/me`, { notifyPref: "none" });
+    await call(owner, "POST", `/communities/${c.slug}/announcements`, {
+      text: "Shared attempt budget",
+    });
+    await env.DB.batch([
+      env.DB.prepare("UPDATE community_events SET reminded_at = 1 WHERE id != ?").bind(ev.id),
+      env.DB.prepare(
+        "UPDATE community_announcements SET notified_at = 1 WHERE community_id != ?",
+      ).bind(c.id),
+    ]);
+
+    let attempts = 0;
+    const failingDb = new Proxy(env.DB, {
+      get(db, key) {
+        if (key === "prepare")
+          return (sql: string) => {
+            if (sql.includes("FROM notification_keys") && ++attempts === 2) {
+              throw new Error("D1_ERROR: database busy");
+            }
+            return db.prepare(sql);
+          };
+        const value = Reflect.get(db, key);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    await communitiesJob.run({ ...env, DB: failingDb }, ctx, Date.now());
+    expect(attempts).toBe(2);
+    const pending = await env.DB.prepare(
+      "SELECT reminder_cursor, reminded_at FROM community_events WHERE id = ?",
+    )
+      .bind(ev.id)
+      .first();
+    expect(pending).toEqual({ reminder_cursor: wallets[0], reminded_at: null });
+    expect(await runEventReminders(env, nowSecs())).toBe(1);
   });
 
   it("announcements go out a page at a time, once per member, then stop", async () => {
@@ -1212,7 +1326,9 @@ describe("review fixes, round 2", () => {
     ]);
     const board = (u: User | null, sc = scope) =>
       lb(`/api/v1/leaderboards/${sc}/all`, { cookie: u?.cookie });
-    expect((await board(null)).status).toBe(200);
+    const publicBoard = await board(null);
+    expect(publicBoard.status).toBe(200);
+    expect(publicBoard.headers.get("cache-control")).toBe("private, no-store");
     // A community nobody knows answers the same 404 as one that is hidden.
     expect((await board(null, "community:nope")).status).toBe(404);
 
