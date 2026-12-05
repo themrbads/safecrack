@@ -422,7 +422,7 @@ export const zCreateEvent = z
     description: plain(EVENT_LIMITS.descriptionMax).default(""),
     startsAt: z.number().int().positive(),
     endsAt: z.number().int().positive(),
-    host: z.string().min(32).max(44).optional(),
+    host: zMemberId.optional(),
     sponsorLabel: plain(40).optional(),
     sponsorUrl: httpsUrl.optional(),
     vaultRef: z

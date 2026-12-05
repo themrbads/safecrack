@@ -52,11 +52,12 @@ export async function communityAccess(
   env: Pick<Env, "DB">,
   communityId: string | undefined,
   wallet: string | null,
+  opts: { fresh?: boolean } = {},
 ): Promise<Access> {
   if (!communityId) return NONE;
   const key = `${communityId}|${wallet ?? ""}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.access;
+  if (!opts.fresh && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.access;
   const row = await env.DB.prepare(
     `SELECT c.visibility, c.archived_at, m.role, m.status
        FROM communities c

@@ -12,6 +12,7 @@ import {
   NOTIFY_PER_TICK,
   runAnnouncementFanout,
   runEventReminders,
+  setRsvp,
 } from "../src/communities/events";
 import { resetAccessCache } from "../src/communities/policy";
 import { BOARD_DAILY_CAP, runBoardFeeder, runStatsRollup } from "../src/communities/stats";
@@ -1084,6 +1085,67 @@ describe("review fixes, round 2", () => {
     expect(members.members.some((m: Json) => typeof m.ref === "string")).toBe(true);
   });
 
+  it("rejects an RSVP write even if the caller was authorized before membership changed", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const member = await signIn();
+    await env.DB.batch([addMember(c.id, member.wallet)]);
+    const ev = await newEvent(owner, c.slug, "Concurrent departure");
+    // Mimic a departure on another isolate, after the request's earlier membership check.
+    await env.DB.prepare("DELETE FROM community_members WHERE community_id = ? AND wallet = ?")
+      .bind(c.id, member.wallet)
+      .run();
+    await expect(setRsvp(env, c.id, ev.id, member.wallet, true, nowSecs())).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const recorded = await env.DB.prepare(
+      "SELECT 1 FROM event_rsvps WHERE event_id = ? AND wallet = ?",
+    )
+      .bind(ev.id, member.wallet)
+      .first();
+    expect(recorded).toBeNull();
+  });
+
+  it("requires a scoped ref to select an event host or transfer recipient who hides their wallet", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const target = await signIn();
+    await env.DB.batch([addMember(c.id, target.wallet)]);
+    await hide(target.wallet);
+    const listing = await res(await call(owner, "GET", `/communities/${c.slug}/members`));
+    const ref = listing.members.find((m: Json) => m.card.wallet === null)?.ref;
+    expect(typeof ref).toBe("string");
+    const foreign = await memberRef(env, `other-${c.id}`, target.wallet);
+    const startsAt = nowSecs() + 600;
+    const hostEvent = (host: string) =>
+      call(owner, "POST", `/communities/${c.slug}/events`, {
+        kind: "special_prediction",
+        title: "SOL call night",
+        startsAt,
+        endsAt: startsAt + 3600,
+        host,
+      });
+    const transfer = (wallet: string) =>
+      call(owner, "POST", `/communities/${c.slug}/transfer`, { wallet });
+    for (const invalid of [target.wallet, foreign]) {
+      const rejected = await hostEvent(invalid);
+      expect(rejected.status).toBe(400);
+      expect((await errorOf(rejected)).message).toBe(
+        "The host has to be a member of this community.",
+      );
+    }
+    const event = await hostEvent(ref);
+    expect(event.status, await event.clone().text()).toBe(201);
+    expect(await event.text()).not.toContain(target.wallet);
+
+    expect((await transfer(target.wallet)).status).toBe(404);
+    expect((await transfer(foreign)).status).toBe(404);
+    expect((await transfer(ref)).status).toBe(200);
+    const shown = await call(owner, "GET", `/communities/${c.slug}`);
+    expect(shown.status).toBe(200);
+    expect(await shown.text()).not.toContain(target.wallet);
+  });
+
   it("the daily notify budget stops sends at 2,000 and counts what was spent", async () => {
     await setBudget(2_000);
     const owner = await creator();
@@ -1212,7 +1274,9 @@ describe("review fixes, round 2", () => {
     ]);
     const board = (u: User | null, sc = scope) =>
       lb(`/api/v1/leaderboards/${sc}/all`, { cookie: u?.cookie });
-    expect((await board(null)).status).toBe(200);
+    const publicBoard = await board(null);
+    expect(publicBoard.status).toBe(200);
+    expect(publicBoard.headers.get("cache-control")).toBe("private, no-store");
     // A community nobody knows answers the same 404 as one that is hidden.
     expect((await board(null, "community:nope")).status).toBe(404);
 

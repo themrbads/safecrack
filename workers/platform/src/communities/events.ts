@@ -201,20 +201,30 @@ export async function setRsvp(
   if (on && (ev.status !== "scheduled" || ev.endsAt <= now)) {
     throw new ApiException("conflict", "This event is over.");
   }
+  // Membership and community state can change between the route's check and this write.
+  const allowed = `EXISTS (
+    SELECT 1 FROM community_events e
+    JOIN communities c ON c.id = e.community_id
+    JOIN community_members m ON m.community_id = c.id AND m.wallet = ?2
+    WHERE e.id = ?1 AND c.id = ?3 AND c.archived_at IS NULL AND c.removed_at IS NULL
+      AND m.status = 'active'
+  )`;
   const write = on
     ? env.DB.prepare(
-        "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
-      ).bind(id, wallet, now)
-    : env.DB.prepare("DELETE FROM event_rsvps WHERE event_id = ?1 AND wallet = ?2").bind(
-        id,
-        wallet,
-      );
-  await env.DB.batch([
+        `INSERT INTO event_rsvps (event_id, wallet, created_at)
+         SELECT ?1, ?2, ?4 WHERE ${allowed} ON CONFLICT DO NOTHING`,
+      ).bind(id, wallet, communityId, now)
+    : env.DB.prepare(
+        `DELETE FROM event_rsvps WHERE event_id = ?1 AND wallet = ?2 AND ${allowed}`,
+      ).bind(id, wallet, communityId);
+  const [, , access] = await env.DB.batch<{ allowed: number }>([
     write,
     env.DB.prepare(
-      "UPDATE community_events SET rsvp_count = MAX(0, rsvp_count + (?2 * changes())) WHERE id = ?1",
+      "UPDATE community_events SET rsvp_count = MAX(0, rsvp_count + (?2 * changes())) WHERE id = ?1 AND changes() <> 0",
     ).bind(id, on ? 1 : -1),
+    env.DB.prepare(`SELECT ${allowed} AS allowed`).bind(id, wallet, communityId),
   ]);
+  if (access?.results[0]?.allowed !== 1) notAvailable();
   return (await eventById(env, communityId, id, wallet)) as CommunityEvent;
 }
 
