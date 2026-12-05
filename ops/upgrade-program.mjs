@@ -24,6 +24,8 @@ import { PROGRAM_ID, loadKeypair, priority, rpcUrl, log } from "./lib.mjs";
 const LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 const BUFFER_HEADER = 37; // enum tag + Option<authority>
 const PROGRAMDATA_HEADER = 45; // enum tag + slot + Option<authority>
+const MIN_EXTEND_BYTES = 10_240; // SIMD-0431
+const MAX_ACCOUNT_BYTES = 10 * 1024 * 1024;
 const CHUNK = 900; // bytes per write; keeps each transaction under 1232 bytes
 const PARALLEL = 16;
 
@@ -57,13 +59,6 @@ const upgrade = (buffer) =>
 const close = (account) => ix([w(account), w(deployer.publicKey), r(deployer.publicKey, true)], u32(5));
 const extend = (bytes) =>
   ix([w(programData), w(PROGRAM_ID), r(SystemProgram.programId), w(deployer.publicKey, true)], Buffer.concat([u32(6), u32(bytes)]));
-// Newer loaders want the upgrade authority to sign extensions (ExtendProgramChecked).
-const extendChecked = (bytes) =>
-  ix(
-    [w(programData), w(PROGRAM_ID), r(deployer.publicKey, true), r(SystemProgram.programId), w(deployer.publicKey, true)],
-    Buffer.concat([u32(9), u32(bytes)]),
-  );
-
 const send = (ixs, signers = []) =>
   sendAndConfirmTransaction(connection, new Transaction().add(priority(), ...ixs), [deployer, ...signers], {
     commitment: "confirmed",
@@ -84,7 +79,10 @@ const authority = new PublicKey(current.data.subarray(13, 45));
 if (!authority.equals(deployer.publicKey)) throw new Error(`upgrade authority is ${authority.toBase58()}, not the deployer`);
 
 const bufferRent = await connection.getMinimumBalanceForRentExemption(BUFFER_HEADER + so.length);
-const grow = Math.max(0, so.length - currentMax);
+const need = Math.max(0, so.length - currentMax);
+const headroom = MAX_ACCOUNT_BYTES - current.data.length;
+if (need > headroom) throw new Error("program exceeds the loader account limit");
+const grow = need ? Math.min(headroom, Math.max(MIN_EXTEND_BYTES, need)) : 0;
 const extendRent = grow
   ? (await connection.getMinimumBalanceForRentExemption(current.data.length + grow)) - current.lamports
   : 0;
@@ -133,12 +131,7 @@ if (!written.data.subarray(BUFFER_HEADER).equals(so)) throw new Error("buffer do
 log("buffer verified");
 
 if (grow) {
-  try {
-    await send([extend(grow)]);
-  } catch (e) {
-    log("ExtendProgram refused, trying ExtendProgramChecked:", e.message.slice(0, 120));
-    await send([extendChecked(grow)]);
-  }
+  await send([extend(grow)]);
   log(`program data extended by ${grow} bytes`);
 }
 const sig = await send([upgrade(buffer.publicKey)]);

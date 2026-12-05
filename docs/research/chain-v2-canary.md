@@ -63,3 +63,38 @@ The full run's tournament now has its deadline two hours after its end, because 
 **Tight deadlines on devnet.** On 2026-12-04 there was exactly one tournament on devnet: this canary's `5jQBKVYUEEzNJi68yPDrNGxmJ8MyguWRmCimYerP8sBR`, made under the first upgrade with its deadline exactly one hour after its end. Its root was posted two seconds after the end (allowed then), both prizes were claimed (30 of 30) and it was reclaimed, so nothing is left in it. The new create rule stops any new tournament with a deadline that tight. Results of the `followup` run go in a section below once the follow-up upgrade is live.
 
 Cost: the ops key went from about 1.90 to 1.62 SOL between 11:57 and 13:40 UTC. That number includes the live Railway crank's own fees over the same 100 minutes, so the canary's share is lower. The canary's rent that stays locked is two pools with vaults, 17 round accounts and seven token accounts; tickets, duels, escrows and the tournament vault gave their rent back. Play-USDC is minted by the ops key.
+
+
+## Follow-up upgrade and interrupted canary
+
+The upgrade finalized on Dec 4 at slot 529531928. All 405,264 deployed bytes match the build from CI run 47357347543. The upload buffer was closed. The classic staging smoke then bought three tickets in round 109, including a tail, and rejected a non-ticket transaction.
+
+The first follow-up run started on canary pool 4. It confirmed that the program rejects a tournament with a claim deadline under two hours, a duel stake of 0.5, and relinking a duel ticket. RPC connectivity failed before the tournament root could be posted. On Dec 5, round 122 voided after its missing oracle window and refunded all three tickets. The duel rejected a payout to the player's stray token account and returned 10 play-USDC to each side’s proper token account. The canary vault balance and carry both returned to zero.
+
+After the tournament deadline, root posting and funding returned `ClaimsClosed`. The organizer reclaimed 5 and 30 play-USDC from the two expired tournaments and both vault accounts closed. The follow-up runner now distinguishes the posting grace from the hard deadline and has a recovery command for the interrupted round.
+
+| Check | Devnet transaction |
+|---|---|
+| Program upgrade | `3mPpvmYxAQX27AqeD62mtfkpBmtiN4JL7u5hVSBgM2KvKQ7jy5p2mhmmmXnZoZfkvWfdPkVyaA8RkA9heufG5mA4` |
+| Round 122 void | `2rHAJKTyf474NjfrYGWXupXFpKh84JWFuF9XYYXutA1y6UmxE8KPCABCLed5qNnDnzDfXQPZp6dK1q3Vv5wLcnkD` |
+| Duel refunds | `4aAswrwG55T9zbKFPtPZULfshMjA1rrnbYuCxcW9BHgpjVYeG5qRhNtpHvdB8b4ZqhA9fnjf881pHvwdrewrGuX8` |
+| Tournament T1 reclaim | `4aYfWsx5Ns5nN5YArhQF6HTRnCy3KNXVKcBuzrcGbypf6aNz3hP1yEKtMTdn5fVp3cipQx9GTE42osvnmNqiP7kn` |
+| Tournament T2 reclaim | `5R4SDdrW7zCcNNmSQkGvKqytpeUV6FLeGT1wC6cZsP5WgjoDCBfda7mMngTgFEJgvqVX8STS2ty39mhKE4x1AQk4` |
+
+`node ops/canary.mjs followup-recover 122` uses the saved test round and duel. `node ops/canary.mjs followup-reclaim` reclaims past-deadline tournaments only after confirming their current state.
+
+### Fresh follow-up on Dec 5
+
+Round 227 recorded both oracle prices and settled with result `00111`. None of the three tickets matched all calls, so the 15 play-USDC pot carried over. All three tickets closed. The duel rejected the stray token account and then refunded 10 play-USDC to each side after one participant did not link a ticket. The canary vault and carry matched at 15.
+
+The organizer's tournament prize list of 20 and 10 play-USDC was checked before posting. A claim to a stray token account was refused. Both winners claimed to their associated token accounts. The follow-up ran after the claim deadline. Root posting and funding were refused with `ClaimsClosed`. T1 returned its unclaimed 5 play-USDC and T2 had nothing left after both prizes were paid. Both vaults closed. The grace-only boundary was not re-run live. The existing LiteSVM tournament tests cover `ClaimWindowTooShort`.
+
+| Check | Devnet transaction |
+|---|---|
+| Prize root posted | `2nRKe8i8ZXoHuu2Up3W8R8fbSCPoHkSTtisqgy9Eq553LREvQCshoTRRekuhDu3vsEzgzP82k4BNutP5zqQT2yRC` |
+| Both prizes paid | `3VatPYnzN5b4X7unDFJdP1XAG4bsR3Av9uKvb4Qw99Re48Swfa9u9yQqMPo5kQevgFsENMSCtJUsjkhNGvAG5QJ3` |
+| Round 227 settled | `2DUwUWzxbWKuCSjHUzB3iMmxYLLnw8KsDeDrgqTet8AJR4mH5vfugkT9YiDzXhSeyvN14qJQJxsSLaDmqgb5Mbkh` |
+| Duel refunds after settlement | `62xchGSD53R5xyqx9WiG6MtmnCJ3X5BWWWTXQZ3KPMFi4opsV2sNNvGoRpWYP5UwKb1Tnq5MbqAW68gChhn2dU7L` |
+
+| T1 prize funds returned after the deadline | `3pA7zXwP2KRpLffVnVX6EpWfydxWKEZEGKwzwVvrCzVJqwFH3yvP9DnHm6TbequpxqEY1TbLuu2ALaL1DmzraPKB` |
+| Fully paid T2 vault closed | `4b1dM79nHSWNiuYSwETciLNDkwmGBKFTSHFTXK9MC7JxmGMWJr34zCnch1uneYjCf9HGLMY2ZZH4zyaeQLgbDo9b` |
