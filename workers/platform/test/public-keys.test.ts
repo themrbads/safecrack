@@ -3,6 +3,7 @@
 import { env } from "cloudflare:test";
 import { MAX_KEYS_PER_DEVELOPER, parseApiKey, TIER_LIMITS } from "@safecrack/shared/public-api";
 import { beforeEach, describe, expect, it } from "vitest";
+import type { AppBindings } from "../src/lib/env";
 import { takeLimit } from "../src/lib/rate-limit";
 import { clearKeyCache, sha256Hex } from "../src/public/keys";
 import { ApiMeter, dayOf, meter } from "../src/public/meter";
@@ -190,7 +191,7 @@ describe("authentication", () => {
     const { publicRoute } = await import("../src/public/auth");
     const { Hono } = await import("hono");
     const { handleError } = await import("../src/lib/errors");
-    const app = new Hono();
+    const app = new Hono<AppBindings>();
     app.onError(handleError);
     app.get("/x", publicRoute({ scope: "datasets:read", group: "datasets" }), (c) =>
       c.json({ ok: true }),

@@ -80,7 +80,7 @@ describePublic({
   scope: null,
   anonymous: true,
   response: zPublicHealth,
-  example: { ok: true, version: "0.1.0", tier: "free", key: "sk_live_AbCd1234" },
+  example: { ok: true, version: "0.1.0", tier: "free", key: "sk_live_xxxxxxxx" },
 });
 pub.get("/public/health", publicRoute({ scope: null, group: "meta", anonymous: true }), (c) => {
   const key = c.get("apiKey");
