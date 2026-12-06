@@ -385,9 +385,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
 | L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
 | L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
-| L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
-| L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
-| L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
+| L13.10.11 | Gamification And Competitive Systems | Tournament management | [tournament-formats-and-scoring](../research/tournament-formats-and-scoring.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (A scoring, B entry rules, C series and finals); `packages/shared/src/tournament-scoring.ts`, `workers/platform/src/tournaments/job.ts` |
+| L13.10.12 | Gamification And Competitive Systems | Tournament brackets | [tournament-prize-distribution](../research/tournament-prize-distribution.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md); `splitPrizes` in `packages/shared/src/tournament-scoring.ts`; `ops/tournament-score.mjs`, `workers/platform/src/tournaments/prizes.ts` |
+| L13.10.13 | Gamification And Competitive Systems | Tournament scoring | [deterministic-scoring-scripts](../research/deterministic-scoring-scripts.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (`rules_hash`); `ops/tournament-score.test.mjs` (the Worker and the script run one file) |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |

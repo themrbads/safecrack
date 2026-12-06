@@ -66,6 +66,9 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Tournaments (workstream: tournaments)
+  /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
+  FEATURE_TOURNAMENTS?: string;
 }
 
 export type AppBindings = {

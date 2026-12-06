@@ -1,0 +1,275 @@
+// The `tournaments` cron job (src/jobs.ts). Every 5 minutes, at most CALLS D1 calls (the tick
+// shares 10 ms CPU and 50 subrequests with every other job; ADR 0020):
+//   1. read the open/live/scoring tournaments                                          1 call
+//   2. move statuses forward (draft→open→live→scoring) in one batch, if any is due    1 call
+//   3. once an hour, make sure the current and next scheduled tournaments exist       1 call
+//   4. score the next settled rounds of ONE tournament (the one scored longest ago)    up to 4
+//   5. close it when the window is over and every round is settled: ranks and stats,
+//      completion events for entrants (100 a tick), announcements of the result
+// It does nothing unless FEATURE_TOURNAMENTS = "on". Every step is safe to run twice.
+import {
+  type TournamentKind,
+  nextWindow,
+  rulesFor,
+  windowAt,
+  defaultRegisterUntil,
+} from "@safecrack/shared";
+import type { Job } from "../jobs";
+import type { Env } from "../lib/env";
+import { log } from "../lib/log";
+import { externalEventStatement } from "../progression/external";
+import { recordActivity } from "../social/graph";
+import { ensureRoom, postSystemMessage } from "../chat/rooms";
+import { notifyPending } from "./announce";
+import { copyQualifiers } from "./series";
+import { classicPool, scoreStep } from "./scoring";
+import { COLUMNS, enabled, type TournamentRow } from "./store";
+
+export const CALLS = 8;
+/** Sign-up opens this long before the window starts. */
+export const OPEN_LEAD_SECS = 24 * 3600;
+/** A round still open this long after the window ends no longer holds up the result. */
+export const FINAL_GRACE_SECS = 6 * 3600;
+/** Entrants given their completion event per tick. */
+export const EVENTS_PER_TICK = 100;
+
+const SCHEDULED: Array<"daily" | "weekly" | "monthly" | "season"> = [
+  "daily",
+  "weekly",
+  "monthly",
+  "season",
+];
+
+const statusAt = (start: number, end: number, now: number) =>
+  now >= end ? "scoring" : now >= start ? "live" : now >= start - OPEN_LEAD_SECS ? "open" : "draft";
+
+/** The current and the next window of every scheduled kind, as idempotent inserts. */
+export function scheduleStatements(db: D1Database, now: number): D1PreparedStatement[] {
+  const out: D1PreparedStatement[] = [];
+  for (const kind of SCHEDULED) {
+    const cur = windowAt(kind, now);
+    for (const w of [cur, nextWindow(cur)]) {
+      const rules = rulesFor(kind as TournamentKind);
+      out.push(
+        db
+          .prepare(
+            `INSERT INTO tournaments (id, kind, title, status, starts_at, ends_at, register_until,
+               rules, entry, prize_shares, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, '{}', '[5000,3000,2000]', ?9, ?9)
+             ON CONFLICT (id) DO NOTHING`,
+          )
+          .bind(
+            w.id,
+            kind,
+            w.title,
+            statusAt(w.start, w.end, now) === "scoring" ? "scoring" : statusAt(w.start, w.end, now),
+            w.start,
+            w.end,
+            defaultRegisterUntil(w.start, w.end),
+            JSON.stringify(rules),
+            now,
+          ),
+      );
+    }
+  }
+  return out;
+}
+
+/** What the next status of `t` is right now, or null to leave it. */
+export function nextStatus(
+  t: Pick<TournamentRow, "status" | "starts_at" | "ends_at">,
+  now: number,
+) {
+  if (t.status === "draft" && now >= t.starts_at - OPEN_LEAD_SECS) return "open" as const;
+  if ((t.status === "open" || t.status === "draft") && now >= t.starts_at) return "live" as const;
+  if (t.status === "live" && now >= t.ends_at) return "scoring" as const;
+  if (t.status === "open" && now >= t.ends_at) return "scoring" as const;
+  return null;
+}
+
+export async function runTournaments(
+  env: Env,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  now: number,
+): Promise<{ calls: number }> {
+  let calls = 0;
+  const { results: rows } = await env.DB.prepare(
+    `SELECT ${COLUMNS} FROM tournaments
+      WHERE status IN ('draft', 'open', 'live', 'scoring') OR (status = 'paid' AND final_step BETWEEN 1 AND 2)
+      ORDER BY starts_at LIMIT 40`,
+  ).all<TournamentRow>();
+  calls++;
+
+  // 2. statuses
+  const moves = rows.flatMap((t) => {
+    const to = nextStatus(t, now);
+    return to ? [{ t, to }] : [];
+  });
+  if (moves.length) {
+    await env.DB.batch(
+      moves.map(({ t, to }) =>
+        env.DB.prepare(
+          "UPDATE tournaments SET status = ?3, updated_at = ?4 WHERE id = ?1 AND status = ?2",
+        ).bind(t.id, t.status, to, now),
+      ),
+    );
+    calls++;
+    for (const { t, to } of moves) {
+      t.status = to;
+      if (to === "open") {
+        ctx.waitUntil(
+          ensureRoom(env, { kind: "tournament", ref: t.id, title: t.title })
+            .then((room) => postSystemMessage(env, room, `${t.title}: sign-up is open.`))
+            .catch((err) => log("warn", "tournaments.room_failed", { id: t.id, err: String(err) })),
+        );
+      }
+    }
+  }
+
+  // 3. the schedule, once an hour (and on the very first tick of an empty registry)
+  const minute = Math.floor(now / 60);
+  if (minute % 60 < 5 || rows.length === 0) {
+    await env.DB.batch(scheduleStatements(env.DB, now));
+    calls++;
+  }
+
+  // 4. scoring: one tournament a tick, the one scored longest ago
+  const scorable = rows
+    .filter((t) => t.status === "live" || t.status === "scoring")
+    .filter((t) => t.final_step === 0)
+    .sort((a, b) => (a.scored_at ?? 0) - (b.scored_at ?? 0) || a.starts_at - b.starts_at);
+  const target = scorable[0];
+  let caughtUp = false;
+  if (target) {
+    const r = await scoreStep(env, target, now);
+    calls += r.calls;
+    caughtUp = r.caughtUp;
+    // 5. close
+    if (target.status === "scoring" && caughtUp && calls + 2 <= CALLS) {
+      calls += await closeIfDone(env, target, now);
+    }
+  }
+
+  // 5b. finish the close of tournaments already ranked (events, announcements)
+  const closing = rows.find((t) => t.final_step >= 1 && t.final_step < 3);
+  if (closing && calls + 3 <= CALLS) calls += await finishClose(env, ctx, closing, now);
+
+  // 6. announcements waiting to reach entrants
+  if (calls + 3 <= CALLS) calls += (await notifyPending(env, ctx, now)).calls;
+  return { calls };
+}
+
+/** Step 1 of closing: ranks, statistics, series seats. Returns D1 calls used. */
+async function closeIfDone(env: Env, t: TournamentRow, now: number): Promise<number> {
+  const open = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM rounds WHERE pool = ?1 AND state = 0 AND lock_ts >= ?2 AND lock_ts < ?3`,
+  )
+    .bind(t.pool ?? (await classicPool()), t.starts_at, t.ends_at)
+    .first<{ n: number }>();
+  if ((open?.n ?? 0) > 0 && now < t.ends_at + FINAL_GRACE_SECS) return 1;
+  const pointsOnly = t.prize_total === 0 && !t.chain_address;
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE tournament_scores AS s SET rank = x.rk
+         FROM (SELECT wallet, RANK() OVER (ORDER BY points DESC, last_at ASC, rounds DESC) AS rk
+                 FROM tournament_scores WHERE tournament_id = ?1 AND qualified = 1) AS x
+        WHERE s.tournament_id = ?1 AND s.wallet = x.wallet`,
+    ).bind(t.id),
+    env.DB.prepare(
+      `UPDATE tournaments SET final_step = 1, status = ?2, updated_at = ?3,
+         stats = (SELECT json_object(
+             'entrants', COUNT(*), 'ranked', COALESCE(SUM(qualified), 0),
+             'roundsPlayed', COALESCE(SUM(rounds), 0), 'perfectRounds', COALESCE(SUM(perfect), 0),
+             'topPoints', COALESCE(MAX(points), 0),
+             'medianPoints', COALESCE((SELECT points FROM tournament_scores
+                 WHERE tournament_id = ?1 AND qualified = 1 ORDER BY points
+                 LIMIT 1 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM tournament_scores
+                                  WHERE tournament_id = ?1 AND qualified = 1)), 0))
+           FROM tournament_scores WHERE tournament_id = ?1)
+       WHERE id = ?1 AND final_step = 0`,
+    ).bind(t.id, pointsOnly ? "paid" : "scoring", now),
+  ]);
+  await copyQualifiers(env, { ...t, final_step: 1 }, now).catch((err) =>
+    log("warn", "tournaments.series_failed", { id: t.id, err: String(err) }),
+  );
+  return 3;
+}
+
+/** Step 2 and 3 of closing: completion events 100 entrants a tick, then announce the result. */
+async function finishClose(
+  env: Env,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  t: TournamentRow,
+  now: number,
+): Promise<number> {
+  if (t.final_step === 1) {
+    const { results } = await env.DB.prepare(
+      `SELECT wallet, rank, perfect FROM tournament_scores
+        WHERE tournament_id = ?1 AND qualified = 1 AND wallet > ?2 ORDER BY wallet LIMIT ?3`,
+    )
+      .bind(t.id, t.final_cursor, EVENTS_PER_TICK)
+      .all<{ wallet: string; rank: number; perfect: number }>();
+    const next = results.length < EVENTS_PER_TICK;
+    const stmts: D1PreparedStatement[] = results.map((r) =>
+      externalEventStatement(env.DB, {
+        id: `tc:${t.id}:${r.wallet}`,
+        wallet: r.wallet,
+        type: "tournament.completed",
+        occurredAt: t.ends_at,
+        data: { tournamentId: t.id, rank: r.rank, podium: r.rank <= 3, perfect: r.perfect > 0 },
+      }),
+    );
+    const last = results[results.length - 1];
+    stmts.push(
+      env.DB.prepare(
+        "UPDATE tournaments SET final_cursor = ?2, final_step = ?3, updated_at = ?4 WHERE id = ?1 AND final_step = 1",
+      ).bind(t.id, next ? "" : (last?.wallet ?? ""), next ? 2 : 1, now),
+    );
+    await env.DB.batch(stmts);
+    return 2;
+  }
+  // final_step 2: tell the room and the feed about the podium, once
+  const { results: podium } = await env.DB.prepare(
+    `SELECT wallet, rank, points FROM tournament_scores
+      WHERE tournament_id = ?1 AND qualified = 1 AND rank BETWEEN 1 AND 3 ORDER BY rank, wallet LIMIT 6`,
+  )
+    .bind(t.id)
+    .all<{ wallet: string; rank: number; points: number }>();
+  await env.DB.prepare(
+    "UPDATE tournaments SET final_step = 3, updated_at = ?2 WHERE id = ?1 AND final_step = 2",
+  )
+    .bind(t.id, now)
+    .run();
+  for (const p of podium) {
+    ctx.waitUntil(
+      recordActivity(env, {
+        actor: p.wallet,
+        kind: "tournament_result",
+        ref: { type: "tournament", id: t.id },
+        payload: { tournamentId: t.id, rank: p.rank, points: p.points },
+        dedupeKey: `tr:${t.id}:${p.wallet}`,
+        occurredAt: t.ends_at,
+      }),
+    );
+  }
+  ctx.waitUntil(
+    ensureRoom(env, { kind: "tournament", ref: t.id, title: t.title })
+      .then((room) =>
+        postSystemMessage(env, room, `${t.title} is over. Final standings are up.`, {
+          pinned: true,
+        }),
+      )
+      .catch((err) => log("warn", "tournaments.room_failed", { id: t.id, err: String(err) })),
+  );
+  return 2;
+}
+
+export const tournamentsJob: Job = {
+  name: "tournaments",
+  async run(env, ctx, scheduledTime) {
+    if (!enabled(env)) return;
+    const now = Math.floor(scheduledTime / 1000);
+    if (Math.floor(now / 60) % 5 !== 0) return;
+    await runTournaments(env, ctx, now);
+  },
+};
