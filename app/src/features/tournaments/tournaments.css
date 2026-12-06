@@ -1,0 +1,197 @@
+/* Tournaments (workstream: tournaments). Built on the shared parts: the /modes shelf cards, the
+   leaderboard table and "You" row, the vault chips, receipt list, sheet and toast. Only what
+   those lack lives here: the meta row, the initial avatar, the check list and the phone/desktop
+   column switch. Colours and spacing come from tokens.css. */
+
+.tn .seg {
+  max-width: 100%;
+  margin-bottom: var(--s-4);
+}
+.tn .seg span {
+  padding: 13px var(--s-4);
+}
+.tn-back {
+  margin-bottom: var(--s-4);
+  font-size: var(--fs-meta);
+}
+.tn-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.tn-back a:hover {
+  color: var(--ink-1);
+}
+.tn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.tn .page-head .tn-meta {
+  margin-bottom: var(--s-3);
+}
+.tn .mode-card h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.tn .mode-card h2 a:hover {
+  text-decoration: underline;
+}
+.tn-sk {
+  height: 180px;
+}
+.tn-clock {
+  color: var(--ink-1);
+  font-size: var(--fs-h3);
+  font-weight: var(--w-medium);
+}
+.tn-actions,
+.tn-foot,
+.tn-more,
+.tn-verify {
+  margin: var(--s-4) 0;
+}
+.tn-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.tn .receipt-list {
+  max-width: 560px;
+}
+.tn-rules {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 62ch;
+  margin: 0;
+  padding-left: var(--s-5);
+  color: var(--ink-2);
+}
+
+/* Entry checks: a tick or a cross in front of each line, always with words (the hidden text
+   says passed or not met), never colour alone. */
+.tn-checks {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tn-checks li {
+  display: flex;
+  gap: var(--s-3);
+  color: var(--ink-1);
+}
+.tn-checks li::before {
+  flex: none;
+  width: 1.2em;
+  font-weight: var(--w-strong);
+  text-align: center;
+}
+.tn-checks .is-ok::before {
+  content: "✓";
+  color: var(--hit);
+}
+.tn-checks .is-no::before {
+  content: "✕";
+  color: var(--danger);
+}
+
+/* People: a round initial in the avatar's hue (ring-0 to ring-11), then the name. */
+.tn-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+.tn-person > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tn-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-round);
+  background: oklch(0.9 0.04 var(--h, 0));
+  color: oklch(0.32 0.08 var(--h, 0));
+  font-size: var(--fs-meta);
+  font-weight: var(--w-strong);
+}
+:root[data-theme="dark"] .tn-avatar {
+  background: oklch(0.32 0.05 var(--h, 0));
+  color: oklch(0.88 0.06 var(--h, 0));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tn-avatar {
+    background: oklch(0.32 0.05 var(--h, 0));
+    color: oklch(0.88 0.06 var(--h, 0));
+  }
+}
+.tn-friend {
+  margin-left: var(--s-2);
+}
+.tn-dim {
+  opacity: 0.6;
+}
+.tn-claim .btn {
+  margin-left: auto;
+}
+
+/* Table columns: the detail columns show from 640px up; on phones one summary line replaces them
+   (the leaderboard's two-line list item). */
+.lb-table td.tn-sub {
+  display: none;
+}
+@media (max-width: 639px) {
+  .lb-table td.tn-col {
+    display: none;
+  }
+  .lb-table td.tn-sub {
+    display: block;
+    grid-area: calls;
+    color: var(--ink-3);
+    font-size: var(--fs-meta);
+    text-align: left;
+  }
+  .lb-table td.lb-player {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .tn .seg {
+    display: grid;
+    width: 100%;
+    grid-auto-columns: 1fr;
+  }
+  .tn .seg span {
+    text-align: center;
+  }
+  .tn-claim .btn {
+    width: 100%;
+    margin-left: 0;
+  }
+  .tn-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+.tn .page-head > .chip {
+  margin-top: var(--s-3);
+}
+@media (max-width: 639px) {
+  .lb-table tr.is-me {
+    background: var(--bg-3);
+  }
+  .lb-table tr.is-me td {
+    background: none;
+  }
+}

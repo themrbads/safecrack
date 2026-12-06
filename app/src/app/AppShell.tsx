@@ -142,6 +142,7 @@ export function AppShell() {
   const discussOn = useFlag("discussions");
   const insights = useFlag("insights");
   const progression = useFlag("progression");
+  const tournaments = useFlag("tournaments");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
   return (
@@ -171,6 +172,12 @@ export function AppShell() {
               <NavLink to="/insights" className="tab">
                 <Icon name="Insights" />
                 <span>Insights</span>
+              </NavLink>
+            )}
+            {tournaments && (
+              <NavLink to="/t" className="tab">
+                <Icon name="Trophy" />
+                <span>Compete</span>
               </NavLink>
             )}
           </nav>
