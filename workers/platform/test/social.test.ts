@@ -937,14 +937,17 @@ describe("discovery, suggestions and the nightly job", () => {
         .prepare("INSERT INTO follow_counts (wallet, followers) VALUES (?, 4)")
         .bind(randomAddress()),
     ]);
-    // Two players with enough calls (indexer tickets, 5 calls each).
+    // Two players with enough calls (profiles-stats' player_stats).
     await db.batch(
-      [a, a, a, a, b, b, b, b].map((owner) =>
+      [a, b].map((owner) =>
         db
           .prepare(
-            "INSERT INTO tickets (address, round, pool, owner, outcome) VALUES (?, 'r', 'p', ?, 'lost')",
+            `INSERT INTO player_stats (wallet, vaults, tickets, voided, calls, correct, perfect,
+               sol_calls, sol_correct, btc_calls, btc_correct, yes_calls, no_calls, current_streak,
+               best_streak, payout, totals, summary, version, created_at, updated_at)
+             VALUES (?, 4, 4, 0, 20, 12, 0, 10, 6, 10, 6, 10, 10, 0, 0, 0, '{}', '{}', 1, 1, 1)`,
           )
-          .bind(randomAddress(), owner),
+          .bind(owner),
       ),
     );
     await runNightly(db, t);
@@ -965,7 +968,7 @@ describe("discovery, suggestions and the nightly job", () => {
     ]);
     const pub = (await (await call(null, "/discover/players")).json()) as Json;
     expect(pub.items.map((i: Json) => i.player.wallet)).toEqual([b, a]);
-    await db.prepare("DELETE FROM tickets").run();
+    await db.prepare("DELETE FROM player_stats").run();
   });
 
   it("omits a discovery snapshot entry as soon as the player hides their wallet", async () => {
