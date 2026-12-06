@@ -25,8 +25,8 @@ export async function createCommunityTournament(
   env: Env,
   communityId: string,
   actor: string,
-  input: Pick<CreateCommunityTournament, "title" | "description" | "startsAt" | "endsAt"> &
-    Partial<Pick<CreateCommunityTournament, "entry" | "rules">>,
+  input: Pick<CreateCommunityTournament, "title" | "startsAt" | "endsAt"> &
+    Partial<Pick<CreateCommunityTournament, "description" | "entry" | "rules">>,
   now = Math.floor(Date.now() / 1000),
 ): Promise<string> {
   const access = await communityAccess(env, communityId, actor);
