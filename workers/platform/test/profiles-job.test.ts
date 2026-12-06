@@ -54,7 +54,7 @@ describe("statsRollupJob", () => {
         createExecutionContext(),
         at(minute),
       );
-      expect(run.calls()).toBeLessThanOrEqual(20);
+      expect(run.calls()).toBeLessThanOrEqual(8);
     }
   });
 });

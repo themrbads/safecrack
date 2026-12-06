@@ -35,7 +35,7 @@ export const jobs: Job[] = [
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   vaultRoomsJob,
   retentionJob,
-  // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
+  // Runs on minute % 5 === 4 only; at most 8 subrequests (see profiles/job.ts).
   statsRollupJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.

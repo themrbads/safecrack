@@ -6,9 +6,10 @@ import { rollupStep } from "./rollup";
 /** Minutes past the hour (mod 10) when the catch-up pass runs: not on the indexer's reconcile tick. */
 const CATCH_UP_MINUTE = 9;
 const ROLLUP_MINUTE = 4;
-const CRON_FEED_PAGE = 12;
+/** A feed page costs no extra D1 calls, only a longer IN list. */
+const CRON_FEED_PAGE = 50;
 const CRON_TICKET_PAGE = 16;
-/** Vaults per tick. With the fixed reads below this keeps a tick at about 18 D1 calls. */
+/** Vaults per tick. With the fixed reads, a tick makes at most 8 D1 calls (a batch is one). */
 const CRON_ROUND_PAGE = 3;
 
 export const statsRollupJob: Job = {

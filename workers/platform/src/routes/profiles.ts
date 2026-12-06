@@ -37,8 +37,6 @@ import { emptySections, loadSections } from "../profiles/sections";
 import {
   canView,
   canViewChainActivity,
-  ensureProfile,
-  forget,
   publicProfile,
   type Target,
   targetByHandle,
@@ -98,14 +96,10 @@ async function resolve(c: Context<AppBindings>): Promise<Target> {
   return t;
 }
 
-/** The signed-in player's own profile row (created on first use). */
+/** The signed-in player's own profile. Reads never write: PUT creates the row on first edit. */
 async function self(c: Context<AppBindings>): Promise<Target> {
   const wallet = c.get("wallet") as string;
-  const existing = await targetByWallet(c.env.DB, wallet);
-  if (existing?.profile) return existing;
-  await ensureProfile(c.env.DB, wallet, nowSecs());
-  forget(wallet);
-  return (await targetByWallet(c.env.DB, wallet)) as Target;
+  return (await targetByWallet(c.env.DB, wallet)) ?? { wallet, profile: null, stats: null };
 }
 
 async function profileJson(c: Context<AppBindings>, t: Target) {

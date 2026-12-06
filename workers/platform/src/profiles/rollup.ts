@@ -241,14 +241,6 @@ interface Cursor {
   signature: string | null;
 }
 
-async function readCursor(db: D1Database): Promise<Cursor> {
-  const row = await db
-    .prepare("SELECT last_rowid, last_signature FROM stats_cursor WHERE name = ?")
-    .bind(CURSOR)
-    .first<{ last_rowid: number; last_signature: string | null }>();
-  return { rowid: row?.last_rowid ?? 0, signature: row?.last_signature ?? null };
-}
-
 const writeCursor = (db: D1Database, c: Cursor, now: number) =>
   db
     .prepare(
@@ -289,40 +281,43 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
     queued: false,
   };
 
-  let cursor = await readCursor(db);
-  if (cursor.rowid > 0) {
-    const at = await db
-      .prepare("SELECT signature FROM indexed_txs WHERE rowid = ?")
-      .bind(cursor.rowid)
-      .first<{ signature: string }>();
-    if (at?.signature !== cursor.signature) {
-      // The read model was rebuilt underneath us (rowids restart): rebuild stats too.
-      log("warn", "stats.reset", { cursor: cursor.rowid });
-      await resetStats(db);
-      cursor = { rowid: 0, signature: null };
-      result.reset = true;
-    }
+  // One call for the cursor and a check that the feed row it points at is still the same one.
+  const saved = await db
+    .prepare(`SELECT c.last_rowid, c.last_signature,
+        (SELECT signature FROM indexed_txs WHERE rowid = c.last_rowid) AS at_signature
+      FROM stats_cursor c WHERE c.name = ?`)
+    .bind(CURSOR)
+    .first<{ last_rowid: number; last_signature: string | null; at_signature: string | null }>();
+  let cursor: Cursor = { rowid: saved?.last_rowid ?? 0, signature: saved?.last_signature ?? null };
+  if (saved && cursor.rowid > 0 && saved.at_signature !== cursor.signature) {
+    // The read model was rebuilt underneath us (rowids restart): rebuild stats too.
+    log("warn", "stats.reset", { cursor: cursor.rowid });
+    await resetStats(db);
+    cursor = { rowid: 0, signature: null };
+    result.reset = true;
   }
 
-  const feed = (
-    await db
+  // The change feed page and the durable queue (old vaults stay reachable after the feed
+  // advances) share one call.
+  const [feedPage, queuePage] = await db.batch<
+    { id: number; signature: string; ok: number } & { round: string }
+  >([
+    db
       .prepare(
         "SELECT rowid AS id, signature, ok FROM indexed_txs WHERE rowid > ? ORDER BY rowid LIMIT ?",
       )
-      .bind(cursor.rowid, pageSize)
-      .all<{ id: number; signature: string; ok: number }>()
-  ).results;
+      .bind(cursor.rowid, pageSize),
+    db
+      .prepare(`SELECT s.round FROM stats_rounds s JOIN rounds r ON r.address = s.round
+        WHERE s.pending = 2 AND r.state IN (1, 2) ORDER BY s.updated_at, s.round LIMIT ?`)
+      .bind(roundPage + 1),
+  ]);
+  const feed = feedPage?.results ?? [];
+  const queued = queuePage?.results ?? [];
   result.txs = feed.length;
   const last = feed[feed.length - 1];
   const next: Cursor = last ? { rowid: last.id, signature: last.signature } : cursor;
   const sigs = feed.filter((t) => t.ok === 1).map((t) => t.signature);
-
-  // A durable queue keeps work from old vaults reachable after the feed advances.
-  const { results: queued } = await db
-    .prepare(`SELECT s.round FROM stats_rounds s JOIN rounds r ON r.address = s.round
-      WHERE s.pending = 2 AND r.state IN (1, 2) ORDER BY s.updated_at, s.round LIMIT ?`)
-    .bind(roundPage + 1)
-    .all<{ round: string }>();
   const roundIds = new Set(queued.slice(0, roundPage).map((row) => row.round));
   // Revisit early rows whose missing entry details arrived after the scan passed them.
   const revisit = new Map<string, number>();
@@ -330,9 +325,12 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
     roundIds.add(round);
     revisit.set(round, Math.min(revisit.get(round) ?? rowid, rowid));
   };
+  // Which vaults those transactions touched, plus the catch-up lookups: one call.
+  const lookups: D1PreparedStatement[] = [];
+  const kinds: ("closed" | "entered" | "pending" | "short")[] = [];
   if (sigs.length) {
     const q = marks(sigs.length);
-    const [closed, entered] = await db.batch<{ round: string; start: number }>([
+    lookups.push(
       db
         .prepare(`SELECT address AS round, 0 AS start FROM rounds WHERE closed_sig IN (${q})`)
         .bind(...sigs),
@@ -340,12 +338,11 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
         .prepare(`SELECT round, MIN(rowid) - 1 AS start FROM tickets
           WHERE entry_sig IN (${q}) GROUP BY round`)
         .bind(...sigs),
-    ]);
-    for (const r of [...(closed?.results ?? []), ...(entered?.results ?? [])])
-      touch(r.round, r.start);
+    );
+    kinds.push("closed", "entered");
   }
   if (opts.catchUp) {
-    const [pending, short] = await db.batch<{ round: string }>([
+    lookups.push(
       db.prepare(`SELECT round FROM stats_rounds
          WHERE pending = 1 ORDER BY updated_at, round LIMIT 20`),
       db
@@ -354,22 +351,34 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
            AND r.tickets > COALESCE(s.tickets, 0)
          ORDER BY r.lock_ts DESC LIMIT 20`)
         .bind(now - CATCH_UP_SECS),
-    ]);
-    for (const r of pending?.results ?? []) roundIds.add(r.round);
-    for (const r of short?.results ?? []) touch(r.round, 0);
+    );
+    kinds.push("pending", "short");
+  }
+  if (lookups.length) {
+    const found = await db.batch<{ round: string; start?: number }>(lookups);
+    for (const [i, kind] of kinds.entries()) {
+      for (const r of found[i]?.results ?? []) {
+        if (kind === "closed" || kind === "entered") touch(r.round, r.start ?? 0);
+        else if (kind === "short") touch(r.round, 0);
+        else roundIds.add(r.round);
+      }
+    }
   }
 
-  // Load round metadata in one D1 request, keeping SQL parameters below the per-statement cap.
+  // Round metadata with its pool and registry mode: one call, SQL parameters under the cap.
   const roundParts = chunks([...roundIds], 50);
   const pages = roundParts.length
-    ? await db.batch<RoundRow>(
+    ? await db.batch<RoundRow & Partial<PoolRow> & { pool_address: string | null }>(
         roundParts.map((part) =>
           db
             .prepare(
               `SELECT r.address, r.pool, r.state, r.lock_ts, r.end_ts, r.closed_at, r.result_mask,
            r.paid_score, r.winners, r.share, r.tickets, COALESCE(s.last_ticket_rowid, 0) AS last_ticket_rowid,
-           COALESCE(s.revision, 0) AS revision
+           COALESCE(s.revision, 0) AS revision, p.address AS pool_address, p.kind, p.legs,
+           p.poster_cut_bps, m.mode
          FROM rounds r LEFT JOIN stats_rounds s ON s.round = r.address
+           LEFT JOIN pools p ON p.address = r.pool
+           LEFT JOIN vault_modes m ON m.pool = r.pool
          WHERE r.address IN (${marks(part.length)}) AND r.state IN (1, 2)`,
             )
             .bind(...part),
@@ -382,24 +391,16 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
   rounds.sort((a, b) => (rank.get(a.address) ?? 0) - (rank.get(b.address) ?? 0));
   const active = rounds.slice(0, roundPage);
   result.rounds = active.length;
-  const poolIds = [...new Set(active.map((r) => r.pool))];
   const pools = new Map<string, PoolRow>();
-  if (poolIds.length) {
-    // Read modes for touched pools only. Older local databases can predate the registry.
-    const hasRegistry = await db
-      .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'vault_modes'")
-      .first();
-    for (const part of chunks(poolIds, 50)) {
-      const rows = await db
-        .prepare(
-          `SELECT p.address, p.kind, p.legs, p.poster_cut_bps${hasRegistry ? ", m.mode" : ""}
-           FROM pools p${hasRegistry ? " LEFT JOIN vault_modes m ON m.pool = p.address" : ""}
-           WHERE p.address IN (${marks(part.length)})`,
-        )
-        .bind(...part)
-        .all<PoolRow>();
-      for (const p of rows.results) pools.set(p.address, p);
-    }
+  for (const r of active) {
+    if (r.pool_address && r.legs !== undefined)
+      pools.set(r.pool, {
+        address: r.pool_address,
+        kind: r.kind as number,
+        legs: r.legs,
+        poster_cut_bps: r.poster_cut_bps as number,
+        mode: r.mode,
+      });
   }
   const modes = modeIndex(
     [...pools.values()].flatMap((pool) =>
@@ -422,53 +423,52 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
     if (scan) scan.pending = 1;
     return false;
   });
+  // Tickets (with whether the ledger has them) and the open/end prices for every ready vault in
+  // one call. tickets_by_round (round, implicit rowid) makes each a seek, including partially
+  // indexed rows. A round's page is trimmed below to what is left of the ticket budget.
+  const budget = Math.min(opts.ticketPage ?? TICKET_PAGE, TICKET_PAGE);
   const byRound = new Map<string, TicketRow[]>();
-  let remaining = Math.min(opts.ticketPage ?? TICKET_PAGE, TICKET_PAGE);
-  for (const r of ready) {
-    const scan = roundScan.get(r.address);
-    if (!scan || remaining === 0) break;
-    // tickets_by_round (round, implicit rowid) makes this a seek, including partially indexed rows.
-    const { results } = await db
-      .prepare(`SELECT rowid, address, round, owner, picks, poster,
-        payout_owner, entry_sig FROM tickets WHERE round = ? AND rowid > ? ORDER BY rowid LIMIT ?`)
-      .bind(r.address, scan.rowid, remaining + 1)
-      .all<SourceTicket>();
-    const page = results.slice(0, remaining);
-    scan.pending = results.length > page.length ? 2 : 0;
-    scan.rowid = page.at(-1)?.rowid ?? scan.rowid;
-    remaining -= page.length;
-    byRound.set(
-      r.address,
-      page.filter(
-        (t): t is SourceTicket & TicketRow =>
-          t.entry_sig !== null && t.owner !== null && t.picks !== null,
-      ),
-    );
-  }
-  const tickets = [...byRound.values()].flat();
-  const counted = new Set<string>();
-  if (tickets.length) {
-    const existing = await db
-      .prepare(`SELECT ticket FROM stats_tickets
-        WHERE ticket IN (${marks(tickets.length)})`)
-      .bind(...tickets.map((t) => t.address))
-      .all<{ ticket: string }>();
-    for (const t of existing.results) counted.add(t.ticket);
-  }
-  const priced = ready.filter((r) => byRound.get(r.address)?.some((t) => !counted.has(t.address)));
   const prices = new Map<string, PriceRow[]>();
-  if (priced.length) {
-    const { results } = await db
-      .prepare(`SELECT round, phase, feed, price, expo FROM price_snapshots
-        WHERE round IN (${marks(priced.length)}) AND phase IN (0, 1) AND feed IN (0, 1)`)
-      .bind(...priced.map((r) => r.address))
-      .all<PriceRow>();
-    for (const p of results) {
+  const counted = new Set<string>();
+  if (ready.length && budget > 0) {
+    const reads = await db.batch<SourceTicket & PriceRow & { counted: number | null }>([
+      ...ready.map((r) =>
+        db
+          .prepare(`SELECT t.rowid, t.address, t.round, t.owner, t.picks, t.poster, t.payout_owner,
+            t.entry_sig, EXISTS (SELECT 1 FROM stats_tickets s WHERE s.ticket = t.address) AS counted
+            FROM tickets t WHERE t.round = ? AND t.rowid > ? ORDER BY t.rowid LIMIT ?`)
+          .bind(r.address, (roundScan.get(r.address) as { rowid: number }).rowid, budget + 1),
+      ),
+      db
+        .prepare(`SELECT round, phase, feed, price, expo FROM price_snapshots
+          WHERE round IN (${marks(ready.length)}) AND phase IN (0, 1) AND feed IN (0, 1)`)
+        .bind(...ready.map((r) => r.address)),
+    ]);
+    let remaining = budget;
+    for (const [i, r] of ready.entries()) {
+      const scan = roundScan.get(r.address);
+      const results = reads[i]?.results ?? [];
+      if (!scan) continue;
+      const page = results.slice(0, remaining);
+      // Past the budget the vault stays queued and is read again from where it stopped.
+      scan.pending = results.length > page.length ? 2 : 0;
+      scan.rowid = page.at(-1)?.rowid ?? scan.rowid;
+      remaining -= page.length;
+      byRound.set(
+        r.address,
+        page.filter((t): t is typeof t & TicketRow => {
+          if (t.counted) counted.add(t.address);
+          return t.entry_sig !== null && t.owner !== null && t.picks !== null;
+        }),
+      );
+    }
+    for (const p of reads[ready.length]?.results ?? []) {
       const group = prices.get(p.round) ?? [];
       group.push(p);
       prices.set(p.round, group);
     }
   }
+  const priced = ready.filter((r) => byRound.get(r.address)?.some((t) => !counted.has(t.address)));
   const facts = priced.flatMap((r) =>
     roundFacts(
       r,
@@ -511,7 +511,9 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
     await opts.beforeBatch?.(gi);
     await db.batch(stmts);
   }
-  result.queued = (await refoldOne(db, now)) || result.queued;
+  // A tick that counted tickets is already at its call budget: refolds wait for a quiet one.
+  if (result.facts) result.queued = true;
+  else result.queued = (await refoldOne(db, now)) || result.queued;
   return result;
 }
 
