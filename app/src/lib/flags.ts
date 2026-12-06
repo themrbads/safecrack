@@ -19,6 +19,8 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   head_to_head     duels: /challenges, /challenges/:id, /vs/:a/:b and the /ch/:id share page (Worker: FEATURE_HEAD_TO_HEAD)
+//   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
@@ -42,7 +44,9 @@ export type Flag =
   | "chat"
   | "chat_dms"
   | "chat_groups"
-  | "profiles";
+  | "profiles"
+  | "head_to_head"
+  | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));
