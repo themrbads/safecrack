@@ -5,7 +5,8 @@
 // - Attribution happens once, at the first sign-in after landing on /play/r/<code>: the first
 //   claim for a wallet writes its row and nothing ever overwrites it (pending or rejected).
 // - A pending referral qualifies when the indexer has a ticket owned by the referred wallet.
-// - Qualifying writes a reward row (id "referral:<referred>") and sends ReferralQualified to the
+// - Qualifying writes a reward row (id "referral:<referred>") in the same D1 batch as the status
+//   change (so one can't exist without the other), then sends ReferralQualified to the
 //   EVENTS queue; progression turns it into XP and badges. Rewards are never money.
 // - Abuse checks reject and record a reason; patterns across a referrer's players raise a flag for
 //   an admin to review. Nothing here bans anyone automatically.
@@ -21,6 +22,9 @@ export const REFERRER_COOLDOWN_SECS = 60;
 export const REFERRALS_PER_REFERRER_PER_DAY = 20;
 /** A wallet counts as new if its first sign-in was this recent and it had no earlier ticket. */
 export const NEW_PLAYER_SECS = 3600;
+/** Cron safety net: pending referrals looked at per run, and referrers abuse-checked per run (50 shared subrequests). */
+export const CRON_QUALIFY_ROWS = 10;
+export const MAX_FLAG_CHECKS = 5;
 /** Flag a referrer once this many qualified players look like one person. */
 export const FLAG_MIN_PLAYERS = 3;
 
@@ -279,7 +283,7 @@ interface Qualified {
 
 /**
  * Qualify pending referrals whose referred wallet now has an indexed ticket. `wallets` limits it
- * to those wallets (queue consumer, /me); without it, the oldest 50 pending (cron). Safe to run
+ * to those wallets (queue consumer, /me); without it, the oldest few pending ones that have a ticket (cron). Safe to run
  * any number of times: a row leaves `pending` once, and rewards are keyed by the referred wallet.
  */
 export async function qualifyReferrals(env: Env, wallets?: string[]): Promise<number> {
@@ -287,34 +291,49 @@ export async function qualifyReferrals(env: Env, wallets?: string[]): Promise<nu
   const t = now();
   const scope = wallets
     ? `referred IN (${wallets.map(() => "?").join(",")})`
-    : `referred IN (SELECT referred FROM referrals WHERE status = 'pending' AND first_seen > ${t - 7 * 86_400}
-         ORDER BY first_seen DESC LIMIT 50)`;
+    : `referred IN (SELECT referred FROM referrals p WHERE status = 'pending' AND first_seen > ${t - 7 * 86_400}
+         AND EXISTS (SELECT 1 FROM tickets x WHERE x.owner = p.referred AND x.entry_slot IS NOT NULL)
+         ORDER BY first_seen LIMIT ${CRON_QUALIFY_ROWS})`;
   const first =
     "SELECT t.address FROM tickets t WHERE t.owner = referrals.referred AND t.entry_slot IS NOT NULL ORDER BY t.entry_slot LIMIT 1";
-  const res = await env.DB.prepare(
-    `UPDATE referrals SET status = 'qualified', qualified_at = ?, qualifying_ticket = (${first})
-     WHERE status = 'pending' AND ${scope} AND EXISTS (${first})
-     RETURNING referred, referrer, code, campaign, qualifying_ticket`,
-  )
-    .bind(t, ...(wallets ?? []))
-    .all<Qualified>();
-  const rows = res.results;
+  const due = `r.status = 'pending' AND r.${scope} AND EXISTS (${first.replaceAll("referrals.", "r.")})`;
+  // One D1 batch is one transaction: the reward row is written together with the status change,
+  // so a referral can never end up qualified without its reward (and never twice).
+  const [, res] = await env.DB.batch<Qualified>([
+    env.DB.prepare(
+      `INSERT INTO referral_rewards (id, referrer, referred, created_at)
+       SELECT 'referral:' || r.referred, r.referrer, r.referred, ? FROM referrals r WHERE ${due}
+       ON CONFLICT DO NOTHING`,
+    ).bind(t, ...(wallets ?? [])),
+    env.DB.prepare(
+      `UPDATE referrals SET status = 'qualified', qualified_at = ?, qualifying_ticket = (${first})
+       WHERE status = 'pending' AND ${scope} AND EXISTS (${first})
+       RETURNING referred, referrer, code, campaign, qualifying_ticket`,
+    ).bind(t, ...(wallets ?? [])),
+  ]);
+  const rows = res?.results ?? [];
   if (!rows.length) return 0;
-  await env.DB.batch(
-    rows.map((r) =>
-      env.DB.prepare(
-        "INSERT INTO referral_rewards (id, referrer, referred, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
-      ).bind(`referral:${r.referred}`, r.referrer, r.referred, t),
-    ),
-  );
   await sendRewards(
     env,
     rows.map((r) => `referral:${r.referred}`),
   );
   const relayer = env.HOT_KEY ? (await getHotKey(env)).address : null;
-  for (const referrer of new Set(rows.map((r) => r.referrer)))
+  // Each check is a D1 call; the rest are checked when their referrer next qualifies someone.
+  for (const referrer of [...new Set(rows.map((r) => r.referrer))].slice(0, MAX_FLAG_CHECKS))
     await flagIfSuspicious(env, referrer, relayer);
   return rows.length;
+}
+
+/** A qualified referral always has a reward row; this repairs any that lost it (rows from before the batch). */
+export async function backfillRewards(env: Env): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO referral_rewards (id, referrer, referred, created_at)
+     SELECT 'referral:' || r.referred, r.referrer, r.referred, COALESCE(r.qualified_at, ?) FROM referrals r
+     WHERE r.status = 'qualified' AND NOT EXISTS (SELECT 1 FROM referral_rewards w WHERE w.referred = r.referred)
+     LIMIT 20 ON CONFLICT DO NOTHING`,
+  )
+    .bind(now())
+    .run();
 }
 
 /** Send ReferralQualified for unsent rewards (given ids, or the oldest 20). Marks them sent. */
@@ -426,6 +445,7 @@ export const referralsJob = {
     if (env.FEATURE_REFERRALS !== "on") return;
     if (Math.floor(scheduledTime / 60_000) % 10 !== 0) return;
     await qualifyReferrals(env);
+    await backfillRewards(env);
     await sendRewards(env);
   },
 };

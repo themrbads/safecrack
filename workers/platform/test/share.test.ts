@@ -17,6 +17,7 @@ import { encodePng } from "../src/share/png";
 import { modelFor } from "../src/share/targets";
 import { getHotKey } from "../src/lib/solana/hot-key";
 import { prepareTicketTx } from "../src/lib/game/tickets";
+import { rateLimit, spendBudget } from "../src/lib/rate-limit";
 import { ctxSlot, mockRpc, newWallet, randomAddress, b64, account } from "./helpers";
 import { call, DEFAULT_PNG, LEGS, SHELL, seedRound, seedTicket } from "./share-helpers";
 
@@ -427,6 +428,12 @@ describe("Solana Actions (Blinks)", () => {
     expect(tx.signatures[owner.address]).toBeNull();
     const msg = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
     expect(msg.staticAccounts[0]).toBe(hot.address);
+    // The buy counted against the Blink's own budget and wallet limit, not the game's relays.
+    await expect(spendBudget(env, "blink", 1)).rejects.toThrow();
+    await expect(spendBudget(env, "relay", 1)).resolves.toBeUndefined();
+    await expect(rateLimit(env, `relay:${owner.address}`, 1, 60)).resolves.toMatchObject({
+      ok: true,
+    });
     // Not enough play-USDC: refused before anything is signed.
     new DataView(amount.buffer).setBigUint64(64, 1n, true);
     const poor = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {

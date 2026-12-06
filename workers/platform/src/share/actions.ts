@@ -225,14 +225,15 @@ actionRoutes.post("/actions/vault/:roundId", async (c) => {
   }
 
   await rateLimit(c.env, `action:ip:${ip(c)}`, ACTION_POSTS_PER_IP_PER_MINUTE, 60);
-  await rateLimit(c.env, `relay:${account}`, 6, 60);
+  // Its own keys and budget: a busy link must not use up the game's per-wallet or daily relays.
+  await rateLimit(c.env, `blink:${account}`, 6, 60);
   const rpc = getRpc(c.env);
   const hot = await getHotKey(c.env);
   const balance = await tokenAmount(rpc, await ownerTokenAccount(address(account)));
   if (balance === null || balance < BigInt(round.stake)) {
     return fail(400, "Not enough play-USDC; get some free in Safecrack first");
   }
-  await guardSpend(c.env, rpc, hot.address, "relay");
+  await guardSpend(c.env, rpc, hot.address, "blink");
   const b64 = await prepareTicketTx(
     {
       owner: address(account),

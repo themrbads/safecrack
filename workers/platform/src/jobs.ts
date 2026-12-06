@@ -10,6 +10,7 @@ import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
+// (referrals runs every 10th minute and spends at most about 15: see CRON_QUALIFY_ROWS and MAX_FLAG_CHECKS.)
 // (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
 import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";

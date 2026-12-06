@@ -1,9 +1,10 @@
 // sharing-growth: referral links, attribution, abuse checks, qualification and rewards.
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REFERRAL_COOKIE } from "@safecrack/shared";
 import type { Env } from "../src/lib/env";
 import {
+  backfillRewards,
   codeFor,
   ipBucket,
   ipPrefix,
@@ -11,12 +12,14 @@ import {
   referralConsumer,
   sendRewards,
 } from "../src/share/referrals";
-import { randomAddress } from "./helpers";
+import { mockRpc, randomAddress } from "./helpers";
 import { call, fakeQueue, freshIp, seedRound, seedTicket, signIn } from "./share-helpers";
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies in tests
 type Json = any;
 const now = () => Math.floor(Date.now() / 1000);
+
+afterEach(() => vi.restoreAllMocks());
 
 beforeEach(async () => {
   await env.DB.exec(
@@ -133,6 +136,57 @@ describe("attribution at sign-in", () => {
     expect(((await r2.json()) as Json).reason).toBe("existing_player");
   });
 
+  it("needs a valid Turnstile token for this site and the referral action before it writes", async () => {
+    const seen: string[] = [];
+    mockRpc({
+      turnstile: (p) => {
+        const body = p[0] as { secret: string; response: string };
+        seen.push(body.response);
+        return {
+          success: body.response.endsWith("good-token"),
+          hostname: body.response.startsWith("other-") ? "evil.test" : "safecrack.test",
+          action: body.response.startsWith("faucet-") ? "faucet" : "referral",
+        };
+      },
+    });
+    const on = { TURNSTILE_SECRET: "s" };
+    const a = await referrer();
+    const me = await signIn();
+    for (const turnstileToken of [
+      undefined,
+      "bad-token",
+      "other-good-token",
+      "faucet-good-token",
+    ]) {
+      const res = await claim(me.cookie, { code: a.code, turnstileToken }, freshIp(), on);
+      expect(res.status).toBe(403);
+      expect(await status(me.address)).toBeNull();
+    }
+    const ok = await claim(
+      me.cookie,
+      { code: a.code, turnstileToken: "good-token" },
+      freshIp(),
+      on,
+    );
+    expect(ok.status).toBe(200);
+    expect((await status(me.address))?.status).toBe("pending");
+    // Already attributed: no second check, so a retry after a dropped reply can't fail.
+    const before = seen.length;
+    expect((await claim(me.cookie, { code: a.code }, freshIp(), on)).status).toBe(200);
+    expect(seen.length).toBe(before);
+  });
+
+  it("fails closed in production when Turnstile has no secret", async () => {
+    const a = await referrer();
+    const me = await signIn();
+    const res = await claim(me.cookie, { code: a.code }, freshIp(), {
+      ENVIRONMENT: "production",
+      TURNSTILE_SECRET: undefined,
+    });
+    expect(res.status).toBe(503);
+    expect(await status(me.address)).toBeNull();
+  });
+
   it("answers 404 for an unknown code and writes nothing", async () => {
     const me = await signIn();
     expect((await claim(me.cookie, { code: "ABCDEFGH" })).status).toBe(404);
@@ -221,6 +275,35 @@ describe("qualification and rewards", () => {
     expect(await sendRewards(e)).toBe(0);
     expect(sent).toHaveLength(1);
     expect(await env.DB.prepare("SELECT COUNT(*) n FROM referral_rewards").first("n")).toBe(1);
+  });
+
+  it("writes the reward row with the status change, and repairs a qualified referral that lost it", async () => {
+    const a = await referrer();
+    const me = await signIn();
+    await claim(me.cookie, { code: a.code });
+    const { address: round } = await seedRound();
+    await seedTicket(round, me.address);
+    const { queue, sent } = fakeQueue();
+    const failing = {
+      ...env,
+      EVENTS: { send: async () => Promise.reject(new Error("queue down")) },
+    };
+    expect(await qualifyReferrals(failing as unknown as Env, [me.address])).toBe(1);
+    // Queue refused, but the reward is already stored (unsent), so the cron can deliver it.
+    const stored = () =>
+      env.DB.prepare("SELECT sent_at FROM referral_rewards WHERE referred = ?")
+        .bind(me.address)
+        .first<{ sent_at: number | null }>();
+    expect(await stored()).toEqual({ sent_at: null });
+    // Rows from before the batch: qualified, no reward. The job's repair makes it and sends it.
+    await env.DB.prepare("DELETE FROM referral_rewards").run();
+    expect(await stored()).toBeNull();
+    await backfillRewards(env);
+    expect(await stored()).toEqual({ sent_at: null });
+    await backfillRewards(env);
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM referral_rewards").first("n")).toBe(1);
+    expect(await sendRewards({ ...env, EVENTS: queue })).toBe(1);
+    expect(sent[0]?.events[0]?.id).toBe(`referral:${me.address}`);
   });
 
   it("qualifies from the events queue (TicketConfirmed) and resends a reward the queue refused", async () => {

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberCode, storedCode } from "./referral";
+import { referralHumanToken } from "./turnstile";
 import { channels } from "./useShare";
 
 describe("share channels", () => {
@@ -22,5 +23,39 @@ describe("stored invite code", () => {
     expect(storedCode(t + 31 * 86_400_000)).toBeNull();
     rememberCode("ZZZZ2345", t + 31 * 86_400_000);
     expect(storedCode(t + 31 * 86_400_000)).toBe("ZZZZ2345");
+  });
+});
+
+describe("referral human check", () => {
+  afterEach(() => {
+    window.turnstile = undefined;
+  });
+
+  it("asks for no token when the build has no site key", async () => {
+    expect(await referralHumanToken("")).toBeUndefined();
+  });
+
+  it("renders the widget for the referral action and returns its token", async () => {
+    const remove = vi.fn();
+    const render = vi.fn((_el, opts) => {
+      opts.callback("tok");
+      return "w1";
+    });
+    window.turnstile = { render, remove };
+    expect(await referralHumanToken("site-key")).toBe("tok");
+    expect(render.mock.calls[0]?.[1]).toMatchObject({ sitekey: "site-key", action: "referral" });
+    expect(remove).toHaveBeenCalledWith("w1");
+    expect(document.body.children.length).toBe(0);
+  });
+
+  it("rejects when the challenge fails, so the code is kept for the next sign-in", async () => {
+    window.turnstile = {
+      render: (_el, opts) => {
+        opts["error-callback"]();
+        return "w2";
+      },
+      remove: () => {},
+    };
+    await expect(referralHumanToken("site-key")).rejects.toThrow("human check failed");
   });
 });

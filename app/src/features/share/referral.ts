@@ -9,6 +9,7 @@ import { accountBase } from "../../lib/auth";
 import { isFlagOn } from "../../lib/analytics";
 import { readJson, writeJson } from "../../lib/storage";
 import { loadLinks } from "../../lib/wallets/link";
+import { referralHumanToken } from "./turnstile";
 
 const KEY = "safecrack.ref.v1";
 
@@ -49,7 +50,8 @@ export async function referralsApi<T>(path: string, init?: RequestInit): Promise
 
 /**
  * Called right after a sign-in. Sends the stored code (the cookie travels by itself); a final
- * answer (attributed, rejected, unknown code, ended campaign) forgets it, a busy one keeps it.
+ * answer (attributed, rejected, unknown code, ended campaign) forgets it. A busy one, a failed
+ * human check (403) or a check that couldn't run keeps it for the next sign-in.
  */
 export async function claimAfterSignIn(wallet: string): Promise<void> {
   if (!isFlagOn("referrals")) return;
@@ -59,10 +61,16 @@ export async function claimAfterSignIn(wallet: string): Promise<void> {
     .flatMap((l) => [l.burner, l.wallet])
     .filter((w) => w !== wallet);
   try {
+    // The Worker checks this token before it writes anything; no site key, no token.
+    const turnstileToken = await referralHumanToken();
     await referralsApi("/referrals/claim", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, knownWallets: [...new Set(knownWallets)].slice(0, 20) }),
+      body: JSON.stringify({
+        code,
+        knownWallets: [...new Set(knownWallets)].slice(0, 20),
+        ...(turnstileToken ? { turnstileToken } : {}),
+      }),
     });
     forgetCode();
   } catch (e) {

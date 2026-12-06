@@ -1,6 +1,6 @@
 # Referrals and Sybil abuse
 
-Researched 2026-12-04 for the sharing-growth workstream. Code: `workers/platform/src/share/referrals.ts`, `routes/share.ts`, migration `0004_sharing_referrals.sql`, app `app/src/features/share/referral.ts`. Tests: `workers/platform/test/referrals.test.ts`. Decision: [ADR 0007](../adr/0007-sharing-and-referrals.md).
+Researched 2026-12-04 for the sharing-growth workstream. Code: `workers/platform/src/share/referrals.ts`, `routes/share.ts`, migration `0025_sharing_referrals.sql`, app `app/src/features/share/referral.ts`. Tests: `workers/platform/test/referrals.test.ts`. Decision: [ADR 0007](../adr/0007-sharing-and-referrals.md).
 
 ## The problem
 
