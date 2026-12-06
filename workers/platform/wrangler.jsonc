@@ -121,7 +121,7 @@
         // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
         "FEATURE_NOTIFICATIONS": "off",
         "FEATURE_PUSH": "off",
-        "FEATURE_COMMUNITIES": "on",
+        "FEATURE_COMMUNITIES": "off",
         "FEATURE_MODES": "off",
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
