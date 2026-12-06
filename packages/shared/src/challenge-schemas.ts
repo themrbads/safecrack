@@ -35,9 +35,10 @@ export type TxPrepareBody = z.infer<typeof txPrepareBody>;
 
 export const txRelayBody = z.object({ tx: z.string().min(100).max(4_000) });
 
-/** After the create transaction landed: store the challenge. */
+/** After the create transaction landed: store the challenge. `duel` is the address /tx/prepare returned. */
 export const createChallengeBody = z.object({
-  txSig: sig,
+  duel: z.string().min(32).max(44),
+  txSig: sig.optional(),
   opponent: handle.optional(),
   message: z.string().trim().max(MESSAGE_MAX).optional(),
   parentId: challengeId.optional(),

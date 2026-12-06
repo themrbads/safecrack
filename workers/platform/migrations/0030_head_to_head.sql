@@ -14,6 +14,7 @@ CREATE TABLE duels (
   challenger TEXT,
   invited TEXT,                     -- named opponent, NULL for an open duel
   stake INTEGER,                    -- base units (6 decimals)
+  rent_payer TEXT,                  -- who paid the Duel and escrow rent (the relayer); refunded here on close
   created_sig TEXT,
   created_slot INTEGER,
   created_at INTEGER,
@@ -71,6 +72,8 @@ CREATE TABLE challenges (
   opponent TEXT,                    -- named opponent wallet, NULL for an open challenge
   pool TEXT NOT NULL,
   round TEXT NOT NULL,
+  round_id INTEGER,
+  stake INTEGER NOT NULL,           -- base units, as read from the Duel account at create
   message TEXT,
   -- Only what the chain doesn't say: invited, declined, expired, blocked. accepted, linked,
   -- settled and cancelled come from `duels` (see challenges/status.ts).
@@ -78,7 +81,9 @@ CREATE TABLE challenges (
   parent_id TEXT,
   created_at INTEGER NOT NULL,
   declined_at INTEGER,
-  lock_ts INTEGER                   -- copied from the Duel account at create (the expiry job reads it)
+  lock_ts INTEGER,                  -- copied from the Duel account at create (the expiry job reads it)
+  accept_notified INTEGER NOT NULL DEFAULT 0,
+  result_notified INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX challenges_by_challenger ON challenges (challenger, created_at DESC);
 CREATE INDEX challenges_by_opponent ON challenges (opponent, created_at DESC) WHERE opponent IS NOT NULL;

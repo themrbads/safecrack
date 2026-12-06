@@ -38,7 +38,7 @@ function tx(
 const create = (duel: string, id: number, opponent: string, challenger = ALICE) =>
   tx(
     "create_duel",
-    { duel, pool: POOL, round: ROUND, challenger },
+    { duel, pool: POOL, round: ROUND, challenger, payer: "Relayer" },
     { duel_id: BigInt(id), stake: BigInt(STAKE), opponent },
     [
       {
@@ -111,6 +111,7 @@ describe("duel indexer handlers", () => {
       round_id: 7,
       stake: STAKE,
       duel_id: "1",
+      rent_payer: "Relayer",
       challenger_score: 5,
       opponent_score: 1,
       winner: ALICE,

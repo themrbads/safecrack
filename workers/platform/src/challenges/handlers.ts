@@ -56,12 +56,12 @@ export const duelHandlers: ChainHandlerModule = {
     const duel = ix.accounts.duel as string;
     writer.add(
       `INSERT INTO duels (address, pool, round, round_id, duel_id, challenger, invited, stake,
-         created_sig, created_slot, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         rent_payer, created_sig, created_slot, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(address) DO UPDATE SET pool = excluded.pool, round = excluded.round,
          round_id = COALESCE(excluded.round_id, duels.round_id), duel_id = excluded.duel_id,
          challenger = excluded.challenger, invited = excluded.invited, stake = excluded.stake,
-         created_sig = excluded.created_sig, created_slot = excluded.created_slot,
+         rent_payer = excluded.rent_payer, created_sig = excluded.created_sig, created_slot = excluded.created_slot,
          created_at = excluded.created_at
        WHERE duels.created_sig IS NOT excluded.created_sig`,
       [
@@ -73,6 +73,7 @@ export const duelHandlers: ChainHandlerModule = {
         ix.accounts.challenger,
         orNull(a.opponent),
         num(a.stake),
+        ix.accounts.payer,
         tx.signature,
         tx.slot,
         tx.blockTime,
