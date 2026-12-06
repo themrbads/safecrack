@@ -24,6 +24,20 @@ The game only works while something opens rounds, records prices, settles and pa
 9. **RPC**: `RPC_URLS` (secret, comma list) with the TS failover from `ops/rpc-failover.mjs`. Sends go to the endpoint that gave the blockhash, resend once on another. The relayer in the platform Worker keeps its own `RPC_URL`.
 10. **Shadow before live, and parity decides.** `scripts/crank-parity.mjs` compares `crank_shadow_log` with the ops wallet's real transactions. Cutover needs at least 99% matches, no missed price window, DO and Workflow use under 50% of the free daily caps, and RPC under the budget. Steps are in `docs/ops/crank-runbook.md`.
 
+## As built (workers/crank, PR 2)
+
+Where the code settled differently from the numbers above. The decisions stand; these are the details.
+
+- **Loop timing.** The loop sleeps until the planner's `nextDueAt`, never longer than a 300 s heartbeat (not 60 s). There is no separate "stage 1" check: the alarm schedule is the stage 1, so a quiet vault costs no RPC between due times. A backlog (a send that failed, a step the Workflow has not done yet) shortens the next sleep to 15 s, a stopped pass (low balance, other writer) to 60 s.
+- **Who does what in live mode.** The loop opens rounds itself and starts one Workflow per open oracle round. Price recording, settling, voiding and claims belong to the Workflow. The loop does one of them itself only when the planner has wanted it for 40 s (`BACKSTOP_SECS`) and no run of it is recorded in the last 60 s. Manual (non-oracle) rounds have no Workflow, so the loop does those at once. Both paths call the same `performAction`, which reads chain first and sends nothing when the effect is already there.
+- **No `_s` sweep ids.** A sweep is not a Workflow. Every 30 minutes the loop lists up to three recently closed rounds from D1, asks chain for their ticket accounts (`getProgramAccounts`, ids only) and plans claims for any left. D1's own unclaimed-ticket list feeds the pay queue every pass, and chain decides which of those tickets still exist.
+- **Lease.** One row in `crank_lease` (migration 0028), taken or renewed by a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE holder = me OR expired` plus a read, in one D1 batch. TTL is heartbeat plus 100 s, so a healthy loop never loses it between alarms. A different holder gets `epoch + 1`. The lease is a seatbelt around the one-DO design, not the main guard: the Railway guard (layer 3) is what protects against the old crank.
+- **The Railway guard** looks at the ops wallet's last ten signatures. A signature younger than 120 s that is not in `crank_runs` means another writer is active: nothing is sent, Workflow steps fail and retry with backoff, the loop stops for 60 s. `crank_runs` is written before each send, so our own transactions never trip it.
+- **A key that is not the ops wallet's never signs**: the loop and the Workflow compare the key's address with `deployments/devnet.json` `ops` and refuse otherwise.
+- **Stale reads.** The loop remembers the highest slot it has seen. A `getMultipleAccounts` answer from an older slot (a lagging node after a failover) is ignored for that pass.
+- **Logs.** `log()` redacts base58 strings of 80 or more characters (a secret key or a full signature are 87 to 88) and JSON arrays of 64 numbers. Signatures are logged as their first 12 characters only.
+- **Not covered by the Workers test pool**: the real `Workflows` binding. The lifecycle is a plain function over `step` (`runLifecycle`) tested with a fake step that implements the retry policy; the first shadow run on staging is the check that the binding starts instances.
+
 ## Consequences
 
 - The Worker needs one new D1 migration (`0028_crank.sql`: `crank_lease`, `crank_runs`, `crank_shadow_log`) in the shared database. The crank writes only those tables and reads `pools`, `rounds`, `tickets`.
