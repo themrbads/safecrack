@@ -82,6 +82,8 @@ export interface GlobalState {
     legs: { kind: number; a: number; b: number; bps: number; label: string }[];
   };
   feeds: { SOL: string; BTC: string };
+  /** Mode pools only: the asset behind each of the pool's feeds, e.g. ["BTC"] (leg a/b index it). */
+  assets?: string[];
   prices: { SOL: PriceView | null; BTC: PriceView | null };
   taking: RoundView[];
   running: RoundView | null;
@@ -99,13 +101,18 @@ export type GameState = GlobalState & { me?: MyState };
 
 /** The seam between the API and where game data comes from (chain RPC now, D1 later). */
 export interface GameReads {
-  state(owner?: Address): Promise<GameState>;
+  /** `pool` defaults to the main pool; others must be in GAME_POOLS (the route checks). */
+  state(owner?: Address, pool?: Address): Promise<GameState>;
 }
 
-/** Round PDA in the crypto pool, remembered per isolate (rounds are reused across requests). */
-export const cryptoRoundAddress = memoAsync(512, (id: number) =>
-  roundPda(PROGRAM_ID, CRYPTO_POOL, id),
-);
+/** Round PDA in a pool, remembered per isolate (rounds are reused across requests). */
+const roundAddressByKey = memoAsync(512, (key: string) => {
+  const [pool, id] = key.split(":");
+  return roundPda(PROGRAM_ID, pool as Address, Number(id));
+});
+export const roundAddress = (pool: Address, id: number) => roundAddressByKey(`${pool}:${id}`);
+/** Round PDA in the crypto pool. */
+export const cryptoRoundAddress = (id: number) => roundAddress(CRYPTO_POOL, id);
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 const b64 = (data: Base64EncodedBytes | string): ReadonlyUint8Array =>
@@ -190,8 +197,11 @@ export function recentRoundIds(lastClosed: bigint): number[] {
   return Array.from({ length: Math.min(RECENT, top + 1) }, (_, i) => top - i);
 }
 
-async function readGlobal(rpc: Rpc): Promise<GlobalState> {
-  const poolInfo = await rpc.getAccountInfo(CRYPTO_POOL, { encoding: "base64" }).send();
+/** Feed account -> asset name, for pools whose feeds aren't SOL then BTC (single-asset vaults). */
+const ASSET_OF: Record<string, string> = { [PYTH.SOL]: "SOL", [PYTH.BTC]: "BTC" };
+
+async function readGlobal(rpc: Rpc, poolAddr: Address): Promise<GlobalState> {
+  const poolInfo = await rpc.getAccountInfo(poolAddr, { encoding: "base64" }).send();
   if (!poolInfo.value) throw new ApiException("upstream_unavailable", "Pool account not found");
   const pool = decodePool(b64(poolInfo.value.data[0]));
   const t = nowSecs();
@@ -206,7 +216,8 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
   // One batched read: candidate live rounds, recent closed rounds and both price feeds.
   const liveIds = liveRoundIds(pool.lastOpened, pool.lastClosed);
   const recentIds = recentRoundIds(pool.lastClosed);
-  const roundAddrs = await Promise.all([...liveIds, ...recentIds].map(cryptoRoundAddress));
+  const roundAt$ = (id: number) => roundAddress(poolAddr, id);
+  const roundAddrs = await Promise.all([...liveIds, ...recentIds].map(roundAt$));
   const { value: infos } = await rpc
     .getMultipleAccounts([...roundAddrs, PYTH.SOL, PYTH.BTC], { encoding: "base64" })
     .send();
@@ -227,17 +238,21 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
   });
   const feedInfos = infos.slice(roundAddrs.length);
   const prices = feedInfos.map((f) => (f ? readPyth(b64(f.data[0])) : null));
+  // Leg feed indexes are the pool's own feed order: [SOL, BTC] on the main pool, [BTC] on a
+  // BTC-only vault. `assets` names them so the app can word the calls.
+  const assets = pool.feedAccounts.slice(0, pool.nFeeds).map((f) => ASSET_OF[f] ?? f);
+  const feedPrices = assets.map((n) => (n === "SOL" ? prices[0] : n === "BTC" ? prices[1] : null));
 
   const taking = live.filter((r) => t < r.lock);
   const running = live.find((r) => t >= r.lock) ?? null;
-  if (running?.start.every(Boolean) && prices.every(Boolean)) {
+  if (running?.start.slice(0, pool.nFeeds).every(Boolean) && feedPrices.every(Boolean)) {
     const s = running.start.map((p) => p?.price ?? 0);
-    const e = prices.map((p) => p?.price ?? 0);
+    const e = feedPrices.map((p) => p?.price ?? 0);
     running.liveMask = legs.reduce((m, leg, i) => (legOutcome(leg, s, e) ? m | (1 << i) : m), 0);
   }
 
   const ticketRounds = [...taking, ...(running ? [running] : [])];
-  const ticketAddrs = await Promise.all(ticketRounds.map((r) => cryptoRoundAddress(r.id)));
+  const ticketAddrs = await Promise.all(ticketRounds.map((r) => roundAt$(r.id)));
   const roundIdByKey = Object.fromEntries(ticketAddrs.map((a, i) => [a, ticketRounds[i]?.id]));
   const tickets = (
     await Promise.all(ticketAddrs.map((a) => ticketsWhere(rpc, TICKET_ROUND_OFFSET, a)))
@@ -248,7 +263,7 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
     now: t,
     programId: deployment.programId,
     pool: {
-      address: CRYPTO_POOL,
+      address: poolAddr,
       stake: Number(pool.stake),
       posterCutBps: pool.posterCutBps,
       roundSecs: pool.roundSecs,
@@ -260,6 +275,7 @@ async function readGlobal(rpc: Rpc): Promise<GlobalState> {
       legs,
     },
     feeds: { SOL: PYTH.SOL, BTC: PYTH.BTC },
+    ...(poolAddr === CRYPTO_POOL ? {} : { assets }),
     prices: { SOL: prices[0] ?? null, BTC: prices[1] ?? null },
     taking,
     running,
@@ -295,21 +311,24 @@ async function readMine(rpc: Rpc, owner: Address): Promise<MyState> {
 // Per-isolate cache with request coalescing: every viewer in this isolate shares one chain
 // read per 3 s. (The Cache API is per data center and not documented for workers.dev, and KV's
 // 1k writes a day can't take a 3 s refresh, so memory is the right first layer.)
-let cache: { at: number; value: Promise<GlobalState> } | undefined;
+// One entry per pool (the main pool plus at most MAX_LIVE_POOLS mode pools).
+const caches = new Map<string, { at: number; value: Promise<GlobalState> }>();
 
 export function resetReadsCache(): void {
-  cache = undefined;
+  caches.clear();
 }
 
 export function chainReads(env: Pick<Env, "RPC_URL">): GameReads {
   const rpc = getRpc(env);
   return {
-    async state(owner) {
+    async state(owner, pool = CRYPTO_POOL) {
+      let cache = caches.get(pool);
       if (!cache || Date.now() - cache.at >= CACHE_MS) {
-        const value = readGlobal(rpc);
+        const value = readGlobal(rpc, pool);
         cache = { at: Date.now(), value };
+        caches.set(pool, cache);
         value.catch((err) => {
-          if (cache?.value === value) cache = undefined;
+          if (caches.get(pool)?.value === value) caches.delete(pool);
           log("warn", "state read failed", { err: String(err) });
         });
       }

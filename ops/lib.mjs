@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import anchor from "@anchor-lang/core";
+import { failoverFetch } from "./rpc-failover.mjs";
 import {
   Connection,
   Keypair,
@@ -71,8 +72,18 @@ export function loadKeypair(file, envName) {
 
 export const opsKeypair = () => loadKeypair("safecrack-ops.json", "SAFECRACK_OPS_KEY");
 
-export function connect(signer) {
-  const connection = new Connection(rpcUrl(), "confirmed");
+/** RPC_URLS="url1,url2" (preferred first), else the single `rpcUrl()`. Only the crank asks for failover. */
+export function rpcUrls() {
+  const list = (process.env.RPC_URLS ?? "").split(",").map((u) => u.trim()).filter(Boolean);
+  return list.length ? list : [rpcUrl()];
+}
+
+export function connect(signer, { failover = false } = {}) {
+  const urls = failover ? rpcUrls() : [rpcUrl()];
+  const connection =
+    urls.length > 1
+      ? new Connection(urls[0], { commitment: "confirmed", fetch: failoverFetch(urls, { log: (m) => log(m) }) })
+      : new Connection(urls[0], "confirmed");
   const provider = new AnchorProvider(connection, new Wallet(signer), {
     commitment: "confirmed",
   });

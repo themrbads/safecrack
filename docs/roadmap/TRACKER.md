@@ -84,18 +84,18 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F2.13.02 | Landing Page | Game explanation | — | existing | shipped |  |  |
 | F2.13.03 | Landing Page | Practice mode | — | existing | shipped |  |  |
 | F2.13.04 | Landing Page | Practice rounds without requiring a wallet | — | existing | shipped |  |  |
-| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | todo |  |  |
-| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | todo |  |  |
-| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | todo |  |  |
-| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | todo |  |  |
-| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | todo |  |  |
-| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | todo |  |  |
-| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | todo |  |  |
-| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | todo |  |  |
-| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | todo |  |  |
-| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | todo |  |  |
-| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | todo |  |  |
-| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | todo |  |  |
+| F3.1.01 | Special Vault Modes | SOL-only vaults | W2 | vault-modes | review | #36 | `sol_only` preset: SOL up + 4 nested move bands at the 25/50/75/90% marks (the builder sets implied bands, ADR 0012 I); crank feeds fixed for 1-feed pools; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.02 | Special Vault Modes | BTC-only vaults | W2 | vault-modes | review | #36 | `btc_only` preset, same shape on BTC; game API names the pool's feeds (`assets`) so the calls read right; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.03 | Special Vault Modes | Multi-asset vaults | W2 | vault-modes | review | #36 | `multi_asset` = SOL+BTC with even calls; 3+ coins need `MAX_FEEDS > 2` (chain-v2b, ADR 0012 A); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.04 | Special Vault Modes | High-difficulty vaults | W2 | vault-modes | review | #36 | `high_difficulty`: move calls at the median move, valve 12 (game-mode-design.md); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.05 | Special Vault Modes | Beginner vaults | W2 | vault-modes | review | #36 | 3 live calls + 2 LEG_OFF; builder dims and skips off calls, e2e buy at 400/1280 px; chain proven by chain-v2 pool 4; canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.06 | Special Vault Modes | Weekend mega vaults | W2 | vault-modes | review | #36 | weekly UTC schedule Fri 18:00 to Sun 23:59 enforced by the crank (`ops/mode-schedule.mjs`), 1 h rounds, `--fund` seeds the pot; config ready |
+| F3.1.07 | Special Vault Modes | Special event vaults | W2 | vault-modes | review | #36 | pool with `startsAt`/`endsAt`; crank stops opening after the end, last round settles normally |
+| F3.1.08 | Special Vault Modes | Themed vaults | W2 | vault-modes | review | #36 | theme = one token accent + plain-text tagline, shown on the card and the vault header |
+| F3.1.09 | Special Vault Modes | Limited-time vaults | W2 | vault-modes | review | #36 | same window rules as events; card counts down to open/close |
+| F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
+| F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
+| F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
 | F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
 | F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
 | F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
@@ -112,33 +112,33 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | todo |  |  |
 | F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | todo |  |  |
 | F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | todo |  |  |
-| F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | todo |  |  |
-| F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | todo |  |  |
-| F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | todo |  |  |
-| F3.3.04 | Daily And Weekly Challenges | Complete a certain number of rounds | W2 | progression | todo |  |  |
-| F3.3.05 | Daily And Weekly Challenges | Participate in a special vault | W2 | progression | todo |  |  |
-| F3.3.06 | Daily And Weekly Challenges | Beat your previous performance | W2 | progression | todo |  |  |
-| F3.3.07 | Daily And Weekly Challenges | Participate in a community challenge | W2 | progression | todo |  |  |
-| F3.3.08 | Daily And Weekly Challenges | Complete a tournament | W2 | progression | todo |  |  |
-| F3.3.09 | Daily And Weekly Challenges | Challenge tracking | W2 | progression | todo |  |  |
-| F3.3.10 | Daily And Weekly Challenges | Challenge progress | W2 | progression | todo |  |  |
-| F3.3.11 | Daily And Weekly Challenges | Challenge completion states | W2 | progression | todo |  |  |
-| F3.3.12 | Daily And Weekly Challenges | Achievement rewards | W2 | progression | todo |  |  |
-| F3.3.13 | Daily And Weekly Challenges | Challenge history | W2 | progression | todo |  |  |
-| F3.3.14 | Daily And Weekly Challenges | Daily resets | W2 | progression | todo |  |  |
-| F3.3.15 | Daily And Weekly Challenges | Weekly resets | W2 | progression | todo |  |  |
-| F3.4.01 | Streak And Mastery System | Consecutive winning streaks | W2 | progression | todo |  |  |
-| F3.4.02 | Streak And Mastery System | Participation streaks | W2 | progression | todo |  |  |
-| F3.4.03 | Streak And Mastery System | Prediction accuracy milestones | W2 | progression | todo |  |  |
-| F3.4.04 | Streak And Mastery System | SOL prediction mastery | W2 | progression | todo |  |  |
-| F3.4.05 | Streak And Mastery System | BTC prediction mastery | W2 | progression | todo |  |  |
-| F3.4.06 | Streak And Mastery System | Total vault milestones | W2 | progression | todo |  |  |
-| F3.4.07 | Streak And Mastery System | Experience points | W2 | progression | todo |  |  |
-| F3.4.08 | Streak And Mastery System | Player levels | W2 | progression | todo |  |  |
-| F3.4.09 | Streak And Mastery System | Achievement badges | W2 | progression | todo |  |  |
-| F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | todo |  |  |
-| F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | todo |  |  |
-| F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | todo |  |  |
+| F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | review | #19 |  |
+| F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | review | #19 |  |
+| F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | review | #19 |  |
+| F3.3.04 | Daily And Weekly Challenges | Complete a certain number of rounds | W2 | progression | review | #19 |  |
+| F3.3.05 | Daily And Weekly Challenges | Participate in a special vault | W2 | progression | review | #19 | counts any non-classic vault via modeForPool; live once vault modes register pools |
+| F3.3.06 | Daily And Weekly Challenges | Beat your previous performance | W2 | progression | review | #19 |  |
+| F3.3.07 | Daily And Weekly Challenges | Participate in a community challenge | W2 | progression | review | #19 | engine done, events from W3/W4 (communities) |
+| F3.3.08 | Daily And Weekly Challenges | Complete a tournament | W2 | progression | review | #19 | engine done, events from W3/W4 (tournaments) |
+| F3.3.09 | Daily And Weekly Challenges | Challenge tracking | W2 | progression | review | #19 |  |
+| F3.3.10 | Daily And Weekly Challenges | Challenge progress | W2 | progression | review | #19 |  |
+| F3.3.11 | Daily And Weekly Challenges | Challenge completion states | W2 | progression | review | #19 |  |
+| F3.3.12 | Daily And Weekly Challenges | Achievement rewards | W2 | progression | review | #19 |  |
+| F3.3.13 | Daily And Weekly Challenges | Challenge history | W2 | progression | review | #19 |  |
+| F3.3.14 | Daily And Weekly Challenges | Daily resets | W2 | progression | review | #19 |  |
+| F3.3.15 | Daily And Weekly Challenges | Weekly resets | W2 | progression | review | #19 |  |
+| F3.4.01 | Streak And Mastery System | Consecutive winning streaks | W2 | progression | review | #19 |  |
+| F3.4.02 | Streak And Mastery System | Participation streaks | W2 | progression | review | #19 |  |
+| F3.4.03 | Streak And Mastery System | Prediction accuracy milestones | W2 | progression | review | #19 |  |
+| F3.4.04 | Streak And Mastery System | SOL prediction mastery | W2 | progression | review | #19 |  |
+| F3.4.05 | Streak And Mastery System | BTC prediction mastery | W2 | progression | review | #19 |  |
+| F3.4.06 | Streak And Mastery System | Total vault milestones | W2 | progression | review | #19 |  |
+| F3.4.07 | Streak And Mastery System | Experience points | W2 | progression | review | #19 |  |
+| F3.4.08 | Streak And Mastery System | Player levels | W2 | progression | review | #19 |  |
+| F3.4.09 | Streak And Mastery System | Achievement badges | W2 | progression | review | #19 |  |
+| F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | review | #19 |  |
+| F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | review | #19 |  |
+| F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | review | #19 |  |
 | F3.5.01 | Team Vaults | Create a team | W4 | teams | todo |  |  |
 | F3.5.02 | Team Vaults | Team name and branding | W4 | teams | todo |  |  |
 | F3.5.03 | Team Vaults | Team profile | W4 | teams | todo |  |  |
@@ -209,103 +209,103 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | todo |  |  |
 | F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | todo |  |  |
 | F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | todo |  |  |
-| F4.4.01 | Player Following System | Follow players | W3 | social-graph | todo |  |  |
-| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | todo |  |  |
-| F4.4.03 | Player Following System | Followers list | W3 | social-graph | todo |  |  |
-| F4.4.04 | Player Following System | Following list | W3 | social-graph | todo |  |  |
-| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | todo |  |  |
-| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | todo |  |  |
-| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | todo |  |  |
-| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | todo |  |  |
-| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
-| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
-| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
-| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | todo |  |  |
-| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | todo |  |  |
-| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | todo |  |  |
-| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | todo |  |  |
-| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | todo |  |  |
-| F5.1.06 | Community Discussion System | Comments | W3 | discussions | todo |  |  |
-| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | todo |  |  |
-| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | todo |  |  |
-| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | todo |  |  |
-| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | todo |  |  |
-| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | todo |  |  |
-| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | todo |  |  |
-| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | todo |  |  |
-| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | todo |  |  |
-| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | todo |  |  |
-| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | todo |  |  |
-| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | todo |  |  |
-| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | todo |  |  |
-| F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | todo |  |  |
-| F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | todo |  |  |
-| F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | todo |  |  |
-| F5.2.04 | Real-Time Community Chat / Global Chat | General announcements | W3 | chat | todo |  |  |
-| F5.2.05 | Real-Time Community Chat / Vault-Specific Chat | Each active vault can have its own discussion room | W3 | chat | todo |  |  |
-| F5.2.06 | Real-Time Community Chat / Vault-Specific Chat | Players discuss predictions before lock | W3 | chat | todo |  |  |
-| F5.2.07 | Real-Time Community Chat / Vault-Specific Chat | Players share opinions | W3 | chat | todo |  |  |
-| F5.2.08 | Real-Time Community Chat / Vault-Specific Chat | Players react to incoming results | W3 | chat | todo |  |  |
-| F5.2.09 | Real-Time Community Chat / Vault-Specific Chat | Chat closes or transitions after settlement according to the room rules | W3 | chat | todo |  |  |
-| F5.2.10 | Real-Time Community Chat / Asset-Specific Chat | SOL discussion room | W3 | chat | todo |  |  |
-| F5.2.11 | Real-Time Community Chat / Asset-Specific Chat | BTC discussion room | W3 | chat | todo |  |  |
-| F5.2.12 | Real-Time Community Chat / Asset-Specific Chat | Additional supported asset rooms | W3 | chat | todo |  |  |
-| F5.2.13 | Real-Time Community Chat / Tournament Chat | Tournament-specific discussions | W3 | chat | todo |  |  |
-| F5.2.14 | Real-Time Community Chat / Tournament Chat | Player interaction | W3 | chat | todo |  |  |
-| F5.2.15 | Real-Time Community Chat / Tournament Chat | Live spectator conversations | W3 | chat | todo |  |  |
-| F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | todo |  |  |
-| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | todo |  |  |
-| F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | todo |  |  |
-| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | todo |  |  |
-| F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | todo |  |  |
-| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | todo |  |  |
-| F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | todo |  |  |
-| F5.2.23 | Real-Time Community Chat / Group Chat | Create private groups | W3 | chat | todo |  |  |
-| F5.2.24 | Real-Time Community Chat / Group Chat | Invite players | W3 | chat | todo |  |  |
-| F5.2.25 | Real-Time Community Chat / Group Chat | Group membership management | W3 | chat | todo |  |  |
-| F5.2.26 | Real-Time Community Chat / Group Chat | Group messages | W3 | chat | todo |  |  |
-| F5.2.27 | Real-Time Community Chat / Group Chat | Group announcements | W3 | chat | todo |  |  |
-| F5.2.28 | Real-Time Community Chat / Group Chat | Group administrators | W3 | chat | todo |  |  |
-| F5.2.29 | Real-Time Community Chat / Group Chat | Group moderation | W3 | chat | todo |  |  |
-| F5.2.30 | Real-Time Community Chat / Group Chat | Group-specific competitions | W3 | chat | todo |  |  |
-| F5.3.01 | Community Groups | SOL Community | W3 | communities | todo |  |  |
-| F5.3.02 | Community Groups | BTC Community | W3 | communities | todo |  |  |
-| F5.3.03 | Community Groups | Safecrack Beginners | W3 | communities | todo |  |  |
-| F5.3.04 | Community Groups | Technical Analysis Community | W3 | communities | todo |  |  |
-| F5.3.05 | Community Groups | Competitive Prediction Players | W3 | communities | todo |  |  |
-| F5.3.06 | Community Groups | Nigerian Safecrack Community | W3 | communities | todo |  |  |
-| F5.3.07 | Community Groups | DeFi Community | W3 | communities | todo |  |  |
-| F5.3.08 | Community Groups | Solana Ecosystem Community | W3 | communities | todo |  |  |
-| F5.3.09 | Community Groups | Tournament Players | W3 | communities | todo |  |  |
-| F5.3.10 | Community Groups | Creator Communities | W3 | communities | todo |  |  |
-| F5.3.11 | Community Groups | Community name | W3 | communities | todo |  |  |
-| F5.3.12 | Community Groups | Community description | W3 | communities | todo |  |  |
-| F5.3.13 | Community Groups | Community image | W3 | communities | todo |  |  |
-| F5.3.14 | Community Groups | Public or private visibility | W3 | communities | todo |  |  |
-| F5.3.15 | Community Groups | Community membership | W3 | communities | todo |  |  |
-| F5.3.16 | Community Groups | Community administrators | W3 | communities | todo |  |  |
-| F5.3.17 | Community Groups | Moderators | W3 | communities | todo |  |  |
-| F5.3.18 | Community Groups | Community rules | W3 | communities | todo |  |  |
-| F5.3.19 | Community Groups | Community posts | W3 | communities | todo |  |  |
-| F5.3.20 | Community Groups | Community chat | W3 | communities | todo |  |  |
-| F5.3.21 | Community Groups | Community announcements | W3 | communities | todo |  |  |
-| F5.3.22 | Community Groups | Community events | W3 | communities | todo |  |  |
-| F5.3.23 | Community Groups | Community tournaments | W3 | communities | todo |  |  |
-| F5.3.24 | Community Groups | Community leaderboard | W3 | communities | todo |  |  |
-| F5.3.25 | Community Groups | Community statistics | W3 | communities | todo |  |  |
-| F5.3.26 | Community Groups | Member discovery | W3 | communities | todo |  |  |
-| F5.3.27 | Community Groups | Community invitations | W3 | communities | todo |  |  |
-| F5.3.28 | Community Groups | Community reporting | W3 | communities | todo |  |  |
-| F5.3.29 | Community Groups | Community moderation tools | W3 | communities | todo |  |  |
-| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | todo |  |  |
-| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | todo |  |  |
-| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | todo |  |  |
-| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | todo |  |  |
-| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | todo |  |  |
-| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | todo |  |  |
-| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | todo |  |  |
-| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | todo |  |  |
-| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | todo |  |  |
+| F4.4.01 | Player Following System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.03 | Player Following System | Followers list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.04 | Player Following System | Following list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.02 | Community Discussion System | Community posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.04 | Community Discussion System | Image sharing | W3 | discussions | review | #34 | Also needs R2 (HUMAN-NEEDED H-W3): off until then, text and links work without it |
+| F5.1.05 | Community Discussion System | Link sharing | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.06 | Community Discussion System | Comments | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.07 | Community Discussion System | Nested replies | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.08 | Community Discussion System | Likes and reactions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.09 | Community Discussion System | Reposts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.10 | Community Discussion System | Bookmarks | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.11 | Community Discussion System | Trending discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.12 | Community Discussion System | Recent discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.13 | Community Discussion System | Popular posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.14 | Community Discussion System | Searchable discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
+| F5.1.15 | Community Discussion System | Post reporting | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.16 | Community Discussion System | Content moderation | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.17 | Community Discussion System | User blocking | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.1.18 | Community Discussion System | Community guidelines | W3 | discussions | review | #34 | Wired to the real safety module (#31): canPostIn, canInteract, blockedSet, checkContent, reportHeld, post content adapter |
+| F5.2.01 | Real-Time Community Chat / Global Chat | General Safecrack discussion | W3 | chat | review | #37 | global room; `ChatRoom` DO, ring of 500 ([ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md)); /chat/global |
+| F5.2.02 | Real-Time Community Chat / Global Chat | Public player conversations | W3 | chat | review | #37 | public rooms readable signed out, write needs a session |
+| F5.2.03 | Real-Time Community Chat / Global Chat | Live community activity | W3 | chat | review | #37 | presence count and typing in every room |
+| F5.2.04 | Real-Time Community Chat / Global Chat | General announcements | W3 | chat | review | #37 | pinned announcements: POST /chat/rooms/:id/announce |
+| F5.2.05 | Real-Time Community Chat / Vault-Specific Chat | Each active vault can have its own discussion room | W3 | chat | review | #37 | one room per round (`vault:<roundAddress>`), made by the `chat-vault-rooms` job |
+| F5.2.06 | Real-Time Community Chat / Vault-Specific Chat | Players discuss predictions before lock | W3 | chat | review | #37 | open until lock; dock on the vault page |
+| F5.2.07 | Real-Time Community Chat / Vault-Specific Chat | Players share opinions | W3 | chat | review | #37 | dock on the vault page |
+| F5.2.08 | Real-Time Community Chat / Vault-Specific Chat | Players react to incoming results | W3 | chat | review | #37 | read-only at lock, open 10 min after settle or void |
+| F5.2.09 | Real-Time Community Chat / Vault-Specific Chat | Chat closes or transitions after settlement according to the room rules | W3 | chat | review | #37 | cleared and closed after the cooldown (`vault.ts`) |
+| F5.2.10 | Real-Time Community Chat / Asset-Specific Chat | SOL discussion room | W3 | chat | review | #37 | asset:SOL room |
+| F5.2.11 | Real-Time Community Chat / Asset-Specific Chat | BTC discussion room | W3 | chat | review | #37 | asset:BTC room |
+| F5.2.12 | Real-Time Community Chat / Asset-Specific Chat | Additional supported asset rooms | W3 | chat | review | #37 | `ASSET_ROOMS` list; adding an asset is one entry |
+| F5.2.13 | Real-Time Community Chat / Tournament Chat | Tournament-specific discussions | W3 | chat | review | #37 | tournament rooms work (policy via moderation scope); room creation comes with tournaments |
+| F5.2.14 | Real-Time Community Chat / Tournament Chat | Player interaction | W3 | chat | review | #37 | same room code as the rest |
+| F5.2.15 | Real-Time Community Chat / Tournament Chat | Live spectator conversations | W3 | chat | review | #37 | spectators read signed out |
+| F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | review | #37 | announce route works for any room kind with a staff check |
+| F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | review | #37 | DM rooms with opaque ids (`dm:<24 hex>`, pair in D1), /messages; flag `chat_dms`; hidden wallets never leave the server |
+| F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | review | #37 | members-only history, never indexed |
+| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests |
+| F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | review | #37 | `dm_request` and `dm` notifications carry no text |
+| F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | review | #37 | block removes the room, wipes it and closes sockets; moderation's `canReport` (participant of the room holding the message) and `roleOf` are on the dm and group policies; report is a shim until moderation's `ReportButton` (PR #31) |
+| F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | review | #37 | recipient's `dm` privacy and read-receipt setting decide |
+| F5.2.23 | Real-Time Community Chat / Group Chat | Create private groups | W3 | chat | review | #37 | POST /chat/groups, 5 owned per player; flag `chat_groups` |
+| F5.2.24 | Real-Time Community Chat / Group Chat | Invite players | W3 | chat | review | #37 | invite by wallet or handle, 20 a day |
+| F5.2.25 | Real-Time Community Chat / Group Chat | Group membership management | W3 | chat | review | #37 | members sheet: remove, roles, transfer, leave |
+| F5.2.26 | Real-Time Community Chat / Group Chat | Group messages | W3 | chat | review | #37 | /groups/:id room view |
+| F5.2.27 | Real-Time Community Chat / Group Chat | Group announcements | W3 | chat | review | #37 | group announce route |
+| F5.2.28 | Real-Time Community Chat / Group Chat | Group administrators | W3 | chat | review | #37 | owner, admin, member roles |
+| F5.2.29 | Real-Time Community Chat / Group Chat | Group moderation | W3 | chat | review | #37 | group scope policy registered with moderation (shim until PR #31 merges) |
+| F5.2.30 | Real-Time Community Chat / Group Chat | Group-specific competitions | W3 | chat | review | #37 | partial: group rooms are ready, competitions come with tournaments |
+| F5.3.01 | Community Groups | SOL Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.02 | Community Groups | BTC Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.03 | Community Groups | Safecrack Beginners | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.04 | Community Groups | Technical Analysis Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.05 | Community Groups | Competitive Prediction Players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.06 | Community Groups | Nigerian Safecrack Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.07 | Community Groups | DeFi Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.08 | Community Groups | Solana Ecosystem Community | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.09 | Community Groups | Tournament Players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.10 | Community Groups | Creator Communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.11 | Community Groups | Community name | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.12 | Community Groups | Community description | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.13 | Community Groups | Community image | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.14 | Community Groups | Public or private visibility | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.15 | Community Groups | Community membership | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.16 | Community Groups | Community administrators | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.17 | Community Groups | Moderators | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.18 | Community Groups | Community rules | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.19 | Community Groups | Community posts | W3 | communities | partial | #35 | Posts tab shows announcements; member posts arrive with discussions (scope policy and stats hooks are ready) |
+| F5.3.20 | Community Groups | Community chat | W3 | communities | partial | #35 | Chat room per community is created and announcements are pinned in it; the chat UI tab opens when chat ships |
+| F5.3.21 | Community Groups | Community announcements | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.22 | Community Groups | Community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.23 | Community Groups | Community tournaments | W3 | communities | partial | #35 | Tournament event kind is refused until Wave 4 (tournament_id column is ready) |
+| F5.3.24 | Community Groups | Community leaderboard | W3 | communities | partial | #35 | Weekly board feeder is built (50 rebuilds a day cap); the rebuild call is a stub until leaderboards merges |
+| F5.3.25 | Community Groups | Community statistics | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.26 | Community Groups | Member discovery | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.27 | Community Groups | Community invitations | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.3.28 | Community Groups | Community reporting | W3 | communities | partial | #35 | Community content adapter registered; reports flow through moderation once it merges |
+| F5.3.29 | Community Groups | Community moderation tools | W3 | communities | partial | #35 | Role-based team tools are built; remove, mute and warn come from moderation once it merges |
+| F5.4.01 | Community Leaderboards | Global leaderboard | W2 | leaderboards | review | #24 | global boards: day/week/month/all, 7 metrics, Wilson + 20-call minimum, wash-tail flags with appeal, privacy via profile cards, review fixes |
+| F5.4.02 | Community Leaderboards | Community leaderboard | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.03 | Community Leaderboards | Weekly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.04 | Community Leaderboards | Monthly community rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.05 | Community Leaderboards | Tournament rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.06 | Community Leaderboards | Team rankings | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | review | #24 | individual rankings: rows link to /u/:handle, my rank pinned, rank chip |
+| F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
+| F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | todo |  |  |
 | F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | todo |  |  |
 | F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | todo |  |  |
@@ -320,45 +320,45 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | todo |  |  |
 | F5.5.13 | Community Challenges | Final results | W4 | spectator-events | todo |  |  |
 | F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | todo |  |  |
-| F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | todo |  |  |
-| F5.6.02 | Community Events | Special prediction events | W3 | communities | todo |  |  |
-| F5.6.03 | Community Events | Live discussion events | W3 | communities | todo |  |  |
-| F5.6.04 | Community Events | Community competitions | W3 | communities | todo |  |  |
-| F5.6.05 | Community Events | Sponsored community events | W3 | communities | todo |  |  |
-| F5.6.06 | Community Events | Creator-hosted events | W3 | communities | todo |  |  |
-| F5.6.07 | Community Events | Special vault announcements | W3 | communities | todo |  |  |
-| F5.6.08 | Community Events | Community participation campaigns | W3 | communities | todo |  |  |
-| F5.7.01 | Community Discovery | Discover communities | W3 | communities | todo |  |  |
-| F5.7.02 | Community Discovery | Trending communities | W3 | communities | todo |  |  |
-| F5.7.03 | Community Discovery | Recommended communities | W3 | communities | todo |  |  |
-| F5.7.04 | Community Discovery | Popular communities | W3 | communities | todo |  |  |
-| F5.7.05 | Community Discovery | Communities based on interests | W3 | communities | todo |  |  |
-| F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | todo |  |  |
-| F5.7.07 | Community Discovery | Search communities | W3 | communities | todo |  |  |
-| F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | todo |  |  |
-| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | todo |  |  |
-| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | todo |  |  |
-| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | todo |  |  |
-| F5.8.04 | Community Moderation | Post removal | W3 | moderation | todo |  |  |
-| F5.8.05 | Community Moderation | User warnings | W3 | moderation | todo |  |  |
-| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | todo |  |  |
-| F5.8.07 | Community Moderation | User bans | W3 | moderation | todo |  |  |
-| F5.8.08 | Community Moderation | Reporting | W3 | moderation | todo |  |  |
-| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | todo |  |  |
-| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | todo |  |  |
-| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | todo |  |  |
-| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | todo |  |  |
-| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | todo |  |  |
-| F5.9.01 | Community Notifications | New community posts | W3 | notifications | todo |  |  |
-| F5.9.02 | Community Notifications | New comments | W3 | notifications | todo |  |  |
-| F5.9.03 | Community Notifications | Replies | W3 | notifications | todo |  |  |
-| F5.9.04 | Community Notifications | Direct messages | W3 | notifications | todo |  |  |
-| F5.9.05 | Community Notifications | Group invitations | W3 | notifications | todo |  |  |
-| F5.9.06 | Community Notifications | Community announcements | W3 | notifications | todo |  |  |
-| F5.9.07 | Community Notifications | Tournament invitations | W3 | notifications | todo |  |  |
-| F5.9.08 | Community Notifications | Friend activity | W3 | notifications | todo |  |  |
-| F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | todo |  |  |
-| F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | todo |  |  |
+| F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | partial | #35 | Needs Wave 4 tournaments; kind is reserved and refused for now |
+| F5.6.02 | Community Events | Special prediction events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.03 | Community Events | Live discussion events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.04 | Community Events | Community competitions | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.05 | Community Events | Sponsored community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.06 | Community Events | Creator-hosted events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.07 | Community Events | Special vault announcements | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.6.08 | Community Events | Community participation campaigns | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.01 | Community Discovery | Discover communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.02 | Community Discovery | Trending communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.03 | Community Discovery | Recommended communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.04 | Community Discovery | Popular communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.05 | Community Discovery | Communities based on interests | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.06 | Community Discovery | Communities based on followed players | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.07 | Community Discovery | Search communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.7.08 | Community Discovery | Join and leave communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| F5.8.01 | Community Moderation | Community administrator roles | W3 | moderation | review | #38 | roles in scope-policy registry + moderators table (PUT /admin/moderation/moderators) |
+| F5.8.02 | Community Moderation | Moderator permissions | W3 | moderation | review | #38 | permissionsFor role table, checked server side |
+| F5.8.03 | Community Moderation | Message deletion | W3 | moderation | review | #38 | removeContent via "message" adapter; chat registers it |
+| F5.8.04 | Community Moderation | Post removal | W3 | moderation | review | #38 | removeContent via "post" adapter, tombstone, 10-minute undo |
+| F5.8.05 | Community Moderation | User warnings | W3 | moderation | review | #38 | warn sanction + notice via notify() |
+| F5.8.06 | Community Moderation | Temporary mutes | W3 | moderation | review | #38 | mute 15m/1h/24h/7d, enforced in canPostIn |
+| F5.8.07 | Community Moderation | User bans | W3 | moderation | review | #38 | ban with optional end, appealable |
+| F5.8.08 | Community Moderation | Reporting | W3 | moderation | review | #38 | POST /reports, dedupe, caps, snapshots, brigading hold, reporter weight |
+| F5.8.09 | Community Moderation | Spam detection | W3 | moderation | review | #38 | heuristic scoreText, 87 tests |
+| F5.8.10 | Community Moderation | Anti-bot mechanisms | W3 | moderation | review | #38 | new-account limits, repeat-text and cross-room checks, mass-removal pause |
+| F5.8.11 | Community Moderation | Community moderation logs | W3 | moderation | review | #38 | append-only mod_log, GET /admin/moderation/log, /mod log tab |
+| F5.8.12 | Community Moderation | Appeals and moderation review | W3 | moderation | review | #38 | appeals, second moderator rule, reversal restores content |
+| F5.8.13 | Community Moderation | Automated content moderation | W3 | moderation | review | #38 | classifier hook (heuristic now, Wave 5 AI can only raise to hold, daily budget) |
+| F5.9.01 | Community Notifications | New community posts | W3 | notifications | review | #33 | needs discussions to call notify() (kinds `community_post`, `comment`) |
+| F5.9.02 | Community Notifications | New comments | W3 | notifications | review | #33 | needs discussions to call notify() |
+| F5.9.03 | Community Notifications | Replies | W3 | notifications | review | #33 | needs discussions to call notify() (kind `reply`) |
+| F5.9.04 | Community Notifications | Direct messages | W3 | notifications | review | #33 | needs chat to call notify() (kind `dm`) |
+| F5.9.05 | Community Notifications | Group invitations | W3 | notifications | review | #33 | kind `group_invite`; the caller is chat |
+| F5.9.06 | Community Notifications | Community announcements | W3 | notifications | review | #33 | kind `community_announcement`; the caller is communities |
+| F5.9.07 | Community Notifications | Tournament invitations | W3 | notifications | review | #33 | kind `tournament_invite`; the caller is tournaments (Wave 4) |
+| F5.9.08 | Community Notifications | Friend activity | W3 | notifications | review | #33 | 
+| F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | review | #33 | 
+| F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
 | F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | todo |  |  |
 | F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | todo |  |  |
 | F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | todo |  |  |
@@ -372,15 +372,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | todo |  |  |
 | F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | todo |  |  |
 | F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | todo |  |  |
-| F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | todo |  |  |
-| F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | todo |  |  |
-| F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | todo |  |  |
-| F6.1.04 | Crowd Sentiment | Sentiment changes before lock | W2 | insights | todo |  |  |
-| F6.1.05 | Crowd Sentiment | Historical crowd consensus | W2 | insights | todo |  |  |
-| F6.1.06 | Crowd Sentiment | Majority versus minority positioning | W2 | insights | todo |  |  |
-| F6.1.07 | Crowd Sentiment | Crowd prediction accuracy | W2 | insights | todo |  |  |
-| F6.1.08 | Crowd Sentiment | Crowd performance by asset | W2 | insights | todo |  |  |
-| F6.1.09 | Crowd Sentiment | Crowd performance by vault type | W2 | insights | todo |  |  |
+| F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | review | #22 | split per call: `/api/v1/rounds/:id` crowd, `/insights` open vault |
+| F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | review | #22 | yes/no % per call; hidden under 3 tickets in the app |
+| F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | review | #22 | 2-minute buckets before lock, curve on `/vault/:roundId` |
+| F6.1.04 | Crowd Sentiment | Sentiment changes before lock | W2 | insights | review | #22 | shift: late (last 15 min) vs early yes share |
+| F6.1.05 | Crowd Sentiment | Historical crowd consensus | W2 | insights | review | #22 | consensus = 70%+; record in `/api/v1/insights/crowd` |
+| F6.1.06 | Crowd Sentiment | Majority versus minority positioning | W2 | insights | review | #22 | majority vs minority, ties counted apart |
+| F6.1.07 | Crowd Sentiment | Crowd prediction accuracy | W2 | insights | review | #22 | majority right per call, per day sparkline, crowd ticket hits |
+| F6.1.08 | Crowd Sentiment | Crowd performance by asset | W2 | insights | review | #22 | SOL, BTC, SOL vs BTC (`legAsset`) |
+| F6.1.09 | Crowd Sentiment | Crowd performance by vault type | W2 | insights | review | #22 | by mode via `modeForPool` (all classic until the registry lands) |
 | F6.2.01 | Player Prediction Intelligence | Personal prediction dashboard | W2 | profiles-stats | todo |  |  |
 | F6.2.02 | Player Prediction Intelligence | Prediction accuracy over time | W2 | profiles-stats | todo |  |  |
 | F6.2.03 | Player Prediction Intelligence | SOL versus BTC performance | W2 | profiles-stats | todo |  |  |
@@ -391,20 +391,20 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F6.2.08 | Player Prediction Intelligence | Consistency analysis | W2 | profiles-stats | todo |  |  |
 | F6.2.09 | Player Prediction Intelligence | Personal strengths | W2 | profiles-stats | todo |  |  |
 | F6.2.10 | Player Prediction Intelligence | Areas for improvement | W2 | profiles-stats | todo |  |  |
-| F6.3.01 | Prediction Comparison | Compare personal predictions against the crowd | W2 | insights | todo |  |  |
-| F6.3.02 | Prediction Comparison | Compare personal predictions against followed players | W2 | insights | todo |  |  |
-| F6.3.03 | Prediction Comparison | Compare community predictions | W2 | insights | todo |  |  |
-| F6.3.04 | Prediction Comparison | Compare tournament participants | W2 | insights | todo |  |  |
-| F6.3.05 | Prediction Comparison | Track consensus accuracy | W2 | insights | todo |  |  |
-| F6.3.06 | Prediction Comparison | Analyze majority and minority outcomes | W2 | insights | todo |  |  |
-| F6.4.01 | Historical Data Explorer | Historical vaults | W2 | insights | todo |  |  |
-| F6.4.02 | Historical Data Explorer | Historical prediction questions | W2 | insights | todo |  |  |
-| F6.4.03 | Historical Data Explorer | Historical crowd distributions | W2 | insights | todo |  |  |
-| F6.4.04 | Historical Data Explorer | Historical price movements | W2 | insights | todo |  |  |
-| F6.4.05 | Historical Data Explorer | Historical outcomes | W2 | insights | todo |  |  |
-| F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | todo |  |  |
-| F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | todo |  |  |
-| F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | todo |  |  |
+| F6.3.01 | Prediction Comparison | Compare personal predictions against the crowd | W2 | insights | review | #22 | `/api/v1/insights/compare?wallet=me` (session) or a public wallet |
+| F6.3.02 | Prediction Comparison | Compare personal predictions against followed players | W2 | insights | review | #22 | coming soon: `against=scope` answers comingSoon until social-graph follows are wired |
+| F6.3.03 | Prediction Comparison | Compare community predictions | W2 | insights | review | #22 | coming soon: needs communities |
+| F6.3.04 | Prediction Comparison | Compare tournament participants | W2 | insights | review | #22 | coming soon: needs tournaments |
+| F6.3.05 | Prediction Comparison | Track consensus accuracy | W2 | insights | review | #22 | consensus calls and how often they were right |
+| F6.3.06 | Prediction Comparison | Analyze majority and minority outcomes | W2 | insights | review | #22 | with vs against the majority, per player and overall |
+| F6.4.01 | Historical Data Explorer | Historical vaults | W2 | insights | review | #22 | `GET /api/v1/rounds` with filters and cursor |
+| F6.4.02 | Historical Data Explorer | Historical prediction questions | W2 | insights | review | #22 | questions from pool leg config on `/rounds/:id` |
+| F6.4.03 | Historical Data Explorer | Historical crowd distributions | W2 | insights | review | #22 | final split + curve per vault; crowd export |
+| F6.4.04 | Historical Data Explorer | Historical price movements | W2 | insights | review | #22 | start/end price and move per feed; prices export |
+| F6.4.05 | Historical Data Explorer | Historical outcomes | W2 | insights | review | #22 | result pattern, winners, pot; outcome filter `Y?N??` |
+| F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | review | #22 | lives in profiles-stats; insights shows your ticket per vault and links, no copy |
+| F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | review | #22 | filters: dates, asset, keyword, outcome, crowd wrong, market |
+| F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | review | #22 | CSV/JSON exports, 5,000 rows, cursor, CC0, ADR 0008 |
 | F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | todo |  |  |
 | F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | todo |  |  |
 | F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | todo |  |  |
@@ -573,18 +573,18 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | todo |  |  |
 | F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | todo |  |  |
 | F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | todo |  |  |
-| F10.1.01 | Retention Features | Daily challenges | W2 | progression | todo |  |  |
-| F10.1.02 | Retention Features | Weekly challenges | W2 | progression | todo |  |  |
-| F10.1.03 | Retention Features | Streaks | W2 | progression | todo |  |  |
-| F10.1.04 | Retention Features | Player progression | W2 | progression | todo |  |  |
-| F10.1.05 | Retention Features | Achievements | W2 | progression | todo |  |  |
-| F10.1.06 | Retention Features | Personal statistics | W2 | progression | todo |  |  |
-| F10.1.07 | Retention Features | Community participation | W2 | progression | todo |  |  |
-| F10.1.08 | Retention Features | Tournament participation | W2 | progression | todo |  |  |
-| F10.1.09 | Retention Features | Friend activity | W2 | progression | todo |  |  |
-| F10.1.10 | Retention Features | Followed-player activity | W2 | progression | todo |  |  |
-| F10.1.11 | Retention Features | Relevant notifications | W2 | progression | todo |  |  |
-| F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | todo |  |  |
+| F10.1.01 | Retention Features | Daily challenges | W2 | progression | review | #19 |  |
+| F10.1.02 | Retention Features | Weekly challenges | W2 | progression | review | #19 |  |
+| F10.1.03 | Retention Features | Streaks | W2 | progression | review | #19 |  |
+| F10.1.04 | Retention Features | Player progression | W2 | progression | review | #19 |  |
+| F10.1.05 | Retention Features | Achievements | W2 | progression | review | #19 |  |
+| F10.1.06 | Retention Features | Personal statistics | W2 | progression | review | #19 | totals and records in /progress; full stats in profiles |
+| F10.1.07 | Retention Features | Community participation | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.08 | Retention Features | Tournament participation | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.09 | Retention Features | Friend activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.10 | Retention Features | Followed-player activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.11 | Retention Features | Relevant notifications | W2 | progression | review | #19 | engine done, events from W3/W4 |
+| F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | review | #19 |  |
 | F10.2.01 | Referral System | Referral links | W2 | sharing-growth | todo |  |  |
 | F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | todo |  |  |
 | F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | todo |  |  |
@@ -593,17 +593,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | todo |  |  |
 | F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | todo |  |  |
 | F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | todo |  |  |
-| F10.3.01 | Notification System | Browser notifications | W3 | notifications | todo |  |  |
-| F10.3.02 | Notification System | PWA push notifications | W3 | notifications | todo |  |  |
-| F10.3.03 | Notification System | New vault notifications | W3 | notifications | todo |  |  |
-| F10.3.04 | Notification System | Tournament announcements | W3 | notifications | todo |  |  |
-| F10.3.05 | Notification System | Friend activity | W3 | notifications | todo |  |  |
-| F10.3.06 | Notification System | Followed-player activity | W3 | notifications | todo |  |  |
-| F10.3.07 | Notification System | Community messages | W3 | notifications | todo |  |  |
-| F10.3.08 | Notification System | Direct messages | W3 | notifications | todo |  |  |
-| F10.3.09 | Notification System | Challenge invitations | W3 | notifications | todo |  |  |
-| F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | todo |  |  |
-| F10.3.11 | Notification System | Notification preferences | W3 | notifications | todo |  |  |
+| F10.3.01 | Notification System | Browser notifications | W3 | notifications | review | #33 | 
+| F10.3.02 | Notification System | PWA push notifications | W3 | notifications | review | #33 | 
+| F10.3.03 | Notification System | New vault notifications | W3 | notifications | review | #33 | 
+| F10.3.04 | Notification System | Tournament announcements | W3 | notifications | review | #33 | kind `tournament_announcement`; the caller is Wave 4 |
+| F10.3.05 | Notification System | Friend activity | W3 | notifications | review | #33 | 
+| F10.3.06 | Notification System | Followed-player activity | W3 | notifications | review | #33 | 
+| F10.3.07 | Notification System | Community messages | W3 | notifications | review | #33 | kind `community_post`; caller is discussions/communities |
+| F10.3.08 | Notification System | Direct messages | W3 | notifications | review | #33 | kind `dm`; the caller is chat |
+| F10.3.09 | Notification System | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
+| F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | review | #33 | 
+| F10.3.11 | Notification System | Notification preferences | W3 | notifications | review | #33 | 
 | F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
 | F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | todo |  |  |
 | F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | todo |  |  |
@@ -848,36 +848,36 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P08.05 | Competitive System | Head-to-head challenges | W4 | tournaments | todo |  |  |
 | P08.06 | Competitive System | Team competitions | W4 | tournaments | todo |  |  |
 | P08.07 | Competitive System | Achievements | W4 | tournaments | todo |  |  |
-| P09.01 | Social System | Follow players | W3 | social-graph | todo |  |  |
-| P09.02 | Social System | Activity feeds | W3 | social-graph | todo |  |  |
+| P09.01 | Social System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| P09.02 | Social System | Activity feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | P09.03 | Social System | Comments | W3 | social-graph | todo |  |  |
 | P09.04 | Social System | Reactions | W3 | social-graph | todo |  |  |
-| P09.05 | Social System | Direct messages | W3 | social-graph | todo |  |  |
+| P09.05 | Social System | Direct messages | W3 | social-graph | review | #37 | built by chat: DMs and requests (see F5.2.17 to 22) |
 | P09.06 | Social System | Notifications | W3 | social-graph | todo |  |  |
 | P09.07 | Social System | Shareable prediction cards | W3 | social-graph | todo |  |  |
-| P10.01 | Community Platform | Community creation | W3 | communities | todo |  |  |
-| P10.02 | Community Platform | Community discovery | W3 | communities | todo |  |  |
-| P10.03 | Community Platform | Public communities | W3 | communities | todo |  |  |
-| P10.04 | Community Platform | Private communities | W3 | communities | todo |  |  |
-| P10.05 | Community Platform | Community memberships | W3 | communities | todo |  |  |
-| P10.06 | Community Platform | Community roles | W3 | communities | todo |  |  |
-| P10.07 | Community Platform | Community discussion feed | W3 | communities | todo |  |  |
-| P10.08 | Community Platform | Community chat | W3 | communities | todo |  |  |
-| P10.09 | Community Platform | Group chat | W3 | communities | todo |  |  |
-| P10.10 | Community Platform | Vault-specific chat | W3 | communities | todo |  |  |
-| P10.11 | Community Platform | Community announcements | W3 | communities | todo |  |  |
-| P10.12 | Community Platform | Community tournaments | W3 | communities | todo |  |  |
-| P10.13 | Community Platform | Community leaderboards | W3 | communities | todo |  |  |
-| P10.14 | Community Platform | Community events | W3 | communities | todo |  |  |
-| P10.15 | Community Platform | Moderation tools | W3 | communities | todo |  |  |
-| P10.16 | Community Platform | Reporting and blocking | W3 | communities | todo |  |  |
-| P11.01 | Notification Infrastructure | In-app notifications | W3 | notifications | todo |  |  |
-| P11.02 | Notification Infrastructure | Browser push notifications | W3 | notifications | todo |  |  |
-| P11.03 | Notification Infrastructure | PWA notifications | W3 | notifications | todo |  |  |
-| P11.04 | Notification Infrastructure | Email notifications | W3 | notifications | todo |  |  |
-| P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | todo |  |  |
-| P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | todo |  |  |
-| P11.07 | Notification Infrastructure | Notification history | W3 | notifications | todo |  |  |
+| P10.01 | Community Platform | Community creation | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.02 | Community Platform | Community discovery | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.03 | Community Platform | Public communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.04 | Community Platform | Private communities | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.05 | Community Platform | Community memberships | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.06 | Community Platform | Community roles | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.07 | Community Platform | Community discussion feed | W3 | communities | partial | #35 | Needs discussions; scope policy and stats hooks are ready |
+| P10.08 | Community Platform | Community chat | W3 | communities | partial | #35 | Room and pinned announcements done; chat UI tab opens when chat ships |
+| P10.09 | Community Platform | Group chat | W3 | communities | partial | #35 | Group chat is the chat workstream; communities link to it by room id |
+| P10.10 | Community Platform | Vault-specific chat | W3 | communities | partial | #35 | SOL and BTC starters expose assetRoomId; the vault chat UI is chat's |
+| P10.11 | Community Platform | Community announcements | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.12 | Community Platform | Community tournaments | W3 | communities | partial | #35 | Needs Wave 4 tournaments |
+| P10.13 | Community Platform | Community leaderboards | W3 | communities | partial | #35 | Feeder built; rebuild is a stub until leaderboards merges |
+| P10.14 | Community Platform | Community events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
+| P10.15 | Community Platform | Moderation tools | W3 | communities | partial | #35 | Role tools built; remove, mute and warn come from moderation once it merges |
+| P10.16 | Community Platform | Reporting and blocking | W3 | communities | partial | #35 | Reporting through the content adapter; blocking is the social graph's |
+| P11.01 | Notification Infrastructure | In-app notifications | W3 | notifications | review | #33 | 
+| P11.02 | Notification Infrastructure | Browser push notifications | W3 | notifications | review | #33 | 
+| P11.03 | Notification Infrastructure | PWA notifications | W3 | notifications | review | #33 | 
+| P11.04 | Notification Infrastructure | Email notifications | W3 | notifications | partial | #33 | email is a stub until we own a domain (ADR 0014) |
+| P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | review | #33 | 
+| P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | review | #33 | 
+| P11.07 | Notification Infrastructure | Notification history | W3 | notifications | review | #33 | 
 | P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | todo |  |  |
 | P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | todo |  |  |
 | P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | todo |  |  |
@@ -971,11 +971,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.6.06 | Data Integrity | Tournament records | W1 | indexer | partial | #13 | Not built: no tournament accounts yet (Wave 3+) |
 | F17.6.07 | Data Integrity | Community records | W1 | indexer | partial | #13 | Not built: communities are off-chain app data (Wave 3+) |
 | F17.6.08 | Data Integrity | Analytics records | W1 | indexer | partial | #13 | Not built: PostHog is analytics only; stats read model is a later workstream |
-| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | todo |  |  |
-| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | todo |  |  |
-| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | todo |  |  |
-| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | todo |  |  |
-| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | todo |  |  |
-| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | todo |  |  |
-| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | todo |  |  |
-| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | todo |  |  |
+| F17.7.01 | Privacy And Community Safety | Privacy controls | W3 | moderation | review | #38 | sessions list + sign out everywhere, data export, blocks, guidelines; DM/follow privacy toggles come from social-graph |
+| F17.7.02 | Privacy And Community Safety | Secure messaging | W3 | moderation | review | #38 | ADR 0013 decision 5: server-side protected, not end-to-end; blocked pair answers 404 |
+| F17.7.03 | Privacy And Community Safety | User blocking | W3 | moderation | review | #38 | blocks both ways, hooks sever follows |
+| F17.7.04 | Privacy And Community Safety | Community moderation | W3 | moderation | partial | #38 | partial: scope policy registry is live; communities registers its policy |
+| F17.7.05 | Privacy And Community Safety | Reporting | W3 | moderation | review | #38 | report flow end to end (UI, API, queue, e2e) |
+| F17.7.06 | Privacy And Community Safety | Spam prevention | W3 | moderation | review | #38 | rate limits, new-account limits, heuristics, link checks |
+| F17.7.07 | Privacy And Community Safety | Data retention policies | W3 | moderation | review | #38 | retention job (reports 180d, removed text 30d, log 1y), data export |
+| F17.7.08 | Privacy And Community Safety | Account security | W3 | moderation | review | #38 | sessions page, sign out everywhere, rate limits, guidelines |

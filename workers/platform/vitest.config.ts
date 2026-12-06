@@ -13,6 +13,17 @@ async function testHotKey(): Promise<string> {
   return JSON.stringify([...bytes(jwk.d as string), ...bytes(jwk.x as string)]);
 }
 
+// A throwaway VAPID pair (base64url public point and private d) for the push sender.
+async function testVapid(): Promise<{ publicKey: string; privateKey: string }> {
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+  ])) as CryptoKeyPair;
+  const jwk = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
+  const raw = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+  const publicKey = Buffer.from(raw).toString("base64url");
+  return { publicKey, privateKey: jwk.d as string };
+}
+
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
@@ -25,10 +36,26 @@ export default defineConfig(async () => ({
           NONCE_SECRET: "test-nonce-secret",
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
+          FEATURE_CHAT: "on",
+          FEATURE_CHAT_DMS: "on",
+          FEATURE_CHAT_GROUPS: "on",
+          FEATURE_DISCUSSIONS: "on",
+          FEATURE_DISCUSSION_IMAGES: "on",
+          FEATURE_INSIGHTS: "on",
           FEATURE_PROFILES: "on",
           FEATURE_SOCIAL_GRAPH: "on",
+          FEATURE_NOTIFICATIONS: "on",
+          FEATURE_COMMUNITIES: "on",
+          FEATURE_PROGRESSION: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+          ...(await testVapid().then((k) => ({
+            VAPID_PUBLIC_KEY: k.publicKey,
+            VAPID_PRIVATE_KEY: k.privateKey,
+            VAPID_SUBJECT: "https://safecrack.test",
+          }))),
         },
+        // Discussion images: a local bucket for tests only (wrangler.jsonc binds FILES once R2 exists).
+        r2Buckets: ["FILES"],
       },
     }),
   ],

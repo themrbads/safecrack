@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashToken, SESSION_COOKIE } from "../src/auth/session";
 import worker from "../src/index";
 import { handleQueue } from "../src/indexer/publish";
+import { ulid } from "../src/discussions/posts";
+import { addBlock, clearBlockCache } from "../src/safety/blocks";
 import { socialConsumer } from "../src/social/consumer";
-import { communityFeed, notifier, safety } from "../src/social/deps";
+import { communityFeed, notifier } from "../src/social/deps";
 import { clearSuggestionCache, runNightly, socialNightly } from "../src/social/discovery";
 import { feedActors, readActivities } from "../src/social/feed";
 import { getPrivacy, recordActivity } from "../src/social/graph";
@@ -50,15 +52,6 @@ async function counts(wallet: string) {
     .first();
 }
 
-async function ensureBlocks() {
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS blocks (blocker TEXT NOT NULL, blocked TEXT NOT NULL,
-         created_at INTEGER NOT NULL, PRIMARY KEY (blocker, blocked))`,
-    )
-    .run();
-}
-
 async function activity(actor: string, createdAt: number, key = crypto.randomUUID()) {
   await db
     .prepare(
@@ -72,8 +65,8 @@ async function activity(actor: string, createdAt: number, key = crypto.randomUUI
 beforeEach(async () => {
   await resetSocial();
   clearSuggestionCache();
-  await ensureBlocks();
   await db.prepare("DELETE FROM blocks").run();
+  clearBlockCache();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -145,12 +138,8 @@ describe("follow and unfollow", () => {
     const [a, b] = [await player(), await player()];
     await followP(a, b);
     await followP(b, a);
-    // Moderation's addBlock writes the row, then runs every registered block hook once.
-    await db
-      .prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, 1)")
-      .bind(a.wallet, b.wallet)
-      .run();
-    for (const hook of safety.blockHooks) await hook(env, a.wallet, b.wallet);
+    // Moderation's real addBlock writes the row, then runs every registered block hook.
+    await addBlock(env, a.wallet, b.wallet, 1);
     expect(await db.prepare("SELECT COUNT(*) n FROM follows").first("n")).toBe(0);
     expect(await counts(a.wallet)).toEqual({ followers: 0, following: 0, requests: 0 });
     for (const [x, y] of [
@@ -342,6 +331,7 @@ describe("feed", () => {
       .prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, 1)")
       .bind(blocked.wallet, v.wallet)
       .run();
+    clearBlockCache(); // blockedSet is cached per isolate; this row bypassed addBlock
     await activity(ok.wallet, now() - 60);
     await activity(muted.wallet, now() - 60);
     await activity(blocked.wallet, now() - 60);
@@ -520,9 +510,10 @@ describe("feed", () => {
         [f2.wallet, ["c2"]],
       ]),
     );
-    const posts = vi
-      .spyOn(communityFeed, "scopedRecentPosts")
-      .mockResolvedValue({ items: [{ id: "p1", scope: "community:c2" }], nextCursor: null });
+    const posts = vi.spyOn(communityFeed, "scopedRecentPosts").mockResolvedValue({
+      items: [{ id: "p1", scope: "community:c2" }] as never,
+      nextCursor: null,
+    });
     const body = (await (await call(v, "/feed/communities")).json()) as Json;
     expect(posts.mock.calls[0]?.[1]).toMatchObject({
       scopes: ["community:c2", "community:c1"],
@@ -543,6 +534,49 @@ describe("feed", () => {
       items: [],
       nextCursor: null,
     });
+  });
+});
+
+describe("community feed with the real discussions API", () => {
+  it("serves followed members' community posts, not held ones, and honours blocks", async () => {
+    const [v, f] = [await player(), await player()];
+    await followP(v, f);
+    const cid = `c${crypto.randomUUID().slice(0, 8)}`;
+    const t = now();
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO communities (id, slug, name, visibility, owner, created_at, updated_at, last_active_at)
+           VALUES (?1, ?1, ?1, 'public', ?2, ?3, ?3, ?3)`,
+        )
+        .bind(cid, f.wallet, t),
+      db
+        .prepare(
+          `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at)
+           VALUES (?1, ?2, 'member', 'active', ?3, ?3)`,
+        )
+        .bind(cid, f.wallet, t),
+    ]);
+    const post = (author: string, held: number) => {
+      const id = ulid(Date.now());
+      return db
+        .prepare(
+          `INSERT INTO posts (id, author, scope_kind, scope_id, root_id, body, created_at, held)
+           VALUES (?1, ?2, 'community', ?3, ?1, 'gm', ?4, ?5)`,
+        )
+        .bind(id, author, cid, t, held)
+        .run()
+        .then(() => id);
+    };
+    const shown = await post(f.wallet, 0);
+    await post(f.wallet, 1);
+    const body = (await (await call(v, "/feed/communities")).json()) as Json;
+    expect(body.items.map((i: Json) => i.id)).toEqual([shown]);
+
+    // A block between the viewer and the author hides the post in this feed too.
+    await addBlock(env, v.wallet, f.wallet, t);
+    const after = (await (await call(v, "/feed/communities")).json()) as Json;
+    expect(after.items).toEqual([]);
   });
 });
 
@@ -645,6 +679,7 @@ describe("discovery, suggestions and the nightly job", () => {
         )
         .bind(optedOut),
     ]);
+    clearBlockCache();
     const body = (await (await call(v, "/discover/suggested")).json()) as Json;
     expect(body.items.map((s: Json) => s.player.wallet)).toEqual([popular, lone]);
     expect(body.items[0].shared).toBe(2);
@@ -659,6 +694,7 @@ describe("discovery, suggestions and the nightly job", () => {
         )
         .bind(lone),
     ]);
+    clearBlockCache();
     expect(await (await call(v, "/discover/suggested")).json()).toEqual({ items: [] });
   });
 

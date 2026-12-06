@@ -111,7 +111,8 @@ export async function bellFollowerIds(
 ): Promise<string[]> {
   const { results } = await env.DB.prepare(
     `SELECT follower FROM follows
-     WHERE followee = ? AND status = 'active' AND notify_bell = 1 LIMIT ?`,
+     WHERE followee = ? AND status = 'active' AND notify_bell = 1
+     ORDER BY follower LIMIT ?`,
   )
     .bind(wallet, Math.min(Math.max(1, limit), FOLLOW_CAP))
     .all<{ follower: string }>();
