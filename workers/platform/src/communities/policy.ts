@@ -22,6 +22,9 @@ export interface Access {
   role: CommunityRole | null;
 }
 
+/** Moderation and chat ask on every message, but a kick or an archive must land at once. */
+const FRESH = { fresh: true } as const;
+
 const NONE: Access = {
   exists: false,
   visibility: "private",
@@ -52,11 +55,12 @@ export async function communityAccess(
   env: Pick<Env, "DB">,
   communityId: string | undefined,
   wallet: string | null,
+  opts: { fresh?: boolean } = {},
 ): Promise<Access> {
   if (!communityId) return NONE;
   const key = `${communityId}|${wallet ?? ""}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.access;
+  if (!opts.fresh && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.access;
   const row = await env.DB.prepare(
     `SELECT c.visibility, c.archived_at, m.role, m.status
        FROM communities c
@@ -187,12 +191,12 @@ export const communityPolicy: ScopePolicy = {
   // Event rooms ("<id>--ev<n>") read like their community and take posts only while open.
   async canRead(env, wallet, scopeId) {
     const s = parseCommunityScope(scopeId);
-    return canReadAccess(await communityAccess(env, s?.communityId, wallet));
+    return canReadAccess(await communityAccess(env, s?.communityId, wallet, FRESH));
   },
   // Moderation checks sanctions (mutes, bans) and guidelines before this; here only membership.
   async canPost(env, wallet, scopeId) {
     const s = parseCommunityScope(scopeId);
-    const a = await communityAccess(env, s?.communityId, wallet);
+    const a = await communityAccess(env, s?.communityId, wallet, FRESH);
     if (a.status === "banned") return { ok: false, reason: "sanctioned" };
     if (!s || !a.exists || a.archived || a.role === null) return { ok: false, reason: "privacy" };
     if (s.eventId !== null && !(await eventRoomOpen(env, s.communityId, s.eventId))) {
@@ -202,12 +206,12 @@ export const communityPolicy: ScopePolicy = {
   },
   async canModerate(env, wallet, scopeId, permission) {
     const s = parseCommunityScope(scopeId);
-    const a = await communityAccess(env, s?.communityId, wallet);
+    const a = await communityAccess(env, s?.communityId, wallet, FRESH);
     return a.exists && permissionsFor(a.role).includes(permission);
   },
   async roleOf(env, wallet, scopeId) {
     const s = parseCommunityScope(scopeId);
-    return s ? communityRole(env, s.communityId, wallet) : null;
+    return s ? (await communityAccess(env, s.communityId, wallet, FRESH)).role : null;
   },
 };
 
