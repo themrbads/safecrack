@@ -514,11 +514,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | todo |  |  |
 | F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | todo |  |  |
 | F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | todo |  |  |
-| F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | review | #50 | GET /public/vaults?status=active (open vaults). Behind FEATURE_PUBLIC_API |
-| F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | review | #50 | GET /public/vaults?status=upcoming: next slot of each pool from the schedule |
-| F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | review | #50 | GET /public/vaults, /vaults/:roundId: keyset cursor on (lock_ts, round) |
-| F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | review | #50 | GET /public/vaults/:roundId/result |
-| F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | review | #50 | GET /public/vaults/:roundId/crowd: counts only |
+| F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | review | #52 | GET /public/vaults?status=active (open vaults). Behind FEATURE_PUBLIC_API |
+| F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | review | #52 | GET /public/vaults?status=upcoming: next slot of each pool from the schedule |
+| F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | review | #52 | GET /public/vaults, /vaults/:roundId: keyset cursor on (lock_ts, round) |
+| F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | review | #52 | GET /public/vaults/:roundId/result |
+| F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | review | #52 | GET /public/vaults/:roundId/crowd: counts only |
 | F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | todo |  |  |
 | F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | todo |  |  |
 | F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | todo |  |  |
