@@ -16,76 +16,36 @@ export const shortWallet = (w: string) => `${w.slice(0, 4)}...${w.slice(-4)}`;
 export const usdc = (n: number) =>
   (n / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export interface PublicPlayer {
-  /** The wallet, or null when the player hid it. */
-  wallet: string | null;
-  /** What a card may call them: handle, else short wallet, else null. */
-  name: string | null;
-}
+/** Only explicitly public profiles may associate a known wallet with its handle. */
+const publicIdentity = (alias: string) =>
+  `${alias}.wallet_visibility = 'public' AND ${alias}.profile_visibility = 'public'`;
 
-interface ProfileRow {
-  wallet: string;
-  handle: string | null;
-  wallet_visibility: string | null;
-  profile_visibility: string | null;
-}
-
-/**
- * The `profiles` table belongs to profiles-stats (its brief: handle, wallet_visibility
- * public/hidden, profile_visibility public/private). Until it exists the query fails and every
- * wallet counts as public, which is what the chain already shows.
- */
-async function profileBy(
-  env: Env,
-  col: "handle" | "wallet",
-  value: string,
-): Promise<ProfileRow | null | undefined> {
+/** Read a privacy-sensitive model. A missing binding, table, or transient error gets generic tags. */
+async function privateRead<T>(env: Env, sql: string, value: string): Promise<T | null> {
   try {
-    return await env.DB.prepare(
-      `SELECT wallet, handle, wallet_visibility, profile_visibility FROM profiles WHERE ${col} = ?`,
-    )
-      .bind(col === "handle" ? value.toLowerCase() : value)
-      .first<ProfileRow>();
+    return await env.DB.prepare(sql).bind(value).first<T>();
   } catch {
-    return undefined; // no profiles table yet
+    return null;
   }
 }
 
-function present(row: ProfileRow): PublicPlayer {
-  const hidden = row.wallet_visibility === "hidden";
+/** A wallet without a profile is public. A wallet with a hidden or private profile is unavailable. */
+function publicPlayerQuery(id: string): { sql: string; value: string } {
+  const wallet = WALLET.test(id);
+  const column = wallet ? "wallet" : "handle";
   return {
-    wallet: hidden ? null : row.wallet,
-    name: row.handle ? `@${row.handle}` : hidden ? null : shortWallet(row.wallet),
+    sql: `SELECT p.wallet, p.handle FROM profiles p WHERE p.${column} = ?1 AND ${publicIdentity("p")}
+      ${wallet ? "UNION ALL SELECT ?1, NULL WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE wallet = ?1)" : ""}`,
+    value: wallet ? id : id.toLowerCase(),
   };
 }
 
-/** The player behind a ticket owner, as cards may show them. */
-export async function playerByWallet(env: Env, wallet: string): Promise<PublicPlayer> {
-  const row = await profileBy(env, "wallet", wallet);
-  if (!row) return { wallet, name: shortWallet(wallet) };
-  if (row.profile_visibility === "private") {
-    return { wallet: row.wallet_visibility === "hidden" ? null : wallet, name: null };
-  }
-  return present(row);
+interface PublicPlayerRow {
+  wallet: string;
+  handle: string | null;
 }
 
-/** `/u/:handle`: a handle or a wallet. null when unknown or private. */
-export async function playerByHandle(
-  env: Env,
-  handle: string,
-): Promise<(PublicPlayer & { lookup: string }) | null> {
-  const row = WALLET.test(handle)
-    ? await profileBy(env, "wallet", handle)
-    : await profileBy(env, "handle", handle);
-  if (row === undefined || row === null) {
-    // No profile: only a raw wallet can be shown (public on chain anyway).
-    return WALLET.test(handle)
-      ? { wallet: handle, name: shortWallet(handle), lookup: handle }
-      : null;
-  }
-  if (row.profile_visibility === "private") return null;
-  return { ...present(row), lookup: row.wallet };
-}
+const playerName = (p: PublicPlayerRow) => (p.handle ? `@${p.handle}` : shortWallet(p.wallet));
 
 interface RoundRow {
   address: string;
@@ -148,6 +108,8 @@ async function vaultModel(env: Env, roundId: string): Promise<CardModel | null> 
 
 interface TicketRow {
   owner: string | null;
+  who_wallet: string | null;
+  who_handle: string | null;
   picks: number | null;
   outcome: string | null;
   payout_owner: number | null;
@@ -159,46 +121,58 @@ interface TicketRow {
 
 async function ticketModel(env: Env, ticket: string): Promise<CardModel | null> {
   if (!WALLET.test(ticket)) return null;
-  const t = await env.DB.prepare(
-    `SELECT t.owner, t.picks, t.outcome, t.payout_owner, r.round_id, r.state, r.result_mask, p.legs
+  const t = await privateRead<TicketRow>(
+    env,
+    `SELECT t.owner, t.picks, t.outcome, t.payout_owner, r.round_id, r.state, r.result_mask, p.legs,
+       CASE WHEN player.wallet IS NULL OR (${publicIdentity("player")}) THEN t.owner END AS who_wallet,
+       CASE WHEN ${publicIdentity("player")} THEN player.handle END AS who_handle
      FROM tickets t JOIN rounds r ON r.address = t.round JOIN pools p ON p.address = t.pool
+     LEFT JOIN profiles player ON player.wallet = t.owner
      WHERE t.address = ? AND t.entry_slot IS NOT NULL`,
-  )
-    .bind(ticket)
-    .first<TicketRow>();
+    ticket,
+  );
   if (!t || t.owner === null || t.picks === null || t.round_id === null) return null;
   const labels = legLabels(t.legs);
   const result = t.state === 1 ? t.result_mask : null;
   const calls = callsOf(labels, t.picks, result);
-  const who = await playerByWallet(env, t.owner);
   const outcome = (t.outcome ?? "pending") as "pending" | "won" | "lost" | "refunded";
   return {
     kind: "ticket",
     roundId: String(t.round_id),
     outcome,
-    who: who.name,
+    who: t.who_wallet ? playerName({ wallet: t.who_wallet, handle: t.who_handle }) : null,
     calls,
     score: result === null ? null : calls.filter((c) => c.hit).length,
     payout: outcome === "won" && t.payout_owner ? usdc(t.payout_owner) : null,
   };
 }
 
-async function profileModel(env: Env, handle: string): Promise<CardModel | null> {
-  const p = await playerByHandle(env, handle);
-  if (!p) return null;
-  const s = await env.DB.prepare(
-    `SELECT COUNT(*) AS tickets, COUNT(DISTINCT round) AS vaults, COALESCE(SUM(outcome = 'won'), 0) AS won,
-       MIN(entry_at) AS first_at FROM tickets WHERE owner = ? AND entry_slot IS NOT NULL`,
-  )
-    .bind(p.lookup)
-    .first<{ tickets: number; vaults: number; won: number; first_at: number | null }>();
+async function profileModel(env: Env, id: string): Promise<CardModel | null> {
+  const player = publicPlayerQuery(id);
+  const row = await privateRead<
+    PublicPlayerRow & {
+      tickets: number;
+      vaults: number;
+      won: number;
+      first_at: number | null;
+    }
+  >(
+    env,
+    `WITH player AS (${player.sql})
+     SELECT p.wallet, p.handle, COUNT(t.address) AS tickets, COUNT(DISTINCT t.round) AS vaults,
+       COALESCE(SUM(t.outcome = 'won'), 0) AS won, MIN(t.entry_at) AS first_at
+     FROM player p LEFT JOIN tickets t ON t.owner = p.wallet AND t.entry_slot IS NOT NULL
+     GROUP BY p.wallet, p.handle`,
+    player.value,
+  );
+  if (!row) return null;
   return {
     kind: "profile",
-    who: p.name,
-    tickets: s?.tickets ?? 0,
-    vaults: s?.vaults ?? 0,
-    won: s?.won ?? 0,
-    firstTicketAt: s?.first_at ?? null,
+    who: playerName(row),
+    tickets: row.tickets,
+    vaults: row.vaults,
+    won: row.won,
+    firstTicketAt: row.first_at,
   };
 }
 
@@ -230,11 +204,12 @@ export async function modelFor(env: Env, cardId: string): Promise<CardModel | nu
       if (sub === undefined) return profileModel(env, id);
       if (!SLUG.test(sub)) return null;
       // Achievement names come from progression's definitions once it ships; until then the id.
-      const p = await playerByHandle(env, id);
+      const player = publicPlayerQuery(id);
+      const p = await privateRead<PublicPlayerRow>(env, player.sql, player.value);
       if (!p) return null;
       return {
         kind: "achievement",
-        who: p.name,
+        who: playerName(p),
         name: humanize(sub),
         description: "Earned by making calls on Safecrack.",
       };
@@ -340,6 +315,10 @@ function describe(model: CardModel): { title: string; description: string } {
       return { title: DEFAULT_META.title, description: DEFAULT_META.description };
   }
 }
+
+/** These paths can include a player's name or stats and must use current privacy settings. */
+export const playerPreviewPath = (path: string, search: URLSearchParams): boolean =>
+  path.startsWith("/play/u/") || (path.startsWith("/play/vault/") && search.has("t"));
 
 /**
  * Open Graph text and card for an app path under /play/ (with its query). Unknown paths and

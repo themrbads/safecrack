@@ -9,10 +9,10 @@ import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
 import { localLimit, rateLimit, spendBudget } from "../lib/rate-limit";
-import { actionsJson } from "./actions";
+import { actionPreflight, actionsJson } from "./actions";
 import { CARD_H, CARD_W, type CardModel, cardHash, drawCard } from "./cards";
 import { encodePng } from "./png";
-import { metaForPath, modelFor } from "./targets";
+import { metaForPath, modelFor, playerPreviewPath } from "./targets";
 
 export const shareOn = (env: Pick<Env, "FEATURE_SHARE">) => env.FEATURE_SHARE === "on";
 export const referralsOn = (env: Pick<Env, "FEATURE_REFERRALS">) => env.FEATURE_REFERRALS === "on";
@@ -29,6 +29,7 @@ export const DEFAULT_IMAGE = "/og.png";
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const SHORT = "public, max-age=300";
+const PRIVATE = "private, no-store";
 const ip = (req: Request) => req.headers.get("cf-connecting-ip") ?? "local";
 
 export interface CardRef {
@@ -49,9 +50,12 @@ export function shareRoute(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<Response> | null {
-  if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const p = url.pathname;
+  if (p === "/actions.json" && request.method === "OPTIONS") {
+    return shareOn(env) ? Promise.resolve(actionPreflight()) : null;
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (p === "/actions.json") return shareOn(env) ? Promise.resolve(actionsJson()) : null;
   if (p.startsWith("/og/") && p.endsWith(".png")) {
     return shareOn(env) ? serveCard(request, env, ctx, url) : null;
@@ -62,10 +66,10 @@ export function shareRoute(
   return null;
 }
 
-async function staticDefault(env: Env, url: URL): Promise<Response> {
+async function staticDefault(env: Env, url: URL, cacheControl = SHORT): Promise<Response> {
   const res = await env.ASSETS.fetch(new Request(new URL(DEFAULT_IMAGE, url)));
   const out = new Response(res.body, res);
-  out.headers.set("cache-control", SHORT);
+  out.headers.set("cache-control", cacheControl);
   return out;
 }
 
@@ -84,15 +88,16 @@ async function serveCard(
     return new Response("Slow down a little", { status: 429, headers: { "retry-after": "60" } });
   }
   const cardId = url.pathname.slice("/og/".length, -".png".length);
+  const playerCard = cardId.startsWith("u/") || cardId.startsWith("ticket/");
   const model = await modelFor(env, cardId);
-  if (!model) return staticDefault(env, url);
+  if (!model) return staticDefault(env, url, playerCard ? PRIVATE : SHORT);
   const { hash } = await cardRef(url.origin, cardId, model);
   const etag = `"${hash}"`;
   const headers: Record<string, string> = {
     "content-type": "image/png",
     etag,
-    // A URL naming the current hash never changes; any other URL may.
-    "cache-control": url.searchParams.get("v") === hash ? IMMUTABLE : SHORT,
+    // Player cards must always be rechecked against current privacy settings.
+    "cache-control": playerCard ? PRIVATE : url.searchParams.get("v") === hash ? IMMUTABLE : SHORT,
     "x-content-type-options": "nosniff",
   };
   if (request.headers.get("if-none-match") === etag)
@@ -107,7 +112,7 @@ async function serveCard(
     await rateLimit(env, `og:render:${ip(request)}`, RENDERS_PER_IP_PER_MINUTE, 60);
     await spendBudget(env, "card_render", RENDERS_PER_DAY);
   } catch (err) {
-    if (err instanceof ApiException) return staticDefault(env, url);
+    if (err instanceof ApiException) return staticDefault(env, url, playerCard ? PRIVATE : SHORT);
     throw err;
   }
   const png = encodePng(drawCard(model, url.host));
@@ -252,7 +257,12 @@ async function sharePage(request: Request, env: Env, url: URL): Promise<Response
   if (extra.has("set-cookie")) res.headers.set("cache-control", "private, no-store");
   if (rewrite) {
     // Tags differ per page and change as vaults fill: let caches keep it only briefly.
-    if (!extra.has("set-cookie")) res.headers.set("cache-control", "public, max-age=60");
+    if (!extra.has("set-cookie")) {
+      res.headers.set(
+        "cache-control",
+        playerPreviewPath(url.pathname, url.searchParams) ? PRIVATE : "public, max-age=60",
+      );
+    }
     res.headers.delete("etag");
     return rewrite.transform(res);
   }

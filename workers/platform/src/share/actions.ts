@@ -45,6 +45,8 @@ const json = (body: unknown, status = 200) =>
   });
 const fail = (status: number, message: string) => json({ message }, status);
 
+export const actionPreflight = () => new Response(null, { status: 204, headers: ACTION_HEADERS });
+
 export function actionsJson(): Response {
   return json({
     rules: [
@@ -116,8 +118,7 @@ export const actionRoutes = new Hono<AppBindings>();
 
 actionRoutes.use("/actions/*", async (c, next) => {
   if (c.env.FEATURE_SHARE !== "on") return fail(404, "Not found");
-  if (c.req.method === "OPTIONS")
-    return new Response(null, { status: 204, headers: ACTION_HEADERS });
+  if (c.req.method === "OPTIONS") return actionPreflight();
   try {
     await next();
   } catch (err) {

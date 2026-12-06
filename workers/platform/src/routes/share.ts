@@ -31,7 +31,7 @@ import {
   qualifyReferrals,
   rememberBucket,
 } from "../share/referrals";
-import { metaForPath } from "../share/targets";
+import { metaForPath, playerPreviewPath } from "../share/targets";
 
 export const shareRoutes = new Hono<AppBindings>();
 
@@ -72,6 +72,8 @@ shareRoutes.get("/share/preview", needShare, async (c) => {
     throw new ApiException("bad_request", "path must start with /play/");
   const target = new URL(raw, url.origin);
   const meta = await metaForPath(c.env, target.pathname, target.searchParams);
+  if (playerPreviewPath(target.pathname, target.searchParams))
+    c.header("cache-control", "private, no-store");
   const card =
     meta.cardId && meta.model ? await cardRef(url.origin, meta.cardId, meta.model) : null;
   return c.json({

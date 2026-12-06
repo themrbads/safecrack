@@ -27,33 +27,22 @@ type Json = any;
 const metaContent = (html: string, prop: string) =>
   html.match(new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)">`))?.[1];
 
-let createdProfiles = false;
 async function withProfiles(rows: [string, string | null, string, string][]) {
-  const exists = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'profiles'",
-  ).first();
-  if (!exists) {
-    await env.DB.exec(
-      "CREATE TABLE profiles (wallet TEXT PRIMARY KEY, handle TEXT, wallet_visibility TEXT, profile_visibility TEXT)",
-    );
-    createdProfiles = true;
-  }
-  for (const r of rows) {
-    await env.DB.prepare(
-      "INSERT INTO profiles (wallet, handle, wallet_visibility, profile_visibility) VALUES (?, ?, ?, ?)",
-    )
-      .bind(...r)
-      .run();
-  }
+  await env.DB.batch(
+    rows.map((row) =>
+      env.DB.prepare(
+        `INSERT INTO profiles (wallet, handle, wallet_visibility, profile_visibility, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, 1)`,
+      ).bind(...row),
+    ),
+  );
 }
 
 beforeEach(async () => {
   await env.DB.exec("DELETE FROM share_cards");
 });
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks();
-  if (createdProfiles) await env.DB.exec("DROP TABLE profiles");
-  createdProfiles = false;
 });
 
 describe("Open Graph tags on share pages", () => {
@@ -115,24 +104,83 @@ describe("Open Graph tags on share pages", () => {
     }
   });
 
-  it("leaves a hidden wallet off the card and the tags", async () => {
+  it("leaves hidden and private players unnamed on chain-linked cards", async () => {
+    const hidden = randomAddress();
+    const privateWallet = randomAddress();
+    await withProfiles([
+      [hidden, "secret_slug", "hidden", "public"],
+      [privateWallet, "private_slug", "public", "private"],
+    ]);
+    const { roundId, address: round } = await seedRound();
+    for (const [owner, handle] of [
+      [hidden, "secret_slug"],
+      [privateWallet, "private_slug"],
+    ] as const) {
+      const ticket = await seedTicket(round, owner);
+      const model = await modelFor(env, `ticket/${ticket}`);
+      expect(model).toMatchObject({ kind: "ticket", roundId: String(roundId), who: null });
+      expect(JSON.stringify(model)).not.toContain(handle);
+      expect(JSON.stringify(model)).not.toContain(owner.slice(0, 4));
+      const res = await call(`/play/vault/${roundId}?t=${ticket}`);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      const html = await res.text();
+      expect(html).not.toContain(handle);
+      expect(metaContent(html, "og:title")).toBe(`A ticket in Safecrack vault #${roundId}`);
+      for (const id of [owner, handle]) {
+        expect(await modelFor(env, `u/${id}`)).toBeNull();
+        expect(await modelFor(env, `u/${id}/first-win`)).toBeNull();
+        const profile = await call(`/play/u/${id}`);
+        expect(profile.headers.get("cache-control")).toBe("private, no-store");
+        expect(metaContent(await profile.text(), "og:image")).toBe("https://safecrack.test/og.png");
+        const preview = await call(`/api/v1/share/preview?path=/play/u/${id}`);
+        expect(preview.headers.get("cache-control")).toBe("private, no-store");
+        expect(await preview.json()).toMatchObject({ title: "Play Safecrack", cardId: null });
+      }
+    }
+    // A wallet without a profile still gets public previews.
+    const other = randomAddress();
+    const publicTicket = await seedTicket(round, other);
+    const short = `${other.slice(0, 4)}...${other.slice(-4)}`;
+    expect(await modelFor(env, `ticket/${publicTicket}`)).toMatchObject({ who: short });
+    expect(await modelFor(env, `u/${other}`)).toMatchObject({ who: short, tickets: 1 });
+  });
+
+  it("serves generic previews when privacy lookup fails", async () => {
     const owner = randomAddress();
-    await withProfiles([[owner, null, "hidden", "public"]]);
     const { roundId, address: round } = await seedRound();
     const ticket = await seedTicket(round, owner);
-    const model = await modelFor(env, `ticket/${ticket}`);
-    expect(model).not.toBeNull();
-    expect(JSON.stringify(model)).not.toContain(owner);
-    expect(JSON.stringify(model)).not.toContain(owner.slice(0, 4));
-    const html = await (await call(`/play/vault/${roundId}?t=${ticket}`)).text();
-    expect(html).not.toContain(owner.slice(0, 4));
-    expect(metaContent(html, "og:title")).toBe(`A ticket in Safecrack vault #${roundId}`);
-    // A public wallet is shown short.
-    const other = randomAddress();
-    const t2 = await seedTicket(round, other);
-    expect(JSON.stringify(await modelFor(env, `ticket/${t2}`))).toContain(
-      `${other.slice(0, 4)}...${other.slice(-4)}`,
-    );
+    const db = {
+      prepare(sql: string) {
+        if (sql.includes("profiles")) throw new Error("D1_ERROR: database busy");
+        return env.DB.prepare(sql);
+      },
+    } as D1Database;
+    for (const path of [`/play/u/${owner}`, `/play/vault/${roundId}?t=${ticket}`]) {
+      const res = await call(path, { env: { DB: db } });
+      expect(metaContent(await res.text(), "og:title")).toBe("Play Safecrack");
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+    }
+    const card = await call(`/og/ticket/${ticket}.png`, { env: { DB: db } });
+    expect(new Uint8Array(await card.arrayBuffer())).toEqual(DEFAULT_PNG);
+  });
+
+  it("rechecks a public card when its owner hides their wallet", async () => {
+    const owner = randomAddress();
+    await withProfiles([[owner, "going_hidden", "public", "public"]]);
+    const res = await call("/play/u/going_hidden");
+    const html = await res.text();
+    const image = new URL(metaContent(html, "og:image") as string);
+    expect(metaContent(html, "og:title")).toBe("@going_hidden on Safecrack");
+    const publicCard = await call(image.pathname + image.search);
+    expect(publicCard.headers.get("cache-control")).toBe("private, no-store");
+    expect(publicCard.headers.has("etag")).toBe(true);
+    const etag = publicCard.headers.get("etag") as string;
+    await env.DB.prepare("UPDATE profiles SET wallet_visibility = 'hidden' WHERE wallet = ?")
+      .bind(owner)
+      .run();
+    const fresh = await call(image.pathname + image.search, { headers: { "if-none-match": etag } });
+    expect(fresh.status).toBe(200);
+    expect(new Uint8Array(await fresh.arrayBuffer())).toEqual(DEFAULT_PNG);
   });
 
   it("does nothing with the flags off", async () => {
@@ -141,6 +189,7 @@ describe("Open Graph tags on share pages", () => {
     expect(await page.text()).toBe(SHELL);
     expect((await call(`/og/vault/${roundId}.png`, { env: OFF })).status).toBe(404);
     expect((await call("/actions.json", { env: OFF })).status).toBe(404);
+    expect((await call("/actions.json", { env: OFF, method: "OPTIONS" })).status).toBe(404);
     expect(
       (await call(`/api/v1/share/preview?path=/play/vault/${roundId}`, { env: OFF })).status,
     ).toBe(404);
@@ -292,9 +341,11 @@ describe("Solana Actions (Blinks)", () => {
       pathPattern: "/play/vault/*",
       apiPath: "/api/v1/actions/vault/*",
     });
-    const pre = await call("/api/v1/actions/vault/1", { method: "OPTIONS" });
-    expect(pre.status).toBe(204);
-    for (const [k, v] of Object.entries(ACTION_HEADERS)) expect(pre.headers.get(k)).toBe(v);
+    for (const path of ["/actions.json", "/api/v1/actions/vault/1"]) {
+      const pre = await call(path, { method: "OPTIONS" });
+      expect(pre.status).toBe(204);
+      for (const [k, v] of Object.entries(ACTION_HEADERS)) expect(pre.headers.get(k)).toBe(v);
+    }
   });
 
   it("GET shows the card and only links while buying is off", async () => {

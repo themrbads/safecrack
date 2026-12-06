@@ -11,11 +11,11 @@ Growth comes from players sharing tickets, wins and vaults, and from invites. Ev
 
 ## Decision 1: share cards and link previews
 
-- **Preview tags.** The Worker serves `/play/{vault,u,t,c,r}/*` itself and rewrites the app shell's `<head>` with HTMLRewriter: title, description, `og:*`, `twitter:card=summary_large_image`. All values are escaped. Unknown, malformed or private targets get the default tags. Links are built from the request's origin.
+- **Preview tags.** The Worker serves `/play/{vault,u,t,c,r}/*` itself and rewrites the app shell's `<head>` with HTMLRewriter: title, description, `og:*`, `twitter:card=summary_large_image`. All values are escaped. Unknown, malformed or private targets get the default tags. Profile lookups by handle or wallet also use the default when the player has hidden their wallet. The ticket preview shows the public chain result with no owner name when the player hides their wallet or profile. If privacy data is unavailable, serve generic metadata. Links are built from the request's origin.
 - **Cards.** These are 1200×630 PNGs drawn by our own code: pre-extracted IBM Plex outlines → palette canvas → hand-written fixed-Huffman deflate. Measured in Node: warm 5–8 ms, 33–49 KB. For comparison, RGB + `CompressionStream` took ~40 ms and 68 KB, and zlib alone 13 ms. Satori/resvg is far over budget.
 - **Render once.** A card is stored in D1 `share_cards` under `<card id>:<hash of version, host and model>`:
   - at most 60 KB each and 2,000 rows, oldest pruned;
-  - `?v=<hash>` URLs are immutable, others cached 5 minutes, with ETag/304;
+  - vault and other non-player previews use immutable `?v=<hash>` URLs and five-minute caching otherwise. Ticket and profile previews use `private, no-store` in HTML, JSON and PNG responses so the Worker rechecks visibility on each request;
   - new renders are capped at 20 per IP a minute and 3,000 a day.
 - **Fallback.** The static `/og.png` is used whenever a card can't be made (over a cap, an unknown card, an error). A share never fails because of its picture.
 - **Sharing UI.** Share intents only: X intent, Telegram share URL, "copy text + link" for Discord, Web Share on phones, copy link. Each tap tracks `share_clicked {kind, channel}`. Posting through the X API isn't free.
@@ -59,11 +59,17 @@ Growth comes from players sharing tickets, wins and vaults, and from invites. Ev
 
 ## Consequences
 
-- Cold isolates can spend 20–50 ms on a first render. Storing the card and the caps keep that rare. If Cloudflare flags overruns, the fallback image takes over.
+- Cold isolates can spend 20–50 ms on a first render. Storing the card and capping renders limits frequency. A cold request can still exceed the Worker CPU limit. Use a static image on cache misses if staging cannot show the render fits.
 - D1 holds up to ~100 MB of cards. That's fine within 5 GB, but if more space is needed, R2 is the place.
 - Turnstile has no app widget yet. Referrals work on staging, but production needs the widget first (HUMAN-NEEDED H-W2S).
 - Sybil farming with many IPs and separately funded wallets still works, but it pays only capped XP. We accept that rather than wrongly rejecting real friends.
 - Tournament and community share cards use sample data until those workstreams ship their tables. `modelFor` is the seam to wire them.
+
+## Release checks
+
+Keep sharing, referrals and Blink buying off until the remaining issues are verified. Blink buying currently charges the classic game's relay allowances before a requesting wallet proves control. Its wallet and daily allowances need separation from the normal game and charges tied to authenticated requests. Referral claims still need a Turnstile token in the app, and qualification and reward creation must commit together so a failed write can be retried. The progression consumer must grant the reward once. Measure cold card generation under the free-tier limit before enabling custom cards.
+
+Root Actions discovery responds to GET and OPTIONS with the CORS headers in the [Solana Actions specification](https://solana.com/developers/docs/tools/actions#actionsjson), verified December 5, 2026.
 
 ## Alternatives rejected
 
