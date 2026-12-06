@@ -56,9 +56,12 @@
     // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
-    "FEATURE_CHAT_GROUPS": "off"
+    "FEATURE_CHAT_GROUPS": "off",
+    // AI assistant: only "on" serves /api/v1/assistant. Off in production; on in staging after the eval.
+    "FEATURE_AI": "off"
   },
-  // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+  // Workers AI (free: 10,000 neurons a day, reset 00:00 UTC). Only src/ai/gateway.ts touches it.
+  "ai": { "binding": "AI" },
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "safecrack-events" }],
@@ -123,9 +126,10 @@
         "FEATURE_MODES": "off",
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
-        "FEATURE_CHAT_GROUPS": "off"
+        "FEATURE_CHAT_GROUPS": "off",
+        "FEATURE_AI": "off"
       },
-      // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+      "ai": { "binding": "AI" },
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "safecrack-events-staging" }],
         "consumers": [

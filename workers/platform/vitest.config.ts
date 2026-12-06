@@ -28,6 +28,9 @@ export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
+      // The AI binding in wrangler.jsonc is remote-only and needs a logged-in account. Tests
+      // never call it: they put a scripted fake on env.AI (test/ai/mock-ai.ts).
+      remoteBindings: false,
       miniflare: {
         bindings: {
           ENVIRONMENT: "test",

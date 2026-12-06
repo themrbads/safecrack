@@ -10,7 +10,8 @@ export interface Env {
   RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
   /** Web Push outbox drainer (workstream: notifications). One instance, "push". */
   PUSH_SENDER: DurableObjectNamespace<PushSender>;
-  // AI: Ai; // Wave 5
+  /** Workers AI binding (workstream: ai-assistant). Only src/ai/gateway.ts calls it. Absent in tests. */
+  AI?: Ai;
   ASSETS: Fetcher;
   // FILES: R2Bucket; // enable together with r2_buckets in wrangler.jsonc
   /** "production" | "staging" | "development" (wrangler.jsonc vars). */
@@ -66,6 +67,13 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // AI (workstream: ai-assistant, ADR 0023)
+  /** "on" serves /api/v1/assistant; anything else fails closed with 404. Off in production. */
+  FEATURE_AI?: string;
+  /** Kill switch: "on" makes every runAi() answer {ok:false, reason:"flag_off"}. */
+  AI_DISABLED?: string;
+  /** Overrides AI_DEFAULT_MODEL when Cloudflare retires a model. */
+  AI_MODEL?: string;
 }
 
 export type AppBindings = {

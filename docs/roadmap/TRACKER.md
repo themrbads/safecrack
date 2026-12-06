@@ -405,13 +405,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | review | #22 | lives in profiles-stats; insights shows your ticket per vault and links, no copy |
 | F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | review | #22 | filters: dates, asset, keyword, outcome, crowd wrong, market |
 | F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | review | #22 | CSV/JSON exports, 5,000 rows, cursor, CC0, ADR 0008 |
-| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | todo |  |  |
-| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | todo |  |  |
-| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | todo |  |  |
-| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | todo |  |  |
-| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | todo |  |  |
-| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | todo |  |  |
-| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo |  |  |
+| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
 | F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | todo |  |  |
 | F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | todo |  |  |
 | F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | todo |  |  |
@@ -420,11 +420,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | todo |  |  |
 | F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | todo |  |  |
 | F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | todo |  |  |
-| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | todo |  |  |
-| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | todo |  |  |
-| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | todo |  |  |
-| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | todo |  |  |
-| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | todo |  |  |
+| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
 | F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | todo |  |  |
 | F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | todo |  |  |
 | F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | todo |  |  |
@@ -675,11 +675,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | todo |  |  |
 | F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | todo |  |  |
 | F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | todo |  |  |
-| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | todo |  |  |
-| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo |  |  |
-| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | todo |  |  |
-| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | todo |  |  |
-| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo |  |  |
+| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
 | F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | todo |  |  |
 | F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | todo |  |  |
 | F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | todo |  |  |
@@ -885,12 +885,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P12.05 | Analytics Platform | Crowd sentiment analytics | W5 | analytics-data | todo |  |  |
 | P12.06 | Analytics Platform | Historical performance | W5 | analytics-data | todo |  |  |
 | P12.07 | Analytics Platform | Product dashboards | W5 | analytics-data | todo |  |  |
-| P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | todo |  |  |
-| P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | todo |  |  |
-| P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | todo |  |  |
-| P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
-| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
-| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
+| P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
+| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | building |  | gateway contract landed first (src/ai, ADR 0023); assistant tools, route and UI follow |
 | P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
 | P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |

@@ -444,21 +444,21 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.44 | Analytics And Data Engineering / Technologies | OpenTelemetry |  |
 | L13.11.45 | Analytics And Data Engineering / Technologies | Metabase |  |
 | L13.11.46 | Analytics And Data Engineering / Technologies | Apache Superset |  |
-| L13.12.01 | Ai Engineering | Large language models |  |
-| L13.12.02 | Ai Engineering | Model inference |  |
-| L13.12.03 | Ai Engineering | Prompt engineering |  |
-| L13.12.04 | Ai Engineering | Structured outputs |  |
-| L13.12.05 | Ai Engineering | Function calling |  |
-| L13.12.06 | Ai Engineering | Tool calling |  |
+| L13.12.01 | Ai Engineering | Large language models || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md) |
+| L13.12.02 | Ai Engineering | Model inference || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/gateway.ts` |
+| L13.12.03 | Ai Engineering | Prompt engineering || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `workers/platform/src/ai/assistant/prompt.ts` (assistant PR) |
+| L13.12.04 | Ai Engineering | Structured outputs || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `packages/shared/src/ai.ts` (`ModelAnswer`) |
+| L13.12.05 | Ai Engineering | Function calling || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/gateway.ts` |
+| L13.12.06 | Ai Engineering | Tool calling || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/tools/registry.ts` |
 | L13.12.07 | Ai Engineering | Embeddings |  |
 | L13.12.08 | Ai Engineering | Vector databases |  |
 | L13.12.09 | Ai Engineering | RAG |  |
-| L13.12.10 | Ai Engineering | AI evaluation |  |
-| L13.12.11 | Ai Engineering | Hallucination prevention |  |
+| L13.12.10 | Ai Engineering | AI evaluation || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `evals/assistant.json` (assistant PR) |
+| L13.12.11 | Ai Engineering | Hallucination prevention || [prompt-injection-defences](../research/prompt-injection-defences.md); `workers/platform/src/ai/guard.ts` (assistant PR) |
 | L13.12.12 | Ai Engineering | Context management |  |
 | L13.12.13 | Ai Engineering | Model selection |  |
-| L13.12.14 | Ai Engineering | AI security |  |
-| L13.12.15 | Ai Engineering | Data privacy |  |
+| L13.12.14 | Ai Engineering | AI security || [prompt-injection-defences](../research/prompt-injection-defences.md) |
+| L13.12.15 | Ai Engineering | Data privacy || [prompt-injection-defences](../research/prompt-injection-defences.md); `migrations/0029_ai.sql` (counts only, no text stored) |
 | L13.12.16 | Ai Engineering | Machine learning fundamentals |  |
 | L13.12.17 | Ai Engineering | Classification |  |
 | L13.12.18 | Ai Engineering | Regression |  |
