@@ -101,24 +101,30 @@ export async function runJobs(
     const dueNow = !job.due || job.due(minute);
     const missed = waiting[job.name];
     if (!dueNow && missed === undefined) continue;
-    const at = dueNow ? scheduledTime : (missed as number);
-    const defer = () => {
-      if (job.catchUp?.(new Date(at).getUTCMinutes())) deferred[job.name] = at;
-    };
-    if (exhausted || budget.d1.remaining === 0) {
-      if (!exhausted) log("warn", "jobs.deferred", { from: job.name });
-      exhausted = true;
-      defer();
-      continue;
-    }
-    try {
-      await job.run(jobsEnv, ctx, at, budget);
-    } catch (err) {
-      if (isSubrequestLimit(err)) {
-        log("warn", "job.deferred", { job: job.name });
+    // A recorded miss runs first, with the minute it missed, because a job checks its own
+    // minute (a job with no `due` is due on every tick, so that check is all it has). The
+    // current tick's own work follows when it is due.
+    const times = [...(missed !== undefined ? [missed] : []), ...(dueNow ? [scheduledTime] : [])];
+    for (const at of times) {
+      // Keep the oldest miss: it is the one that is still waiting.
+      const defer = () => {
+        if (job.catchUp?.(new Date(at).getUTCMinutes())) deferred[job.name] ??= at;
+      };
+      if (exhausted || budget.d1.remaining === 0) {
+        if (!exhausted) log("warn", "jobs.deferred", { from: job.name });
+        exhausted = true;
         defer();
-      } else {
-        log("error", "job.failed", { job: job.name, err: String(err) });
+        continue;
+      }
+      try {
+        await job.run(jobsEnv, ctx, at, budget);
+      } catch (err) {
+        if (isSubrequestLimit(err)) {
+          log("warn", "job.deferred", { job: job.name });
+          defer();
+        } else {
+          log("error", "job.failed", { job: job.name, err: String(err) });
+        }
       }
     }
   }

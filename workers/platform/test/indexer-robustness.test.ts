@@ -7,7 +7,13 @@ import { type DecodedTx, decodeTransaction, type RawTx } from "../src/indexer/de
 import { PROGRAM_ID } from "../src/indexer/idl-coder";
 import { reconcile } from "../src/indexer/reconcile";
 import { accountsRpc } from "../src/indexer/rpc";
-import { MISSING_MIN_AGE_SECS, readCursor, retryMissing, syncStep } from "../src/indexer/sync";
+import {
+  eventsOf,
+  MISSING_MIN_AGE_SECS,
+  readCursor,
+  retryMissing,
+  syncStep,
+} from "../src/indexer/sync";
 import { lockDueRounds } from "../src/indexer/publish";
 import { CRON_D1_LIMIT, CronBudget, CronBudgetExceeded } from "../src/lib/cron-budget";
 import { WEBHOOK_MAX_TXS } from "../src/routes/chain";
@@ -285,6 +291,21 @@ describe("the cron keeps going", () => {
     expect(r).toMatchObject({ retried: 1, applied: 1 });
     expect(await count("SELECT COUNT(*) n FROM indexer_missing")).toBe(0);
     expect(await count("SELECT COUNT(*) n FROM indexed_txs")).toBe(35);
+  });
+
+  it("hands back the events already applied when the RPC fails part-way", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    state.getTransactionCalls = 0;
+    state.failOnCall = 4;
+    const err = await syncStep(deps(rpc), { maxTx: 40 }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeNull();
+    expect(eventsOf(err).length).toBeGreaterThan(0);
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[22] as RawTx));
   });
 
   it("does not count a deferred apply as a missing-signature attempt", async () => {

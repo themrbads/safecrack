@@ -62,6 +62,23 @@ async function writeCursor(db: D1Database, c: Cursor): Promise<void> {
   ]);
 }
 
+const PENDING_EVENTS = Symbol("pendingEvents");
+
+/**
+ * Throw `error` without losing events that were already committed: the cron reads them back
+ * with `eventsOf` and publishes them. Only an object can carry them; anything else is wrapped.
+ */
+function failWith(error: unknown, events: SafecrackEvent[]): never {
+  const carrier = typeof error === "object" && error !== null ? error : new Error(String(error));
+  if (events.length) Object.defineProperty(carrier, PENDING_EVENTS, { value: events });
+  throw carrier;
+}
+
+export function eventsOf(error: unknown): SafecrackEvent[] {
+  return ((error as { [PENDING_EVENTS]?: SafecrackEvent[] } | null)?.[PENDING_EVENTS] ??
+    []) as SafecrackEvent[];
+}
+
 /** After this many failed fetches, and once it's this old, a signature is skipped. */
 export const MISSING_MAX_ATTEMPTS = 3;
 export const MISSING_MIN_AGE_SECS = 300;
@@ -239,12 +256,12 @@ export async function retryMissing(
       );
     } catch (err) {
       if (isSubrequestLimit(err)) return { retried, applied, newEvents, deferred: true };
-      throw err;
+      failWith(err, newEvents);
     }
     applied += r.applied;
     newEvents.push(...r.newEvents);
     if (isSubrequestLimit(r.error)) return { retried, applied, newEvents, deferred: true };
-    if (r.error) throw r.error;
+    if (r.error) failWith(r.error, newEvents);
     retried++;
   }
   return { retried, applied, newEvents };
@@ -317,7 +334,7 @@ export async function syncStep(
       await writeCursor(db, cursor);
     }
     if (isSubrequestLimit(r.error)) return { ...result, deferred: true };
-    if (r.error) throw r.error;
+    if (r.error) failWith(r.error, result.newEvents);
     if (r.consumed < take.length) return result; // waiting on one signature
     budget -= take.length;
   }
@@ -336,7 +353,7 @@ export async function syncStep(
       r = await ingest(db, rpc, page, "backfill", programId, "finalized", opts.now, ensurePage);
     } catch (error) {
       if (isSubrequestLimit(error)) return { ...result, deferred: true };
-      throw error;
+      failWith(error, result.newEvents);
     }
     result.backfill.applied += r.applied;
     if (r.consumed) cursor.backfillBefore = (page[r.consumed - 1] as SignatureInfo).signature;
@@ -344,7 +361,7 @@ export async function syncStep(
     result.backfill.done = cursor.backfillDone;
     await writeCursor(db, cursor);
     if (isSubrequestLimit(r.error)) return { ...result, deferred: true };
-    if (r.error) throw r.error;
+    if (r.error) failWith(r.error, result.newEvents);
   }
   return result;
 }

@@ -9,7 +9,7 @@ import { log } from "../lib/log";
 import { lockDueRounds, publish } from "./publish";
 import { reconcile } from "./reconcile";
 import { httpRpc } from "./rpc";
-import { retryMissing, syncStep } from "./sync";
+import { eventsOf, retryMissing, syncStep } from "./sync";
 
 /**
  * Sync step: at most 10 transactions + ~3 signature pages = ~13 RPC calls, plus room fan-out.
@@ -31,6 +31,17 @@ function logCronError(step: string, error: unknown): void {
     return;
   }
   log("error", `indexer.${step}_failed`, { err: String(error) });
+}
+
+/** Events applied before a failure travel with the error; they are not re-derived later. */
+async function publishCarried(env: Env, err: unknown): Promise<void> {
+  const events = eventsOf(err);
+  if (!events.length) return;
+  try {
+    await publish(env, events);
+  } catch (pubErr) {
+    logCronError("publish", pubErr);
+  }
 }
 
 export async function scheduled(
@@ -63,6 +74,7 @@ export async function scheduled(
       if (r.retried)
         log("info", "indexer.retry_missing", { retried: r.retried, applied: r.applied });
     } catch (err) {
+      await publishCarried(env, err);
       logCronError("retry_missing", err);
     }
   } else {
@@ -79,6 +91,7 @@ export async function scheduled(
       }
     } catch (err) {
       // The cursor moved past everything that was applied, so the next tick carries on.
+      await publishCarried(env, err);
       logCronError("step", err);
     }
   }

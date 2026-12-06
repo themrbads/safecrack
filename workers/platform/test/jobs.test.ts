@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { lockDueRounds } from "../src/indexer/publish";
 import { scheduled } from "../src/indexer/scheduled";
 import { type Job, jobs, runJobs } from "../src/jobs";
+import { retentionJob } from "../src/safety/retention";
 import {
   CronBudget,
   CRON_D1_LIMIT,
@@ -230,6 +231,26 @@ describe("minute-keyed jobs that were deferred", () => {
       new CronBudget(),
     );
     expect(ran).toEqual([]);
+  });
+
+  it("runs the real hourly retention at :18 after :17 was deferred", async () => {
+    await env.CACHE.delete("cron:deferred");
+    await env.DB.prepare("DELETE FROM mod_pauses").run();
+    await env.DB.prepare(
+      "INSERT INTO mod_pauses (wallet, until, reason, created_at) VALUES ('retention-w', ?, 'test', 1)",
+    )
+      .bind(Math.floor(at(0) / 1000))
+      .run();
+    const rows = () => env.DB.prepare("SELECT COUNT(*) n FROM mod_pauses").first<number>("n");
+    const list = [retentionJob];
+    await runJobs(env, createExecutionContext(), at(17), list, await spent());
+    expect(await rows()).toBe(1);
+    expect(JSON.parse((await env.CACHE.get("cron:deferred")) as string)).toEqual({
+      "safety-retention": at(17),
+    });
+    await runJobs(env, createExecutionContext(), at(18), list, new CronBudget());
+    expect(await rows()).toBe(0);
+    expect(await env.CACHE.get("cron:deferred")).toBeNull();
   });
 
   it("marks the minute-keyed jobs as catching up", () => {
