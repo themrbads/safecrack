@@ -4,6 +4,7 @@
 // NONCE_SECRET, bound to the community id, so it is useless anywhere else and can't be read.
 // Endpoints accept a plain wallet only while its profile exposes that address.
 import { isAddress } from "@solana/kit";
+import type { ProfileCard } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { getProfileCards } from "../profiles/cards";
 
@@ -82,6 +83,10 @@ async function decodeMember(
 
 type MemberEnv = Pick<Env, "DB" | "NONCE_SECRET">;
 
+/** A raw wallet selector works only while the profile shows that wallet and isn't private. */
+const exposed = (card: ProfileCard | undefined, wallet: string) =>
+  card?.wallet === wallet && !card.private;
+
 /** Decode refs and check public wallet selectors in one profile batch. */
 export async function resolveMembers(
   env: MemberEnv,
@@ -94,7 +99,7 @@ export async function resolveMembers(
   );
   const cards = await getProfileCards(env, raw);
   return wallets.map((wallet, index) =>
-    wallet && (values[index]?.startsWith(PREFIX) || cards.get(wallet)?.wallet === wallet)
+    wallet && (values[index]?.startsWith(PREFIX) || exposed(cards.get(wallet), wallet))
       ? wallet
       : null,
   );

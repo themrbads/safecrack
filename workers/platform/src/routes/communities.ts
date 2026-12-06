@@ -738,11 +738,7 @@ communities.post(
     if (row.archived_at !== null) notAvailable();
     await requireAction(c, row, "invite");
     const body = c.req.valid("json");
-    const target = body.wallet
-      ? await resolveMember(c.env, row.id, body.wallet)
-      : await walletForHandle(c.env, body.handle as string);
-    if (!target || !zAddress.safeParse(target).success) notAvailable();
-    if (target === me(c)) throw new ApiException("bad_request", "You're already here.");
+    // Count the try before looking anyone up, so probing wallets burns the daily allowance.
     await rateLimit(
       c.env,
       `communities:invites:${me(c)}`,
@@ -750,6 +746,16 @@ communities.post(
       86_400,
       "That's enough invites for today",
     );
+    const target = body.wallet
+      ? await resolveMember(c.env, row.id, body.wallet)
+      : await walletForHandle(c.env, body.handle as string);
+    // A raw wallet that is hidden or private answers exactly like one nobody knows: the same
+    // 200, nothing written, nobody told.
+    if (!target && body.wallet && zAddress.safeParse(body.wallet).success) {
+      return c.json({ status: "invited" });
+    }
+    if (!target || !zAddress.safeParse(target).success) notAvailable();
+    if (target === me(c)) throw new ApiException("bad_request", "You're already here.");
     const status = await inviteWallet(c.env, c.executionCtx, row, me(c), target, nowSecs());
     return c.json({ status });
   },
