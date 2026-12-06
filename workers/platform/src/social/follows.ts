@@ -186,7 +186,8 @@ async function checkBurst(env: Env, target: string): Promise<void> {
 
 /** actor stops following target (or withdraws a request). Idempotent. */
 export async function unfollow(env: Env, actor: string, target: string): Promise<FollowResult> {
-  await rateLimit(env, `follow:${actor}`, FOLLOWS_PER_HOUR, 3600, "Too many follows, try later");
+  // Its own bucket: unfollowing must not use up the follows, and the other way round.
+  await rateLimit(env, `unfollow:${actor}`, FOLLOWS_PER_HOUR, 3600, "Too many follows, try later");
   await env.DB.batch(removeEdgeStatements(env.DB, actor, target));
   forgetWallet(actor, target);
   return { state: "none", bell: false };

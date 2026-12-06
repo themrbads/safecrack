@@ -25,7 +25,7 @@ import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
 import { localLimit, rateLimit } from "../lib/rate-limit";
 import { jsonBody } from "../lib/validate";
-import { communityFeed, type ProfileCard, profiles, safety } from "../social/deps";
+import { communityFeed, profiles, safety } from "../social/deps";
 import { discoveryList, forgetSuggestions, suggestionsFor } from "../social/discovery";
 import { decodeCursor, feedActors, readActivities, toItems } from "../social/feed";
 import {
@@ -69,6 +69,13 @@ async function targetOf(c: C, raw: string, viewer?: string): Promise<string> {
     throw new ApiException("not_found", NOT_AVAILABLE);
   }
   return wallet;
+}
+
+/** A private profile's counts and lists are the owner's alone; everyone else gets the same refusal. */
+async function assertProfileOpen(c: C, target: string, viewer: string | undefined): Promise<void> {
+  if (viewer === target) return;
+  const card = (await profiles.getProfileCards(c.env, [target], viewer, true)).get(target);
+  if (card?.private) throw new ApiException("not_found", NOT_AVAILABLE);
 }
 
 const waitUntil = (c: C) => (p: Promise<unknown>) => c.executionCtx.waitUntil(p);
@@ -218,6 +225,7 @@ social.get("/players/:handle/social", flagOn, async (c) => {
   localLimit(`social-read:${c.req.header("cf-connecting-ip") ?? "local"}`, 120, 60);
   const viewer = await viewerOf(c);
   const target = await targetOf(c, c.req.param("handle"), viewer);
+  await assertProfileOpen(c, target, viewer);
   const counts = await countsOf(c, target);
   const out = viewer && viewer !== target ? await edgeOf(c.env, viewer, target) : null;
   return c.json({
@@ -245,18 +253,17 @@ const encodeList = (t: number, id: number) =>
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 
-/** Can `viewer` see `target`'s followers (or following) list? The count is always shown. */
+/** Can `viewer` see `target`'s followers (or following) list? */
 async function listVisible(
   c: C,
   target: string,
   viewer: string | undefined,
   which: "followers" | "following",
-  card: ProfileCard | undefined,
 ): Promise<boolean> {
   if (viewer === target) return true;
   const p: Privacy = await getPrivacy(c.env, target);
   if (which === "followers" ? !p.showFollowers : !p.showFollowing) return false;
-  if (p.approveFollowers || card?.private) {
+  if (p.approveFollowers) {
     return viewer ? isFollowing(c.env, viewer, target) : false;
   }
   return true;
@@ -274,12 +281,13 @@ for (const which of ["followers", "following"] as const) {
     const viewer = await viewerOf(c);
     const target = await targetOf(c, c.req.param("handle"), viewer);
     const cursor = listCursor(c.req.query("cursor"));
+    await assertProfileOpen(c, target, viewer);
+    // A hidden list reads like a missing player: no count, no "hidden" flag to tell them apart.
+    if (!(await listVisible(c, target, viewer, which))) {
+      throw new ApiException("not_found", NOT_AVAILABLE);
+    }
     const counts = await countsOf(c, target);
     const count = which === "followers" ? counts.followers : counts.following;
-    const card = (await profiles.getProfileCards(c.env, [target])).get(target);
-    if (!(await listVisible(c, target, viewer, which, card))) {
-      return c.json({ items: [], nextCursor: null, count, hidden: true });
-    }
     const [mine, other] =
       which === "followers" ? ["followee", "follower"] : ["follower", "followee"];
     const { results } = await c.env.DB.prepare(
@@ -446,13 +454,18 @@ describeRoute({
 social.get("/discover/suggested", flagOn, requireSession, async (c) => {
   c.header("cache-control", "private, no-store");
   localLimit(`feed:${me(c)}`, 30, 60);
-  const list = await suggestionsFor(c.env, me(c));
+  const suggested = await suggestionsFor(c.env, me(c));
   const cards = await profiles.getProfileCards(
     c.env,
-    list.map((s) => s.wallet),
+    suggested.map((s) => s.wallet),
     me(c),
     true,
   );
+  // Same rule as /discover/players, applied to the fresh cards as a last check.
+  const list = suggested.filter(({ wallet }) => {
+    const card = cards.get(wallet);
+    return card && !card.walletHidden && !card.private && !card.hideFromBoards;
+  });
   return c.json({
     items: list.map((s) => ({
       player: cards.get(s.wallet),

@@ -95,6 +95,14 @@ export async function buildDiscovery(db: D1Database, now: number): Promise<void>
      GROUP BY owner HAVING COUNT(*) * 5 >= ${MIN_CALLS}`,
   );
   const clear = db.prepare("DELETE FROM player_discovery");
+  // player_stats comes with profiles-stats; until it lands, rank from settled tickets, quietly.
+  const hasStats = await db
+    .prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'player_stats'")
+    .first();
+  if (!hasStats) {
+    await db.batch([clear, db.prepare(fromTickets).bind(since, now)]);
+    return;
+  }
   try {
     await db.batch([clear, db.prepare(withStats).bind(since, now)]);
   } catch (err) {
@@ -103,7 +111,14 @@ export async function buildDiscovery(db: D1Database, now: number): Promise<void>
   }
 }
 
-/** Has the nightly run happened since today's 03:00 UTC? Only checked during that hour. */
+/** Retry a failed night no sooner than this, so a broken step doesn't run every minute. */
+const NIGHTLY_RETRY_SECS = 600;
+
+/**
+ * The nightly run, checked only during 03:00 UTC. "nightly" records the last night that finished
+ * every step; "nightly_try" the last attempt, so a failed night is retried every 10 minutes for
+ * the rest of the hour.
+ */
 export const socialNightly: Job = {
   name: "social-nightly",
   async run(env: Env, _ctx: ExecutionContext, scheduledTime: number) {
@@ -114,24 +129,27 @@ export const socialNightly: Job = {
     const dayStart = Math.floor(
       Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) / 1000,
     );
-    const last = await env.DB.prepare(
-      "SELECT value FROM social_state WHERE name = 'nightly'",
-    ).first<{
-      value: number;
-    }>();
-    if ((last?.value ?? 0) >= dayStart) return;
-    // Mark first so a failing step doesn't retry every minute for the rest of the hour.
-    await env.DB.prepare(
-      `INSERT INTO social_state (name, value) VALUES ('nightly', ?)
-       ON CONFLICT(name) DO UPDATE SET value = excluded.value`,
-    )
-      .bind(now)
-      .run();
-    await runNightly(env.DB, now);
+    const { results } = await env.DB.prepare(
+      "SELECT name, value FROM social_state WHERE name IN ('nightly', 'nightly_try')",
+    ).all<{ name: string; value: number }>();
+    const state = new Map(results.map((r) => [r.name, r.value]));
+    if ((state.get("nightly") ?? 0) >= dayStart) return;
+    if (now - (state.get("nightly_try") ?? 0) < NIGHTLY_RETRY_SECS) return;
+    const save = (name: string) =>
+      env.DB.prepare(
+        `INSERT INTO social_state (name, value) VALUES (?, ?)
+         ON CONFLICT(name) DO UPDATE SET value = excluded.value`,
+      )
+        .bind(name, now)
+        .run();
+    await save("nightly_try");
+    if (await runNightly(env.DB, now)) await save("nightly");
   },
 };
 
-export async function runNightly(db: D1Database, now: number): Promise<void> {
+/** Runs every step even when one fails; true only when all of them worked. */
+export async function runNightly(db: D1Database, now: number): Promise<boolean> {
+  let ok = true;
   for (const [name, step] of [
     ["recount", () => recountFollows(db)],
     ["prune", () => pruneActivities(db, now)],
@@ -140,9 +158,11 @@ export async function runNightly(db: D1Database, now: number): Promise<void> {
     try {
       await step();
     } catch (err) {
+      ok = false;
       log("error", "social.nightly_failed", { step: name, err: String(err) });
     }
   }
+  return ok;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -181,25 +201,54 @@ export function forgetSuggestions(viewer: string) {
   suggestCache.delete(viewer);
 }
 
+/** Wallets whose profile is private, hides its wallet or opts out of boards: never suggested. */
+async function excludedWallets(env: Pick<Env, "DB">, wallets: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const unique = [...new Set(wallets)];
+  for (let i = 0; i < unique.length; i += 90) {
+    const chunk = unique.slice(i, i + 90);
+    const { results } = await env.DB.prepare(
+      `SELECT wallet FROM profiles WHERE wallet IN (${chunk.map(() => "?").join(",")})
+         AND (profile_visibility = 'private' OR wallet_visibility = 'hidden' OR hide_from_boards = 1)`,
+    )
+      .bind(...chunk)
+      .all<{ wallet: string }>();
+    for (const r of results) out.add(r.wallet);
+  }
+  return out;
+}
+
+/** Current rules for a candidate list: blocks, opt-out and profile privacy, read fresh. */
+async function stillEligible(
+  env: Pick<Env, "DB">,
+  viewer: string,
+  list: Suggestion[],
+): Promise<Suggestion[]> {
+  if (!list.length) return list;
+  const wallets = list.map((c) => c.wallet);
+  const [privacy, blocked, excluded] = await Promise.all([
+    getPrivacyMany(env, wallets),
+    safety.blockedSet(env, viewer),
+    excludedWallets(env, wallets),
+  ]);
+  return list.filter(
+    (c) =>
+      !blocked.has(c.wallet) &&
+      !excluded.has(c.wallet) &&
+      privacy.get(c.wallet)?.appearInSuggestions !== false,
+  );
+}
+
 /**
  * Friends of friends: people followed by the people you follow, ranked by how many of them do,
  * over at most 1,000 edges; topped up from discovery. Excludes you, people you already follow
- * or asked to follow, blocked either way and anyone who opted out.
+ * or asked to follow, blocked either way, anyone who opted out, private or hidden-wallet
+ * profiles, and never reads the follows of someone who hid their following list. The cache keeps
+ * the ranking, not the verdict: every read checks the rules again.
  */
 export async function suggestionsFor(env: Pick<Env, "DB">, viewer: string): Promise<Suggestion[]> {
   const hit = suggestCache.get(viewer);
-  if (hit && Date.now() - hit.at < SUGGEST_TTL_MS) {
-    const [privacy, blocked] = await Promise.all([
-      getPrivacyMany(
-        env,
-        hit.value.map((c) => c.wallet),
-      ),
-      safety.blockedSet(env, viewer),
-    ]);
-    return hit.value.filter(
-      (c) => !blocked.has(c.wallet) && privacy.get(c.wallet)?.appearInSuggestions !== false,
-    );
-  }
+  if (hit && Date.now() - hit.at < SUGGEST_TTL_MS) return stillEligible(env, viewer, hit.value);
 
   const [followed, blocked, requested] = await Promise.all([
     followingIds(env, viewer),
@@ -222,6 +271,8 @@ export async function suggestionsFor(env: Pick<Env, "DB">, viewer: string): Prom
       `SELECT followee AS wallet, COUNT(*) AS shared FROM (
          SELECT followee FROM follows
          WHERE follower IN (${sample.map(() => "?").join(",")}) AND status = 'active'
+           AND NOT EXISTS (SELECT 1 FROM privacy_settings ps
+                           WHERE ps.wallet = follows.follower AND ps.show_following = 0)
          LIMIT ?)
        GROUP BY followee ORDER BY shared DESC, followee LIMIT ?`,
     )
@@ -236,13 +287,7 @@ export async function suggestionsFor(env: Pick<Env, "DB">, viewer: string): Prom
       }
     }
   }
-  const privacy = await getPrivacyMany(
-    env,
-    candidates.map((c) => c.wallet),
-  );
-  const value = candidates
-    .filter((c) => privacy.get(c.wallet)?.appearInSuggestions !== false)
-    .slice(0, SUGGESTIONS);
+  const value = (await stillEligible(env, viewer, candidates)).slice(0, SUGGESTIONS);
   if (suggestCache.size > 2_000) suggestCache.clear();
   suggestCache.set(viewer, { at: Date.now(), value });
   return value;

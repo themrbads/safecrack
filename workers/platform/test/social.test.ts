@@ -9,6 +9,7 @@ import { handleQueue } from "../src/indexer/publish";
 import { ulid } from "../src/discussions/posts";
 import { addBlock, clearBlockCache } from "../src/safety/blocks";
 import { socialConsumer } from "../src/social/consumer";
+import { unfollow } from "../src/social/follows";
 import { communityFeed, notifier } from "../src/social/deps";
 import { clearSuggestionCache, runNightly, socialNightly } from "../src/social/discovery";
 import { feedActors, readActivities } from "../src/social/feed";
@@ -128,6 +129,16 @@ describe("follow and unfollow", () => {
     expect(res.headers.get("retry-after")).toBeTruthy();
   });
 
+  it("unfollowing has its own rate-limit bucket", async () => {
+    const a = await player();
+    for (let i = 0; i < 60; i++) await unfollow(env, a.wallet, randomAddress());
+    await expect(unfollow(env, a.wallet, randomAddress())).rejects.toMatchObject({
+      code: "rate_limited",
+    });
+    // The follow bucket was never touched.
+    expect((await followP(a, randomAddress())).status).toBe(200);
+  });
+
   it("a new account with no ticket follows 10 a day", async () => {
     const a = await player({ fresh: true });
     for (let i = 0; i < 10; i++) expect((await followP(a, randomAddress())).status).toBe(200);
@@ -173,8 +184,7 @@ describe("private accounts", () => {
     expect(await counts(owner.wallet)).toEqual({ followers: 0, following: 0, requests: 2 });
 
     // A pending follow sees nothing extra.
-    const hidden = (await (await call(x, `/players/${owner.wallet}/followers`)).json()) as Json;
-    expect(hidden).toMatchObject({ hidden: true, items: [] });
+    expect((await call(x, `/players/${owner.wallet}/followers`)).status).toBe(404);
 
     const reqs = (await (await call(owner, "/follows/requests")).json()) as Json;
     const idOf = (w: string) => reqs.items.find((r: Json) => r.player.wallet === w).id;
@@ -303,16 +313,48 @@ describe("lists", () => {
     expect(JSON.parse(list).items[0].target).toBe(handle);
   });
 
-  it("a hidden list returns the count only, the owner still sees it", async () => {
+  it("a hidden list reads as not available, the owner still sees it", async () => {
     const [t, f, v] = [await player(), await player(), await player()];
     await followP(f, t);
     await call(t, "/me/privacy", "PUT", { showFollowers: false });
-    const res = (await (await call(v, `/players/${t.wallet}/followers`)).json()) as Json;
-    expect(res).toEqual({ items: [], nextCursor: null, count: 1, hidden: true });
+    const res = await call(v, `/players/${t.wallet}/followers`);
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as Json).error.message).toBe("Not available");
     const own = (await (await call(t, `/players/${t.wallet}/followers`)).json()) as Json;
     expect(own.items).toHaveLength(1);
     const chip = (await (await call(null, `/players/${t.wallet}/social`)).json()) as Json;
     expect(chip).toMatchObject({ followers: 1, following: 0, state: "none" });
+  });
+});
+
+describe("private profiles", () => {
+  const makePrivate = (wallet: string, handle: string) =>
+    db
+      .prepare(
+        `INSERT INTO profiles (wallet, handle, profile_visibility, created_at, updated_at)
+         VALUES (?, ?, 'private', 1, 1)`,
+      )
+      .bind(wallet, handle)
+      .run();
+
+  it("counts and lists are not available to anyone but the owner", async () => {
+    const [owner, f, v] = [await player(), await player(), await player()];
+    await makePrivate(owner.wallet, "closeddoor");
+    await followP(f, owner.wallet);
+    for (const path of [
+      `/players/${owner.wallet}/social`,
+      `/players/${owner.wallet}/followers`,
+      `/players/${owner.wallet}/following`,
+      "/players/closeddoor/social",
+    ]) {
+      for (const viewer of [null, v, f]) {
+        const res = await call(viewer, path);
+        expect(res.status).toBe(404);
+        expect(((await res.json()) as Json).error.message).toBe("Not available");
+      }
+    }
+    expect((await call(owner, `/players/${owner.wallet}/social`)).status).toBe(200);
+    expect((await call(owner, `/players/${owner.wallet}/followers`)).status).toBe(200);
   });
 });
 
@@ -498,6 +540,70 @@ describe("feed", () => {
     expect(page.rows.every((r) => actors.includes(r.actor))).toBe(true);
     expect(page.plans.some((p) => p.startsWith("seek"))).toBe(true);
     expect(page.rowsRead).toBeLessThan(300);
+  });
+
+  it("a sparse feed over 1000 follows stays under 50 D1 statements and a few subrequests", async () => {
+    const viewer = randomAddress();
+    const actors = Array.from({ length: 1000 }, () => randomAddress());
+    const t = now();
+    for (let i = 0; i < actors.length; i += 100) {
+      await db.batch(
+        actors
+          .slice(i, i + 100)
+          .map((a, j) =>
+            db
+              .prepare(
+                "INSERT INTO follows (follower, followee, status, created_at) VALUES (?, ?, 'active', ?)",
+              )
+              .bind(viewer, a, i + j),
+          ),
+      );
+    }
+    // Other people's rows spread over every window, so each window is too big to scan.
+    const ages = [3_000, 20_000, 80_000, 200_000];
+    const rows = ages.flatMap((age, w) =>
+      Array.from({ length: 150 }, (_, i) => [randomAddress(), t - age + i, `s${w}-${i}`] as const),
+    );
+    for (let i = 0; i < rows.length; i += 100) {
+      await db.batch(
+        rows.slice(i, i + 100).map(([a, at, key]) =>
+          db
+            .prepare(
+              `INSERT INTO activities (actor, kind, payload, occurred_at, created_at, dedupe_key)
+               VALUES (?, 'achievement', '{}', ?, ?, ?)`,
+            )
+            .bind(a, at, at, key),
+        ),
+      );
+    }
+    let statements = 0;
+    let calls = 0;
+    const counting = {
+      DB: new Proxy(env.DB, {
+        get(target, prop) {
+          const v = Reflect.get(target, prop) as unknown;
+          if (prop === "prepare") {
+            return (q: string) => {
+              statements++;
+              return target.prepare(q);
+            };
+          }
+          if (prop === "batch") {
+            return (stmts: unknown[]) => {
+              calls++;
+              return target.batch(stmts as D1PreparedStatement[]);
+            };
+          }
+          return typeof v === "function" ? v.bind(target) : v;
+        },
+      }),
+    };
+    const actorsNow = await feedActors(counting, viewer);
+    expect(actorsNow).toHaveLength(1000);
+    const page = await readActivities(counting, actorsNow, undefined);
+    expect(page.rows).toEqual([]);
+    expect(statements).toBeLessThan(50);
+    expect(calls).toBeLessThan(10);
   });
 
   it("community feed asks communities, then discussions with the busiest communities first", async () => {
@@ -698,6 +804,114 @@ describe("discovery, suggestions and the nightly job", () => {
     expect(await (await call(v, "/discover/suggested")).json()).toEqual({ items: [] });
   });
 
+  describe("suggestions respect profile privacy", () => {
+    const setProfile = (wallet: string, handle: string, vis: string, walletVis: string) =>
+      db
+        .prepare(
+          `INSERT INTO profiles (wallet, handle, profile_visibility, wallet_visibility, created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, 1, 1)
+           ON CONFLICT(wallet) DO UPDATE SET profile_visibility = ?3, wallet_visibility = ?4`,
+        )
+        .bind(wallet, handle, vis, walletVis)
+        .run();
+
+    async function setup() {
+      const [v, f1, f2] = [await player(), await player(), await player()];
+      await followP(v, f1);
+      await followP(v, f2);
+      const [open, closed, masked] = [randomAddress(), randomAddress(), randomAddress()];
+      await db.batch(
+        [f1.wallet, f2.wallet].flatMap((f) =>
+          [open, closed, masked].map((t) =>
+            db
+              .prepare(
+                "INSERT INTO follows (follower, followee, status, created_at) VALUES (?, ?, 'active', 1)",
+              )
+              .bind(f, t),
+          ),
+        ),
+      );
+      return { v, f1, f2, open, closed, masked };
+    }
+    const wallets = async (v: P) =>
+      ((await (await call(v, "/discover/suggested")).json()) as Json).items.map(
+        (i: Json) => i.player.wallet,
+      );
+
+    it("never suggests a private profile or a hidden wallet", async () => {
+      const { v, open, closed, masked } = await setup();
+      await setProfile(closed, "closedone", "private", "public");
+      await setProfile(masked, "maskedone", "public", "hidden");
+      const text = await (await call(v, "/discover/suggested")).text();
+      expect(text).not.toContain("closedone");
+      expect(text).not.toContain("maskedone");
+      expect(text).not.toContain(masked);
+      expect(JSON.parse(text).items.map((i: Json) => i.player.wallet)).toEqual([open]);
+    });
+
+    it("rechecks on a cache hit when a profile turns private or hides its wallet", async () => {
+      const { v, open, closed, masked } = await setup();
+      expect((await wallets(v)).sort()).toEqual([open, closed, masked].sort());
+      await setProfile(closed, "latepriv", "private", "public");
+      await setProfile(masked, "latemask", "public", "hidden");
+      const text = await (await call(v, "/discover/suggested")).text();
+      expect(text).not.toContain("latepriv");
+      expect(text).not.toContain("latemask");
+      expect(JSON.parse(text).items.map((i: Json) => i.player.wallet)).toEqual([open]);
+      // Blocks and opt-outs are rechecked on the same cached list.
+      await db
+        .prepare(
+          "INSERT INTO privacy_settings (wallet, appear_in_suggestions, updated_at) VALUES (?, 0, 1)",
+        )
+        .bind(open)
+        .run();
+      expect(await wallets(v)).toEqual([]);
+    });
+
+    it("does not read the follows of someone who hid their following list", async () => {
+      const [v, f1, f2] = [await player(), await player(), await player()];
+      await followP(v, f1);
+      await followP(v, f2);
+      const [viaHidden, viaOpen] = [randomAddress(), randomAddress()];
+      await db.batch([
+        db
+          .prepare(
+            "INSERT INTO follows (follower, followee, status, created_at) VALUES (?, ?, 'active', 1)",
+          )
+          .bind(f1.wallet, viaHidden),
+        db
+          .prepare(
+            "INSERT INTO follows (follower, followee, status, created_at) VALUES (?, ?, 'active', 1)",
+          )
+          .bind(f2.wallet, viaOpen),
+      ]);
+      await call(f1, "/me/privacy", "PUT", { showFollowing: false });
+      expect(await wallets(v)).toEqual([viaOpen]);
+    });
+  });
+
+  it("a failed night retries after 10 minutes; a finished one doesn't run twice", async () => {
+    const at = Date.UTC(2026, 11, 5, 3, 1);
+    const ctx = createExecutionContext();
+    const state = async (name: string) =>
+      db.prepare("SELECT value FROM social_state WHERE name = ?").bind(name).first("value");
+    // Break one step: the discovery table can't be written.
+    await db.prepare("ALTER TABLE player_discovery RENAME TO player_discovery_x").run();
+    try {
+      await socialNightly.run(env, ctx, at);
+    } finally {
+      await db.prepare("ALTER TABLE player_discovery_x RENAME TO player_discovery").run();
+    }
+    expect(await state("nightly_try")).toBe(at / 1000);
+    expect(await state("nightly")).toBeNull();
+    await socialNightly.run(env, ctx, at + 60_000); // too soon
+    expect(await state("nightly_try")).toBe(at / 1000);
+    await socialNightly.run(env, ctx, at + 11 * 60_000);
+    expect(await state("nightly")).toBe((at + 11 * 60_000) / 1000);
+    await socialNightly.run(env, ctx, at + 25 * 60_000);
+    expect(await state("nightly_try")).toBe((at + 11 * 60_000) / 1000);
+  });
+
   it("recount fixes drifted counts, discovery ranks by followers gained", async () => {
     const [a, b, c] = [randomAddress(), randomAddress(), randomAddress()];
     const t = now();
@@ -780,10 +994,11 @@ describe("discovery, suggestions and the nightly job", () => {
     await socialNightly.run(env, ctx, Date.UTC(2026, 11, 5, 2, 59));
     expect(await db.prepare("SELECT value FROM social_state").first("value")).toBeNull();
     await socialNightly.run(env, ctx, at);
-    const first = await db.prepare("SELECT value FROM social_state").first("value");
-    expect(first).toBe(at / 1000);
-    await socialNightly.run(env, ctx, at + 60_000);
-    expect(await db.prepare("SELECT value FROM social_state").first("value")).toBe(first);
+    const done = () =>
+      db.prepare("SELECT value FROM social_state WHERE name = 'nightly'").first("value");
+    expect(await done()).toBe(at / 1000);
+    await socialNightly.run(env, ctx, at + 11 * 60_000);
+    expect(await done()).toBe(at / 1000);
   });
 });
 
