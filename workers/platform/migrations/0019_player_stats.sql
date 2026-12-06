@@ -21,20 +21,34 @@ CREATE TABLE IF NOT EXISTS stats_tickets (
   assets TEXT NOT NULL,                       -- comma list, one per leg: SOL,BTC,pair,SOL,BTC
   condition TEXT,                             -- calm | normal | wild | NULL
   payout INTEGER NOT NULL,                    -- owner payout, base units
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  disabled_mask INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_stats_tickets_wallet_lock ON stats_tickets (wallet, lock_ts);
+CREATE INDEX IF NOT EXISTS idx_stats_tickets_wallet_lock ON stats_tickets (wallet, lock_ts, round, ticket);
 
--- Tickets counted per vault, so the catch-up pass can spot vaults with tickets still missing.
--- pending = 1: the vault closed but couldn't be counted yet (its pool, lock time or result isn't
--- indexed yet, e.g. mid-backfill); the catch-up pass retries it.
+-- Count, source position and queue state for each vault. Pending 1 waits for metadata.
+-- Pending 2 has bounded ticket pages left to scan, including historical vaults.
 CREATE TABLE IF NOT EXISTS stats_rounds (
   round TEXT PRIMARY KEY,
   tickets INTEGER NOT NULL,
   pending INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  last_ticket_rowid INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_stats_rounds_pending
+  ON stats_rounds (pending, updated_at, round) WHERE pending > 0;
+
+-- A late fact starts a staged, keyset-paged fold. The published row stays intact until completion.
+CREATE TABLE IF NOT EXISTS stats_refolds (
+  wallet TEXT PRIMARY KEY,
+  last_lock INTEGER,
+  last_round TEXT,
+  totals TEXT,
+  version INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_stats_rounds_pending ON stats_rounds (pending) WHERE pending = 1;
+CREATE INDEX IF NOT EXISTS idx_stats_refolds_next ON stats_refolds (updated_at, wallet);
 
 -- The rollup's place in the indexer's change feed: the last indexed_txs rowid it read, plus that
 -- row's signature (if it no longer matches, the read model was reset and stats rebuild).

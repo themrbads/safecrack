@@ -6,6 +6,7 @@ import {
   CONSISTENCY_MIN_TICKETS,
   consistency,
   insights,
+  LEGS,
   MARKET_CONDITIONS,
   type MarketCondition,
   type PlayerTotals,
@@ -51,7 +52,7 @@ export interface StatsSummary {
     /** Share of calls that were YES, whole percent. */
     yesShare: number | null;
   };
-  weekly: (TallyOut & { week: string })[];
+  weekly: (TallyOut & { week: string; tickets?: number })[];
   participation: {
     firstPlayedAt: number | null;
     lastPlayedAt: number | null;
@@ -101,7 +102,10 @@ export function buildSummary(t: PlayerTotals, now: number): StatsSummary {
       no: out(t.no),
       yesShare: yesNo ? Math.round((t.yes.total / yesNo) * 100) : null,
     },
-    weekly: weeks.map((week) => ({ week, ...out(t.byWeek[week] as Tally) })),
+    weekly: weeks.map((week) => {
+      const tally = t.byWeek[week] as Tally;
+      return { week, ...out(tally), tickets: t.ticketsByWeek?.[week] ?? tally.total / LEGS };
+    }),
     participation: {
       firstPlayedAt: t.firstPlayedAt,
       lastPlayedAt: t.lastPlayedAt,

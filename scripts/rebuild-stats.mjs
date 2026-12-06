@@ -5,10 +5,10 @@
 //
 // Stats are a view of the chain-derived read model (tickets, rounds), so they can always be
 // rebuilt. Steps:
-//   1. POST /api/v1/internal/profiles/rebuild?steps=N   reset the stats tables, run N rollup steps
+//   1. POST /api/v1/internal/profiles/rebuild?steps=N   reset the stats tables and process one page
 //   2. POST /api/v1/internal/profiles/step?steps=N      repeat until the Worker says `done`
-// Each step reads a page of the indexer's change feed, so a call stays inside the Worker's CPU
-// limit; the cron would finish the rest on its own, this just does it now. Rebuilding gives the
+// Each call processes at most one bounded page, even on Workers that accept a larger step hint.
+// The cron would finish on its own. Rebuilding gives the
 // same rows as running incrementally (a test checks it). Safe to run twice.
 //
 // Auth: INDEXER_ADMIN_SECRET from the environment, or workers/platform/.dev.vars for local dev.

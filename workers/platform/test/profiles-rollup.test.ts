@@ -1,12 +1,20 @@
 // Stats rollup over the indexer's read model, using the 35 recorded devnet transactions:
 // hand-counted wallets, run twice = same rows, rebuild = incremental, late tickets, pending
 // vaults, a crash half-way, two writers, and a read-model reset.
+import { emptyTotals, LEG_OFF } from "@safecrack/shared";
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyTransactions } from "../src/indexer/apply";
 import { decodeTransaction } from "../src/indexer/decode";
 import type { RawTx } from "../src/indexer/decode";
-import { drain, rebuildStats, rollupStep, STATS_TABLES } from "../src/profiles/rollup";
+import {
+  drain,
+  rebuildStats,
+  REFOLD_PAGE,
+  rollupStep,
+  STATS_TABLES,
+  TICKET_PAGE,
+} from "../src/profiles/rollup";
 import { resetDb, TXS } from "./indexer-helpers";
 
 const NOW = 1_800_000_000;
@@ -56,6 +64,75 @@ const statsOf = (wallet: string) =>
 beforeEach(resetAll);
 
 describe("backfilled stats equal a hand count", () => {
+  it("counts only active calls in registered beginner vaults, including after rebuilding", async () => {
+    await apply(TXS);
+    // This worktree predates the vault-modes migration. The table matches its relevant columns.
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS vault_modes (
+        pool TEXT PRIMARY KEY, mode TEXT NOT NULL, title TEXT NOT NULL, created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+    ).run();
+    const pool = await env.DB.prepare(
+      "SELECT p.address, p.legs FROM pools p JOIN rounds r ON r.pool = p.address WHERE r.address = ?",
+    )
+      .bind(SETTLED)
+      .first<{ address: string; legs: string }>();
+    if (!pool) throw new Error("fixture lacks a settled vault's pool");
+    const legs = JSON.parse(pool.legs) as { kind: number; a: number; b: number }[];
+    for (const leg of legs.slice(3)) leg.kind = LEG_OFF;
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO vault_modes (pool, mode, title, created_at, updated_at) VALUES (?, 'beginner', 'Beginner', 1, 1)",
+      ).bind(pool.address),
+      env.DB.prepare("UPDATE pools SET legs = ? WHERE address = ?").bind(
+        JSON.stringify(legs),
+        pool.address,
+      ),
+      env.DB.prepare("UPDATE rounds SET result_mask = result_mask & 7 WHERE address = ?").bind(
+        SETTLED,
+      ),
+      env.DB.prepare("UPDATE tickets SET picks = picks & 7 WHERE round = ?").bind(SETTLED),
+    ]);
+    const player = "8vAsEStQmbaaNGyZipGjbhvbfYjarX9ZjK81ruUYtWTh";
+    try {
+      await drain(env.DB, NOW);
+      const stats = await statsOf(player);
+      expect(stats).toMatchObject({
+        tickets: 1,
+        calls: 3,
+        correct: 2,
+        no_calls: 1,
+        current_streak: 1,
+      });
+      expect(await statsOf("3SRDqfkz8WodNBxKL1bByRYckziP54jcBcGCRGaLnQjR")).toMatchObject({
+        correct: 1,
+        calls: 3,
+        current_streak: 0,
+      });
+      const summary = JSON.parse(stats.summary);
+      expect(summary.accuracy.byMode).toEqual({ beginner: { total: 3, correct: 2, pct: 67 } });
+      expect(summary.weekly[0]).toMatchObject({ tickets: 1, total: 3, correct: 2 });
+      const daily = await env.DB.prepare(
+        "SELECT tickets, calls, correct FROM player_stats_daily WHERE wallet = ?",
+      )
+        .bind(player)
+        .first();
+      expect(daily).toEqual({ tickets: 1, calls: 3, correct: 2 });
+      const ledger = await env.DB.prepare(
+        "SELECT mode, disabled_mask FROM stats_tickets WHERE wallet = ? AND round = ?",
+      )
+        .bind(player, SETTLED)
+        .first();
+      expect(ledger).toEqual({ mode: "beginner", disabled_mask: 24 });
+      const before = await statsSnapshot();
+      await rebuildStats(env.DB, NOW);
+      expect(await statsSnapshot()).toEqual(before);
+    } finally {
+      await env.DB.prepare("DELETE FROM vault_modes WHERE pool = ?").bind(pool.address).run();
+    }
+  });
+
   it("matches three devnet wallets counted by hand from /players/:wallet/tickets", async () => {
     await apply(TXS);
     await drain(env.DB, NOW);
@@ -182,6 +259,126 @@ describe("idempotency", () => {
     expect(incremental.stats_tickets).toHaveLength(10);
     await rebuildStats(env.DB, NOW);
     expect(await statsSnapshot()).toEqual(incremental);
+  });
+});
+
+describe("bounded scheduled work", () => {
+  it("resumes a large historical vault after the feed advances, including newly filled old rows", async () => {
+    await apply(TXS);
+    const round = await env.DB.prepare("SELECT pool, closed_sig FROM rounds WHERE address = ?")
+      .bind(SETTLED)
+      .first<{ pool: string; closed_sig: string }>();
+    expect(round).not.toBeNull();
+    const total = TICKET_PAGE * 3;
+    const insert =
+      env.DB.prepare(`INSERT INTO tickets (address, round, pool, owner, picks, entry_sig)
+      VALUES (?, ?, ?, ?, ?, ?)`);
+    await env.DB.batch(
+      Array.from({ length: total }, (_, i) =>
+        insert.bind(
+          `page-ticket-${i}`,
+          SETTLED,
+          round?.pool,
+          `page-wallet-${i}`,
+          i === 0 ? null : 0,
+          i === 0 ? null : round?.closed_sig,
+        ),
+      ),
+    );
+    const first = await rollupStep(env.DB, { now: NOW, ticketPage: 16 });
+    expect(first.facts).toBeLessThanOrEqual(16);
+    expect(first.queued).toBe(true);
+    // Filling an indexed placeholder does not change its source rowid.
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE tickets SET picks = 0, entry_sig = 'late-page' WHERE address = 'page-ticket-0'",
+      ),
+      env.DB.prepare(
+        "INSERT INTO indexed_txs (signature, slot, ok, source) VALUES ('late-page', 1, 1, 'backfill')",
+      ),
+    ]);
+    let ranWithoutFeed = false;
+    for (let i = 0; i < 12; i++) {
+      const page = await rollupStep(env.DB, { now: NOW });
+      ranWithoutFeed ||= page.queued && page.txs === 0;
+      expect(page.facts).toBeLessThanOrEqual(TICKET_PAGE);
+      if (!page.queued) break;
+    }
+    expect(ranWithoutFeed).toBe(true);
+    expect(
+      await env.DB.prepare(`SELECT COUNT(*) AS n FROM stats_tickets
+      WHERE ticket LIKE 'page-ticket-%'`).first("n"),
+    ).toBe(total);
+    const replay = await rollupStep(env.DB, { now: NOW, catchUp: true });
+    expect(replay.facts).toBe(0);
+    expect(replay.queued).toBe(false);
+  });
+
+  it("keeps the prior totals during a paged refold and restarts if an even older ticket arrives", async () => {
+    await apply(TXS);
+    await drain(env.DB, NOW);
+    const wallet = "historic-wallet";
+    const round = await env.DB.prepare("SELECT pool FROM rounds WHERE address = ?")
+      .bind(SETTLED)
+      .first<{ pool: string }>();
+    expect(round).not.toBeNull();
+    const prior = emptyTotals(wallet);
+    prior.lastRound = { round: "newer", lockTs: NOW, score: 5 };
+    const ledger = env.DB.prepare(`INSERT INTO stats_tickets
+      (ticket, wallet, round, pool, mode, lock_ts, settled_at, void, picks,
+       result_mask, assets, payout, created_at)
+      VALUES (?, ?, ?, ?, 'classic', ?, ?, 0, 31, 31, 'SOL,SOL,SOL,SOL,SOL', 0, 1)`);
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO player_stats
+        (wallet, vaults, tickets, voided, calls, correct, perfect,
+         sol_calls, sol_correct, btc_calls, btc_correct, yes_calls, no_calls,
+         current_streak, best_streak, payout, totals, summary, version, created_at, updated_at)
+        VALUES (?, 1,1,0,5,5,1,5,5,0,0,5,0,1,1,0,?,'{}',1,1,1)`).bind(
+        wallet,
+        JSON.stringify(prior),
+      ),
+      // 32 tickets in one vault, all other tickets in separate vaults.
+      ...Array.from({ length: REFOLD_PAGE + 40 }, (_, i) => {
+        const group = i < 32 ? 0 : i - 31;
+        return ledger.bind(
+          `history-ticket-${i}`,
+          wallet,
+          `history-vault-${group}`,
+          round?.pool,
+          NOW - 1000 + group,
+          NOW - 1000 + group,
+        );
+      }),
+    ]);
+    async function addLateTicket(name: string) {
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO tickets (address, round, pool, owner, picks, entry_sig)
+          VALUES (?, ?, ?, ?, 31, ?)`).bind(name, SETTLED, round?.pool, wallet, name),
+        env.DB.prepare(`INSERT INTO indexed_txs (signature, slot, ok, source)
+          VALUES (?, 1, 1, 'backfill')`).bind(name),
+      ]);
+    }
+    await addLateTicket("historic-late");
+    expect((await rollupStep(env.DB, { now: NOW })).queued).toBe(true);
+    expect((await statsOf(wallet)).tickets).toBe(1);
+    const first = await env.DB.prepare(
+      "SELECT last_lock, totals FROM stats_refolds WHERE wallet = ?",
+    )
+      .bind(wallet)
+      .first<{ last_lock: number; totals: string }>();
+    expect(JSON.parse(first?.totals ?? "{}").tickets).toBeLessThanOrEqual(REFOLD_PAGE);
+    await addLateTicket("historic-earlier");
+    const next = await rollupStep(env.DB, { now: NOW });
+    expect(next.queued).toBe(true);
+    expect((await statsOf(wallet)).tickets).toBe(1);
+    await drain(env.DB, NOW);
+    const done = await statsOf(wallet);
+    expect(done.tickets).toBe(REFOLD_PAGE + 42);
+    expect(done.vaults).toBe(REFOLD_PAGE + 10);
+    expect(done.best_streak).toBe(done.vaults);
+    expect(
+      await env.DB.prepare("SELECT 1 FROM stats_refolds WHERE wallet = ?").bind(wallet).first(),
+    ).toBeNull();
   });
 });
 

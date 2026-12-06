@@ -62,6 +62,7 @@ describe("D1 schema (profiles-stats)", () => {
       schema.handleHistory,
       schema.statsTickets,
       schema.statsRounds,
+      schema.statsRefolds,
       schema.statsCursor,
       schema.playerStats,
       schema.playerStatsDaily,

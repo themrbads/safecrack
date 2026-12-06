@@ -9,12 +9,13 @@
 //
 // Privacy (docs/research/profile-privacy-public-chains.md): a private profile is a 404 to
 // everyone but its owner. A hidden wallet is left out of the profile, by-wallet lookups of it
-// are a 404 to others, and history drops ticket addresses and signatures for others.
+// are a 404 to others. History and chain-derived stats stay private to the owner.
 // Tickets stay public on chain either way; the app says so.
 //
 // FEATURE_PROFILES=off (Worker var) turns every /profiles route into a 404.
 import {
   callResults,
+  LEGS,
   type ProfileCard,
   profileUpdateSchema,
   ROUND_SETTLED,
@@ -32,9 +33,10 @@ import { localLimit, rateLimit } from "../lib/rate-limit";
 import { jsonBody, queryParams } from "../lib/validate";
 import { cardFor, getProfileCards } from "../profiles/cards";
 import { drain, rebuildStats } from "../profiles/rollup";
-import { loadSections } from "../profiles/sections";
+import { emptySections, loadSections } from "../profiles/sections";
 import {
   canView,
+  canViewChainActivity,
   ensureProfile,
   forget,
   publicProfile,
@@ -42,7 +44,6 @@ import {
   targetByHandle,
   targetByWallet,
   updateProfile,
-  walletHidden,
 } from "../profiles/store";
 import type { StatsSummary } from "../profiles/summary";
 
@@ -52,11 +53,13 @@ const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
 profileRoutes.use("/profiles/*", async (c, next) => {
-  if (c.env.FEATURE_PROFILES === "off") return errorResponse(c, "not_found", "Route not found");
+  if (c.env.FEATURE_PROFILES !== "on") return errorResponse(c, "not_found", "Route not found");
+  c.header("cache-control", "private, no-store");
   await next();
 });
 profileRoutes.use("/profiles", async (c, next) => {
-  if (c.env.FEATURE_PROFILES === "off") return errorResponse(c, "not_found", "Route not found");
+  if (c.env.FEATURE_PROFILES !== "on") return errorResponse(c, "not_found", "Route not found");
+  c.header("cache-control", "private, no-store");
   await next();
 });
 
@@ -87,7 +90,7 @@ async function resolve(c: Context<AppBindings>): Promise<Target> {
     if (!WALLET.test(wallet)) throw new ApiException("bad_request", "Bad wallet address");
     t = await targetByWallet(c.env.DB, wallet);
     // Looking a hidden wallet up by address would undo hiding it.
-    if (t && walletHidden(t) && t.wallet !== viewer) t = null;
+    if (t && !canViewChainActivity(t, viewer)) t = null;
   } else if (handle !== undefined) {
     t = await targetByHandle(c.env.DB, handle);
   }
@@ -109,16 +112,19 @@ async function profileJson(c: Context<AppBindings>, t: Target) {
   const viewer = c.get("wallet");
   return {
     profile: publicProfile(t, viewer),
-    sections: await loadSections(c.env, t.wallet, undefined, {
-      hideSignatures: walletHidden(t) && t.wallet !== viewer,
-    }),
+    sections: canViewChainActivity(t, viewer)
+      ? await loadSections(c.env, t.wallet)
+      : emptySections(),
   };
 }
 
-const statsJson = (t: Target) => ({
-  stats: t.stats ? (JSON.parse(t.stats.summary) as StatsSummary) : null,
-  updatedAt: t.stats?.updated_at ?? null,
-});
+function statsJson(c: Context<AppBindings>, t: Target) {
+  const stats = canViewChainActivity(t, c.get("wallet")) ? t.stats : null;
+  return {
+    stats: stats ? (JSON.parse(stats.summary) as StatsSummary) : null,
+    updatedAt: stats?.updated_at ?? null,
+  };
+}
 
 // --- series ----------------------------------------------------------------------------------
 
@@ -133,6 +139,9 @@ type SeriesQuery = z.infer<typeof SeriesQuery>;
 const dayStr = (secs: number) => new Date(secs * 1000).toISOString().slice(0, 10);
 
 async function seriesJson(c: Context<AppBindings>, t: Target, q: SeriesQuery) {
+  if (!canViewChainActivity(t, c.get("wallet"))) {
+    return { metric: q.metric, period: q.period, points: [] };
+  }
   const value = (correct: number, calls: number, tickets: number) =>
     q.metric === "accuracy"
       ? calls
@@ -151,7 +160,7 @@ async function seriesJson(c: Context<AppBindings>, t: Target, q: SeriesQuery) {
       period: q.period,
       points: weeks.slice(-span).map((w) => ({
         t: w.week,
-        value: value(w.correct, w.total, w.total / 5),
+        value: value(w.correct, w.total, w.tickets ?? w.total / LEGS),
         correct: w.correct,
         calls: w.total,
       })),
@@ -219,8 +228,8 @@ interface HistoryRow {
 }
 
 async function historyJson(c: Context<AppBindings>, t: Target, q: z.infer<typeof HistoryQuery>) {
+  if (!canViewChainActivity(t, c.get("wallet"))) return { items: [], nextCursor: null };
   const cursor = decodeCursor(q.cursor);
-  const showChain = !walletHidden(t) || t.wallet === c.get("wallet");
   const rows = (
     await c.env.DB.prepare(
       `SELECT t.address, t.round, t.picks, t.entry_sig, t.entry_slot, t.entry_at, t.claim_sig,
@@ -250,10 +259,9 @@ async function historyJson(c: Context<AppBindings>, t: Target, q: z.infer<typeof
         results: settled ? callResults(r.picks, r.result_mask as number) : null,
         outcome: r.outcome ?? "pending",
         payout: r.payout_owner === null ? null : String(r.payout_owner),
-        // Explorer links lead straight to the wallet, so they follow wallet visibility.
-        ticket: showChain ? r.address : null,
-        entrySig: showChain ? r.entry_sig : null,
-        claimSig: showChain ? r.claim_sig : null,
+        ticket: r.address,
+        entrySig: r.entry_sig,
+        claimSig: r.claim_sig,
       };
     }),
     nextCursor:
@@ -312,7 +320,7 @@ describeRoute({
   auth: true,
 });
 profileRoutes.get("/profiles/me/stats", requireSession, async (c) =>
-  c.json(statsJson(await self(c))),
+  c.json(statsJson(c, await self(c))),
 );
 profileRoutes.get(
   "/profiles/me/stats/series",
@@ -391,7 +399,7 @@ for (const base of ["/profiles/by-wallet/:wallet", "/profiles/:handle"]) {
     c.json(await profileJson(c, await resolve(c))),
   );
   profileRoutes.get(`${base}/stats`, readLimit, optionalSession, async (c) =>
-    c.json(statsJson(await resolve(c))),
+    c.json(statsJson(c, await resolve(c))),
   );
   profileRoutes.get(
     `${base}/stats/series`,
@@ -434,12 +442,13 @@ admin.use("*", async (c, next) => {
 const StepsQuery = z.object({ steps: z.coerce.number().int().min(1).max(20).default(10) });
 
 // POST /internal/profiles/rebuild?steps= — empty the stats tables and rebuild from the read
-// model (scripts/rebuild-stats.mjs). Runs `steps` rollup steps now; the cron finishes the rest.
+// model (scripts/rebuild-stats.mjs). Keep the legacy query parameter, but run at most one
+// bounded step per HTTP invocation so an admin request cannot exhaust the shared D1 quota.
 admin.post("/rebuild", queryParams(StepsQuery), async (c) =>
-  c.json(await rebuildStats(c.env.DB, nowSecs(), c.req.valid("query").steps)),
+  c.json(await rebuildStats(c.env.DB, nowSecs(), 1)),
 );
-// POST /internal/profiles/step?steps= — run rollup steps now (catch up faster than the cron).
+// POST /internal/profiles/step?steps= — the client can repeat this bounded step until done.
 admin.post("/step", queryParams(StepsQuery), async (c) =>
-  c.json(await drain(c.env.DB, nowSecs(), c.req.valid("query").steps)),
+  c.json(await drain(c.env.DB, nowSecs(), 1)),
 );
 profileRoutes.route("/internal/profiles", admin);

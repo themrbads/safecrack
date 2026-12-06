@@ -86,6 +86,13 @@ export function callResults(picks: number, resultMask: number): boolean[] {
   return Array.from({ length: LEGS }, (_, i) => pickedYes(picks, i) === pickedYes(resultMask, i));
 }
 
+/** Accuracy excludes disabled calls but keeps each call's original bit position. */
+export function scoredCalls(picks: number, resultMask: number, disabledMask = 0) {
+  return callResults(picks, resultMask).flatMap((correct, leg) =>
+    pickedYes(disabledMask, leg) ? [] : [{ leg, correct }],
+  );
+}
+
 /** Calls right on one ticket, 0..5 (same as `score` in legs.ts). */
 export const ticketScore = (picks: number, resultMask: number): number => score(picks, resultMask);
 
@@ -245,6 +252,8 @@ export interface TicketFact {
   resultMask: number | null;
   /** Asset of each of the five legs. */
   assets: readonly CallAsset[];
+  /** Bit i marks a disabled leg, excluded from accuracy and streaks. */
+  disabledMask?: number;
   condition: MarketCondition | null;
   /** Owner payout in base units (play-USDC x 1e6), from settle share or claim. */
   payout: number;
@@ -266,7 +275,7 @@ export interface PlayerTotals {
   tickets: number;
   voided: number;
   calls: Tally;
-  /** Tickets with all five right. */
+  /** Tickets with every active call right. */
   perfect: number;
   byAsset: Record<CallAsset, Tally>;
   /** YES picks: how often the player said YES, and how often YES was right. */
@@ -278,6 +287,8 @@ export interface PlayerTotals {
   byHour: Tally[];
   /** Calls by ISO week (Monday `YYYY-MM-DD`). */
   byWeek: Record<string, Tally>;
+  /** Exact ticket counts, including modes with fewer than five active calls. */
+  ticketsByWeek?: Record<string, number>;
   streak: { current: number; best: number };
   /** Finished runs of hits, oldest first, the last STREAK_RUNS_KEPT (streak history). */
   streakRuns?: number[];
@@ -354,23 +365,29 @@ export function foldFacts(totals: PlayerTotals, facts: readonly TicketFact[]): P
     let j = i;
     let roundBest = -1;
     let roundPayout = 0;
+    let hit = false;
     while (j < settled.length && (settled[j] as TicketFact).round === first.round) {
       const f = settled[j] as TicketFact;
       const mask = f.resultMask as number;
-      const results = callResults(f.picks, mask);
-      const s = results.filter(Boolean).length;
+      const calls = scoredCalls(f.picks, mask, f.disabledMask);
+      const correct = calls.filter((call) => call.correct).length;
       t.tickets += 1;
-      if (s === LEGS) t.perfect += 1;
+      if (calls.length > 0 && correct === calls.length) t.perfect += 1;
+      hit ||= isStreakHit(correct, calls.length);
       t.payout += f.payout;
       roundPayout += f.payout;
-      if (s > roundBest) roundBest = s;
+      // Keep the existing on-chain 0–5 score for the best-round display.
+      const score = ticketScore(f.picks, mask);
+      if (score > roundBest) roundBest = score;
       t.byMode[f.mode] ??= emptyTally();
       const mode = t.byMode[f.mode] as Tally;
       const wk = weekKey(f.settledAt);
       t.byWeek[wk] ??= emptyTally();
       const week = t.byWeek[wk] as Tally;
+      t.ticketsByWeek ??= {};
+      t.ticketsByWeek[wk] = (t.ticketsByWeek[wk] ?? week.total / LEGS) + 1;
       const hour = t.byHour[hourOf(f.lockTs)] as Tally;
-      results.forEach((ok, leg) => {
+      for (const { correct: ok, leg } of calls) {
         bump(t.calls, ok);
         bump(t.byAsset[f.assets[leg] ?? "other"], ok);
         bump(pickedYes(f.picks, leg) ? t.yes : t.no, ok);
@@ -378,7 +395,7 @@ export function foldFacts(totals: PlayerTotals, facts: readonly TicketFact[]): P
         bump(week, ok);
         bump(hour, ok);
         if (f.condition) bump(t.byCondition[f.condition], ok);
-      });
+      }
       t.firstPlayedAt =
         t.firstPlayedAt === null ? f.settledAt : Math.min(t.firstPlayedAt, f.settledAt);
       t.lastPlayedAt =
@@ -386,7 +403,6 @@ export function foldFacts(totals: PlayerTotals, facts: readonly TicketFact[]): P
       j++;
     }
     t.vaults += 1;
-    const hit = roundBest >= STREAK_HIT_SCORE;
     if (!hit && t.streak.current > 0) {
       t.streakRuns = [...(t.streakRuns ?? []), t.streak.current].slice(-STREAK_RUNS_KEPT);
     }
@@ -406,18 +422,27 @@ export function foldFacts(totals: PlayerTotals, facts: readonly TicketFact[]): P
   return t;
 }
 
+/** Apply the classic three-of-five threshold as a proportion of active calls. */
+function isStreakHit(correct: number, calls: number): boolean {
+  return calls > 0 && correct * LEGS >= calls * STREAK_HIT_SCORE;
+}
+
 /** Streak history (one hit/miss per vault, oldest first) from facts. */
 export function vaultHits(facts: readonly TicketFact[]): boolean[] {
-  const best = new Map<string, { lockTs: number; round: string; score: number }>();
+  const rounds = new Map<string, { lockTs: number; round: string; hit: boolean }>();
   for (const f of facts) {
-    if (f.void || f.resultMask === null) continue;
-    const s = ticketScore(f.picks, f.resultMask);
-    const cur = best.get(f.round);
-    if (!cur || s > cur.score) best.set(f.round, { lockTs: f.lockTs, round: f.round, score: s });
+    if (f.void || f.resultMask === null || rounds.get(f.round)?.hit) continue;
+    const calls = scoredCalls(f.picks, f.resultMask, f.disabledMask);
+    const correct = calls.filter((call) => call.correct).length;
+    rounds.set(f.round, {
+      lockTs: f.lockTs,
+      round: f.round,
+      hit: isStreakHit(correct, calls.length),
+    });
   }
-  return [...best.values()]
+  return [...rounds.values()]
     .sort((a, b) => a.lockTs - b.lockTs || (a.round < b.round ? -1 : 1))
-    .map((v) => v.score >= STREAK_HIT_SCORE);
+    .map((v) => v.hit);
 }
 
 // ---------------------------------------------------------------------------------------------

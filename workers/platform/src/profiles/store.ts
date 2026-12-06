@@ -129,6 +129,10 @@ export const canView = (t: Target, viewer: string | undefined) =>
 
 export const walletHidden = (t: Target) => t.profile?.wallet_visibility === "hidden";
 
+/** Chain-derived details can correlate an otherwise hidden wallet with its public handle. */
+export const canViewChainActivity = (t: Target, viewer: string | undefined) =>
+  !walletHidden(t) || t.wallet === viewer;
+
 // ---------------------------------------------------------------------------------------------
 // What the API returns
 
@@ -136,17 +140,18 @@ export function publicProfile(t: Target, viewer: string | undefined) {
   const p = t.profile;
   const owner = t.wallet === viewer;
   const hidden = walletHidden(t);
-  const summary = t.stats ? (JSON.parse(t.stats.summary) as StatsSummary) : null;
+  const showActivity = canViewChainActivity(t, viewer);
+  const summary = showActivity && t.stats ? (JSON.parse(t.stats.summary) as StatsSummary) : null;
   return {
     handle: p?.handle ?? null,
     displayName: p?.display_name ?? null,
     bio: p?.bio ?? null,
     avatar: p?.avatar ?? DEFAULT_AVATAR,
     /** Null when the owner hid it (owners always see their own). */
-    wallet: hidden && !owner ? null : t.wallet,
+    wallet: showActivity ? t.wallet : null,
     walletHidden: hidden,
     /** Profile creation, or the first ticket for a wallet that never signed in. */
-    createdAt: p?.created_at ?? t.stats?.first_played_at ?? null,
+    createdAt: p?.created_at ?? (showActivity ? t.stats?.first_played_at : null) ?? null,
     isOwner: owner,
     headline: summary && {
       vaults: summary.totals.vaults,

@@ -422,12 +422,51 @@ describe("stats from the rollup", () => {
       .bind(PLAYER)
       .run();
     clearProfileCache();
-    const hidden = (await (await get("/profiles/hider/history")).json()) as Json;
-    expect(hidden.items[0]).toMatchObject({
-      score: 3,
-      ticket: null,
-      entrySig: null,
-      claimSig: null,
+    const hidden = await get("/profiles/hider/history?limit=1");
+    expect(hidden.headers.get("cache-control")).toBe("private, no-store");
+    expect(await hidden.json()).toEqual({ items: [], nextCursor: null });
+    expect(await (await get("/profiles/hider/history?cursor=%%%")).json()).toEqual({
+      items: [],
+      nextCursor: null,
     });
+    expect(await (await get("/profiles/hider/stats")).json()).toEqual({
+      stats: null,
+      updatedAt: null,
+    });
+    for (const period of ["day", "week"]) {
+      const response = await get(`/profiles/hider/stats/series?period=${period}`);
+      expect(await response.json()).toEqual({ metric: "accuracy", period, points: [] });
+    }
+    const identity = (await (await get("/profiles/hider")).json()) as Json;
+    expect(identity.profile).toMatchObject({ handle: "hider", wallet: null, headline: null });
+    expect((await get(`/profiles/by-wallet/${PLAYER}/history`)).status).toBe(404);
+  });
+
+  it("shows the hidden wallet owner the same history and stats as their personal dashboard", async () => {
+    const owner = await signIn();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE tickets SET owner = ? WHERE owner = ?").bind(owner.wallet, PLAYER),
+      env.DB.prepare("UPDATE player_stats SET wallet = ? WHERE wallet = ?").bind(
+        owner.wallet,
+        PLAYER,
+      ),
+    ]);
+    expect(
+      (await put(owner.cookie, { handle: "mine_hidden", walletVisibility: "hidden" })).status,
+    ).toBe(200);
+    for (const suffix of ["/history", "/stats", "/stats/series?period=week"]) {
+      const [handle, own] = await Promise.all([
+        get(`/profiles/mine_hidden${suffix}`, owner.cookie),
+        get(`/profiles/me${suffix}`, owner.cookie),
+      ]);
+      expect(handle.status).toBe(200);
+      expect(await handle.json()).toEqual(await own.json());
+    }
+    const hiddenHistory = (await (
+      await get("/profiles/mine_hidden/history", owner.cookie)
+    ).json()) as Json;
+    expect(hiddenHistory.items[0]).toMatchObject({ score: 3, picks: 21 });
+    expect(hiddenHistory.items[0].ticket).toBeTruthy();
+    expect(hiddenHistory.items[0].entrySig).toBeTruthy();
   });
 });

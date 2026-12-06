@@ -40,11 +40,12 @@ export const statsTickets = sqliteTable(
     picks: integer("picks").notNull(),
     resultMask: integer("result_mask"),
     assets: text("assets").notNull(),
+    disabledMask: integer("disabled_mask").notNull().default(0),
     condition: text("condition"),
     payout: integer("payout").notNull(),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [index("idx_stats_tickets_wallet_lock").on(t.wallet, t.lockTs)],
+  (t) => [index("idx_stats_tickets_wallet_lock").on(t.wallet, t.lockTs, t.round, t.ticket)],
 );
 
 export const statsRounds = sqliteTable("stats_rounds", {
@@ -52,7 +53,22 @@ export const statsRounds = sqliteTable("stats_rounds", {
   tickets: integer("tickets").notNull(),
   pending: integer("pending").notNull(),
   updatedAt: integer("updated_at").notNull(),
+  lastTicketRowid: integer("last_ticket_rowid").notNull().default(0),
+  revision: integer("revision").notNull().default(0),
 });
+
+export const statsRefolds = sqliteTable(
+  "stats_refolds",
+  {
+    wallet: text("wallet").primaryKey(),
+    lastLock: integer("last_lock"),
+    lastRound: text("last_round"),
+    totals: text("totals"),
+    version: integer("version").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [index("idx_stats_refolds_next").on(t.updatedAt, t.wallet)],
+);
 
 export const statsCursor = sqliteTable("stats_cursor", {
   name: text("name").primaryKey(),

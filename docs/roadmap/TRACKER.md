@@ -175,7 +175,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.1.02 | Public Player Profiles | Display name | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: checked like handles |
 | F4.1.03 | Public Player Profiles | Profile picture | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: 12 preset rings, no uploads (ADR 0010) |
 | F4.1.04 | Public Player Profiles | Player biography | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21 |
-| F4.1.05 | Public Player Profiles | Wallet address or privacy-controlled wallet display | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: hidden wallet never in a response |
+| F4.1.05 | Public Player Profiles | Wallet address or privacy-controlled wallet display | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: hidden wallet and its chain activity are owner-only |
 | F4.1.06 | Public Player Profiles | Account creation date | W2 | profiles-stats | review | #21 | Profile `createdAt` |
 | F4.1.07 | Public Player Profiles | Total vaults participated in | W2 | profiles-stats | review | #21 | Rollup totals |
 | F4.1.08 | Public Player Profiles | Total correct predictions | W2 | profiles-stats | review | #21 | Rollup totals |
@@ -188,14 +188,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.1.15 | Public Player Profiles | Player level | W2 | profiles-stats | review | #21 | Section slot (level, xp). Filled by the progression provider |
 | F4.1.16 | Public Player Profiles | Tournament history | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the tournaments provider |
 | F4.1.17 | Public Player Profiles | Competition history | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the competitions provider |
-| F4.1.18 | Public Player Profiles | Favourite game modes | W2 | profiles-stats | review | #21 | Counted by pool mode |
+| F4.1.18 | Public Player Profiles | Favourite game modes | W2 | profiles-stats | review | #21 | Counted by the vault registry mode |
 | F4.2.01 | Player Statistics | Total tickets | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.2.02 | Player Statistics | Total predictions | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.2.03 | Player Statistics | Correct predictions | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.2.04 | Player Statistics | Incorrect predictions | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.2.05 | Player Statistics | Overall accuracy | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.2.06 | Player Statistics | Accuracy by asset | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
-| F4.2.07 | Player Statistics | Accuracy over time | W2 | profiles-stats | review | #21 | Weekly and daily series |
+| F4.2.07 | Player Statistics | Accuracy over time | W2 | profiles-stats | review | #21 | Weekly and daily series count active calls |
 | F4.2.08 | Player Statistics | Historical performance | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.2.09 | Player Statistics | Performance by vault type | W2 | profiles-stats | review | #21 | By mode |
 | F4.2.10 | Player Statistics | Performance across market conditions | W2 | profiles-stats | review | #21 | Calm, normal, wild from the price move |
