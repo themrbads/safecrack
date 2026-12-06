@@ -54,7 +54,11 @@ export function formatApiKey(kind: KeyKind, bytes: Uint8Array): string {
   let body = "";
   for (let i = 0; i < bytes.length; i += 3) {
     const n = ((bytes[i] as number) << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
-    body += A.charAt((n >> 18) & 63) + A.charAt((n >> 12) & 63) + A.charAt((n >> 6) & 63) + A.charAt(n & 63);
+    body +=
+      A.charAt((n >> 18) & 63) +
+      A.charAt((n >> 12) & 63) +
+      A.charAt((n >> 6) & 63) +
+      A.charAt(n & 63);
   }
   body = body.slice(0, BODY_LEN); // 32 bytes = 42 full characters plus 2 bits, no padding
   return `${KEY_PREFIX[kind]}${body}${base62(crc32(body))}`;
