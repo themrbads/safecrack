@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 import { Chip } from "../../components/Chip";
 import { Pins } from "../../components/Pins";
+import { EmptyState, LinkButton, Page, PageHeader } from "../../components/ui";
 import { usdc } from "../../lib/format";
 import { roundStatus } from "../../lib/game";
 import { useGame } from "../../state/game";
@@ -10,18 +11,12 @@ export function Placeholder({ title, what }: { title: string; what: string }) {
   const params = useParams();
   const name = Object.values(params)[0];
   return (
-    <section className="page" aria-labelledby="ph-h">
-      <header className="page-head">
-        <h2 id="ph-h">
-          {title}
-          {name ? ` · ${name}` : ""}
-        </h2>
-        <p className="empty">{what} is coming soon.</p>
-      </header>
-      <p>
-        <Link to="/">Back to the open vault</Link>
-      </p>
-    </section>
+    <Page width="narrow">
+      <PageHeader title={name ? `${title} · ${name}` : title} />
+      <EmptyState icon="Info" title="Not open yet" action={<LinkButton to="/">Back to the open vault</LinkButton>}>
+        {what} is coming soon.
+      </EmptyState>
+    </Page>
   );
 }
 
@@ -32,19 +27,20 @@ export function VaultRound() {
   const r = [...s.taking, ...(s.running ? [s.running] : []), ...s.recent].find((x) => x.id === id);
   if (!r) return <Placeholder title={`Vault #${Number.isFinite(id) ? id : "?"}`} what="The page for older vaults" />;
   return (
-    <section className="page" aria-labelledby="vr-h">
-      <header className="page-head">
-        <h2 id="vr-h">
-          Vault #{r.id} <Chip status={roundStatus(r, s, now)} />
-        </h2>
-        <p>
-          {r.tickets} tickets · pot <span className="num">{usdc(r.pot || r.stakes + s.pool.carry)}</span> play-USDC
-        </p>
-      </header>
+    <Page width="narrow">
+      <PageHeader
+        title={`Vault #${r.id}`}
+        badge={<Chip status={roundStatus(r, s, now)} />}
+        description={
+          <>
+            {r.tickets} tickets · pot <span className="num">{usdc(r.pot || r.stakes + s.pool.carry)}</span> play-USDC
+          </>
+        }
+      />
       {r.result != null && r.state === 1 && <Pins picks={r.result} labels={s.pool.legs.map((l) => l.label)} />}
       <p>
         <Link to="/">Back to the open vault</Link>
       </p>
-    </section>
+    </Page>
   );
 }

@@ -176,7 +176,7 @@ test("a claim that fails shows a calm error and leaves the challenge claimable",
   await page.goto("/play/quests?flags=progression");
   const done = page.locator('[data-quest="play-3"]');
   await done.getByRole("button", { name: "Claim 50 XP" }).click();
-  await expect(page.locator(".toast.bad")).toContainText("Server busy");
+  await expect(page.locator(".ui-toast[data-kind=bad]")).toContainText("Server busy");
   await expect(done.getByRole("button", { name: "Claim 50 XP" })).toBeEnabled();
 });
 

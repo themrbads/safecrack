@@ -19,7 +19,7 @@
 .top {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-header);
   padding-top: env(safe-area-inset-top, 0px);
   background: color-mix(in oklab, var(--bg-1), transparent 6%);
   backdrop-filter: blur(8px);
@@ -388,8 +388,7 @@
 .track-bar i.now {
   opacity: 0.55;
 }
-.waiting,
-.offline {
+.waiting {
   display: grid;
   justify-items: center;
   gap: var(--s-4);
@@ -397,8 +396,7 @@
   color: var(--ink-3);
   text-align: center;
 }
-.waiting .vault,
-.offline .vault {
+.waiting .vault {
   width: 140px;
 }
 
@@ -1055,7 +1053,7 @@ textarea {
 .sheet-wrap {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-sheet);
   display: grid;
   place-items: center;
   padding: var(--s-4);
@@ -1150,7 +1148,7 @@ textarea {
   position: fixed;
   left: 50%;
   bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px) + var(--s-5));
-  z-index: 40;
+  z-index: var(--z-toast);
   width: min(calc(100% - 32px), 480px);
   transform: translateX(-50%);
   pointer-events: none;
@@ -1185,16 +1183,6 @@ textarea {
   max-width: var(--page-max);
   margin: 0 auto;
   padding: var(--s-6) var(--s-4);
-}
-.sk {
-  border-radius: var(--r-2);
-  background: var(--bg-3);
-}
-.sk-wide {
-  height: 480px;
-}
-.sk-rail {
-  height: 420px;
 }
 
 /* ---------- tablet: stack the rail under the builder ---------- */
@@ -1263,7 +1251,7 @@ textarea {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 30;
+    z-index: var(--z-bar);
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -1318,7 +1306,7 @@ textarea {
   .dock {
     position: sticky;
     bottom: calc(var(--bar-h) + env(safe-area-inset-bottom, 0px) + var(--s-2));
-    z-index: 10;
+    z-index: var(--z-dock);
     box-shadow:
       var(--edge),
       0 12px 28px -12px oklch(0 0 0 / 0.25);
@@ -1520,6 +1508,9 @@ a.tab {
 .api-banner {
   margin: var(--s-2) 0;
   overflow-wrap: anywhere;
+}
+.main > .ui-notice {
+  margin-bottom: var(--s-4);
 }
 
 /* Notifications: the bell, the inbox and the settings grid. */

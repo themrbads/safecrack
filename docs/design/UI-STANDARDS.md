@@ -25,7 +25,7 @@ Use the variable, never the raw value. A hex, `rgb()`, `oklch()`, a pixel size f
 | Radius | `--r-1` 3 (chips, badges, pins), `--r-2` 6 (cards, buttons, inputs, sheets), `--r-round` (avatars, switches, dots) | Nothing else. No 8, 12, 16. |
 | Depth | `--edge` raised small control, `--edge-seated` pressed, `--float` the one floating card, `--pop` toasts and menus | A screen has at most one `--float` surface. Cards use a 1px line, not a shadow. |
 | Motion | `--t-instant` 90ms, `--t-quick` 160ms, `--t-base` 240ms, `--t-weighty` 600ms; `--ease-std`, `--ease-out`, `--ease-exit`, `--ease-emph` | Hover and press 90–160ms. Things arriving 240ms. The 600ms curve is for the vault lock and the reveal only. |
-| Layers | `--z-header` 20, `--z-bar` 30, `--z-toast` 40, `--z-sheet` 50, `--scrim` | Every fixed or sticky element takes one. |
+| Layers | `--z-dock` 10, `--z-header` 20, `--z-bar` 30, `--z-toast` 40, `--z-sheet` 50, `--scrim` | Every fixed or sticky element takes one. |
 | Sizes | `--control-h` 44px, `--page-max` 1200px in `tokens.css`. `--top-h` 56px and `--bar-h` 60px (phones) live in `styles.css`, next to the shell that uses them. | |
 
 Type roles (use the shared parts and these map for you):

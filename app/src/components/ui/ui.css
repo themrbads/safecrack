@@ -731,6 +731,9 @@ button.ui-listrow-in:hover {
 .ui-empty p {
   max-width: 44ch;
 }
+.ui-empty .vault {
+  width: 140px;
+}
 .ui-empty-icon {
   display: grid;
   place-items: center;

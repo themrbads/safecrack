@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
+import { ErrorState, Notice, Skeleton, SkeletonGroup, Toast } from "../components/ui";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { LevelChip } from "../features/progression/LevelChip";
 import { UnlockToasts } from "../features/progression/UnlockToasts";
@@ -29,8 +30,9 @@ const LiveLink = lazy(() => import("./LiveLink"));
 /** The VaultRoom socket lives on the Worker, next to /api/v1/game (not on the old round server). */
 const liveOrigin = API.endsWith("/api/v1/game") ? new URL(API, location.href).origin : null;
 
-/** A screen that throws shows this instead of a blank page, and the error is reported. */
-class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
+/** A screen that throws shows this instead of a blank page, and the error is reported. A header extra
+ *  (bell, level chip) passes `fallback={null}` so it simply disappears instead of taking the app down. */
+class ScreenBoundary extends Component<{ children: ReactNode; path: string; fallback?: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -43,14 +45,11 @@ class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { 
   }
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
     return (
-      <div className="offline" role="alert">
-        <Vault />
-        <p>Something went wrong on this screen. Your tickets and wallet are safe.</p>
-        <button type="button" className="btn btn-ghost" onClick={() => location.reload()}>
-          Reload
-        </button>
-      </div>
+      <ErrorState art={<Vault />} title="Something went wrong on this screen." retryLabel="Reload" onRetry={() => location.reload()}>
+        Your tickets and wallet are safe.
+      </ErrorState>
     );
   }
 }
@@ -66,20 +65,13 @@ function Toasts() {
   return (
     <>
       <div className="toast-slot" role="status">
-        {toast?.kind === "ok" && (
-          <div key={toast.id} className="toast">
-            {toast.text}
-          </div>
-        )}
+        {toast?.kind === "ok" && <Toast key={toast.id}>{toast.text}</Toast>}
       </div>
       <div className="toast-slot" role="alert">
         {toast?.kind === "bad" && (
-          <div key={toast.id} className="toast bad">
-            <span>{toast.text}</span>
-            <button type="button" className="btn-link" onClick={() => set({ toast: null })}>
-              Dismiss
-            </button>
-          </div>
+          <Toast key={toast.id} kind="bad" onDismiss={() => set({ toast: null })}>
+            {toast.text}
+          </Toast>
         )}
       </div>
     </>
@@ -180,7 +172,9 @@ export function AppShell() {
                 Install
               </button>
             )}
-            <NotificationBell />
+            <ScreenBoundary path={pathname} fallback={null}>
+              <NotificationBell />
+            </ScreenBoundary>
             <button
               type="button"
               className="icon-btn theme-btn"
@@ -196,7 +190,11 @@ export function AppShell() {
               <Icon name={sound ? "SoundOn" : "SoundOff"} />
               <span className="visually-hidden">Sound</span>
             </button>
-            {progression && <LevelChip />}
+            {progression && (
+              <ScreenBoundary path={pathname} fallback={null}>
+                <LevelChip />
+              </ScreenBoundary>
+            )}
             <button type="button" className="balance" onClick={() => navigate("/you")}>
               <span className="visually-hidden">Balance </span>
               <span className="num">{usdc(me?.usdc ?? 0)}</span>
@@ -207,39 +205,46 @@ export function AppShell() {
       </header>
 
       {apiOverridden && (
-        <p className="note signal api-banner" role="status">
-          Test server: <span className="mono">{new URL(API).host}</span>. Only use it if you trust whoever sent the link.{" "}
-          <button type="button" className="btn-link" onClick={clearApiOverride}>
-            Use the real server
-          </button>
-        </p>
+        <Notice
+          tone="signal"
+          className="api-banner"
+          action={
+            <button type="button" className="btn-link" onClick={clearApiOverride}>
+              Use the real server
+            </button>
+          }
+        >
+          Test server: <span className="mono">{new URL(API).host}</span>. Only use it if you trust whoever sent the link.
+        </Notice>
       )}
       {!s && !error && !vaultOpen && (
-        <div className="skeleton" role="status" aria-label="Loading">
-          <div className="sk sk-wide" />
-          <div className="sk sk-rail" />
+        <div className="skeleton">
+          <SkeletonGroup>
+            <Skeleton h={480} block />
+          </SkeletonGroup>
+          <Skeleton className="sk-rail" h={420} block />
         </div>
       )}
       {error && !s && !vaultOpen && (
-        <div className="offline" role="alert">
-          <Vault />
-          <p>Can't reach the Safecrack vault server right now.</p>
-          <button type="button" className="btn btn-ghost" onClick={() => void refetch()}>
-            Try again
-          </button>
-        </div>
+        <ErrorState art={<Vault />} title="Can't reach the Safecrack vault server right now." onRetry={() => void refetch()}>
+          Your tickets and wallet are safe.
+        </ErrorState>
       )}
 
       {(s || vaultOpen) && (
         <main className="main">
-          {funding === "working" && <p className="note">Setting up your wallet with 50.00 play-USDC…</p>}
+          {funding === "working" && <Notice>Setting up your wallet with 50.00 play-USDC…</Notice>}
           {funding?.startsWith("failed") && (
-            <div className="note bad" role="alert">
-              Couldn't fund your wallet ({funding.slice(8)}).{" "}
-              <button type="button" className="btn-link" onClick={() => void claimFaucet()} disabled={busy}>
-                Try again
-              </button>
-            </div>
+            <Notice
+              tone="danger"
+              action={
+                <button type="button" className="btn-link" onClick={() => void claimFaucet()} disabled={busy}>
+                  Try again
+                </button>
+              }
+            >
+              Couldn't fund your wallet ({funding.slice(8)}).
+            </Notice>
           )}
           <ScreenBoundary path={pathname}>
             <Outlet />
