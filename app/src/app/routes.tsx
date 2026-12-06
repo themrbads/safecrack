@@ -18,6 +18,7 @@ import { PrefsPage } from "../features/notifications/PrefsPage";
 import { ModesPage } from "../features/modes/ModesPage";
 import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
+import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
@@ -64,7 +65,8 @@ export const routes: RouteObject[] = [
       { path: "insights", element: <InsightsRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },
-      { path: "u/:handle", element: <Placeholder title="Player" what="Player profiles" /> },
+      { path: "u/:handle", element: <PlayerRoute /> },
+      { path: "me/stats", element: <MeStatsRoute /> },
       {
         path: "communities",
         element: (

@@ -171,44 +171,44 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.7.07 | Spectator Mode | Community reactions | W4 | spectator-events | todo |  |  |
 | F3.7.08 | Spectator Mode | Tournament standings | W4 | spectator-events | todo |  |  |
 | F3.7.09 | Spectator Mode | Shareable spectator links | W4 | spectator-events | todo |  |  |
-| F4.1.01 | Public Player Profiles | Username | W2 | profiles-stats | todo |  |  |
-| F4.1.02 | Public Player Profiles | Display name | W2 | profiles-stats | todo |  |  |
-| F4.1.03 | Public Player Profiles | Profile picture | W2 | profiles-stats | todo |  |  |
-| F4.1.04 | Public Player Profiles | Player biography | W2 | profiles-stats | todo |  |  |
-| F4.1.05 | Public Player Profiles | Wallet address or privacy-controlled wallet display | W2 | profiles-stats | todo |  |  |
-| F4.1.06 | Public Player Profiles | Account creation date | W2 | profiles-stats | todo |  |  |
-| F4.1.07 | Public Player Profiles | Total vaults participated in | W2 | profiles-stats | todo |  |  |
-| F4.1.08 | Public Player Profiles | Total correct predictions | W2 | profiles-stats | todo |  |  |
-| F4.1.09 | Public Player Profiles | Overall prediction accuracy | W2 | profiles-stats | todo |  |  |
-| F4.1.10 | Public Player Profiles | SOL prediction accuracy | W2 | profiles-stats | todo |  |  |
-| F4.1.11 | Public Player Profiles | BTC prediction accuracy | W2 | profiles-stats | todo |  |  |
-| F4.1.12 | Public Player Profiles | Winning streak | W2 | profiles-stats | todo |  |  |
-| F4.1.13 | Public Player Profiles | Best historical performance | W2 | profiles-stats | todo |  |  |
-| F4.1.14 | Public Player Profiles | Achievements | W2 | profiles-stats | todo |  |  |
-| F4.1.15 | Public Player Profiles | Player level | W2 | profiles-stats | todo |  |  |
-| F4.1.16 | Public Player Profiles | Tournament history | W2 | profiles-stats | todo |  |  |
-| F4.1.17 | Public Player Profiles | Competition history | W2 | profiles-stats | todo |  |  |
-| F4.1.18 | Public Player Profiles | Favourite game modes | W2 | profiles-stats | todo |  |  |
-| F4.2.01 | Player Statistics | Total tickets | W2 | profiles-stats | todo |  |  |
-| F4.2.02 | Player Statistics | Total predictions | W2 | profiles-stats | todo |  |  |
-| F4.2.03 | Player Statistics | Correct predictions | W2 | profiles-stats | todo |  |  |
-| F4.2.04 | Player Statistics | Incorrect predictions | W2 | profiles-stats | todo |  |  |
-| F4.2.05 | Player Statistics | Overall accuracy | W2 | profiles-stats | todo |  |  |
-| F4.2.06 | Player Statistics | Accuracy by asset | W2 | profiles-stats | todo |  |  |
-| F4.2.07 | Player Statistics | Accuracy over time | W2 | profiles-stats | todo |  |  |
-| F4.2.08 | Player Statistics | Historical performance | W2 | profiles-stats | todo |  |  |
-| F4.2.09 | Player Statistics | Performance by vault type | W2 | profiles-stats | todo |  |  |
-| F4.2.10 | Player Statistics | Performance across market conditions | W2 | profiles-stats | todo |  |  |
-| F4.2.11 | Player Statistics | Participation frequency | W2 | profiles-stats | todo |  |  |
-| F4.2.12 | Player Statistics | Streak history | W2 | profiles-stats | todo |  |  |
-| F4.2.13 | Player Statistics | Tournament performance | W2 | profiles-stats | todo |  |  |
-| F4.3.01 | Player Reputation | Historical prediction accuracy | W2 | profiles-stats | todo |  |  |
-| F4.3.02 | Player Reputation | Consistency | W2 | profiles-stats | todo |  |  |
-| F4.3.03 | Player Reputation | Tournament achievements | W2 | profiles-stats | todo |  |  |
-| F4.3.04 | Player Reputation | Community contributions | W2 | profiles-stats | todo |  |  |
-| F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | todo |  |  |
-| F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | todo |  |  |
-| F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | todo |  |  |
+| F4.1.01 | Public Player Profiles | Username | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: handle rules, 30 day hold, once a week |
+| F4.1.02 | Public Player Profiles | Display name | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: checked like handles |
+| F4.1.03 | Public Player Profiles | Profile picture | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: 12 preset rings, no uploads (ADR 0010) |
+| F4.1.04 | Public Player Profiles | Player biography | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21 |
+| F4.1.05 | Public Player Profiles | Wallet address or privacy-controlled wallet display | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: hidden wallet and its chain activity are owner-only |
+| F4.1.06 | Public Player Profiles | Account creation date | W2 | profiles-stats | review | #21 | Profile `createdAt` |
+| F4.1.07 | Public Player Profiles | Total vaults participated in | W2 | profiles-stats | review | #21 | Rollup totals |
+| F4.1.08 | Public Player Profiles | Total correct predictions | W2 | profiles-stats | review | #21 | Rollup totals |
+| F4.1.09 | Public Player Profiles | Overall prediction accuracy | W2 | profiles-stats | review | #21 | Rollup totals, Wilson for ranking |
+| F4.1.10 | Public Player Profiles | SOL prediction accuracy | W2 | profiles-stats | review | #21 | By asset |
+| F4.1.11 | Public Player Profiles | BTC prediction accuracy | W2 | profiles-stats | review | #21 | By asset |
+| F4.1.12 | Public Player Profiles | Winning streak | W2 | profiles-stats | review | #21 | Current and best streak, in vaults |
+| F4.1.13 | Public Player Profiles | Best historical performance | W2 | profiles-stats | review | #21 | Best round by score then payout |
+| F4.1.14 | Public Player Profiles | Achievements | W2 | profiles-stats | review | #21 | Section slot with empty state. Verified achievements come from the progression provider (`sectionProviders`) |
+| F4.1.15 | Public Player Profiles | Player level | W2 | profiles-stats | review | #21 | Section slot (level, xp). Filled by the progression provider |
+| F4.1.16 | Public Player Profiles | Tournament history | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the tournaments provider |
+| F4.1.17 | Public Player Profiles | Competition history | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the competitions provider |
+| F4.1.18 | Public Player Profiles | Favourite game modes | W2 | profiles-stats | review | #21 | Counted by the vault registry mode |
+| F4.2.01 | Player Statistics | Total tickets | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.02 | Player Statistics | Total predictions | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.03 | Player Statistics | Correct predictions | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.04 | Player Statistics | Incorrect predictions | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.05 | Player Statistics | Overall accuracy | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.06 | Player Statistics | Accuracy by asset | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.07 | Player Statistics | Accuracy over time | W2 | profiles-stats | review | #21 | Weekly and daily series count active calls |
+| F4.2.08 | Player Statistics | Historical performance | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.2.09 | Player Statistics | Performance by vault type | W2 | profiles-stats | review | #21 | By mode |
+| F4.2.10 | Player Statistics | Performance across market conditions | W2 | profiles-stats | review | #21 | Calm, normal, wild from the price move |
+| F4.2.11 | Player Statistics | Participation frequency | W2 | profiles-stats | review | #21 | Active weeks and vaults per active week |
+| F4.2.12 | Player Statistics | Streak history | W2 | profiles-stats | review | #21 | Last 50 runs kept |
+| F4.2.13 | Player Statistics | Tournament performance | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the tournaments provider |
+| F4.3.01 | Player Reputation | Historical prediction accuracy | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.3.02 | Player Reputation | Consistency | W2 | profiles-stats | review | #21 | Spread of weekly accuracy, after 20 tickets |
+| F4.3.03 | Player Reputation | Tournament achievements | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the tournaments provider |
+| F4.3.04 | Player Reputation | Community contributions | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the communities provider |
+| F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the challenges provider |
+| F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | review | #21 | Verified chip and evidence signatures in the profile; the achievements are written by the progression provider |
 | F4.4.01 | Player Following System | Follow players | W3 | social-graph | todo |  |  |
 | F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | todo |  |  |
 | F4.4.03 | Player Following System | Followers list | W3 | social-graph | todo |  |  |
@@ -381,16 +381,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F6.1.07 | Crowd Sentiment | Crowd prediction accuracy | W2 | insights | review | #22 | majority right per call, per day sparkline, crowd ticket hits |
 | F6.1.08 | Crowd Sentiment | Crowd performance by asset | W2 | insights | review | #22 | SOL, BTC, SOL vs BTC (`legAsset`) |
 | F6.1.09 | Crowd Sentiment | Crowd performance by vault type | W2 | insights | review | #22 | by mode via `modeForPool` (all classic until the registry lands) |
-| F6.2.01 | Player Prediction Intelligence | Personal prediction dashboard | W2 | profiles-stats | todo |  |  |
-| F6.2.02 | Player Prediction Intelligence | Prediction accuracy over time | W2 | profiles-stats | todo |  |  |
-| F6.2.03 | Player Prediction Intelligence | SOL versus BTC performance | W2 | profiles-stats | todo |  |  |
-| F6.2.04 | Player Prediction Intelligence | YES versus NO tendencies | W2 | profiles-stats | todo |  |  |
-| F6.2.05 | Player Prediction Intelligence | Performance by market condition | W2 | profiles-stats | todo |  |  |
-| F6.2.06 | Player Prediction Intelligence | Performance by time period | W2 | profiles-stats | todo |  |  |
-| F6.2.07 | Player Prediction Intelligence | Historical performance charts | W2 | profiles-stats | todo |  |  |
-| F6.2.08 | Player Prediction Intelligence | Consistency analysis | W2 | profiles-stats | todo |  |  |
-| F6.2.09 | Player Prediction Intelligence | Personal strengths | W2 | profiles-stats | todo |  |  |
-| F6.2.10 | Player Prediction Intelligence | Areas for improvement | W2 | profiles-stats | todo |  |  |
+| F6.2.01 | Player Prediction Intelligence | Personal prediction dashboard | W2 | profiles-stats | review | #21 | `/me/stats` |
+| F6.2.02 | Player Prediction Intelligence | Prediction accuracy over time | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.03 | Player Prediction Intelligence | SOL versus BTC performance | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.04 | Player Prediction Intelligence | YES versus NO tendencies | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.05 | Player Prediction Intelligence | Performance by market condition | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.06 | Player Prediction Intelligence | Performance by time period | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.07 | Player Prediction Intelligence | Historical performance charts | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.08 | Player Prediction Intelligence | Consistency analysis | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| F6.2.09 | Player Prediction Intelligence | Personal strengths | W2 | profiles-stats | review | #21 | Plain rules, after 10 calls in a group |
+| F6.2.10 | Player Prediction Intelligence | Areas for improvement | W2 | profiles-stats | review | #21 | Plain rules, after 10 calls in a group |
 | F6.3.01 | Prediction Comparison | Compare personal predictions against the crowd | W2 | insights | review | #22 | `/api/v1/insights/compare?wallet=me` (session) or a public wallet |
 | F6.3.02 | Prediction Comparison | Compare personal predictions against followed players | W2 | insights | review | #22 | coming soon: `against=scope` answers comingSoon until social-graph follows are wired |
 | F6.3.03 | Prediction Comparison | Compare community predictions | W2 | insights | review | #22 | coming soon: needs communities |
@@ -797,12 +797,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P01.06 | Safecrack Backend Foundation | Error handling | W1 | platform-core | review | #11 | shared error shape with request ids |
 | P01.07 | Safecrack Backend Foundation | Logging | W1 | platform-core | review | #11 | one JSON line per request |
 | P01.08 | Safecrack Backend Foundation | API documentation | W1 | platform-core | review | #11 | /api/v1/openapi.json |
-| P02.01 | Player Identity System | Wallet authentication | W2 | profiles-stats | todo |  |  |
-| P02.02 | Player Identity System | Player profiles | W2 | profiles-stats | todo |  |  |
-| P02.03 | Player Identity System | Profile customization | W2 | profiles-stats | todo |  |  |
-| P02.04 | Player Identity System | Player statistics | W2 | profiles-stats | todo |  |  |
-| P02.05 | Player Identity System | Historical activity | W2 | profiles-stats | todo |  |  |
-| P02.06 | Player Identity System | Profile privacy controls | W2 | profiles-stats | todo |  |  |
+| P02.01 | Player Identity System | Wallet authentication | W2 | profiles-stats | review | #21 | Existing sign-in (SIWS); profiles read the same session |
+| P02.02 | Player Identity System | Player profiles | W2 | profiles-stats | review | #21 | Profile page `/u/:handle`, by-wallet and cards |
+| P02.03 | Player Identity System | Profile customization | W2 | profiles-stats | review | #21 | Edit sheet: handle, name, bio, avatar |
+| P02.04 | Player Identity System | Player statistics | W2 | profiles-stats | review | #21 | Rollup into `player_stats`; stats routes and page |
+| P02.05 | Player Identity System | Historical activity | W2 | profiles-stats | review | #21 | Ticket history with entry and claim signatures |
+| P02.06 | Player Identity System | Profile privacy controls | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: private profile, hidden wallet, boards |
 | P03.01 | Real-Time Vault Infrastructure | WebSocket infrastructure | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | WebSocket + polling fallback (/snapshot, edge-cached) |
 | P03.02 | Real-Time Vault Infrastructure | Vault-specific rooms | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | one VaultRoom per pool; only deployed pools get rooms |
 | P03.03 | Real-Time Vault Infrastructure | Live participants | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | presence; 2,000 sockets max per room |
@@ -834,13 +834,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P06.07 | Vault Lifecycle Engine | Results recording | W7 | crank-cloudflare | todo |  |  |
 | P06.08 | Vault Lifecycle Engine | Failure recovery | W7 | crank-cloudflare | todo |  |  |
 | P06.09 | Vault Lifecycle Engine | Event notifications | W7 | crank-cloudflare | todo |  |  |
-| P07.01 | Player Performance System | Prediction history | W2 | profiles-stats | todo |  |  |
-| P07.02 | Player Performance System | Accuracy calculations | W2 | profiles-stats | todo |  |  |
-| P07.03 | Player Performance System | Player statistics | W2 | profiles-stats | todo |  |  |
-| P07.04 | Player Performance System | Performance charts | W2 | profiles-stats | todo |  |  |
-| P07.05 | Player Performance System | Streak tracking | W2 | profiles-stats | todo |  |  |
-| P07.06 | Player Performance System | Player profiles | W2 | profiles-stats | todo |  |  |
-| P07.07 | Player Performance System | Personal analytics | W2 | profiles-stats | todo |  |  |
+| P07.01 | Player Performance System | Prediction history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| P07.02 | Player Performance System | Accuracy calculations | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| P07.03 | Player Performance System | Player statistics | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| P07.04 | Player Performance System | Performance charts | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| P07.05 | Player Performance System | Streak tracking | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| P07.06 | Player Performance System | Player profiles | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
+| P07.07 | Player Performance System | Personal analytics | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | P08.01 | Competitive System | Global leaderboard | W4 | tournaments | todo |  |  |
 | P08.02 | Competitive System | Weekly leaderboard | W4 | tournaments | todo |  |  |
 | P08.03 | Competitive System | Tournaments | W4 | tournaments | todo |  |  |

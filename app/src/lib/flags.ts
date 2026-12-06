@@ -18,6 +18,7 @@
 //   chat             chat rooms: global, assets, vaults (the dock on the vault page, /chat)
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
+//   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
 //   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
 
 import { useSyncExternalStore } from "react";
@@ -42,6 +43,7 @@ export type Flag =
   | "chat"
   | "chat_dms"
   | "chat_groups"
+  | "profiles"
   | "tournaments";
 
 export function useFlag(name: Flag): boolean {
