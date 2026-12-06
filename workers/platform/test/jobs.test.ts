@@ -159,3 +159,91 @@ describe("scheduled budget", () => {
     expect(at(17)).toEqual([]);
   });
 });
+
+describe("minute-keyed jobs that were deferred", () => {
+  const at = (minute: number) => Date.UTC(2026, 0, 5, 10, minute);
+  const hourly = (ran: number[], run?: () => Promise<void>): Job => ({
+    name: "hourly",
+    due: (minute) => minute === 17,
+    catchUp: (minute) => minute === 17,
+    async run(_env, _ctx, time) {
+      await run?.();
+      ran.push(time);
+    },
+  });
+  const spent = async () => {
+    const budget = new CronBudget();
+    const db = budget.d1.bind(env.DB);
+    while (budget.d1.remaining > 0) await db.prepare("SELECT 1").run();
+    return budget;
+  };
+
+  it("runs on a later tick, with the time it missed, when the D1 budget was used up", async () => {
+    await env.CACHE.delete("cron:deferred");
+    const ran: number[] = [];
+    const list = [hourly(ran)];
+    await runJobs(env, createExecutionContext(), at(17), list, await spent());
+    expect(ran).toEqual([]);
+    await runJobs(env, createExecutionContext(), at(18), list, new CronBudget());
+    expect(ran).toEqual([at(17)]);
+    await runJobs(env, createExecutionContext(), at(19), list, new CronBudget());
+    expect(ran).toEqual([at(17)]);
+    expect(await env.CACHE.get("cron:deferred")).toBeNull();
+  });
+
+  it("keeps waiting while the budget stays short, and catches up when a job defers itself", async () => {
+    await env.CACHE.delete("cron:deferred");
+    const ran: number[] = [];
+    let full = true;
+    const list = [
+      hourly(ran, async () => {
+        if (full) throw new CronBudgetExceeded("D1");
+      }),
+    ];
+    await runJobs(env, createExecutionContext(), at(17), list, new CronBudget());
+    await runJobs(env, createExecutionContext(), at(18), list, await spent());
+    expect(JSON.parse((await env.CACHE.get("cron:deferred")) as string)).toEqual({
+      hourly: at(17),
+    });
+    full = false;
+    await runJobs(env, createExecutionContext(), at(19), list, new CronBudget());
+    expect(ran).toEqual([at(17)]);
+  });
+
+  it("does not catch up after an ordinary failure, or a run too old to matter", async () => {
+    await env.CACHE.delete("cron:deferred");
+    const ran: number[] = [];
+    const list = [
+      hourly(ran, async () => {
+        throw new Error("job down");
+      }),
+    ];
+    await runJobs(env, createExecutionContext(), at(17), list, new CronBudget());
+    expect(await env.CACHE.get("cron:deferred")).toBeNull();
+
+    await env.CACHE.put("cron:deferred", JSON.stringify({ hourly: at(17) }));
+    await runJobs(
+      env,
+      createExecutionContext(),
+      at(17) + 51 * 60_000,
+      [hourly(ran)],
+      new CronBudget(),
+    );
+    expect(ran).toEqual([]);
+  });
+
+  it("marks the minute-keyed jobs as catching up", () => {
+    const names = jobs.filter((job) => job.catchUp).map((job) => job.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "discussions-media-cleanup",
+        "discussions-trending",
+        "insights.crowd",
+        "safety-retention",
+      ]),
+    );
+    const crowd = jobs.find((job) => job.name === "insights.crowd") as Job;
+    expect([7, 27, 37, 47, 57].every((m) => crowd.due?.(m) && crowd.catchUp?.(m))).toBe(true);
+    expect(crowd.due?.(17)).toBe(false);
+  });
+});

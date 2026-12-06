@@ -109,11 +109,18 @@ async function ingest(
   }
 
   const decoded: DecodedTx[] = [];
+  let consumed = 0;
+  // Committed only after the apply fits the budget, so a deferral never counts as an attempt.
+  // `writesFrom` is how many signatures were consumed before the first of them was queued.
   const writes: D1PreparedStatement[] = [];
+  let writesFrom = 0;
+  const queue = (stmt: D1PreparedStatement) => {
+    if (!writes.length) writesFrom = consumed;
+    writes.push(stmt);
+  };
   const recovered: D1PreparedStatement[] = [];
   const clearMissing = (signature: string) =>
     recovered.push(db.prepare("DELETE FROM indexer_missing WHERE signature = ?").bind(signature));
-  let consumed = 0;
   let error: unknown;
   for (const s of sigs) {
     if (known.has(s.signature)) {
@@ -123,7 +130,7 @@ async function ingest(
     }
     if (s.err !== null && s.err !== undefined) {
       // Failed on chain: nothing to fetch. Recorded like the webhook records one (ok = 0).
-      writes.push(
+      queue(
         db
           .prepare(
             `INSERT INTO indexed_txs (signature, slot, block_time, ok, source) VALUES (?, ?, ?, 0, ?)
@@ -154,7 +161,7 @@ async function ingest(
     const attempts = (missing.get(s.signature) ?? 0) + 1;
     const old = s.blockTime == null || now - s.blockTime >= MISSING_MIN_AGE_SECS;
     const skip = attempts >= MISSING_MAX_ATTEMPTS && old;
-    writes.push(
+    queue(
       db
         .prepare(
           `INSERT INTO indexer_missing (signature, slot, block_time, attempts, skipped, last_error, updated_at)
@@ -169,18 +176,29 @@ async function ingest(
     log("warn", "indexer.tx_skipped", { signature: s.signature, attempts, reason });
     consumed++;
   }
-  const cleanupCalls = recovered.length ? 1 : 0;
-  ensureCompletion?.(Number(writes.length > 0) + cleanupCalls);
-  if (writes.length) await db.batch(writes);
+  const pendingCalls = Number(writes.length > 0) + (recovered.length ? 1 : 0);
+  ensureCompletion?.(pendingCalls);
   const r = await applyTransactions(db, decoded, source, {
-    ensureD1: ensureCompletion ? (calls) => ensureCompletion(calls + cleanupCalls) : undefined,
+    ensureD1: ensureCompletion ? (calls) => ensureCompletion(calls + pendingCalls) : undefined,
   });
+  // The apply is committed and its events are returned whatever happens below.
+  if (writes.length) {
+    try {
+      await db.batch(writes);
+    } catch (err) {
+      // Without the skip record the cursor must not pass those signatures: they are tried again.
+      consumed = Math.min(consumed, writesFrom);
+      if (isSubrequestLimit(err)) error ??= err;
+      else log("warn", "indexer.bookkeeping_failed", { err: String(err) });
+    }
+  }
   if (recovered.length) {
+    // A recovered row left behind is cleared by `retryMissing` once it finds the signature known.
     try {
       await db.batch(recovered);
     } catch (err) {
-      if (!isSubrequestLimit(err)) throw err;
-      error ??= err;
+      if (isSubrequestLimit(err)) error ??= err;
+      else log("warn", "indexer.bookkeeping_failed", { err: String(err) });
     }
   }
   return { applied: r.applied, newEvents: r.newEvents, consumed, error };

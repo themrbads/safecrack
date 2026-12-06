@@ -11,4 +11,6 @@ Run progression at UTC minutes ending in 1 or 6, insight rollups at minutes endi
 
 Progression and crowd batches normally run every five minutes. The interval around the hourly retention pass is ten minutes. The reconciliation job retries up to two skipped transactions per pass to reduce D1 contention with locking rounds. The indexer still checks every minute. Jobs continue to use existing storage and bounded pages. If staging shows regular CPU exhaustion, adjust page sizes using measurements before enabling those jobs in production.
 
+Work that is tied to a minute (trending, media cleanup, the hourly safety retention and the crowd sweep) is not lost when a tick runs out of budget. The tick records the missed time under one KV key, and the next tick that has room runs the job with that time. A missed run older than 50 minutes is dropped, since the next scheduled one is due soon. The indexer writes a skip record or an attempt count only after the page's apply fits the budget, so a deferral never counts as a failed fetch, and a failure while clearing recovered signatures never discards events that were already applied.
+
 See the [cron budget research](../research/worker-cron-budget.md).

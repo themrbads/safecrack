@@ -195,6 +195,8 @@ export async function runMediaCleanup(env: DiscussionEnv, nowMs = Date.now()): P
 
 export const mediaCleanupJob: Job = {
   name: "discussions-media-cleanup",
+  due: (minute) => minute % 10 === 3,
+  catchUp: () => true,
   run: async (env, _ctx, scheduledTime, budget) => {
     if ((env as DiscussionEnv).FEATURE_DISCUSSIONS !== "on") return;
     if (Math.floor(scheduledTime / 60_000) % 10 !== 3) return;

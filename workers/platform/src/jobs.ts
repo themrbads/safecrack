@@ -19,7 +19,12 @@ export interface Job {
   name: string;
   /** UTC minute within the hour. Omit for a job that runs on every tick. */
   due?(minute: number): boolean;
-  /** Use the trigger timestamp for the scheduled tick. */
+  /**
+   * Whether a run that was deferred at this UTC minute is worth running on a later tick. Only
+   * for minute-keyed work that nothing else would redo before the next hour or sweep.
+   */
+  catchUp?(minute: number): boolean;
+  /** Use the trigger timestamp for the scheduled tick. A caught-up run gets the missed time. */
   run(env: Env, ctx: ExecutionContext, scheduledTime: number, budget?: CronBudget): Promise<void>;
 }
 
@@ -43,6 +48,42 @@ export const jobs: Job[] = [
   communitiesJob,
 ];
 
+// Deferred minute-keyed jobs wait in KV, as {job name: the scheduled time that was missed}. One
+// read per tick; it only writes when a deferral appears or clears.
+const DEFERRED_KEY = "cron:deferred";
+const DEFERRED_MAX_AGE_MS = 50 * 60_000;
+
+async function readDeferred(env: Env, now: number): Promise<Record<string, number>> {
+  try {
+    const raw = await env.CACHE.get<Record<string, unknown>>(DEFERRED_KEY, "json");
+    const out: Record<string, number> = {};
+    for (const [name, at] of Object.entries(raw ?? {})) {
+      if (typeof at === "number" && now - at < DEFERRED_MAX_AGE_MS) out[name] = at;
+    }
+    return out;
+  } catch (err) {
+    log("warn", "jobs.deferred_read_failed", { err: String(err) });
+    return {};
+  }
+}
+
+async function writeDeferred(
+  env: Env,
+  before: Record<string, number>,
+  after: Record<string, number>,
+): Promise<void> {
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  try {
+    if (Object.keys(after).length) {
+      await env.CACHE.put(DEFERRED_KEY, JSON.stringify(after), { expirationTtl: 3600 });
+    } else {
+      await env.CACHE.delete(DEFERRED_KEY);
+    }
+  } catch (err) {
+    log("warn", "jobs.deferred_write_failed", { err: String(err) });
+  }
+}
+
 export async function runJobs(
   env: Env,
   ctx: ExecutionContext,
@@ -52,20 +93,34 @@ export async function runJobs(
 ): Promise<void> {
   const minute = new Date(scheduledTime).getUTCMinutes();
   const jobsEnv = { ...env, DB: budget.d1.bind(env.DB) };
+  const tracked = list.some((job) => job.catchUp);
+  const waiting = tracked ? await readDeferred(env, scheduledTime) : {};
+  const deferred: Record<string, number> = {};
+  let exhausted = false;
   for (const job of list) {
-    if (job.due && !job.due(minute)) continue;
-    if (budget.d1.remaining === 0) {
-      log("warn", "jobs.deferred", { from: job.name });
-      return;
+    const dueNow = !job.due || job.due(minute);
+    const missed = waiting[job.name];
+    if (!dueNow && missed === undefined) continue;
+    const at = dueNow ? scheduledTime : (missed as number);
+    const defer = () => {
+      if (job.catchUp?.(new Date(at).getUTCMinutes())) deferred[job.name] = at;
+    };
+    if (exhausted || budget.d1.remaining === 0) {
+      if (!exhausted) log("warn", "jobs.deferred", { from: job.name });
+      exhausted = true;
+      defer();
+      continue;
     }
     try {
-      await job.run(jobsEnv, ctx, scheduledTime, budget);
+      await job.run(jobsEnv, ctx, at, budget);
     } catch (err) {
       if (isSubrequestLimit(err)) {
         log("warn", "job.deferred", { job: job.name });
+        defer();
       } else {
         log("error", "job.failed", { job: job.name, err: String(err) });
       }
     }
   }
+  if (tracked) await writeDeferred(env, waiting, deferred);
 }

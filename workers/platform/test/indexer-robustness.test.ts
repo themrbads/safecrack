@@ -8,7 +8,8 @@ import { PROGRAM_ID } from "../src/indexer/idl-coder";
 import { reconcile } from "../src/indexer/reconcile";
 import { accountsRpc } from "../src/indexer/rpc";
 import { MISSING_MIN_AGE_SECS, readCursor, retryMissing, syncStep } from "../src/indexer/sync";
-import { CronBudget, CronBudgetExceeded } from "../src/lib/cron-budget";
+import { lockDueRounds } from "../src/indexer/publish";
+import { CRON_D1_LIMIT, CronBudget, CronBudgetExceeded } from "../src/lib/cron-budget";
 import { WEBHOOK_MAX_TXS } from "../src/routes/chain";
 import { ACCOUNTS, fakeRpc, resetDb, sigOf, snapshot, TXS } from "./indexer-helpers";
 
@@ -286,6 +287,90 @@ describe("the cron keeps going", () => {
     expect(await count("SELECT COUNT(*) n FROM indexed_txs")).toBe(35);
   });
 
+  it("does not count a deferred apply as a missing-signature attempt", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    const stuck = bySlot[22] as RawTx;
+    state.hidden.add(sigOf(stuck));
+    const deferred = () => {
+      throw new CronBudgetExceeded("D1");
+    };
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        syncStep({ ...deps(rpc), ensureD1: deferred }, { maxTx: 40, now: Number.MAX_SAFE_INTEGER }),
+      ).rejects.toBeInstanceOf(CronBudgetExceeded);
+    }
+    expect(await count("SELECT COUNT(*) n FROM indexer_missing")).toBe(0);
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[19] as RawTx));
+
+    // Skipped once it is old enough and tried enough; the deferral did not use those tries.
+    await syncStep(deps(rpc), { maxTx: 40, now: (stuck.blockTime as number) + 10 });
+    expect(await env.DB.prepare("SELECT attempts FROM indexer_missing").first("attempts")).toBe(1);
+  });
+
+  it("retryMissing leaves the attempts alone when its apply is deferred", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    const stuck = bySlot[22] as RawTx;
+    state.hidden.add(sigOf(stuck));
+    const blockTime = stuck.blockTime as number;
+    for (let i = 0; i < 3; i++) await syncStep(deps(rpc), { maxTx: 40, now: blockTime + 10 });
+    await syncStep(deps(rpc), { maxTx: 40, now: blockTime + MISSING_MIN_AGE_SECS + 1 });
+    const attempts = () => env.DB.prepare("SELECT attempts FROM indexer_missing").first("attempts");
+    expect(await attempts()).toBe(4);
+
+    const r = await retryMissing({
+      ...deps(rpc),
+      ensureD1: () => {
+        throw new CronBudgetExceeded("D1");
+      },
+    });
+    expect(r).toMatchObject({ retried: 0, deferred: true });
+    expect(await attempts()).toBe(4);
+    await retryMissing(deps(rpc)); // still hidden: now it counts
+    expect(await attempts()).toBe(5);
+  });
+
+  it("still returns the events when clearing recovered signatures fails", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+    state.txs = [...bySlot].reverse();
+    const stuck = bySlot[22] as RawTx;
+    state.hidden.add(sigOf(stuck));
+    await syncStep(deps(rpc), { maxTx: 40, now: (stuck.blockTime as number) + 10 });
+    expect(await count("SELECT COUNT(*) n FROM indexer_missing")).toBe(1);
+
+    state.hidden.clear();
+    // Every other statement works; the DELETE of recovered rows fails like a transient D1 error.
+    class Tagged {
+      constructor(
+        readonly inner: D1PreparedStatement,
+        readonly sql: string,
+      ) {}
+      bind = (...a: unknown[]) => new Tagged(this.inner.bind(...a), this.sql);
+      all = () => this.inner.all();
+      first = (column?: string) => (column ? this.inner.first(column) : this.inner.first());
+      run = () => this.inner.run();
+      raw = () => this.inner.raw();
+    }
+    const flaky = {
+      prepare: (sql: string) => new Tagged(env.DB.prepare(sql), sql),
+      batch: async (stmts: Tagged[]) => {
+        if (stmts.some((st) => st.sql.startsWith("DELETE FROM indexer_missing"))) {
+          throw new Error("D1 hiccup");
+        }
+        return env.DB.batch(stmts.map((st) => st.inner));
+      },
+    } as unknown as D1Database;
+    const step = await syncStep({ ...deps(rpc), db: flaky }, { maxTx: 40 });
+    expect(step.forward.applied).toBe(bySlot.length - 22); // two went in before the stuck one
+    expect(step.newEvents.length).toBeGreaterThan(0);
+    expect((await readCursor(env.DB)).head).toBe(sigOf(bySlot[34] as RawTx));
+    expect(await count("SELECT COUNT(*) n FROM indexed_txs")).toBe(35);
+  });
+
   it("records failed transactions (ok = 0) without fetching them, like the webhook", async () => {
     const failed = structuredClone(bySlot[5] as RawTx);
     failed.transaction.signatures = [`${sigOf(failed).slice(0, 80)}FAILED`];
@@ -479,5 +564,88 @@ describe("logs and events", () => {
       `${tx.signature}:0:TicketConfirmed`,
       `${tx.signature}:0.1:TicketConfirmed`,
     ]);
+  });
+});
+
+describe("the shared D1 budget", () => {
+  const LOCK_RESERVE = 2;
+  const used = (budget: CronBudget) => CRON_D1_LIMIT - budget.d1.remaining;
+  const metered = (rpc: ReturnType<typeof fakeRpc>["rpc"], budget: CronBudget) => ({
+    db: budget.d1.bind(env.DB, LOCK_RESERVE),
+    rpc,
+    programId: PROGRAM_ID,
+    ensureD1: (calls: number) => budget.d1.require(calls, LOCK_RESERVE),
+  });
+
+  /** What the last ensureD1 promised against what the step then really spent. */
+  async function promised(
+    rpc: ReturnType<typeof fakeRpc>["rpc"],
+    opts: Parameters<typeof syncStep>[1],
+  ) {
+    const budget = new CronBudget();
+    const asked: { calls: number; at: number }[] = [];
+    const base = metered(rpc, budget);
+    await syncStep(
+      {
+        ...base,
+        ensureD1: (calls) => {
+          asked.push({ calls, at: used(budget) });
+          base.ensureD1(calls);
+        },
+      },
+      opts,
+    );
+    const last = asked[asked.length - 1] as { calls: number; at: number };
+    return { estimate: last.calls, spent: used(budget) - last.at };
+  }
+
+  it("never promises less than a forward page, a backfill page or a recovery really spends", async () => {
+    const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+    // Backfill page: the first step reads the newest signature, then walks one page back.
+    const backfill = await promised(rpc, { maxTx: 10 });
+    expect(backfill.spent).toBeGreaterThan(0);
+    expect(backfill.estimate).toBeGreaterThanOrEqual(backfill.spent);
+    while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+
+    // Forward page of ten new transactions.
+    state.txs = [...bySlot].reverse();
+    const forward = await promised(rpc, { maxTx: 10, backfill: false });
+    expect(forward.spent).toBeGreaterThan(0);
+    expect(forward.estimate).toBeGreaterThanOrEqual(forward.spent);
+
+    // A page with a signature the RPC can't return (skip record) and a recovered one (cleanup).
+    const stuck = bySlot[32] as RawTx;
+    state.hidden.add(sigOf(stuck));
+    await syncStep(deps(rpc), { maxTx: 40, now: (stuck.blockTime as number) + 10 });
+    state.hidden.clear();
+    const recovery = await promised(rpc, { maxTx: 10 });
+    expect(recovery.estimate).toBeGreaterThanOrEqual(recovery.spent);
+  });
+
+  it("a lock plus a full indexer step stays within the 50 calls, whatever was spent before", async () => {
+    const now = 1_800_000_000;
+    for (let before = 0; before <= CRON_D1_LIMIT - LOCK_RESERVE; before += 4) {
+      await resetDb();
+      const { rpc, state } = fakeRpc(bySlot.slice(0, 20));
+      while (!(await syncStep(deps(rpc), { maxTx: 40 })).backfill.done) {}
+      state.txs = [...bySlot].reverse();
+      await env.DB.prepare(
+        "INSERT INTO rounds (address, pool, round_id, state, lock_ts) VALUES (?, 'budget-pool', 35, 0, ?)",
+      )
+        .bind(`budget-lock-${before}`, now)
+        .run();
+
+      const budget = new CronBudget();
+      const burner = budget.d1.bind(env.DB);
+      while (used(budget) < before) await burner.prepare("SELECT 1").run();
+      try {
+        await syncStep(metered(rpc, budget), { maxTx: 10 });
+      } catch (err) {
+        expect(err).toBeInstanceOf(CronBudgetExceeded); // deferred, never half-applied
+      }
+      const locked = await lockDueRounds(budget.d1.bind(env.DB), now);
+      expect(locked.map((e) => e.id)).toEqual([`budget-lock-${before}:lock:VaultLocked`]);
+      expect(used(budget)).toBeLessThanOrEqual(CRON_D1_LIMIT);
+    }
   });
 });
