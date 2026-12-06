@@ -96,22 +96,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
 | F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
-| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | review | PR_NUM | daily-YYYY-MM-DD created by the job (ADR 0020) |
-| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | review | PR_NUM | weekly, Monday start |
-| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | review | PR_NUM | monthly, calendar month |
-| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | review | PR_NUM | 8-week seasons |
-| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | review | PR_NUM | idempotent sign-up, capacity enforced in the insert |
-| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | review | PR_NUM | level, tickets, community, invite, cap; rules shown before trying |
-| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | PR_NUM | ranked at read time with RANK(), hidden players anonymous |
-| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | review | PR_NUM | GET /tournaments (finished list) and /tournaments/mine |
-| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | review | PR_NUM | live standings, your row pinned, friends marked |
-| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | review | PR_NUM | one scoring file shared by Worker and ops script, rules_hash |
-| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | PR_NUM | Merkle prize list, proofs, claim page; relayer submit is HUMAN-NEEDED H-TOUR |
-| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | review | PR_NUM | stats written once at close |
-| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | review | PR_NUM | organizer announcements, notify entrants once |
-| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | partial | PR_NUM | completion events feed progression; badge definitions not added |
-| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | review | PR_NUM | series qualifiers seed the final |
-| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | partial | PR_NUM | public standings and prize pages are readable signed out; no live commentary |
+| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | review | #51 | daily-YYYY-MM-DD created by the job (ADR 0020) |
+| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | review | #51 | weekly, Monday start |
+| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | review | #51 | monthly, calendar month |
+| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | review | #51 | 8-week seasons |
+| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | review | #51 | idempotent sign-up, capacity enforced in the insert |
+| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | review | #51 | level, tickets, community, invite, cap; rules shown before trying |
+| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | #51 | ranked at read time with RANK(), hidden players anonymous |
+| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | review | #51 | GET /tournaments (finished list) and /tournaments/mine |
+| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | review | #51 | live standings, your row pinned, friends marked |
+| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | review | #51 | one scoring file shared by Worker and ops script, rules_hash |
+| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | #51 | Merkle prize list, proofs, claim page; relayer submit is HUMAN-NEEDED H-TOUR |
+| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | review | #51 | stats written once at close |
+| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | review | #51 | organizer announcements, notify entrants once |
+| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | partial | #51 | completion events feed progression; badge definitions not added |
+| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | review | #51 | series qualifiers seed the final |
+| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | partial | #51 | public standings and prize pages are readable signed out; no live commentary |
 | F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | review | #19 |  |
 | F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | review | #19 |  |
 | F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | review | #19 |  |
