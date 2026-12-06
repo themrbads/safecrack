@@ -22,6 +22,7 @@ import {
   type SafecrackEvent,
 } from "@safecrack/shared";
 import type { DecodedTx, ProgramIx } from "./decode";
+import { runChainHandlers } from "./handlers";
 import type { Value } from "./idl-coder";
 
 export type Source = "backfill" | "poll" | "webhook";
@@ -113,6 +114,8 @@ export async function applyTransactions(
     for (const ix of tx.ixs) {
       const ctx = { tx, ix, pools, rounds, writer, touched, touchedPools, outcome };
       HANDLERS[ix.name]?.(ctx);
+      // Competition features (duels, tournaments) index their own instructions here.
+      runChainHandlers({ tx, ix, writer });
       // A truncated log may have lost this instruction's events: read the account instead.
       const round = ix.accounts.round;
       if (!tx.logsComplete && round && ix.accounts.pool) {
