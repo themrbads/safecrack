@@ -201,20 +201,30 @@ export async function setRsvp(
   if (on && (ev.status !== "scheduled" || ev.endsAt <= now)) {
     throw new ApiException("conflict", "This event is over.");
   }
+  // Membership and community state can change between the route's check and this write.
+  const allowed = `EXISTS (
+    SELECT 1 FROM community_events e
+    JOIN communities c ON c.id = e.community_id
+    JOIN community_members m ON m.community_id = c.id AND m.wallet = ?2
+    WHERE e.id = ?1 AND c.id = ?3 AND c.archived_at IS NULL AND c.removed_at IS NULL
+      AND m.status = 'active'
+  )`;
   const write = on
     ? env.DB.prepare(
-        "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
-      ).bind(id, wallet, now)
-    : env.DB.prepare("DELETE FROM event_rsvps WHERE event_id = ?1 AND wallet = ?2").bind(
-        id,
-        wallet,
-      );
-  await env.DB.batch([
+        `INSERT INTO event_rsvps (event_id, wallet, created_at)
+         SELECT ?1, ?2, ?4 WHERE ${allowed} ON CONFLICT DO NOTHING`,
+      ).bind(id, wallet, communityId, now)
+    : env.DB.prepare(
+        `DELETE FROM event_rsvps WHERE event_id = ?1 AND wallet = ?2 AND ${allowed}`,
+      ).bind(id, wallet, communityId);
+  const [, , access] = await env.DB.batch<{ allowed: number }>([
     write,
     env.DB.prepare(
-      "UPDATE community_events SET rsvp_count = MAX(0, rsvp_count + (?2 * changes())) WHERE id = ?1",
+      "UPDATE community_events SET rsvp_count = MAX(0, rsvp_count + (?2 * changes())) WHERE id = ?1 AND changes() <> 0",
     ).bind(id, on ? 1 : -1),
+    env.DB.prepare(`SELECT ${allowed} AS allowed`).bind(id, wallet, communityId),
   ]);
+  if (access?.results[0]?.allowed !== 1) notAvailable();
   return (await eventById(env, communityId, id, wallet)) as CommunityEvent;
 }
 
@@ -262,9 +272,35 @@ async function spendNotifyBudget(env: Env, now: number, n: number) {
   ]);
 }
 
-/** How many notifications this tick may send: the per-tick cap, held to what's left today. */
-async function roomFor(env: Env, now: number, cap: number | undefined): Promise<number> {
-  if (cap !== undefined) return Math.max(0, cap);
+type NotifyCap = number | { left: number };
+
+/** A wallet that fails this many times in a row is skipped, so one bad wallet can't stall a page. */
+export const NOTIFY_MAX_ATTEMPTS = 2;
+
+/**
+ * Counts a failed delivery for `wallet` under `key` ("<kind>:<id>" in community_job_state, value
+ * "<wallet>:<failures>"). True once the wallet has failed NOTIFY_MAX_ATTEMPTS times in a row:
+ * the caller moves the cursor past it. Runs only after a failure, so the happy path pays nothing.
+ */
+async function failedTooOften(env: Env, key: string, wallet: string, now: number) {
+  const name = `fail:${key}`;
+  const row = await env.DB.prepare("SELECT value FROM community_job_state WHERE name = ?1")
+    .bind(name)
+    .first<{ value: string }>();
+  const [was, count] = (row?.value ?? "").split(":");
+  const failures = (was === wallet ? Number(count) || 0 : 0) + 1;
+  if (failures >= NOTIFY_MAX_ATTEMPTS) {
+    await env.DB.prepare("DELETE FROM community_job_state WHERE name = ?1").bind(name).run();
+    log("warn", "communities.notify_skipped", { key });
+    return true;
+  }
+  await setState(env.DB, name, `${wallet}:${failures}`, now).run();
+  return false;
+}
+
+/** Share attempted delivery capacity across jobs while retaining independent page calls. */
+async function roomFor(env: Env, now: number, cap?: NotifyCap): Promise<number> {
+  if (cap !== undefined) return Math.max(0, typeof cap === "number" ? cap : cap.left);
   return Math.min(NOTIFY_PER_TICK, await notifyBudget(env, now));
 }
 
@@ -274,7 +310,7 @@ async function roomFor(env: Env, now: number, cap: number | undefined): Promise<
  * time with a cursor on the event row, so a big event finishes over many ticks. dedupeKey
  * `event:<id>:15m` makes a retry harmless.
  */
-export async function runEventReminders(env: Env, now: number, cap?: number): Promise<number> {
+export async function runEventReminders(env: Env, now: number, cap?: NotifyCap): Promise<number> {
   const room = await roomFor(env, now, cap);
   if (room < 1) return 0;
   const ev = await env.DB.prepare(
@@ -304,11 +340,12 @@ export async function runEventReminders(env: Env, now: number, cap?: number): Pr
   )
     .bind(ev.id, ev.reminder_cursor ?? "", ev.community_id)
     .all<{ wallet: string }>();
-  // notify() never throws; it answers "error" when its writes failed. Stop there and leave the
-  // cursor on the last good wallet, so the next tick retries from the failure.
+  // Spend an attempt before delivery and keep the cursor on the last completed wallet.
   let sent = 0;
   let failed = false;
+  let cursor = ev.reminder_cursor;
   for (const { wallet } of results) {
+    if (typeof cap === "object") cap.left--;
     const outcome = await deliverNotification(env, {
       kind: "system",
       to: wallet,
@@ -321,17 +358,23 @@ export async function runEventReminders(env: Env, now: number, cap?: number): Pr
         community: ev.slug,
       },
     });
-    if (outcome === "error") {
+    if (outcome === "error" || outcome === "transient") {
+      // Retry it next tick, but give up on this wallet after NOTIFY_MAX_ATTEMPTS failures.
+      if (await failedTooOften(env, `reminder:${ev.id}`, wallet, now)) {
+        cursor = wallet;
+        continue;
+      }
       failed = true;
       break;
     }
     sent += 1;
+    cursor = wallet;
   }
   const done = !failed && results.length < room;
   await env.DB.prepare(
     "UPDATE community_events SET reminder_cursor = ?2, reminded_at = ?3 WHERE id = ?1",
   )
-    .bind(ev.id, results[sent - 1]?.wallet ?? ev.reminder_cursor, done ? now : null)
+    .bind(ev.id, cursor, done ? now : null)
     .run();
   await spendNotifyBudget(env, now, sent);
   return sent;
@@ -389,7 +432,11 @@ export async function listAnnouncements(env: Pick<Env, "DB">, communityId: strin
  * `cap` a tick, inside the daily budget. The dedupeKey is per community per UTC day, so a member gets
  * at most one announcement notification per community per day however many are posted.
  */
-export async function runAnnouncementFanout(env: Env, now: number, cap?: number): Promise<number> {
+export async function runAnnouncementFanout(
+  env: Env,
+  now: number,
+  cap?: NotifyCap,
+): Promise<number> {
   const room = await roomFor(env, now, cap);
   if (room < 1) return 0;
   const a = await env.DB.prepare(
@@ -416,7 +463,9 @@ export async function runAnnouncementFanout(env: Env, now: number, cap?: number)
     .all<{ wallet: string }>();
   let sent = 0;
   let failed = false;
+  let cursor = a.notify_cursor;
   for (const { wallet } of results) {
+    if (typeof cap === "object") cap.left--;
     const outcome = await deliverNotification(env, {
       kind: "community_announcement",
       to: wallet,
@@ -431,17 +480,22 @@ export async function runAnnouncementFanout(env: Env, now: number, cap?: number)
         text: a.text.slice(0, 200),
       },
     });
-    if (outcome === "error") {
+    if (outcome === "error" || outcome === "transient") {
+      if (await failedTooOften(env, `announce:${a.id}`, wallet, now)) {
+        cursor = wallet;
+        continue;
+      }
       failed = true;
       break;
     }
     sent += 1;
+    cursor = wallet;
   }
   const done = !failed && results.length < room;
   await env.DB.prepare(
     "UPDATE community_announcements SET notify_cursor = ?2, notified_at = ?3 WHERE id = ?1",
   )
-    .bind(a.id, results[sent - 1]?.wallet ?? a.notify_cursor, done ? now : null)
+    .bind(a.id, cursor, done ? now : null)
     .run();
   await spendNotifyBudget(env, now, sent);
   return sent;
