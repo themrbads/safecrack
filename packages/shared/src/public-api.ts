@@ -1,0 +1,213 @@
+// Owned by workstream: public-api. The public REST API's contract: key format, scopes, tiers,
+// paging and the zod schemas of every response. Shared with the SDK (sdk-webhooks) and the
+// developer portal (embed-portal), so a field is only ever added, never changed or removed.
+//
+// A key looks like  sk_live_<43 base64url chars><6 base62 chars>
+//                   |kind  | 32 random bytes     | CRC32 of the 43 chars
+// The checksum lets a client, a log scrubber or a secret scanner tell a real-looking key from
+// noise without asking the server (GitHub's token format works the same way).
+import { z } from "zod";
+
+// ---------------------------------------------------------------------------------------------
+// Key format
+
+export const KEY_KINDS = ["live", "test"] as const;
+export type KeyKind = (typeof KEY_KINDS)[number];
+export const KEY_PREFIX: Record<KeyKind, string> = { live: "sk_live_", test: "sk_test_" };
+const BODY_LEN = 43; // 32 bytes as base64url, no padding
+const CHECK_LEN = 6; // a 32-bit CRC needs at most 6 base62 digits
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+/** Characters of the random part shown in the portal and logs ("sk_live_AbCd1234…"). */
+export const DISPLAY_PREFIX_LEN = 8;
+
+let crcTable: Uint32Array | undefined;
+function crc32(s: string): number {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < s.length; i++) {
+    crc = (crcTable[(crc ^ s.charCodeAt(i)) & 0xff] as number) ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function base62(n: number): string {
+  let out = "";
+  let v = n;
+  for (let i = 0; i < CHECK_LEN; i++) {
+    out = BASE62[v % 62] + out;
+    v = Math.floor(v / 62);
+  }
+  return out;
+}
+
+/** Build a key from 32 random bytes. The caller supplies the bytes (crypto.getRandomValues). */
+export function formatApiKey(kind: KeyKind, bytes: Uint8Array): string {
+  if (bytes.length !== 32) throw new Error("a key needs 32 random bytes");
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const body = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `${KEY_PREFIX[kind]}${body}${base62(crc32(body))}`;
+}
+
+/** Shape and checksum only; says nothing about whether the key exists. */
+export function parseApiKey(key: string): { kind: KeyKind; display: string } | null {
+  for (const kind of KEY_KINDS) {
+    const p = KEY_PREFIX[kind];
+    if (!key.startsWith(p) || key.length !== p.length + BODY_LEN + CHECK_LEN) continue;
+    const body = key.slice(p.length, p.length + BODY_LEN);
+    if (!/^[A-Za-z0-9_-]+$/.test(body)) return null;
+    if (key.slice(p.length + BODY_LEN) !== base62(crc32(body))) return null;
+    return { kind, display: `${p}${body.slice(0, DISPLAY_PREFIX_LEN)}` };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scopes and tiers
+
+/** One scope per family of routes. A new key gets every scope unless the developer narrows it. */
+export const PUBLIC_SCOPES = [
+  "vaults:read",
+  "profiles:read",
+  "stats:read",
+  "leaderboards:read",
+  "tournaments:read",
+  "communities:read",
+  "verify:read",
+  "datasets:read",
+] as const;
+export type PublicScope = (typeof PUBLIC_SCOPES)[number];
+export const zScope = z.enum(PUBLIC_SCOPES);
+
+/** Route groups, for usage counters (`api_usage_daily.route_group`). */
+export const ROUTE_GROUPS = [
+  "meta",
+  "vaults",
+  "profiles",
+  "leaderboards",
+  "tournaments",
+  "communities",
+  "verify",
+  "datasets",
+] as const;
+export type RouteGroup = (typeof ROUTE_GROUPS)[number];
+
+export const TIERS = ["sandbox", "free", "partner"] as const;
+export type Tier = (typeof TIERS)[number];
+export interface TierLimits {
+  perMinute: number;
+  perDay: number;
+}
+/** Calls per key. `sandbox` is what every sk_test_ key gets. `anonymous` is per IP, no key. */
+export const TIER_LIMITS: Record<Tier | "anonymous", TierLimits> = {
+  anonymous: { perMinute: 20, perDay: 0 }, // no daily counter without a key
+  sandbox: { perMinute: 30, perDay: 1_000 },
+  free: { perMinute: 60, perDay: 5_000 },
+  partner: { perMinute: 600, perDay: 100_000 },
+};
+
+/** Most active keys of each kind one developer holds, and live keys in all (free-limit guard). */
+export const MAX_KEYS_PER_DEVELOPER = 3;
+export const MAX_LIVE_KEYS_TOTAL = 200;
+
+// ---------------------------------------------------------------------------------------------
+// Paging
+
+export const PAGE_MAX = 100;
+export const zPageQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(PAGE_MAX).default(20),
+  cursor: z.string().max(200).optional(),
+});
+/** Every list answers `{ data, next }`: `next` is the cursor of the following page, or null. */
+export const pageOf = <T extends z.ZodType>(item: T) =>
+  z.object({ data: z.array(item), next: z.string().nullable() });
+
+// ---------------------------------------------------------------------------------------------
+// Responses
+
+export const zPublicError = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.unknown().optional(),
+    requestId: z.string().optional(),
+  }),
+});
+
+export const zPublicHealth = z.object({
+  ok: z.literal(true),
+  version: z.string(),
+  /** `anonymous`, `sandbox`, `free` or `partner`: what limits this call ran under. */
+  tier: z.enum(["anonymous", ...TIERS]),
+  /** Echoes the display prefix of the key, never the key. Null for an anonymous call. */
+  key: z.string().nullable(),
+});
+export type PublicHealth = z.infer<typeof zPublicHealth>;
+
+// Developer account and keys (session cookie, same origin; the portal calls these).
+
+export const zRegisterDeveloper = z.object({
+  name: z.string().trim().min(2).max(60),
+  /** Optional contact the team may use for abuse or outage notices. Never shown publicly. */
+  contact: z.string().trim().max(120).optional(),
+  acceptTerms: z.literal(true),
+  turnstileToken: z.string().max(2048).optional(),
+});
+
+export const zDeveloper = z.object({
+  name: z.string(),
+  contact: z.string().nullable(),
+  status: z.enum(["active", "suspended"]),
+  acceptedTermsAt: z.number().int(),
+});
+
+export const zCreateKey = z.object({
+  name: z.string().trim().min(1).max(40),
+  kind: z.enum(KEY_KINDS).default("live"),
+  scopes: z.array(zScope).min(1).max(PUBLIC_SCOPES.length).optional(),
+});
+
+export const zApiKey = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(KEY_KINDS),
+  /** "sk_live_AbCd1234": enough to recognise a key, useless to use one. */
+  prefix: z.string(),
+  scopes: z.array(zScope),
+  tier: z.enum(TIERS),
+  createdAt: z.number().int(),
+  lastUsedAt: z.number().int().nullable(),
+  /** Set once revoked, or in the future while a rotated key is in its grace period. */
+  revokedAt: z.number().int().nullable(),
+});
+export type ApiKeyView = z.infer<typeof zApiKey>;
+
+/** The only response that ever carries a whole key. It is never stored and cannot be read again. */
+export const zCreatedKey = z.object({ key: z.string(), apiKey: zApiKey });
+
+export const zRotateKey = z.object({
+  /** Hours the old key keeps working so a deploy can switch over. 0 revokes it at once. */
+  graceHours: z.number().int().min(0).max(72).default(24),
+});
+
+export const zUsageQuery = z.object({ days: z.coerce.number().int().min(1).max(90).default(30) });
+export const zUsage = z.object({
+  days: z.number().int(),
+  rows: z.array(
+    z.object({
+      keyId: z.string(),
+      day: z.string(),
+      routeGroup: z.enum(ROUTE_GROUPS),
+      calls: z.number().int(),
+      errors: z.number().int(),
+      throttled: z.number().int(),
+    }),
+  ),
+});

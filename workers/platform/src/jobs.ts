@@ -10,11 +10,13 @@ import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
+// (public API usage: 0 D1 calls most ticks, 1 delete on tick % 60 (public/job.ts).)
 // (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
 import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { notificationsJob } from "./notifications/jobs";
+import { apiUsageJob } from "./public/job";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 
@@ -34,6 +36,7 @@ export const jobs: Job[] = [
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   vaultRoomsJob,
   retentionJob,
+  apiUsageJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,
