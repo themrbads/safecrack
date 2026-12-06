@@ -863,6 +863,340 @@
         "duelSettled"
       ],
       "at": "2026-12-04T13:36:30.728Z"
+    },
+    {
+      "name": "followup: fay and gus get 100 play-USDC; fay also gets a stray token account",
+      "sig": "wLs5W68EcKomoqXtSvBpbycVz8pyuc7rYmssYE5mS946GMpTGW4v691d536uerSh5ojpkezYE2Hqb39FvsPehk4",
+      "events": [],
+      "at": "2026-12-04T22:21:35.705Z"
+    },
+    {
+      "name": "tournament: a deadline under 2 h after the end is refused",
+      "rejected": "BadTournamentTimes",
+      "expected": "BadTournamentTimes"
+    },
+    {
+      "name": "followup: tournament T1 created and funded 5",
+      "sig": "o9RLaEmGPvZZXZYBdogoXX7Yue8WytLTrpdG6yA5KRb76ohVcfqzBsNAsEoMpu7MUJsMeZQJptJy27qoSpgXSyT",
+      "events": [
+        "tournamentCreated",
+        "tournamentFunded"
+      ],
+      "at": "2026-12-04T22:21:37.814Z"
+    },
+    {
+      "name": "followup: tournament T2 created and funded 30",
+      "sig": "4LvJ8ZU97igKuYfvqYikjsKtxu7uf95pFsDdk6gCZbt2WTNZBt2K4xRtWsgAhPTx2pHVNduiVqJu2Kn5u3bdPesB",
+      "events": [
+        "tournamentCreated",
+        "tournamentFunded"
+      ],
+      "at": "2026-12-04T22:21:39.500Z"
+    },
+    {
+      "name": "round 122: open",
+      "sig": "3v9zFLBh7Pyy7iuwAQxZ8hi8BBeopU8xmSAQLYGcVD6HmknppR6FnVWZx4ZqyG2iZS48D9XCGmhc1xAsBigxjoqN",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-04T22:21:41.182Z"
+    },
+    {
+      "name": "round 122: fay 00101 and 00011, gus 00110",
+      "sig": "5tJJTiuXohdDWSPkYPfTuoYErYs6kNuahhLtYS8rBPDWoZ5HZCprZTLtpbLvFdhk2TPTQwPTf8LdShxh3JtdaKEC",
+      "events": [
+        "ticketEntered",
+        "ticketEntered",
+        "ticketEntered"
+      ],
+      "at": "2026-12-04T22:21:43.051Z"
+    },
+    {
+      "name": "duel E: a stake of 0.5 is refused",
+      "rejected": "StakeTooSmall",
+      "expected": "StakeTooSmall"
+    },
+    {
+      "name": "duel E: fay challenges gus for 10, gus accepts, fay links 00101",
+      "sig": "QLq9BdAzS6Ge6aV2eFEv2QdMLR5pdrEpkC8isnb5V7uXFgR6pgc4L3NdPC4HwcnPrUN9VtBsmfUW4Qd19Nyosvq",
+      "events": [
+        "duelCreated",
+        "duelAccepted",
+        "duelTicketLinked"
+      ],
+      "at": "2026-12-04T22:21:45.352Z"
+    },
+    {
+      "name": "duel E: fay tries to relink to 00011",
+      "rejected": "AlreadyLinked",
+      "expected": "AlreadyLinked"
+    },
+    {
+      "name": "round 122: close interrupted canary",
+      "sig": "2rHAJKTyf474NjfrYGWXupXFpKh84JWFuF9XYYXutA1y6UmxE8KPCABCLed5qNnDnzDfXQPZp6dK1q3Vv5wLcnkD",
+      "events": [
+        "roundVoided"
+      ],
+      "at": "2026-12-05T07:04:53.674Z"
+    },
+    {
+      "name": "round 122: claim ticket 00011",
+      "sig": "4BkK8C8GT9u8bqDUmYD7mSFP8o1B9KqwTJHZWobJkoPFXh5ni194i4KY4FQms9ManhKpBW5viKQpoYGT2CzEkNjk",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-05T07:04:56.281Z"
+    },
+    {
+      "name": "round 122: claim ticket 00110",
+      "sig": "4nPKxRdvvBmjCVWxCPWHXkKt9agaAAceyPZxcGVUUJGp2TuB6WXwom7kZR8LVJdbcvp7QANr8hTS4VpnMk27ahGT",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-05T07:04:58.028Z"
+    },
+    {
+      "name": "round 122: claim ticket 00101",
+      "sig": "51U8Q6yp8kzrftD6U44q7KJQ1GWVh3DtGrrmkCbkknwf9FcnRr9ZhNo4cFPNRYzKKiqXceBRsVY7h2ZX1djbrLFp",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-05T07:04:59.360Z"
+    },
+    {
+      "name": "duel E: settle paying fay's stray token account",
+      "rejected": "NotAssociatedTokenAccount",
+      "expected": "NotAssociatedTokenAccount"
+    },
+    {
+      "name": "duel E7: refund both sides after interrupted canary",
+      "sig": "4aAswrwG55T9zbKFPtPZULfshMjA1rrnbYuCxcW9BHgpjVYeG5qRhNtpHvdB8b4ZqhA9fnjf881pHvwdrewrGuX8",
+      "events": [
+        "duelSettled"
+      ],
+      "at": "2026-12-05T07:05:07.060Z"
+    },
+    {
+      "name": "tournament T1: root refused after the deadline",
+      "rejected": "ClaimsClosed",
+      "expected": "ClaimsClosed"
+    },
+    {
+      "name": "tournament T1: funding after the deadline",
+      "rejected": "ClaimsClosed",
+      "expected": "ClaimsClosed"
+    },
+    {
+      "name": "tournament T1: reclaim 5 play-USDC and close its vault",
+      "sig": "4aYfWsx5Ns5nN5YArhQF6HTRnCy3KNXVKcBuzrcGbypf6aNz3hP1yEKtMTdn5fVp3cipQx9GTE42osvnmNqiP7kn",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-05T07:05:46.872Z"
+    },
+    {
+      "name": "tournament T2: reclaim 30 play-USDC and close its vault",
+      "sig": "5R4SDdrW7zCcNNmSQkGvKqytpeUV6FLeGT1wC6cZsP5WgjoDCBfda7mMngTgFEJgvqVX8STS2ty39mhKE4x1AQk4",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-05T07:05:48.797Z"
+    },
+    {
+      "name": "followup: fay and gus get 100 play-USDC; fay also gets a stray token account",
+      "sig": "2hKmJAqPzpeiEsHMKmEbspLDAbK2iyApym6msU4BxBZNurRB7acWmCeq9fewGLjcuYNk754fTZvCTsSz95Sa79dU",
+      "events": [],
+      "at": "2026-12-05T07:05:52.656Z"
+    },
+    {
+      "name": "tournament: a deadline under 2 h after the end is refused",
+      "rejected": "BadTournamentTimes",
+      "expected": "BadTournamentTimes"
+    },
+    {
+      "name": "followup: tournament T1 created and funded 5",
+      "sig": "4sk4zQBhHQrxcVgwfMJciNPTihi9iGZYpVM7SaBu8fLDqcn91CRHq2L6Yh2J3b2dcuwMYGDBpGvDm8SiCURpapzh",
+      "events": [
+        "tournamentCreated",
+        "tournamentFunded"
+      ],
+      "at": "2026-12-05T07:05:54.536Z"
+    },
+    {
+      "name": "followup: tournament T2 created and funded 30",
+      "sig": "5nAPyW1BfEzwXvzxT64xsYBLA6YdgEDGajfSJNn2HSGXug1C2egoU9M83LEr7EQhpHGVGniokTfNSvRjowPQ79Az",
+      "events": [
+        "tournamentCreated",
+        "tournamentFunded"
+      ],
+      "at": "2026-12-05T07:05:55.917Z"
+    },
+    {
+      "name": "round 227: open",
+      "sig": "3tKyDB2wuSf9xPFoy5UHHRohg5nvUZo9P7f2yKwRgfSVCa1Paubd4WcFjoFJxfnXa3mHtyXRBVtHqkuwKpnz34NS",
+      "events": [
+        "roundOpened"
+      ],
+      "at": "2026-12-05T07:05:57.357Z"
+    },
+    {
+      "name": "round 227: fay 00101 and 00011, gus 00110",
+      "sig": "SWSbwuAwdNs3wCwZJ73QZUm47gaV6nF3ZwfYp5AQmT2uDa97E1D2MvgAPxKgnTQD9nWsiXU5gbQWeWhbkgVCZTL",
+      "events": [
+        "ticketEntered",
+        "ticketEntered",
+        "ticketEntered"
+      ],
+      "at": "2026-12-05T07:05:59.018Z"
+    },
+    {
+      "name": "duel E: a stake of 0.5 is refused",
+      "rejected": "StakeTooSmall",
+      "expected": "StakeTooSmall"
+    },
+    {
+      "name": "duel E: fay challenges gus for 10, gus accepts, fay links 00101",
+      "sig": "wP7KN2aRnvs46BDeUB6utQdiWAxPRKVK5jc5qbrAFsGc7XkomN3GbntQ2apUqiMnNqfrKH1jnGhGKvNYtwSEedN",
+      "events": [
+        "duelCreated",
+        "duelAccepted",
+        "duelTicketLinked"
+      ],
+      "at": "2026-12-05T07:06:00.598Z"
+    },
+    {
+      "name": "duel E: fay tries to relink to 00011",
+      "rejected": "AlreadyLinked",
+      "expected": "AlreadyLinked"
+    },
+    {
+      "name": "tournament T2: script refuses to post a total of 25 for a list adding to 30",
+      "rejected": "leaves add up to 30000000, not the prize_total 25000000; refusing to post"
+    },
+    {
+      "name": "tournament T2: root posted (list checked: 20 + 10 = 30)",
+      "sig": "2nRKe8i8ZXoHuu2Up3W8R8fbSCPoHkSTtisqgy9Eq553LREvQCshoTRRekuhDu3vsEzgzP82k4BNutP5zqQT2yRC",
+      "events": [
+        "tournamentRootPosted"
+      ],
+      "at": "2026-12-05T07:07:56.069Z"
+    },
+    {
+      "name": "tournament T2: fay's prize to her stray token account",
+      "rejected": "NotAssociatedTokenAccount",
+      "expected": "NotAssociatedTokenAccount"
+    },
+    {
+      "name": "tournament T2: fay and gus claim to their ATAs",
+      "sig": "3VatPYnzN5b4X7unDFJdP1XAG4bsR3Av9uKvb4Qw99Re48Swfa9u9yQqMPo5kQevgFsENMSCtJUsjkhNGvAG5QJ3",
+      "events": [
+        "tournamentPrizeClaimed",
+        "tournamentPrizeClaimed"
+      ],
+      "at": "2026-12-05T07:07:57.740Z"
+    },
+    {
+      "name": "round 227: start price",
+      "sig": "4LXcQzdSQVMx3fd5UexL55SDPLxR7Y8mESqtFjrJgNRccA1YW2Luij4Gsv2CVtqn9ZAze4u3Q1ik8znPisq2W96r",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-05T07:12:31.105Z"
+    },
+    {
+      "name": "round 227: start price",
+      "sig": "2oj3rFuJMwKNWc7mkFYwohzPQ679MUAc5EzBp6f8toom2snrPVwwVY34QL7haywqHqRBwcWGViQxRGk9URQAJzkq",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-05T07:13:26.035Z"
+    },
+    {
+      "name": "round 227: end price",
+      "sig": "2bAZtXHHGu3bS2qKGpu4FBWyaybX8NkSYokPvhDEg9HMnx1Fgu2StmSegymDLixJVTKESpFfiHwmJNZanF9PWVdA",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-05T07:17:30.944Z"
+    },
+    {
+      "name": "round 227: end price",
+      "sig": "5kzGfMcTUWseH2W6tqM8watEKqBmCNaCHshd6te8vkn8hAAx9Gu11Kz2Yh9SC9cAPDwA7vzA9SpoFzbhs8LZmwzA",
+      "events": [
+        "priceRecorded"
+      ],
+      "at": "2026-12-05T07:18:27.040Z"
+    },
+    {
+      "name": "round 227: settle",
+      "sig": "2DUwUWzxbWKuCSjHUzB3iMmxYLLnw8KsDeDrgqTet8AJR4mH5vfugkT9YiDzXhSeyvN14qJQJxsSLaDmqgb5Mbkh",
+      "events": [
+        "roundSettled"
+      ],
+      "at": "2026-12-05T07:18:28.907Z"
+    },
+    {
+      "name": "round 227: claim ticket 00011",
+      "sig": "57bFQXyqX9G3biK9dU1V6pMKKwBsPLubYUcbmi7v2NAyHc3oibdbFWdDT7wBoYoAvC9Pd3mxw2iaXKYCKyhdBCpC",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-05T07:18:30.886Z"
+    },
+    {
+      "name": "round 227: claim ticket 00110",
+      "sig": "3U7BtLBw15AvuoXisHHZ6DXan73Z4CnmhosR5b8ncj2vNpRfudvHkYK9CH7z9iKmaMnhCmunXYryuZtJLdfzNox3",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-05T07:18:32.308Z"
+    },
+    {
+      "name": "round 227: claim ticket 00101",
+      "sig": "5K5wfksSkF1MKzYMAWsY9oEKcfR89YTdmwGzR18JpbEhmLMvZ7d49kwS4xiHK8ZKSuo1DQhq8R2W7HpWfsVTbrYn",
+      "events": [
+        "claimed"
+      ],
+      "at": "2026-12-05T07:18:35.232Z"
+    },
+    {
+      "name": "duel E: settle paying fay's stray token account",
+      "rejected": "NotAssociatedTokenAccount",
+      "expected": "NotAssociatedTokenAccount"
+    },
+    {
+      "name": "duel E: settle (round 227 settled), gus never linked",
+      "sig": "62xchGSD53R5xyqx9WiG6MtmnCJ3X5BWWWTXQZ3KPMFi4opsV2sNNvGoRpWYP5UwKb1Tnq5MbqAW68gChhn2dU7L",
+      "events": [
+        "duelSettled"
+      ],
+      "at": "2026-12-05T07:18:37.784Z"
+    },
+    {
+      "name": "tournament T1: root refused after the deadline",
+      "rejected": "ClaimsClosed",
+      "expected": "ClaimsClosed"
+    },
+    {
+      "name": "tournament T1: funding after the deadline",
+      "rejected": "ClaimsClosed",
+      "expected": "ClaimsClosed"
+    },
+    {
+      "name": "tournament T1: reclaim 5 play-USDC and close its vault",
+      "sig": "3pA7zXwP2KRpLffVnVX6EpWfydxWKEZEGKwzwVvrCzVJqwFH3yvP9DnHm6TbequpxqEY1TbLuu2ALaL1DmzraPKB",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-05T14:32:30.957Z"
+    },
+    {
+      "name": "tournament T2: reclaim 0 play-USDC and close its vault",
+      "sig": "4b1dM79nHSWNiuYSwETciLNDkwmGBKFTSHFTXK9MC7JxmGMWJr34zCnch1uneYjCf9HGLMY2ZZH4zyaeQLgbDo9b",
+      "events": [
+        "tournamentReclaimed"
+      ],
+      "at": "2026-12-05T14:32:32.910Z"
     }
   ],
   "players": {
@@ -872,7 +1206,11 @@
     "dave": "AuA4jWtAtkSbY2WVd64ZpmLsbMg8591dBvQBKiWbRFP4",
     "erin": "H6Ywu1x7Knxb7hao4wjUuYnt2XGako491gFien6Dki3j",
     "dave5": "8Pjc31w8jvZS57vbnzbhwK5SECCWxRGmKKTdNqFbApd1",
-    "erin5": "ATb2YvLtJroBa2pyJLwSshN8ckzcBuAynCWSmHBajNUE"
+    "erin5": "ATb2YvLtJroBa2pyJLwSshN8ckzcBuAynCWSmHBajNUE",
+    "fay7": "23KamebTyJDnfGgYEzKCuBbaD9e6VAVzrZio8zC8qkxQ",
+    "gus7": "44YqU1YCRcS5n2jtij3cDNanCSVrUkjabFsBTAwwo4mx",
+    "fay9": "FXaboyZdwa1ZNUhhXP4WrTQiMzzEdURGk2b8Bb7zBuiS",
+    "gus9": "8D6VmHGPReKh685L2EZ2VVk7MUnH4KGfKVLxF8z1mdY6"
   },
   "pool": {
     "address": "6RUhY41uwTDhvkEFhfxzgSGNEpK9i3japHnQhkkW6LP7",
@@ -954,13 +1292,35 @@
       "winners": 1,
       "share": 60,
       "carryAfter": 0
+    },
+    "122": {
+      "address": "BhVML5yYcLTBks5pHEwcwzeTWSfoKp9b9sEkd7QWby2b",
+      "state": "void",
+      "resultMask": "00000",
+      "tickets": 3,
+      "pot": 0,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 0
+    },
+    "227": {
+      "address": "ZLSkYiCKCpua3upw6Fzn9VBpPyUABLzrHpsqebS3U3i",
+      "state": "settled",
+      "resultMask": "00111",
+      "tickets": 3,
+      "pot": 15,
+      "winners": 0,
+      "share": 0,
+      "carryAfter": 15
     }
   },
   "duels": {
     "A": "GTkJGfwpUsL36HZiH6EuWysxRSrnKtPvp5FYYH3ZSZTa",
     "B": "BALD5D4AH3jJVmUE5SRptSKqVmTy32t9k2PtNhL6jZoV",
     "C": "6SZhukTTDGxYkJq5UHXNm6HNszPmLixfNp6C47UM6dnx",
-    "D5": "BToZNj2pkSQ8PwLM16mR3ZqLCoyod8xxUvSGuMZ4uyn1"
+    "D5": "BToZNj2pkSQ8PwLM16mR3ZqLCoyod8xxUvSGuMZ4uyn1",
+    "E7": "AzFBHcdGRKk65LsVaix1SdeacbU8HGidfez31n6coCxa",
+    "E9": "HsUEj11A1Xs6PaUdS5WLECKvgeJLWHLwi7eLksXfTDNp"
   },
   "tournament": {
     "address": "5jQBKVYUEEzNJi68yPDrNGxmJ8MyguWRmCimYerP8sBR",
@@ -977,10 +1337,30 @@
       "dave": 100,
       "erin": 100,
       "dave5": 130,
-      "erin5": 80
+      "erin5": 80,
+      "fay7": 100,
+      "gus7": 100,
+      "fay9": 110,
+      "gus9": 105
     },
-    "vault": 0,
-    "carry": 0,
+    "vault": 15,
+    "carry": 15,
     "vaultEqualsCarry": true
+  },
+  "followup": {
+    "stray": "Fgd89HyVbnDpubfMGXyY3o1qefHjLEjJ9qv2gCjBPcEf",
+    "tournaments": {
+      "T1": "4mF9vS4c2rfzrv2Y43LVzmdakGtLa5iQpLmyMV11zBqT",
+      "T2": "Bt8DXZxBDMvrM12XrXHuYP5i78vykoXjgrXDr6kywYXe",
+      "end": 1796454472,
+      "claimDeadline": 1796461672
+    },
+    "duelE": {
+      "refunded": [
+        10,
+        10
+      ],
+      "bothRefunded": true
+    }
   }
 }
