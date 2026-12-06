@@ -18,6 +18,7 @@
 //   chat             chat rooms: global, assets, vaults (the dock on the vault page, /chat)
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
+//   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
@@ -40,7 +41,8 @@ export type Flag =
   | "web_push"
   | "chat"
   | "chat_dms"
-  | "chat_groups";
+  | "chat_groups"
+  | "profiles";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

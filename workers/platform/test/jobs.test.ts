@@ -2,6 +2,7 @@
 import { createExecutionContext, createScheduledController, env } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { lockDueRounds } from "../src/indexer/publish";
+import { runCron } from "../src/index";
 import { scheduled } from "../src/indexer/scheduled";
 import { type Job, jobs, runJobs } from "../src/jobs";
 import { retentionJob } from "../src/safety/retention";
@@ -28,6 +29,21 @@ describe("runJobs", () => {
     ];
     await runJobs(env, createExecutionContext(), 60_000, list);
     expect(ran).toEqual(["a", "boom", "c:60000"]);
+  });
+});
+
+describe("runCron", () => {
+  it("runs the jobs even when the indexer step throws", async () => {
+    const ran: string[] = [];
+    const controller = { scheduledTime: 120_000, cron: "*/1 * * * *", noRetry() {} };
+    await runCron(controller, env, createExecutionContext(), {
+      indexer: async () => {
+        ran.push("indexer");
+        throw new Error("rpc down");
+      },
+      jobs: async (_env, _ctx, t) => void ran.push(`jobs:${t}`),
+    });
+    expect(ran).toEqual(["indexer", "jobs:120000"]);
   });
 });
 
