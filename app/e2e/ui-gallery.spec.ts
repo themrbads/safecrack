@@ -30,6 +30,8 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("the sheet opens, traps focus, closes on Escape and returns focus", async ({ page }) => {
   await new MockApi({ funded: true }).attach(page);
+  // The sheet fades in; axe must not read colours mid-fade.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/play/ui?flags=ui_gallery");
   const opener = page.getByRole("button", { name: "Open sheet" });
   await opener.click();
