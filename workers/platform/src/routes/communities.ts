@@ -72,7 +72,7 @@ import {
   unban,
 } from "../communities/membership";
 import { canReadAccess, communityAccess, communityPolicy } from "../communities/policy";
-import { memberRef, resolveMember } from "../communities/refs";
+import { memberRef, resolveMember, resolveMembers } from "../communities/refs";
 import { tableExists } from "../communities/stats";
 import {
   type CommunityRow,
@@ -140,7 +140,7 @@ async function requireAction(c: C, row: CommunityRow, action: CommunityAction) {
 
 /** Active member of a live community, or the same 404 an outsider gets (banned, private, removed). */
 async function requireLiveMember(c: C, row: CommunityRow) {
-  const access = await communityAccess(c.env, row.id, me(c));
+  const access = await communityAccess(c.env, row.id, me(c), { fresh: true });
   if (!access.exists || access.archived || access.role === null) notAvailable();
 }
 
@@ -559,7 +559,7 @@ communities.post(
     const row = await load(c);
     await requireAction(c, row, "manage_requests");
     const { wallets, action } = c.req.valid("json");
-    const resolved = await Promise.all(wallets.map((w) => resolveMember(c.env, row.id, w)));
+    const resolved = await resolveMembers(c.env, row.id, wallets);
     const targets = resolved.filter((w): w is string => w !== null);
     const changed = await decideRequests(c.env, row, targets, action, nowSecs());
     // A count only: a hidden wallet never comes back.
@@ -738,9 +738,7 @@ communities.post(
     if (row.archived_at !== null) notAvailable();
     await requireAction(c, row, "invite");
     const body = c.req.valid("json");
-    const target = body.wallet ?? (await walletForHandle(c.env, body.handle as string));
-    if (!target || !zAddress.safeParse(target).success) notAvailable();
-    if (target === me(c)) throw new ApiException("bad_request", "You're already here.");
+    // Count the try before looking anyone up, so probing wallets burns the daily allowance.
     await rateLimit(
       c.env,
       `communities:invites:${me(c)}`,
@@ -748,6 +746,16 @@ communities.post(
       86_400,
       "That's enough invites for today",
     );
+    const target = body.wallet
+      ? await resolveMember(c.env, row.id, body.wallet)
+      : await walletForHandle(c.env, body.handle as string);
+    // A raw wallet that is hidden or private answers exactly like one nobody knows: the same
+    // 200, nothing written, nobody told.
+    if (!target && body.wallet && zAddress.safeParse(body.wallet).success) {
+      return c.json({ status: "invited" });
+    }
+    if (!target || !zAddress.safeParse(target).success) notAvailable();
+    if (target === me(c)) throw new ApiException("bad_request", "You're already here.");
     const status = await inviteWallet(c.env, c.executionCtx, row, me(c), target, nowSecs());
     return c.json({ status });
   },
@@ -779,6 +787,17 @@ communities.post("/communities/:slug/events", requireSession, jsonBody(zCreateEv
     "That's enough events for today",
   );
   const body = c.req.valid("json");
+  // The host is a wallet or a ref (the team only ever sees refs for hidden wallets) and has to be
+  // an active member, so an event can't carry someone else's name.
+  let host = me(c);
+  if (body.host) {
+    const wanted = await resolveMember(c.env, row.id, body.host);
+    const m = wanted ? await membershipOf(c.env, row.id, wanted) : null;
+    if (!wanted || m?.status !== "active") {
+      throw new ApiException("bad_request", "The host has to be a member of this community.");
+    }
+    host = wanted;
+  }
   const text = await checkContent(c.env, {
     wallet: me(c),
     scope: { kind: "community", id: row.id },
@@ -791,17 +810,6 @@ communities.post("/communities/:slug/events", requireSession, jsonBody(zCreateEv
       "bad_request",
       "Some of that text isn't allowed here. Try rewording it.",
     );
-  }
-  // The host is a wallet or a ref (the team only ever sees refs for hidden wallets) and has to be
-  // an active member, so an event can't carry someone else's name.
-  let host = me(c);
-  if (body.host) {
-    const wanted = await resolveMember(c.env, row.id, body.host);
-    const m = wanted ? await membershipOf(c.env, row.id, wanted) : null;
-    if (!wanted || m?.status !== "active") {
-      throw new ApiException("bad_request", "The host has to be a member of this community.");
-    }
-    host = wanted;
   }
   return c.json({ event: await createEvent(c.env, row, me(c), { ...body, host }, nowSecs()) }, 201);
 });

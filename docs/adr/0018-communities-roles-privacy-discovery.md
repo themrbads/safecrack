@@ -42,3 +42,11 @@ Communities are off-chain social spaces. Nothing here moves money, so D1 is the 
 - A busy day can delay notifications but never the posts themselves.
 - Trending lags by up to 15 minutes; fine for discovery.
 - Starter communities are owned by the system wallet and run by `ADMIN_WALLETS` (treated as admins there); a real owner can't be set for them without a migration.
+
+## Dec 5 release review
+
+Team actions accept a wallet address only when the member's public profile card exposes it. A hidden member can still be selected with an opaque reference scoped to that community. This rule also applies when an event returns a host card or when the owner later views a transfer offer. Selecting an event host uses the same member input as other team actions.
+
+RSVP writes check active membership inside the database batch so a kick, leave or archive can revoke access before the write. Community leaderboard responses use current access and skip public and in-process response caches. Reminder and announcement jobs share two attempts per tick. A failed delivery spends an attempt and leaves its cursor on the last processed member.
+
+The staging switch stays off until this change is reviewed and verified on staging.
