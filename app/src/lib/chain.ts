@@ -40,7 +40,7 @@ const same = (a: TransactionInstruction, b: TransactionInstruction) =>
  *  one Safecrack `enter` for these calls and this owner, with someone else paying the fee,
  *  plus compute budget settings. The owner signs nothing else and is writable nowhere, so
  *  the most a ticket can take is its stake, through the Safecrack program's own checks. */
-export function preparedProblem(tx: Transaction, owner: string, picks: number, poster?: string | null): string | null {
+export function preparedProblem(tx: Transaction, owner: string, picks: number, poster?: string | null, pool?: string): string | null {
   const bad = "The server sent an unexpected transaction, so it was not signed";
   const payer = tx.feePayer?.toBase58();
   if (!payer || payer === owner) return bad;
@@ -52,6 +52,7 @@ export function preparedProblem(tx: Transaction, owner: string, picks: number, p
   if (d.length !== ENTER_DATA_LEN || ENTER_DISCRIMINATOR.some((b, i) => d[i] !== b) || d[8] !== picks) return bad;
   const posterKey = poster ? new PublicKey(poster) : PublicKey.default;
   if (!posterKey.toBuffer().equals(Buffer.from(d.subarray(9, 41)))) return bad;
+  if (pool && ix.keys[0]?.pubkey.toBase58() !== pool) return bad; // a special vault's ticket enters that pool
   if (ix.keys[ENTER_OWNER]?.pubkey.toBase58() !== owner || ix.keys[ENTER_PAYER]?.pubkey.toBase58() !== payer) return bad;
   if (tx.instructions.some((i) => i.keys.some((k) => k.isWritable && k.pubkey.toBase58() === owner))) return bad;
   return null;
@@ -73,13 +74,13 @@ export function signedProblem(asked: Transaction, signed: Transaction, owner: st
  *  `onStep` hears "preparing", "signing" and "sending" so the button can say what is happening. */
 export async function buyTicket(
   signer: TicketSigner,
-  { roundId, picks, poster }: BuyArgs,
+  { roundId, picks, poster, pool }: BuyArgs,
   onStep: (s: BuyStep) => void = () => {},
 ): Promise<string> {
   onStep("preparing");
-  const { tx: b64 } = await call<{ tx: string }>("/prepare", { owner: signer.address, roundId, picks, poster });
+  const { tx: b64 } = await call<{ tx: string }>("/prepare", { ...(pool ? { pool } : {}), owner: signer.address, roundId, picks, poster });
   const tx = Transaction.from(Buffer.from(b64, "base64"));
-  const unexpected = preparedProblem(tx, signer.address, picks, poster);
+  const unexpected = preparedProblem(tx, signer.address, picks, poster, pool);
   if (unexpected) throw new Error(unexpected);
   onStep("signing");
   const signed = await signer.signTransaction(tx);

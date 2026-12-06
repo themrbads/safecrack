@@ -1,0 +1,127 @@
+/* Owned by workstream: vault-modes. Special vaults: off calls, the mode badge, the themed
+   header and the /modes shelf. Colours come from tokens.css only; a mode's theme picks one accent. */
+
+.call.is-off {
+  opacity: 0.55;
+}
+.call.is-off .call-q b {
+  color: var(--ink-3);
+  font-size: var(--fs-ui);
+}
+
+.mode-badge {
+  --accent: var(--brass-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 2px var(--s-2);
+  border: 1px solid currentColor;
+  border-radius: var(--r-1);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.accent-brass {
+  --accent: var(--brass-ink);
+}
+.accent-signal {
+  --accent: var(--signal);
+}
+.accent-hit {
+  --accent: var(--hit);
+}
+.accent-danger {
+  --accent: var(--danger);
+}
+
+.mode-header {
+  --accent: var(--brass-ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-1);
+  background: var(--bg-2);
+  box-shadow: var(--edge);
+}
+.mode-header h1 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--ink-1);
+}
+.mode-header p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.mode-header a {
+  margin-left: auto;
+  font-size: var(--fs-meta);
+}
+
+.modes-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--s-4);
+  margin: var(--s-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mode-card {
+  --accent: var(--brass-ink);
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  box-shadow: var(--edge);
+}
+.mode-card h2 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--ink-1);
+}
+.mode-card p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.mode-card .mode-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.mode-card .mode-when {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+}
+.mode-card .btn {
+  justify-self: start;
+}
+
+.mode-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  font-size: var(--fs-meta);
+}
+.modes > h1 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-h2);
+}
+.mode-card .mode-next {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}

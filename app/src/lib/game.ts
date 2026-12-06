@@ -2,6 +2,7 @@
 // Pure functions only, so they are easy to test.
 
 import { FEEDS, type Draft, type GameState, type HistoryEntry, type Leg, type Round } from "./types";
+import { LEG_OFF, offMask } from "@safecrack/shared";
 import { pct } from "./format";
 
 export const FIVE = [0, 1, 2, 3, 4] as const;
@@ -16,6 +17,36 @@ export const UNDO_SECS = 3;
 export const bit = (mask: number, i: number) => (mask >> i) & 1;
 export const score = (picks: number, mask: number) => FIVE.filter((i) => bit(picks, i) === bit(mask, i)).length;
 export const toMask = (picks: Draft) => picks.reduce<number>((m, p, i) => (p ? m | (1 << i) : m), 0);
+
+/** Beginner vaults (LEG_OFF, ADR 0004 A): which calls are live, and a draft with the off ones
+ *  pinned to "no" (the program rejects a "yes" on an off call). */
+export function liveCalls(legs: readonly Pick<Leg, "kind">[]) {
+  const off = offMask(legs);
+  const live = FIVE.filter((i) => !bit(off, i));
+  return { off, live, count: live.length, isOff: (i: number) => bit(off, i) === 1 };
+}
+export const pinOff = (picks: Draft, off: number): Draft => picks.map((p, i) => (bit(off, i) ? false : p)) as unknown as Draft;
+/** Calls of one asset that ask "moves more than X bps" are nested: a yes on a bigger band is a yes on
+ *  every smaller band, so only 5 of the 16 answers to 4 such calls can ever win. Returns, for call i,
+ *  the live calls it forces to yes (`smaller`) or, as a no, to no (`bigger`). */
+export function nestedWith(legs: readonly Pick<Leg, "kind" | "a" | "bps">[], i: number) {
+  const me = legs[i];
+  const same = (j: number) => j !== i && legs[j]?.kind === 2 && me?.kind === 2 && legs[j]?.a === me.a;
+  const idx = FIVE.filter(same);
+  return {
+    smaller: idx.filter((j) => (legs[j]?.bps ?? 0) < (me?.bps ?? 0)),
+    bigger: idx.filter((j) => (legs[j]?.bps ?? 0) > (me?.bps ?? 0)),
+  };
+}
+
+/** The draft after answering call `i`: yes also answers the smaller bands of that asset yes, no
+ *  answers the bigger bands no, so the player can't build a ticket that can never win. */
+export function applyPick(picks: Draft, legs: readonly Pick<Leg, "kind" | "a" | "bps">[], i: number, v: boolean): Draft {
+  const { smaller, bigger } = nestedWith(legs, i);
+  const forced = v ? smaller : bigger;
+  return picks.map((p, j) => (j === i ? v : forced.includes(j as (typeof FIVE)[number]) ? v : p)) as unknown as Draft;
+}
+
 export const holds = (s: GameState, owner: string | undefined, roundId: number, picks: number) =>
   s.tickets.some((t) => t.roundId === roundId && t.owner === owner && t.picks === picks);
 
@@ -110,16 +141,19 @@ export function outcome(entry: HistoryEntry, s: GameState): Outcome {
   return { kind: "lost", back: 0, score: sc, round: r };
 }
 
-export function legHelp(leg: Leg) {
-  const a = FEEDS[leg.a];
+/** `assets` names the pool's feeds (special vaults); the main pool's are SOL then BTC. */
+export function legHelp(leg: Leg, assets: readonly string[] = FEEDS) {
+  if (leg.kind === LEG_OFF) return "This call is off in this vault. Every ticket says no to it, so it never decides a win.";
+  const a = assets[leg.a];
   if (leg.kind === 0) return `Yes if ${a} is higher when the vault settles than at the lock.`;
-  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to settle is bigger than ${FEEDS[leg.b]}'s.`;
+  if (leg.kind === 1) return `Yes if ${a}'s percent change from lock to settle is bigger than ${assets[leg.b]}'s.`;
   if (leg.kind === 2) return `Yes if ${a} moves more than ${(leg.bps / 100).toFixed(2)}% between lock and settle, up or down.`;
   return "Yes or no is set when the vault settles.";
 }
 
 /** What the live prices say about one call right now. */
 export function evidence(leg: Leg, move: (i: number) => number | null) {
+  if (leg.kind === LEG_OFF) return "Off in this vault";
   const a = move(leg.a);
   if (a == null) return "Waiting for prices";
   if (leg.kind === 0) return `${FEEDS[leg.a]} ${pct(a, 3)}`;

@@ -15,20 +15,83 @@ import {
   BN, PYTH, ROUND, NONE, connect, opsKeypair, loadDeployment, roundPda, ticketsOfRound,
   send, now, log,
 } from "./lib.mjs";
+import {
+  ACTIVITY_LOOKBACK, MAX_LIVE_POOLS, MIN_OPS_SOL,
+  mayOpenRound, modePoolsOf, openablePools, parseMinOpsSol, roundAllowed,
+} from "./mode-schedule.mjs";
 
 const TICK_MS = 10_000;
 const SWEEP_EVERY_TICKS = 30; // full unpaid-ticket sweep about every 5 minutes
 
 const ops = opsKeypair();
-const { provider, program } = connect(ops);
+// RPC_URLS="public,helius" lets the crank fail over on a 429 (ADR 0012 G); the relayer never shares it.
+const { connection, provider, program } = connect(ops, { failover: true });
 const d = loadDeployment();
 const mint = new PublicKey(d.mint);
-const pools = [
+const asKey = (what, address) => {
+  try {
+    return new PublicKey(address);
+  } catch {
+    log(`${what}: "${address}" is not a public key, skipped`);
+    return null;
+  }
+};
+const keyed = (list) => list.filter((p) => p.address);
+const pools = keyed([
   { name: "crypto", address: new PublicKey(d.cryptoPool.address) },
   { name: "sports", address: new PublicKey(d.sportsPool.address) },
   // Old pools only finish the rounds they already opened.
-  ...(d.retiredPools ?? []).map((p) => ({ name: `old pool ${p.poolId}`, address: new PublicKey(p.address), retired: true })),
-];
+  ...(d.retiredPools ?? []).map((p) => ({ name: `old pool ${p.poolId}`, address: asKey("retired pool", p.address), retired: true })),
+]);
+// Vault-mode pools (scripts/create-mode-pool.mjs): new rounds only inside the mode's schedule,
+// ticked every MODE_EVERY_TICKS to keep RPC use down (ADR 0012). A bad entry is logged and skipped,
+// never a crash: the classic game must keep running.
+const modeEntries = modePoolsOf(d, (m) => log("devnet.json", m));
+for (const p of modeEntries) {
+  const address = asKey(`${p.mode} pool ${p.poolId}`, p.address);
+  if (address) pools.push({ name: `${p.mode} pool ${p.poolId}`, address, mode: p });
+}
+const MODE_EVERY_TICKS = 3;
+const REGISTRY_EVERY_MS = 5 * 60_000;
+const LOW_BALANCE_LOG_MS = 10 * 60_000;
+const minOpsSol = parseMinOpsSol(process.env.MIN_OPS_SOL, MIN_OPS_SOL, (m) => log(m));
+
+// Opening rules for mode pools, refreshed once per mode pass (ADR 0012 D, F).
+const gate = { canOpen: new Set(), lowBalance: false };
+let registry = null; // Map pool address -> status from the Worker; the last good one if a read fails, null before the first
+if (modeEntries.length && !process.env.MODES_STATUS_URL) {
+  log("MODES_STATUS_URL is not set: an admin ending a pool in the registry will not stop the crank, only devnet.json does");
+}
+let registryAt = 0;
+let lowBalanceLoggedAt = 0;
+
+/** The registry (D1) is where an admin ends a mode; the crank follows devnet.json too, so honour both. */
+async function refreshRegistry() {
+  const url = process.env.MODES_STATUS_URL;
+  if (!url || Date.now() - registryAt < REGISTRY_EVERY_MS) return;
+  registryAt = Date.now();
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { items } = await res.json();
+    registry = new Map(items.map((r) => [r.pool, r.status]));
+  } catch (e) {
+    // Keep the last good answer: an ended pool must not reopen because D1 blinked. Retry in a minute.
+    log(registry ? "modes registry unreadable, keeping the last answer:" : "modes registry unreadable, using devnet.json only:", e.message);
+    registryAt = Date.now() - REGISTRY_EVERY_MS + 60_000;
+  }
+}
+
+async function refreshGate() {
+  await refreshRegistry();
+  gate.canOpen = openablePools(modeEntries, registry, MAX_LIVE_POOLS, (m) => log(m));
+  const sol = (await connection.getBalance(ops.publicKey)) / 1e9;
+  gate.lowBalance = sol < minOpsSol;
+  if (gate.lowBalance && Date.now() - lowBalanceLoggedAt > LOW_BALANCE_LOG_MS) {
+    lowBalanceLoggedAt = Date.now();
+    log(`!! LOW OPS BALANCE: ${sol.toFixed(3)} SOL is under ${minOpsSol} SOL. Mode pools open no new rounds until it is topped up (devnet airdrop is closed). Settling and refunds still run.`);
+  }
+}
 
 const hasPrices = (points, n) => points.slice(0, n).every((p) => p.publishTs.toNumber() !== 0);
 const isNone = (bn) => bn.eq(NONE);
@@ -62,26 +125,57 @@ async function openRounds(poolKey, pool) {
   return out;
 }
 
-async function openDueRounds(poolKey, pool) {
+/** Tickets in the last few opened rounds, and the lock time of the latest: "did anyone play here lately?" */
+async function recentActivity(poolKey, pool) {
+  let tickets = 0;
+  let lastLockTs = null;
+  let id = pool.lastOpened;
+  for (let i = 0; i < ACTIVITY_LOOKBACK && !isNone(id); i++) {
+    const round = await program.account.round.fetchNullable(roundPda(poolKey, id));
+    if (!round) break;
+    if (i === 0) lastLockTs = round.lockTs.toNumber();
+    tickets += round.tickets;
+    id = round.prev;
+  }
+  return { tickets, lastLockTs };
+}
+
+async function openDueRounds(poolKey, pool, mode, canOpen) {
   const secs = pool.roundSecs;
   const first = pool.firstLockTs.toNumber();
   const t = now();
   let id = t < first ? 0 : Math.floor((t - first) / secs) + 1;
   id = Math.max(id, pool.nextRound.toNumber());
+  let activity = null;
   for (; first + id * secs - t <= 2 * secs; id++) {
-    await tryIx(`open round ${id}`, () =>
+    const lockTs = first + id * secs;
+    if (mode) {
+      // Round accounts are never closed, so each one costs ~ROUND_RENT_SOL for good: only open a
+      // round the schedule allows, the ops balance can afford, and someone is likely to use.
+      if (!canOpen || !roundAllowed(mode.schedule, mode.startsAt ?? null, mode.endsAt ?? null, lockTs)) continue;
+      activity ??= await recentActivity(poolKey, pool);
+      if (!mayOpenRound({ lockTs, lastLockTs: activity.lastLockTs, recentTickets: activity.tickets, carry: pool.carry.toNumber() })) continue;
+    }
+    const opened = await tryIx(`open round ${id}`, () =>
       program.methods
         .openRound(new BN(id), new BN(0), new BN(0))
         .accountsPartial({ pool: poolKey, round: roundPda(poolKey, id), payer: ops.publicKey, authority: ops.publicKey })
         .instruction(),
     );
+    if (opened && mode) activity.lastLockTs = lockTs; // the next id in this pass is spaced from this one
   }
 }
 
-const recordPrice = (poolKey, key, phase) =>
+// Each pool's own feeds: the main pool's are [SOL, BTC]; a BTC-only mode pool has BTC first.
+const recordPrice = (poolKey, key, phase, pool) =>
   program.methods
     .recordPrice(phase)
-    .accountsPartial({ pool: poolKey, round: key, feed0: PYTH.SOL.account, feed1: PYTH.BTC.account })
+    .accountsPartial({
+      pool: poolKey,
+      round: key,
+      feed0: pool ? pool.feedAccounts[0] : PYTH.SOL.account,
+      feed1: pool ? (pool.nFeeds > 1 ? pool.feedAccounts[1] : null) : PYTH.BTC.account,
+    })
     .instruction();
 
 async function payTickets(poolKey, pool, roundKey, round) {
@@ -117,10 +211,18 @@ async function payTickets(poolKey, pool, roundKey, round) {
   }
 }
 
-async function tickPool({ name, address, retired }) {
+async function tickPool({ name, address, retired, mode }) {
   const pool = await program.account.pool.fetch(address);
   const oracle = pool.kind === 0;
-  if (oracle && !retired) await openDueRounds(address, pool);
+  const canOpen = !mode || (gate.canOpen.has(address.toBase58()) && !gate.lowBalance);
+  if (oracle && !retired) {
+    // Opening is the part that can fail on a bad config; settling and refunds below must still run.
+    try {
+      await openDueRounds(address, pool, mode, canOpen);
+    } catch (e) {
+      log(name, "could not open rounds, still settling:", errName(e));
+    }
+  }
 
   const rounds = await openRounds(address, pool);
   const t = now();
@@ -132,9 +234,9 @@ async function tickPool({ name, address, retired }) {
     const tag = `${name} round ${round.id}`;
     if (oracle) {
       if (t >= lock && !hasPrices(round.start, n) && t <= lock + window + 30)
-        await tryIx(`${tag} start price`, () => recordPrice(address, key, 0));
+        await tryIx(`${tag} start price`, () => recordPrice(address, key, 0, pool));
       if (t >= end && !hasPrices(round.end, n) && t <= end + window + 30)
-        await tryIx(`${tag} end price`, () => recordPrice(address, key, 1));
+        await tryIx(`${tag} end price`, () => recordPrice(address, key, 1, pool));
     }
     if (i !== 0 || t < end) continue; // only the oldest round can close
 
@@ -178,7 +280,16 @@ async function sweep() {
 const once = process.argv.includes("--once");
 log("crank started as", ops.publicKey.toBase58());
 for (let tick = 0; ; tick++) {
+  if (tick % MODE_EVERY_TICKS === 0 && modeEntries.length) {
+    try {
+      await refreshGate();
+    } catch (e) {
+      log("mode gate error, mode pools open nothing this pass:", errName(e));
+      gate.canOpen = new Set();
+    }
+  }
   for (const p of pools) {
+    if (p.mode && tick % MODE_EVERY_TICKS !== 0) continue;
     try {
       await tickPool(p);
     } catch (e) {

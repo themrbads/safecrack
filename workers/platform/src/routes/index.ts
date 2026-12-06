@@ -4,10 +4,19 @@ import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
+import { chatRoutes } from "./chat";
+import { communities } from "./communities";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
+import { leaderboards } from "./leaderboards";
+import { insights } from "./insights";
 import { chainRoutes } from "./chain";
+import { notificationRoutes } from "./notifications";
+import { discussions } from "./discussions";
+import { modes } from "./modes";
+import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { safety } from "./safety";
 
 export const VERSION = "0.1.0";
 
@@ -18,9 +27,21 @@ routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", auth);
+routes.route("/", chatRoutes);
+routes.route("/", communities);
 routes.route("/", game);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
+// Inbox, preferences and Web Push (workstream: notifications).
+routes.route("/", notificationRoutes);
+// Special vaults (workstream: vault-modes).
+routes.route("/", modes);
+routes.route("/", leaderboards);
+routes.route("/", insights);
 routes.route("/", realtimeRoutes);
+routes.route("/", safety);
+// XP, levels, streaks, quests, achievements (workstream: progression).
+routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
+routes.route("/", discussions);

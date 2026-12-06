@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { Figure } from "../../components/Figure";
 import { Pins } from "../../components/Pins";
 import { plural, usdc } from "../../lib/format";
@@ -47,6 +48,7 @@ export function YouPage() {
   const { s, me } = useGame();
   const { history, asked } = useHistory();
   const busy = useUi((u) => u.busy);
+  const communities = useFlag("communities");
   const { canInstall, iosHint, install } = useInstall();
   const outs = history.map((h) => ({ h, o: outcome(h, s) }));
   const counted = outs.filter(({ o }) => o.kind !== "old");
@@ -67,6 +69,13 @@ export function YouPage() {
           <Figure value={usdc(me?.usdc ?? 0)} className="big-num" /> <span className="pot-unit">play-USDC</span>
         </div>
       </header>
+      {communities && (
+        <p>
+          <Link to="/communities" className="btn btn-ghost">
+            Communities
+          </Link>
+        </p>
+      )}
       <dl className="ledger">
         <div>
           <dt>Spent</dt>

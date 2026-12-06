@@ -484,6 +484,26 @@ const HANDLERS: Record<string, (ctx: Ctx) => void> = {
     envelope(ctx, "PrizePoolUpdated", { pool, carry: str(d.carry) });
   },
 
+  // vault-modes: sponsor money (chain-v2 `fund_pot`). The PotFunded event is the proof the
+  // modes API needs before it shows a sponsor label. Decoded once the chain-v2 IDL is in idl/.
+  fund_pot(ctx) {
+    const { tx, ix, writer } = ctx;
+    const pool = ix.accounts.pool as string;
+    const ev = eventOf(ix, "PotFunded")[0];
+    if (ev) {
+      // Same rule as derivePools: the newest slot sets the carry.
+      writer.add(
+        `UPDATE pools SET carry = ?, carry_slot = ? WHERE address = ? AND carry_slot < ?`,
+        [num(ev.data.carry), tx.slot, pool, tx.slot],
+      );
+    }
+    envelope(ctx, "PotFunded", {
+      pool,
+      funder: str(ev?.data.funder ?? ix.accounts.funder),
+      amount: str(ev?.data.amount ?? ix.args.amount),
+    });
+  },
+
   void_round(ctx) {
     const { tx, ix, writer } = ctx;
     const round = ix.accounts.round as string;

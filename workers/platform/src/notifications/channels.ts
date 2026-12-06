@@ -2,6 +2,7 @@
 // every channel here. Adding a channel (email, later) is one file plus one line in `channels`.
 import type { NotificationSettings, NotifyChannelId, NotifyKind } from "@safecrack/shared";
 import type { Env } from "../lib/env";
+import type { CallBudget } from "./budget";
 import { enqueuePush } from "./push";
 
 /** A notification ready to leave: text already rendered, no wallets in it. */
@@ -28,6 +29,12 @@ export interface DeliveryPrefs {
   pushesToday: number;
   /** Unix seconds. */
   now: number;
+  /** The wallet's push endpoints, if the caller already read them (saves a query). */
+  devices?: readonly string[];
+  /** Fan-out only: collect the push times here and kick the sender once per page. */
+  kicks?: number[];
+  /** Fan-out only: counts the subrequests spent, so a page can stay inside its budget. */
+  calls?: CallBudget;
 }
 
 export type ChannelResult = "sent" | "skipped" | "retry" | "gone";
@@ -52,7 +59,8 @@ export const pushChannel: NotifyChannel = {
     env.FEATURE_NOTIFICATIONS === "on" &&
     env.FEATURE_PUSH === "on" &&
     !!env.VAPID_PUBLIC_KEY &&
-    !!env.VAPID_PRIVATE_KEY,
+    !!env.VAPID_PRIVATE_KEY &&
+    !!env.VAPID_SUBJECT,
   deliver: (env, n, prefs) => enqueuePush(env, n, prefs),
 };
 

@@ -9,7 +9,7 @@ import {
   memberIds,
   resetAccessCache,
 } from "../src/communities/policy";
-import { scopePolicies } from "../src/communities/safety-shim";
+import { acceptGuidelines, canPostIn, scopePolicy } from "../src/safety";
 import { randomAddress } from "./helpers";
 
 const now = Math.floor(Date.now() / 1000);
@@ -118,7 +118,34 @@ describe("communityIdsOf", () => {
 
 describe("community scope policy", () => {
   it("is registered for the community scope kind", () => {
-    expect(scopePolicies.get("community")).toBe(communityPolicy);
+    expect(scopePolicy("community")).toBe(communityPolicy);
+  });
+
+  it("moderation's canPostIn reaches it: members post, outsiders and archived rooms are refused", async () => {
+    await populated("seen", "private");
+    await populated("gone", "public", true);
+    for (const w of [W.member, W.outsider]) await acceptGuidelines(env, w);
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO players (wallet, created_at) VALUES (?1, 1), (?2, 1)",
+    )
+      .bind(W.member, W.outsider)
+      .run();
+    expect(await canPostIn(env, W.member, { kind: "community", id: "seen" }, "post")).toEqual({
+      ok: true,
+    });
+    expect(await canPostIn(env, W.outsider, { kind: "community", id: "seen" }, "post")).toEqual({
+      ok: false,
+      reason: "privacy",
+    });
+    expect(await canPostIn(env, W.member, { kind: "community", id: "gone" }, "post")).toEqual({
+      ok: false,
+      reason: "privacy",
+    });
+    // Until the guidelines are accepted moderation refuses before the community is asked.
+    expect(await canPostIn(env, W.admin, { kind: "community", id: "seen" }, "post")).toEqual({
+      ok: false,
+      reason: "guidelines",
+    });
   });
 
   // [wallet, public read, private read, post (both), moderate: remove_content, ban, manage_roles]

@@ -1,5 +1,6 @@
 // Shared helpers (platform-core owns; any workstream may add small helpers here).
 import type { SafecrackEvent } from "@safecrack/shared";
+import type { PushSender } from "../notifications/sender";
 import type { RateLimiter } from "./rate-limit";
 
 export interface Env {
@@ -7,6 +8,8 @@ export interface Env {
   CACHE: KVNamespace;
   VAULT_ROOM: DurableObjectNamespace;
   RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
+  /** Web Push outbox drainer (workstream: notifications). One instance, "push". */
+  PUSH_SENDER: DurableObjectNamespace<PushSender>;
   // AI: Ai; // Wave 5
   ASSETS: Fetcher;
   // FILES: R2Bucket; // enable together with r2_buckets in wrangler.jsonc
@@ -27,9 +30,25 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  /** Var. Comma-separated wallets with full admin rights (moderation, review lists). */
+  ADMIN_WALLETS?: string;
+  /** Var. "heuristic" (default) or "ai" (Wave 5 Workers AI classifier, capped, heuristic fallback). */
+  MODERATION_CLASSIFIER?: string;
+  /** "on" serves /insights, /rounds and /exports and runs the crowd rollup (workstream: insights). */
+  FEATURE_INSIGHTS?: string;
+  /** "cached" serves only exports already in export_cache (when D1 reads run low, ADR 0008). */
+  EXPORTS_MODE?: string;
+  // Communities (workstream: communities)
+  /** Var. Only "on" serves /api/v1/communities, /discover/communities and runs the cron job. */
+  FEATURE_COMMUNITIES?: string;
   // Profiles (workstream: profiles-stats)
   /** Var. "off" turns every /api/v1/profiles route into a 404. */
   FEATURE_PROFILES?: string;
+  // Leaderboards (workstream: leaderboards)
+  /** "on" serves /api/v1/leaderboards and runs the board job; anything else hides both. */
+  FEATURE_LEADERBOARDS?: string;
+  /** "on" turns on the progression API and its cron job (workstream: progression). */
+  FEATURE_PROGRESSION?: string;
   // Notifications (workstream: notifications). Flags are "on" | "off" (wrangler.jsonc vars).
   /** "on": the inbox API and app bell are live. Off: notify() still stores inbox rows. */
   FEATURE_NOTIFICATIONS?: string;
@@ -39,6 +58,14 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  // Chat (workstream: chat). Flags are "on" | "off"; off answers 404 and never wakes the room.
+  CHAT_ROOM: DurableObjectNamespace<import("../realtime/chat-room").ChatRoom>;
+  FEATURE_CHAT?: string;
+  FEATURE_CHAT_DMS?: string;
+  FEATURE_CHAT_GROUPS?: string;
+  // Vault modes (workstream: vault-modes)
+  /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
+  FEATURE_MODES?: string;
 }
 
 export type AppBindings = {

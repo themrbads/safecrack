@@ -8,6 +8,7 @@ import { listWallets, signIn, signMessage, subscribeWallets } from "../../lib/wa
 import { useUi } from "../../state/ui";
 import { refreshProfiles } from "../profiles/api";
 import { useOwner, useWalletStore } from "../../state/wallet";
+import { dropThisDevice } from "../notifications/usePush";
 
 function Address({ address }: { address: string }) {
   const [copied, setCopied] = useState(false);
@@ -160,10 +161,12 @@ function SignIn() {
           type="button"
           className="btn-link"
           onClick={() =>
-            void signOut().then(() => {
-              setAccount(null);
-              void refreshProfiles();
-            })
+            void dropThisDevice()
+              .then(() => signOut())
+              .then(() => {
+                setAccount(null);
+                void refreshProfiles();
+              })
           }
         >
           Sign out
