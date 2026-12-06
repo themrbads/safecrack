@@ -14,3 +14,4 @@ export * from "./notifications";
 export * from "./social";
 export * from "./discussions";
 export * from "./ai";
+export * from "./ai-rules";

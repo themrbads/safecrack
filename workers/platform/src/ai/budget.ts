@@ -159,3 +159,17 @@ export async function userQuestionsToday(
     .catch(() => null);
   return row?.count ?? 0;
 }
+
+/** Give one question back (the answer failed before the model produced anything useful). */
+export async function refundUserQuestion(
+  env: Pick<Env, "DB">,
+  wallet: string,
+  now = Date.now(),
+): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE ai_usage_user SET count = MAX(0, count - 1) WHERE wallet = ?1 AND day = ?2`,
+  )
+    .bind(wallet, aiDay(now))
+    .run()
+    .catch(() => undefined);
+}

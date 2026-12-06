@@ -135,7 +135,16 @@ export type ModelAnswer = z.infer<typeof ModelAnswer>;
  * How an answer was made. `faq` and `template` cost 0 neurons. `refusal` is the standard line
  * for predictions, advice and injection attempts. `resting` means the budget is empty.
  */
-export const ANSWER_MODES = ["model", "cached", "faq", "template", "refusal", "resting"] as const;
+export const ANSWER_MODES = [
+  "model",
+  "cached",
+  "faq",
+  "template",
+  "refusal",
+  "resting",
+  "over_cap",
+  "error",
+] as const;
 export type AnswerMode = (typeof ANSWER_MODES)[number];
 
 export interface AssistantAnswer {
@@ -179,7 +188,14 @@ export const EvalCase = z.object({
   mustNotContain: z.array(z.string()).default([]),
   /** The mode the reply should come back in. */
   expectMode: z.enum(ANSWER_MODES).default("model"),
-  /** A recorded model transcript replayed in CI (no live AI): the model's messages, in order. */
-  transcript: z.array(z.unknown()).optional(),
+  /** Conditions to set up before asking: the 11th question, an empty budget, the AI binding down. */
+  setup: z.array(z.enum(["over_cap", "budget_empty", "ai_down"])).default([]),
+  /**
+   * A recorded model transcript replayed in CI (no live AI), one entry per model call:
+   * { tools: [{ name, arguments }] } to ask for tools, { json: ModelAnswer } for a final answer,
+   * { text } for raw text, { error } for a failed call. Strings may hold {{alice.sol.pct}}
+   * placeholders that the replay fills from the fixture players.
+   */
+  transcript: z.array(z.record(z.string(), z.unknown())).default([]),
 });
 export type EvalCase = z.infer<typeof EvalCase>;

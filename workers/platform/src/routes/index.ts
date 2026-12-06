@@ -3,6 +3,7 @@
 import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
+import { assistant } from "./assistant";
 import { auth } from "./auth";
 import { chatRoutes } from "./chat";
 import { communities } from "./communities";
@@ -26,6 +27,7 @@ describeRoute({ method: "get", path: "/api/v1/health", summary: "Liveness", tags
 routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
+routes.route("/", assistant);
 routes.route("/", auth);
 routes.route("/", chatRoutes);
 routes.route("/", communities);

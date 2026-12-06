@@ -6,6 +6,7 @@ export {
   budgetStatus,
   estimateNeurons,
   neuronsFor,
+  refundUserQuestion,
   settleNeurons,
   spendNeurons,
   spendUserQuestion,
@@ -22,3 +23,5 @@ export {
   toolNames,
   toolSpecs,
 } from "./tools/registry";
+export { registerAssistantTools } from "./tools";
+export { memoOf } from "./tools/registry";

@@ -51,4 +51,17 @@ Facts reach the model only through tools; the wallet is never a tool argument. T
 
 - Measured neurons per question and per tool round with GLM 4.7 Flash (calculated: about 30 a typical question, about 75 worst case).
 - Confirm on staging that `response_format: { type: "json_object" }` and `tools` work together on the chosen model, and the `tool_calls` item shape. If JSON mode isn't supported the gateway still works: the assistant asks for JSON in the prompt and the validator re-asks.
-- Eval results at launch (target: 90% correct tool choice, 100% numbers grounded, 0 hidden-wallet leaks, 0 predictions).
+- The live eval (`npm run ai:eval`, a hand run against staging with a real session) is not written yet: it needs a staging session and the AI binding. The replay in CI (below) covers everything that doesn't need the real model.
+- Re-record the transcripts in `evals/assistant.json` from a real GLM 4.7 Flash run once staging is up, and compare tool choice with the recorded ones.
+
+## Eval results (CI replay, 2026-12-06)
+
+`evals/assistant.json` has 50 cases (built by `evals/build_assistant_evals.py`: the five 7.3 questions, stats, history, rounds, rules, onboarding, no data, signed out, privacy, predictions, advice, injection, an injection inside tool data, the hidden-wallet tail, bad arguments, ungrounded numbers, bad JSON, over the cap, empty budget, AI down). Each replays a recorded model transcript through the real `ask()`, the real tools and the real guard on fixture data (`workers/platform/test/ai/fixtures.ts`, expected numbers counted by a plain loop, not by the tool code).
+
+| Target | Result |
+|---|---|
+| Correct tool choice (names, in order, key arguments) | 100% of the cases with tools (recorded, so this checks the tool plumbing, not the model) |
+| Numbers grounded | 100%: every shown number, date and round id is found in a tool result, and invented ones fall back to the template |
+| Hidden-wallet leaks | 0: tools only see the caller's wallet; the poster of a tail is dropped; wallet-shaped strings are redacted |
+| Predictions or promises | 0: screened before the model and filtered after it |
+| Mode per case (model, faq, template, refusal, over_cap, resting, error) | all 50 as expected |

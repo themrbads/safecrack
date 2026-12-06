@@ -13,6 +13,16 @@ export interface ToolContext {
   wallet: string | null;
   /** Unix seconds, fixed per question so every tool answers "as of" the same moment. */
   now: number;
+  /** Per-question scratch space: tools share one read of a wallet's tickets through it. */
+  memo?: Map<string, unknown>;
+}
+
+/** Run `load` once per question for `key` (tools that need the same rows share one read). */
+export async function memoOf<T>(ctx: ToolContext, key: string, load: () => Promise<T>): Promise<T> {
+  const memo = ctx.memo;
+  if (!memo) return load();
+  if (!memo.has(key)) memo.set(key, load());
+  return memo.get(key) as Promise<T>;
 }
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {
