@@ -71,3 +71,22 @@ See ADR 0021, decision 3. In short: one function (`serialize.ts`) turns database
 - GitHub blog, new authentication token formats: https://blog.github.com/engineering/platform-security/behind-githubs-new-authentication-token-formats/
 - IETF `draft-ietf-httpapi-ratelimit-headers-12`: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
 - Cloudflare D1 limits: https://developers.cloudflare.com/d1/platform/limits/
+
+## Vault routes (second PR)
+
+- **Reads.** The list is one query on `round_crowd` joined to `rounds`, using the insights `whereOf`
+  filter and the same `(lock_ts, round)` keyset cursor as the app history. A keyset cursor says "after
+  this row", not "skip N rows", so a vault inserted while you page cannot shift the next page. The
+  detail routes call `findRound` and `roundDetail` with no wallet, so the per-player `mine` list is
+  never even read. Cost: 1 D1 query for a list, 2 round trips for a detail (one batch of 4 reads, one
+  for the vault mode), all well under the 50-query limit.
+- **Upcoming.** A vault that has not opened has no account, so `status=upcoming` is computed: for each
+  pool with a round in the last 2 days, the next slot is `last lock + k * round_secs` (k = 1, or more
+  when the crank has fallen behind). One grouped query, nothing stored.
+- **Status names.** The chain says open, settled, void. The API says `active` for open, because the
+  brief and the app both say "active vault".
+- **Sandbox.** `sk_test_` keys never reach D1 for data: they read `packages/shared/src/public-fixtures.ts`.
+  Fixture addresses are hashes of a label, so they are valid base58 addresses (the same id check
+  runs for both key kinds) but belong to nobody.
+- **Cache.** Open vaults and the live list: `s-maxage=5`. Settled and void vaults never change:
+  `immutable`, one day at the edge. Everything has an ETag, so a poller pays one tiny 304.

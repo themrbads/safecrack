@@ -514,11 +514,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | todo |  |  |
 | F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | todo |  |  |
 | F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | todo |  |  |
-| F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | todo |  |  |
-| F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | todo |  |  |
-| F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | todo |  |  |
-| F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | todo |  |  |
-| F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | todo |  |  |
+| F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | review | #50 | GET /public/vaults?status=active (open vaults). Behind FEATURE_PUBLIC_API |
+| F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | review | #50 | GET /public/vaults?status=upcoming: next slot of each pool from the schedule |
+| F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | review | #50 | GET /public/vaults, /vaults/:roundId: keyset cursor on (lock_ts, round) |
+| F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | review | #50 | GET /public/vaults/:roundId/result |
+| F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | review | #50 | GET /public/vaults/:roundId/crowd: counts only |
 | F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | todo |  |  |
 | F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | todo |  |  |
 | F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | todo |  |  |
@@ -894,9 +894,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | building |  | foundation: publicRoute(), health, CORS; data routes follow |
 | P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | building |  | GET /api/v1/public/openapi.json filtered by tag; examples per route as routes land |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
-| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
-| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
-| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
+| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review | #50 | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
+| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review | #50 | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
+| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review | #50 | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
 | P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |

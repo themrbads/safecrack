@@ -63,14 +63,22 @@ export function openapiDocument(
     if (opts.tags && !r.tags.some((t) => opts.tags?.includes(t))) continue;
     const op: Record<string, unknown> = { summary: r.summary, tags: r.tags };
     if (r.description) op.description = r.description;
-    if (r.query) {
-      op.parameters = Object.entries(r.query.shape).map(([name, s]) => ({
-        name,
-        in: "query",
-        required: !(s as z.ZodType).safeParse(undefined).success,
-        schema: schema(s as z.ZodType),
-      }));
-    }
+    // OpenAPI requires every {placeholder} in the path to be declared as a path parameter.
+    const pathParams = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({
+      name: m[1],
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+    }));
+    const queryParams = r.query
+      ? Object.entries(r.query.shape).map(([name, s]) => ({
+          name,
+          in: "query",
+          required: !(s as z.ZodType).safeParse(undefined).success,
+          schema: schema(s as z.ZodType),
+        }))
+      : [];
+    if (pathParams.length || queryParams.length) op.parameters = [...pathParams, ...queryParams];
     if (r.body) {
       op.requestBody = {
         required: true,

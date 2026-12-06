@@ -4,6 +4,7 @@ import { expect } from "vitest";
 import worker from "../src/index";
 import { clearKeyCache } from "../src/public/keys";
 import { meter } from "../src/public/meter";
+import { resetPublicReaders } from "../src/public/vaults";
 import { resetLocalLimits } from "../src/lib/rate-limit";
 import { api, BASE, newWallet, signText } from "./helpers";
 
@@ -75,4 +76,5 @@ export async function resetPublicApi() {
   clearKeyCache();
   meter.reset();
   resetLocalLimits();
+  resetPublicReaders();
 }

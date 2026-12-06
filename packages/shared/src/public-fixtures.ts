@@ -1,10 +1,11 @@
 // Owned by workstream: public-api. Sample data for the sandbox: an sk_test_ key answers every
 // public route from here, so a developer can build against realistic answers with no real data
 // and no risk. Fixed values only: the same call always returns the same body. Nothing here is a
-// real wallet, round or signature.
-import type { PublicVault, PublicVaultDetail, z, zVaultCrowd, zVaultResult } from "./public-api";
+// real wallet, round or signature: the addresses are hashes of a label, valid in shape only.
+import type { z } from "zod";
+import type { PublicVault, PublicVaultDetail, zVaultCrowd, zVaultResult } from "./public-api";
 
-const POOL = "SandboxPoo1111111111111111111111111111111111";
+const POOL = "DfzLdCjn8jFGZG5cHCp8sNtTj2z1ATHSy487mF4qVrNo";
 const QUESTIONS = [
   { n: 1, label: "SOL ends higher", asset: "SOL" },
   { n: 2, label: "BTC ends higher", asset: "BTC" },
@@ -18,7 +19,7 @@ const T = 1_795_000_000;
 
 export const SANDBOX_VAULTS: PublicVaultDetail[] = [
   {
-    address: "SandboxRound111111111111111111111111111111113",
+    address: "FJY8xa755HFA7oHWDUJPmZG7pY7vbgemaSn3xaEdH3p4",
     pool: POOL,
     roundId: "9003",
     mode: "classic",
@@ -35,7 +36,7 @@ export const SANDBOX_VAULTS: PublicVaultDetail[] = [
     prices: [],
   },
   {
-    address: "SandboxRound111111111111111111111111111111112",
+    address: "7LdLBku8qMkkKCLZjBddve62iXhoMkBJhwVk9YNcNFEd",
     pool: POOL,
     roundId: "9002",
     mode: "classic",
@@ -65,7 +66,7 @@ export const SANDBOX_VAULTS: PublicVaultDetail[] = [
     ],
   },
   {
-    address: "SandboxRound111111111111111111111111111111111",
+    address: "H1LkJpojv2siz5hirWtxoXnstBabjUzkiyp3mMH19YbG",
     pool: POOL,
     roundId: "9001",
     mode: "classic",
@@ -94,6 +95,12 @@ export const SANDBOX_UPCOMING: PublicVault = {
   stake: "5000000",
   tickets: 0,
   questions: QUESTIONS,
+};
+
+/** The list view of a vault: the detail without the outcome fields. */
+export const toListItem = (v: PublicVaultDetail): PublicVault => {
+  const { prices, closedAt, result, pot, winners, ...item } = v;
+  return item;
 };
 
 const LEGS_YES = [14, 6, 11, 9, 3];
