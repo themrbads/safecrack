@@ -285,7 +285,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency | [DO note](../research/durable-objects-realtime.md) (single-threaded object, re-read state after network awaits) |
 | L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (tags, `serializeAttachment`, alarm) |
 | L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination | [ADR 0005](../adr/0005-realtime-vault-protocol.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
-| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms) |
+| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms); [loop.ts](../../workers/crank/src/loop.ts) (alarm that re-arms itself) |
 | L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control | [DO note](../research/durable-objects-realtime.md) (input/output gates, shared in-flight poll) |
 | L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (room-per-vault template for chat and tournaments) |
 | L13.7.29 | Cloudflare Engineering / Queues | Message producers | [notification-architecture](../research/notification-architecture.md) (fan-out plans); [events.ts](../../workers/platform/src/notifications/events.ts) `enqueueFanout`; [ADR 0014](../adr/0014-notification-channels.md) |
@@ -295,12 +295,12 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
 | L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
 | L13.7.35 | Cloudflare Engineering / Queues | Background processing |  |
-| L13.7.36 | Cloudflare Engineering / Workflows | Durable execution |  |
-| L13.7.37 | Cloudflare Engineering / Workflows | Multi-step workflows |  |
-| L13.7.38 | Cloudflare Engineering / Workflows | Workflow persistence |  |
-| L13.7.39 | Cloudflare Engineering / Workflows | Retry handling |  |
-| L13.7.40 | Cloudflare Engineering / Workflows | Scheduled execution |  |
-| L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery |  |
+| L13.7.36 | Cloudflare Engineering / Workflows | Durable execution | [Workflows note](../research/crank-on-workers.md); [ADR 0022](../adr/0022-crank-on-workers.md); [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (durable steps) |
+| L13.7.37 | Cloudflare Engineering / Workflows | Multi-step workflows | [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (lock, prices, close, pay) |
+| L13.7.38 | Cloudflare Engineering / Workflows | Workflow persistence | [ADR 0022](../adr/0022-crank-on-workers.md) (what is stored per step, and why clock reads live inside steps) |
+| L13.7.39 | Cloudflare Engineering / Workflows | Retry handling | [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (retry policy, `NonRetryableError`); [crank.test.ts](../../workers/crank/test/crank.test.ts) |
+| L13.7.40 | Cloudflare Engineering / Workflows | Scheduled execution | [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (`step.sleepUntil`); [loop.ts](../../workers/crank/src/loop.ts) (DO alarm) |
+| L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery | [ADR 0022](../adr/0022-crank-on-workers.md) (backstop, sweep, single-writer guard); [crank-runbook](../ops/crank-runbook.md) |
 | L13.7.42 | Cloudflare Engineering / Storage And Ai | D1 |  |
 | L13.7.43 | Cloudflare Engineering / Storage And Ai | KV |  |
 | L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 | [r2-media-safety](../research/r2-media-safety.md) · [media.ts](../../workers/platform/src/discussions/media.ts) (R2 `FILES`, behind a flag) |

@@ -15,7 +15,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: node --test ops/merkle.test.mjs ops/mode-schedule.test.mjs ops/rpc-failover.test.mjs
+      - run: node --test ops/merkle.test.mjs ops/mode-schedule.test.mjs ops/rpc-failover.test.mjs scripts/crank-parity.test.mjs
 
   e2e:
     runs-on: ubuntu-latest
