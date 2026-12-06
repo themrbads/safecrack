@@ -1,4 +1,4 @@
-// Owned by workstream: sharing-growth. Drizzle mirror of migrations/0004_sharing_referrals.sql.
+// Owned by workstream: sharing-growth. Drizzle mirror of migrations/0025_sharing_referrals.sql.
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const shareCards = sqliteTable(

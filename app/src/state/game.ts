@@ -5,9 +5,10 @@
 // expectations (lib/game.ts) until the server has caught up on them.
 
 import { useMemo } from "react";
-import { QueryClient, keepPreviousData, useQuery } from "@tanstack/react-query";
+import { QueryClient, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { getState } from "../lib/api";
+import { selectedPool, useVaultPool } from "../features/modes/store";
 import { caughtUp, targetOf, withExpected, type Expectation } from "../lib/game";
 import { overlayLive } from "../lib/live";
 import type { GameState, Player } from "../lib/types";
@@ -24,7 +25,7 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } },
 });
 
-export const stateKey = (owner: string) => ["state", owner] as const;
+export const stateKey = (owner: string, pool: string | null = selectedPool()) => ["state", owner, pool] as const;
 
 interface Expected {
   list: Expectation[];
@@ -56,8 +57,8 @@ export function reconcile(st: GameState, owner: string, nowMs = Date.now()) {
   if (prev && ended[prev.sig]) ui.set({ lastBuy: { ...prev, status: ended[prev.sig]! } });
 }
 
-async function fetchState(owner: string) {
-  const st = await getState(owner);
+async function fetchState(owner: string, pool: string | null) {
+  const st = await getState(owner, pool);
   useClock.getState().setOffset(st.now - Date.now() / 1000);
   reconcile(st, owner);
   return st;
@@ -67,11 +68,14 @@ async function fetchState(owner: string) {
 export function useGameState() {
   const owner = useOwner();
   const live = useLive();
+  const pool = useVaultPool((v) => v.pool);
   const q = useQuery({
-    queryKey: stateKey(owner),
-    queryFn: () => fetchState(owner),
+    queryKey: stateKey(owner, pool),
+    queryFn: () => fetchState(owner, pool),
     refetchInterval: live.status === "live" ? LIVE_POLL_MS : POLL_MS,
-    placeholderData: keepPreviousData,
+    // Keep the last answer between polls, but never carry one vault's state over to another:
+    // its round ids would be offered as the next vault's (a ticket for the wrong pool).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === pool ? prev : undefined),
   });
   const expected = useExpected((e) => e.list);
   const s = useMemo(() => (q.data ? withExpected(overlayLive(q.data, live.view), expected) : null), [q.data, live.view, expected]);

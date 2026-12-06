@@ -2,6 +2,7 @@ import { Pins } from "../../components/Pins";
 import { clock, mmss, money } from "../../lib/format";
 import type { GameState, Player, Round } from "../../lib/types";
 import type { LastBuy } from "../../state/ui";
+import { CurrentModeBadge } from "../modes/ModeBadge";
 
 export function Receipt({
   s,
@@ -25,6 +26,7 @@ export function Receipt({
   return (
     <section className="receipt" aria-labelledby="receipt-h">
       <div className="receipt-head">
+        <CurrentModeBadge />
         <span className={`stamp stamp-${status}`}>
           {status === "landed" ? "Locked in" : status === "unknown" ? "Not seen yet" : "Sent"}
         </span>

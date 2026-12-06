@@ -5,9 +5,19 @@
 // Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
 // indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
 // pages and keep a cursor so the next tick carries on.
+import { vaultRoomsJob } from "./chat/vault";
+import { communitiesJob } from "./communities";
+import { mediaCleanupJob, trendingJob } from "./discussions";
+import { leaderboardsJob } from "./leaderboards/job";
+// (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
+// (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
+import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { referralsJob } from "./share/referrals";
+import { notificationsJob } from "./notifications/jobs";
+import { retentionJob } from "./safety/retention";
+import { progressionTick } from "./progression/evaluate";
 
 export interface Job {
   /** Short stable name, used in logs. */
@@ -18,6 +28,17 @@ export interface Job {
 
 export const jobs: Job[] = [
   referralsJob, // sharing-growth: qualify referrals, resend rewards (every 10 min)
+  mediaCleanupJob,
+  trendingJob,
+  leaderboardsJob,
+  crowdRollupJob,
+  notificationsJob,
+  { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
+  vaultRoomsJob,
+  retentionJob,
+  // Last: its notifications are the one part of a tick whose size varies, so they only use what
+  // the others left of the 50 subrequests.
+  communitiesJob,
 ];
 
 export async function runJobs(

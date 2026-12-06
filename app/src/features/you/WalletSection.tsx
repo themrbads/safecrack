@@ -8,6 +8,7 @@ import { listWallets, signIn, signMessage, subscribeWallets } from "../../lib/wa
 import { claimAfterSignIn } from "../share/referral";
 import { useUi } from "../../state/ui";
 import { useOwner, useWalletStore } from "../../state/wallet";
+import { dropThisDevice } from "../notifications/usePush";
 
 function Address({ address }: { address: string }) {
   const [copied, setCopied] = useState(false);
@@ -158,7 +159,15 @@ function SignIn() {
           {short(account)}
         </span>
         .{" "}
-        <button type="button" className="btn-link" onClick={() => void signOut().then(() => setAccount(null))}>
+        <button
+          type="button"
+          className="btn-link"
+          onClick={() =>
+            void dropThisDevice()
+              .then(() => signOut())
+              .then(() => setAccount(null))
+          }
+        >
           Sign out
         </button>
       </p>

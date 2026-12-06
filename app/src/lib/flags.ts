@@ -7,11 +7,44 @@
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
 //   sharing          share sheet (X, Telegram, Discord, share sheet, copy) with card previews
 //   referrals        invite links, /r/:code landing, /me/invites (needs the Worker's FEATURE_REFERRALS)
+//   notifications    the bell, the inbox (/notifications) and settings (/settings/notifications)
+//   web_push         the "Turn on alerts" switch (the Worker has its own FEATURE_PUSH too)
+//   communities      discover, community pages, create and manage (needs the Worker; FEATURE_COMMUNITIES there)
+//   moderation_tools the /mod console for moderators (the server checks the role again)
+//   discussions         the /discuss board (posts, threads, reactions, bookmarks, search)
+//   discussions_images  image attach in the discussions composer (needs the Worker's R2 bucket)
+//   vault_modes      special vaults: the /modes shelf, mode badges and /modes/:pool (vault-modes)
+//   leaderboards     the /leaderboard page and rank chips (the Worker also needs FEATURE_LEADERBOARDS=on)
+//   insights         /insights (crowd record, compare, history, exports) and the /vault/:roundId page
+//   progression      level chip, /quests challenges, badges and unlock toasts (the Worker also needs FEATURE_PROGRESSION=on)
+//   chat             chat rooms: global, assets, vaults (the dock on the vault page, /chat)
+//   chat_dms         direct messages and message requests (/messages)
+//   chat_groups      private groups (/groups/:id)
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
 
-export type Flag = "wallet-connect" | "wallet-link" | "sign-in" | "turnstile" | "realtime_vaults" | "sharing" | "referrals";
+export type Flag =
+  | "wallet-connect"
+  | "wallet-link"
+  | "sign-in"
+  | "turnstile"
+  | "realtime_vaults"
+  | "communities"
+  | "discussions"
+  | "discussions_images"
+  | "vault_modes"
+  | "leaderboards"
+  | "insights"
+  | "moderation_tools"
+  | "progression"
+  | "notifications"
+  | "web_push"
+  | "chat"
+  | "chat_dms"
+  | "chat_groups"
+  | "sharing"
+  | "referrals";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

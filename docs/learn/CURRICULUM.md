@@ -35,7 +35,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.1.28 | Advanced Frontend Engineering | WCAG |  |
 | L13.1.29 | Advanced Frontend Engineering | Keyboard navigation |  |
 | L13.1.30 | Advanced Frontend Engineering | Screen reader support |  |
-| L13.1.31 | Advanced Frontend Engineering | PWA architecture |  |
+| L13.1.31 | Advanced Frontend Engineering | PWA architecture | [web-push-vapid](../research/web-push-vapid.md) (service worker `push` and `notificationclick`, permission flow, iOS install rule); [sw.js](../../app/public/sw.js); [usePush.ts](../../app/src/features/notifications/usePush.ts) |
 | L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
 | L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
 | L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
@@ -119,7 +119,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.25 | Database Engineering | Database partitioning |  |
 | L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
 | L13.3.27 | Database Engineering | Disaster recovery |  |
-| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned) |
+| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
 | L13.3.31 | Database Engineering | Multi-tenant architecture |  |
@@ -215,13 +215,13 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.5.09 | Oracles And Market Data | Oracle manipulation |  |
 | L13.5.10 | Oracles And Market Data | Data availability |  |
 | L13.5.11 | Oracles And Market Data | Multiple data sources |  |
-| L13.5.12 | Oracles And Market Data | Historical market data |  |
+| L13.5.12 | Oracles And Market Data | Historical market data || [d1-dataset-exports](../research/d1-dataset-exports.md); prices export `GET /api/v1/exports/prices.csv`; `workers/platform/src/insights/exports.ts` |
 | L13.5.13 | Oracles And Market Data | SOL/USD |  |
 | L13.5.14 | Oracles And Market Data | BTC/USD |  |
 | L13.5.15 | Oracles And Market Data | OHLCV |  |
-| L13.5.16 | Oracles And Market Data | Market volatility |  |
-| L13.5.17 | Oracles And Market Data | Price snapshots |  |
-| L13.5.18 | Oracles And Market Data | Price comparisons |  |
+| L13.5.16 | Oracles And Market Data | Market volatility || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (market: calm, normal, wild); `marketCondition()` in `packages/shared/src/stats.ts` |
+| L13.5.17 | Oracles And Market Data | Price snapshots || `price_snapshots` (indexer, ADR 0003) read by `roundDetail()` in `workers/platform/src/insights/history.ts`; `app/src/features/insights/RoundPage.tsx` |
+| L13.5.18 | Oracles And Market Data | Price comparisons || `signedMoveBps()` in `workers/platform/src/insights/crowd.ts` (SOL and BTC moves side by side); round page prices card |
 | L13.5.19 | Oracles And Market Data | Market data normalization |  |
 | L13.5.20 | Oracles And Market Data | WebSocket market feeds |  |
 | L13.5.21 | Oracles And Market Data | Data validation |  |
@@ -244,17 +244,17 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.6.08 | Real-Time Systems | Heartbeats | [ordering note](../research/realtime-ordering.md) (auto-response ping/pong, 50 s silence) |
 | L13.6.09 | Real-Time Systems | Reconnection | [ordering note](../research/realtime-ordering.md) (jittered backoff, polling fallback, offline); [realtime-client.ts](../../packages/shared/src/realtime-client.ts) |
 | L13.6.10 | Real-Time Systems | Message ordering | [ordering note](../research/realtime-ordering.md) (seq, ring buffer replay, epoch) |
-| L13.6.11 | Real-Time Systems | Event delivery |  |
-| L13.6.12 | Real-Time Systems | State synchronization |  |
-| L13.6.13 | Real-Time Systems | Connection scaling |  |
-| L13.6.14 | Real-Time Systems | Backpressure |  |
-| L13.6.15 | Real-Time Systems | Rate limiting |  |
-| L13.6.16 | Real-Time Systems | Room-based communication |  |
+| L13.6.11 | Real-Time Systems | Event delivery | [delivery note](../research/message-delivery-ordering-unread.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.12 | Real-Time Systems | State synchronization | [delivery note](../research/message-delivery-ordering-unread.md) (snapshot vs replay); [chat-client.ts](../../packages/shared/src/chat-client.ts) |
+| L13.6.13 | Real-Time Systems | Connection scaling | [chat DO note](../research/chat-on-durable-objects.md) (one object per room, 300 sockets); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.14 | Real-Time Systems | Backpressure | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (frame cap 4 KB closes 1009, strikes, cooldown, daily cap per wallet and room); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.15 | Real-Time Systems | Rate limiting | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (5 per 10 s, slow mode, 30/min typing); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.6.16 | Real-Time Systems | Room-based communication | [chat DO note](../research/chat-on-durable-objects.md); [rooms.ts](../../workers/platform/src/chat/rooms.ts) (`roomIdFor`) |
 | L13.6.17 | Real-Time Systems | Multiplayer architecture |  |
 | L13.6.18 | Real-Time Systems | Shared state |  |
 | L13.6.19 | Real-Time Systems | Spectator systems |  |
 | L13.6.20 | Real-Time Systems | Live leaderboards |  |
-| L13.6.21 | Real-Time Systems | Real-time chat |  |
+| L13.6.21 | Real-Time Systems | Real-time chat | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts); [chat-client.ts](../../packages/shared/src/chat-client.ts); [RoomView.tsx](../../app/src/features/chat/RoomView.tsx) |
 | L13.6.22 | Real-Time Systems | Concurrent actions |  |
 | L13.6.23 | Real-Time Systems / Technologies | Cloudflare Durable Objects |  |
 | L13.6.24 | Real-Time Systems / Technologies | Supabase Realtime |  |
@@ -283,14 +283,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.21 | Cloudflare Engineering / Durable Objects | Stateful serverless computing | [DO note](../research/durable-objects-realtime.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
 | L13.7.22 | Cloudflare Engineering / Durable Objects | Durable state | [DO note](../research/durable-objects-realtime.md) (SQLite storage, output gates); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
 | L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency | [DO note](../research/durable-objects-realtime.md) (single-threaded object, re-read state after network awaits) |
-| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
+| L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (tags, `serializeAttachment`, alarm) |
 | L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination | [ADR 0005](../adr/0005-realtime-vault-protocol.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
 | L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms) |
 | L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control | [DO note](../research/durable-objects-realtime.md) (input/output gates, shared in-flight poll) |
 | L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (room-per-vault template for chat and tournaments) |
-| L13.7.29 | Cloudflare Engineering / Queues | Message producers |  |
-| L13.7.30 | Cloudflare Engineering / Queues | Message consumers |  |
-| L13.7.31 | Cloudflare Engineering / Queues | Message batching |  |
+| L13.7.29 | Cloudflare Engineering / Queues | Message producers | [notification-architecture](../research/notification-architecture.md) (fan-out plans); [events.ts](../../workers/platform/src/notifications/events.ts) `enqueueFanout`; [ADR 0014](../adr/0014-notification-channels.md) |
+| L13.7.30 | Cloudflare Engineering / Queues | Message consumers | [notification-architecture](../research/notification-architecture.md) (at-least-once, idempotent consumer); [events.ts](../../workers/platform/src/notifications/events.ts) `notificationsConsumer`; [notify.test.ts](../../workers/platform/test/notify.test.ts) |
+| L13.7.31 | Cloudflare Engineering / Queues | Message batching | [notification-architecture](../research/notification-architecture.md) (pages of 5 under the shared 50-subrequest limit); [ADR 0014](../adr/0014-notification-channels.md) §8; [jobs.ts](../../workers/platform/src/notifications/jobs.ts) |
 | L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees |  |
 | L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
 | L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
@@ -303,7 +303,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery |  |
 | L13.7.42 | Cloudflare Engineering / Storage And Ai | D1 |  |
 | L13.7.43 | Cloudflare Engineering / Storage And Ai | KV |  |
-| L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 |  |
+| L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 | [r2-media-safety](../research/r2-media-safety.md) · [media.ts](../../workers/platform/src/discussions/media.ts) (R2 `FILES`, behind a flag) |
 | L13.7.45 | Cloudflare Engineering / Storage And Ai | Hyperdrive |  |
 | L13.7.46 | Cloudflare Engineering / Storage And Ai | Workers AI |  |
 | L13.7.47 | Cloudflare Engineering / Storage And Ai | Vectorize |  |
@@ -347,55 +347,57 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.03 | Social And Community Engineering | Follow systems |  |
 | L13.9.04 | Social And Community Engineering | Followers and following |  |
 | L13.9.05 | Social And Community Engineering | Activity feeds |  |
-| L13.9.06 | Social And Community Engineering | Content creation |  |
-| L13.9.07 | Social And Community Engineering | Comments |  |
-| L13.9.08 | Social And Community Engineering | Nested replies |  |
-| L13.9.09 | Social And Community Engineering | Likes and reactions |  |
-| L13.9.10 | Social And Community Engineering | Reposts |  |
-| L13.9.11 | Social And Community Engineering | Bookmarks |  |
-| L13.9.12 | Social And Community Engineering | Direct messaging |  |
-| L13.9.13 | Social And Community Engineering | Group messaging |  |
-| L13.9.14 | Social And Community Engineering | Community chat |  |
-| L13.9.15 | Social And Community Engineering | Chat rooms |  |
-| L13.9.16 | Social And Community Engineering | Presence systems |  |
-| L13.9.17 | Social And Community Engineering | Message delivery |  |
-| L13.9.18 | Social And Community Engineering | Message ordering |  |
-| L13.9.19 | Social And Community Engineering | Message persistence |  |
-| L13.9.20 | Social And Community Engineering | Unread counts |  |
-| L13.9.21 | Social And Community Engineering | Typing indicators |  |
-| L13.9.22 | Social And Community Engineering | Read receipts |  |
-| L13.9.23 | Social And Community Engineering | Community memberships |  |
-| L13.9.24 | Social And Community Engineering | Community roles |  |
-| L13.9.25 | Social And Community Engineering | Permissions |  |
-| L13.9.26 | Social And Community Engineering | Group administration |  |
-| L13.9.27 | Social And Community Engineering | Community moderation |  |
-| L13.9.28 | Social And Community Engineering | Reporting systems |  |
-| L13.9.29 | Social And Community Engineering | Content moderation |  |
-| L13.9.30 | Social And Community Engineering | Spam detection |  |
-| L13.9.31 | Social And Community Engineering | Notification systems |  |
+| L13.9.06 | Social And Community Engineering | Content creation | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (one post model) · [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [posts.ts](../../workers/platform/src/discussions/posts.ts) `createPost` |
+| L13.9.07 | Social And Community Engineering | Comments | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (counters, thread reads) · [posts.ts](../../workers/platform/src/discussions/posts.ts) `thread`, `replyPage` |
+| L13.9.08 | Social And Community Engineering | Nested replies | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (adjacency list, depth cap 4) · [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [ThreadPage.tsx](../../app/src/features/discussions/ThreadPage.tsx) |
+| L13.9.09 | Social And Community Engineering | Likes and reactions | [trending-ranking](../research/trending-ranking.md) (reaction weights) · [engage.ts](../../workers/platform/src/discussions/engage.ts) `react` |
+| L13.9.10 | Social And Community Engineering | Reposts | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) (public-only reposts and quotes) · [engage.ts](../../workers/platform/src/discussions/engage.ts) `repost` |
+| L13.9.11 | Social And Community Engineering | Bookmarks | [threaded-discussions-on-d1](../research/threaded-discussions-on-d1.md) (idempotent set/unset) · [engage.ts](../../workers/platform/src/discussions/engage.ts) `bookmark` (500 cap in SQL) |
+| L13.9.12 | Social And Community Engineering | Direct messaging | [DM rules note](../research/dm-requests-and-harassment.md); [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [dm.ts](../../workers/platform/src/chat/dm.ts) |
+| L13.9.13 | Social And Community Engineering | Group messaging | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [groups.ts](../../workers/platform/src/chat/groups.ts); [Groups.tsx](../../app/src/features/chat/Groups.tsx) |
+| L13.9.14 | Social And Community Engineering | Community chat | [community-systems-design](../research/community-systems-design.md); [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `workers/platform/src/communities/index.ts` (chat room per community via `ensureRoom`), `routes/communities.ts` (`chatRoomId`); [chat DO note](../research/chat-on-durable-objects.md) |
+| L13.9.15 | Social And Community Engineering | Chat rooms | [chat DO note](../research/chat-on-durable-objects.md); [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.16 | Social And Community Engineering | Presence systems | [delivery note](../research/message-delivery-ordering-unread.md) (presence count, typing in memory); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.17 | Social And Community Engineering | Message delivery | [delivery note](../research/message-delivery-ordering-unread.md) (cid dedupe, resume); [chat-client.ts](../../packages/shared/src/chat-client.ts) |
+| L13.9.18 | Social And Community Engineering | Message ordering | [delivery note](../research/message-delivery-ordering-unread.md) (per-room seq, gap resume); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.19 | Social And Community Engineering | Message persistence | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md) (one row write per message, ring); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) |
+| L13.9.20 | Social And Community Engineering | Unread counts | [delivery note](../research/message-delivery-ordering-unread.md) (head minus read marker, batched D1 writes); [chat.ts routes](../../workers/platform/src/routes/chat.ts) |
+| L13.9.21 | Social And Community Engineering | Typing indicators | [delivery note](../research/message-delivery-ordering-unread.md); [chat-client.ts](../../packages/shared/src/chat-client.ts) (`typing`, 5 s expiry) |
+| L13.9.22 | Social And Community Engineering | Read receipts | [DM rules note](../research/dm-requests-and-harassment.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (`read` frames, off in groups over 20) |
+| L13.9.23 | Social And Community Engineering | Community memberships | [community-systems-design](../research/community-systems-design.md); [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `workers/platform/src/communities/membership.ts` (join, leave, requests, invites, exact counters with `changes()`) |
+| L13.9.24 | Social And Community Engineering | Community roles | [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `packages/shared/src/communities.ts` (`canDo`, `canSetRole`), `workers/platform/src/communities/policy.ts` (`communityRole`) |
+| L13.9.25 | Social And Community Engineering | Permissions | [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `packages/shared/src/communities.ts` (role matrix), `workers/platform/src/communities/policy.ts` (scope policy), `test/communities-policy.test.ts` |
+| L13.9.26 | Social And Community Engineering | Group administration | [community-systems-design](../research/community-systems-design.md); `workers/platform/src/communities/membership.ts` (bans, transfers, invites), `routes/communities.ts` |
+| L13.9.27 | Social And Community Engineering | Community moderation | [moderation-systems](../research/moderation-systems.md); [ADR 0013](../adr/0013-safety-model.md); `workers/platform/src/safety/actions.ts`, `app/src/features/safety/ModPage.tsx` ; [ADR 0018](../adr/0018-communities-roles-privacy-discovery.md); `workers/platform/src/communities/policy.ts`, `communities/index.ts` (content adapter), `GET /communities/:slug/modlog` |
+| L13.9.28 | Social And Community Engineering | Reporting systems | [moderation-systems](../research/moderation-systems.md) (reports); `workers/platform/src/safety/reports.ts`, `app/src/features/safety/ReportButton.tsx` |
+| L13.9.29 | Social And Community Engineering | Content moderation | [ADR 0013](../adr/0013-safety-model.md) decision 3; `workers/platform/src/safety/index.ts` (`checkContent`), `classifier.ts` |
+| L13.9.30 | Social And Community Engineering | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts`, `test/safety-heuristics.test.ts` |
+| L13.9.31 | Social And Community Engineering | Notification systems | [notification-architecture](../research/notification-architecture.md); [web-push-vapid](../research/web-push-vapid.md); [ADR 0014](../adr/0014-notification-channels.md); [notify.ts](../../workers/platform/src/notifications/notify.ts) |
 | L13.9.32 | Social And Community Engineering | Social sharing | [open-graph-unfurling](../research/open-graph-unfurling.md), [workers-image-generation](../research/workers-image-generation.md); [ADR 0007](../adr/0007-sharing-and-referrals.md); `workers/platform/src/share/og.ts`, `cards.ts`, `app/src/features/share/` |
 | L13.9.33 | Social And Community Engineering | Deep linking | [open-graph-unfurling](../research/open-graph-unfurling.md) (deep links), [solana-actions-blinks](../research/solana-actions-blinks.md); `packages/shared/src/share.ts` (`sharePath`), `workers/platform/src/share/actions.ts` |
-| L13.10.01 | Gamification And Competitive Systems | Game loops |  |
-| L13.10.02 | Gamification And Competitive Systems | Progression systems |  |
-| L13.10.03 | Gamification And Competitive Systems | Experience points |  |
-| L13.10.04 | Gamification And Competitive Systems | Achievement systems |  |
-| L13.10.05 | Gamification And Competitive Systems | Streak mechanics |  |
-| L13.10.06 | Gamification And Competitive Systems | Challenge systems |  |
-| L13.10.07 | Gamification And Competitive Systems | Player levels |  |
-| L13.10.08 | Gamification And Competitive Systems | Reward systems |  |
-| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture |  |
-| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms |  |
+| L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts`; [game-mode-design](../research/game-mode-design.md) (one loop, twelve variations); `scripts/create-mode-pool.mjs` presets |
+| L13.10.02 | Gamification And Competitive Systems | Progression systems | [progression-xp-curves](../research/progression-xp-curves.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md); `packages/shared/src/progression.ts` |
+| L13.10.03 | Gamification And Competitive Systems | Experience points | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (XP table); [idempotent-ledgers](../research/idempotent-ledgers.md); `XP` in `packages/shared/src/progression.ts` |
+| L13.10.04 | Gamification And Competitive Systems | Achievement systems | [progression-xp-curves](../research/progression-xp-curves.md) (achievement design); `ACHIEVEMENTS` in `packages/shared/src/progression.ts`; `app/src/features/progression/AchievementShelf.tsx` |
+| L13.10.05 | Gamification And Competitive Systems | Streak mechanics | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (streak definitions); `fold.ts`, `liveStreaks` in `workers/platform/src/routes/progression.ts` |
+| L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
+| L13.10.07 | Gamification And Competitive Systems | Player levels | [progression-xp-curves](../research/progression-xp-curves.md) (XP curves); `xpForLevel`/`levelForXp` in `packages/shared/src/progression.ts` |
+| L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
+| L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
+| L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
-| L13.10.17 | Gamification And Competitive Systems | Competitive balance |  |
-| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems |  |
-| L13.10.19 | Gamification And Competitive Systems | Reward fairness |  |
+| L13.10.17 | Gamification And Competitive Systems | Competitive balance || [game-mode-design](../research/game-mode-design.md) (difficulty from leg thresholds, live yes-rates); [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) |
+| L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
+| L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
 | L13.10.20 | Gamification And Competitive Systems | Player psychology |  |
 | L13.10.21 | Gamification And Competitive Systems | Responsible game design |  |
+| L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts`; insights views: `insights_viewed`, `insights_searched`, `round_viewed`, `export_clicked` |
+| L13.10.21 | Gamification And Competitive Systems | Responsible game design | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); calm wording in `app/src/features/progression/logic.ts` |
 | L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts` |
 | L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas || [analytics-events](../research/analytics-events.md) (event table) |
 | L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |
@@ -415,24 +417,24 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.17 | Analytics And Data Engineering / Data Engineering | Data ingestion |  |
 | L13.11.18 | Analytics And Data Engineering / Data Engineering | ETL |  |
 | L13.11.19 | Analytics And Data Engineering / Data Engineering | Data transformation |  |
-| L13.11.20 | Analytics And Data Engineering / Data Engineering | Data pipelines |  |
+| L13.11.20 | Analytics And Data Engineering / Data Engineering | Data pipelines || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (how it fits the limits); [ADR 0008](../adr/0008-insights-exports.md) (decision 1); `workers/platform/src/insights/rollup.ts` |
 | L13.11.21 | Analytics And Data Engineering / Data Engineering | Data validation |  |
 | L13.11.22 | Analytics And Data Engineering / Data Engineering | Data quality |  |
 | L13.11.23 | Analytics And Data Engineering / Data Engineering | Data warehousing |  |
-| L13.11.24 | Analytics And Data Engineering / Data Engineering | Data aggregation |  |
-| L13.11.25 | Analytics And Data Engineering / Data Engineering | Batch processing |  |
+| L13.11.24 | Analytics And Data Engineering / Data Engineering | Data aggregation || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (what we count); `round_crowd`, `crowd_daily` in `workers/platform/migrations/0016_insights.sql` |
+| L13.11.25 | Analytics And Data Engineering / Data Engineering | Batch processing || [ADR 0008](../adr/0008-insights-exports.md) (decision 1: cursor, chunks, resume); `workers/platform/src/insights/rollup.ts`, `src/insights/job.ts` |
 | L13.11.26 | Analytics And Data Engineering / Data Engineering | Stream processing |  |
-| L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets |  |
-| L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries |  |
-| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics |  |
-| L13.11.30 | Analytics And Data Engineering / Statistics | Probability |  |
-| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation |  |
-| L13.11.32 | Analytics And Data Engineering / Statistics | Regression |  |
-| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution |  |
-| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value |  |
-| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance |  |
-| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling |  |
-| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis |  |
+| L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets || [d1-dataset-exports](../research/d1-dataset-exports.md); [ADR 0008](../adr/0008-insights-exports.md) (export format, CC0); `GET /api/v1/exports/schema` |
+| L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries || [d1-dataset-exports](../research/d1-dataset-exports.md) (keyset paging, rows read); `workers/platform/src/insights/history.ts`, `src/insights/summary.ts` |
+| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (what we count: shares, majority, ties); `workers/platform/src/insights/summary.ts` |
+| L13.11.30 | Analytics And Data Engineering / Statistics | Probability || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (the idea: Condorcet jury theorem) |
+| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (correlation and expected value: calls in one vault move together) |
+| L13.11.32 | Analytics And Data Engineering / Statistics | Regression || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (alternatives: logistic regression on the crowd export) |
+| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (split per call, buckets before lock); `splitOf()` in `workers/platform/src/insights/crowd.ts` |
+| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (expected value of the crowd ticket) |
+| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (Wilson lower bound; why we don't claim significance); `wilsonLowerBound` in `packages/shared/src/stats.ts` |
+| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (sampling and the 10-vault check); `workers/platform/test/insights.test.ts` |
+| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (over time, before the lock); `curveOf()`, `shiftOf()` in `workers/platform/src/insights/crowd.ts`; `app/src/features/insights/charts.tsx` |
 | L13.11.38 | Analytics And Data Engineering / Statistics | Model evaluation |  |
 | L13.11.39 | Analytics And Data Engineering / Technologies | PostHog |  |
 | L13.11.40 | Analytics And Data Engineering / Technologies | PostgreSQL |  |
@@ -509,8 +511,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies |  |
 | L13.14.09 | Security And Reliability Engineering / Web Security | CSP |  |
 | L13.14.10 | Security And Reliability Engineering / Web Security | CORS |  |
-| L13.14.11 | Security And Reliability Engineering / Web Security | Input validation |  |
-| L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding |  |
+| L13.14.11 | Security And Reliability Engineering / Web Security | Input validation | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) (limits, link rules) · [discussions.ts](../../packages/shared/src/discussions.ts) `checkBody`, zod schemas · [r2-media-safety](../research/r2-media-safety.md) (magic bytes) |
+| L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [Body.tsx](../../app/src/features/discussions/Body.tsx) (escaped text, `rel="noopener noreferrer nofollow ugc"`) · [r2-media-safety](../research/r2-media-safety.md) (nosniff, sandbox CSP) |
 | L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities |  |
 | L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security |  |
 | L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security |  |
@@ -524,14 +526,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.23 | Security And Reliability Engineering / Blockchain Security | Front-running |  |
 | L13.14.24 | Security And Reliability Engineering / Blockchain Security | MEV fundamentals |  |
 | L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
-| L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection |  |
+| L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md) (new-account limits); `workers/platform/src/safety/accounts.ts` |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
-| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance | [referral-sybil-abuse](../research/referral-sybil-abuse.md); [ADR 0007](../adr/0007-sharing-and-referrals.md) (decision 2); `workers/platform/src/share/referrals.ts` (`flagIfSuspicious`, IP buckets) |
-| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse |  |
+| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance | [referral-sybil-abuse](../research/referral-sybil-abuse.md); [ADR 0007](../adr/0007-sharing-and-referrals.md) (decision 2); `workers/platform/src/share/referrals.ts` (`flagIfSuspicious`, IP buckets); [anti-cheat-sybil](../research/anti-cheat-sybil.md); `workers/platform/src/leaderboards/flags.ts` |
+| L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
 | L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse | [referral-sybil-abuse](../research/referral-sybil-abuse.md); `workers/platform/src/share/referrals.ts` (`claimReferral`), `workers/platform/test/referrals.test.ts` |
-| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming |  |
-| L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection |  |
-| L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse |  |
+| L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
+| L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts` |
+| L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse | `workers/platform/src/safety/index.ts` (`canPostIn` rate and new-account limits), report and appeal caps in `reports.ts` / `appeals.ts` |
 | L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
 | L13.14.35 | Security And Reliability Engineering / Reliability | Observability |  |
 | L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging |  |
@@ -597,19 +599,19 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.16.12 | Product Management And Game Economics / Product Management | Product positioning |  |
 | L13.16.13 | Product Management And Game Economics / Product Management | Product differentiation |  |
 | L13.16.14 | Product Management And Game Economics / Product Management | Product metrics |  |
-| L13.16.15 | Product Management And Game Economics / Game Economics | Prize pool mechanics |  |
+| L13.16.15 | Product Management And Game Economics / Game Economics | Prize pool mechanics || [game-mode-design](../research/game-mode-design.md); `programs/safecrack` pots per pool; [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) A |
 | L13.16.16 | Product Management And Game Economics / Game Economics | Shared reward calculations |  |
-| L13.16.17 | Product Management And Game Economics / Game Economics | Rollover mechanics |  |
+| L13.16.17 | Product Management And Game Economics / Game Economics | Rollover mechanics || [game-mode-design](../research/game-mode-design.md) (harder vaults roll over more; valve per pool) |
 | L13.16.18 | Product Management And Game Economics / Game Economics | Economic incentives |  |
 | L13.16.19 | Product Management And Game Economics / Game Economics | Reward sustainability |  |
 | L13.16.20 | Product Management And Game Economics / Game Economics | Treasury accounting |  |
 | L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures |  |
 | L13.16.22 | Product Management And Game Economics / Game Economics | Revenue models |  |
-| L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions |  |
+| L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions || [game-mode-design](../research/game-mode-design.md) (sponsor shown only with an indexed `PotFunded`); `workers/platform/src/modes/registry.ts` |
 | L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics |  |
 | L13.16.25 | Product Management And Game Economics / Game Economics | Game theory |  |
-| L13.16.26 | Product Management And Game Economics / Game Economics | Probability |  |
-| L13.16.27 | Product Management And Game Economics / Game Economics | Expected value |  |
+| L13.16.26 | Product Management And Game Economics / Game Economics | Probability || [game-mode-design](../research/game-mode-design.md) (win chance per ticket from observed yes-rates, nested move bands) |
+| L13.16.27 | Product Management And Game Economics / Game Economics | Expected value || [game-mode-design](../research/game-mode-design.md) (best-ticket win chance per mode) |
 | L13.16.28 | Product Management And Game Economics / Game Economics | Risk management |  |
 | L13.16.29 | Product Management And Game Economics / Game Economics | Token economics fundamentals |  |
 | L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation |  |
