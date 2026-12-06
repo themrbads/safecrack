@@ -50,9 +50,13 @@ function base62(n: number): string {
 /** Build a key from 32 random bytes. The caller supplies the bytes (crypto.getRandomValues). */
 export function formatApiKey(kind: KeyKind, bytes: Uint8Array): string {
   if (bytes.length !== 32) throw new Error("a key needs 32 random bytes");
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  const body = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  let body = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = ((bytes[i] as number) << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    body += A.charAt((n >> 18) & 63) + A.charAt((n >> 12) & 63) + A.charAt((n >> 6) & 63) + A.charAt(n & 63);
+  }
+  body = body.slice(0, BODY_LEN); // 32 bytes = 42 full characters plus 2 bits, no padding
   return `${KEY_PREFIX[kind]}${body}${base62(crc32(body))}`;
 }
 
