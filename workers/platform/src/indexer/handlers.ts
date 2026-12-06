@@ -11,8 +11,9 @@
 // - never write the core tables (pools, rounds, tickets, chain_events).
 // A handler that throws is logged and skipped, so a bug in one feature can never stop the core
 // read model. The missed rows come back with a force reindex (scripts/reindex.mjs).
-import type { DecodedTx, ProgramIx } from "./decode";
+import { duelHandlers } from "../challenges/handlers";
 import { log } from "../lib/log";
+import type { DecodedTx, ProgramIx } from "./decode";
 
 /** The only write surface a handler gets: queue a statement on the transaction's batch. */
 export interface HandlerWriter {
@@ -31,7 +32,9 @@ export type ChainHandler = (ctx: ChainHandlerCtx) => void;
 export type ChainHandlerModule = Record<string, ChainHandler>;
 
 /** One entry per workstream, sorted by name. */
-export const MODULES: ChainHandlerModule[] = [];
+export const MODULES: ChainHandlerModule[] = [
+  duelHandlers, // head-to-head
+];
 
 export function runChainHandlers(
   ctx: ChainHandlerCtx,

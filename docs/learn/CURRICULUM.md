@@ -389,7 +389,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
-| L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
+| L13.10.15 | Gamification And Competitive Systems | Head-to-head systems | [matchmaking and rivalries](../research/head-to-head-matchmaking-and-rivalries.md); [duel transaction flows](../research/duel-transaction-flows.md); [ADR 0024](../adr/0024-head-to-head-challenges.md); `workers/platform/src/challenges/`, `packages/shared/src/challenges.ts` |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance || [game-mode-design](../research/game-mode-design.md) (difficulty from leg thresholds, live yes-rates); [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) |
 | L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
