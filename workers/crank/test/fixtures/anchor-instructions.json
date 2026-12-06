@@ -211,8 +211,8 @@
         "rentPayer": "EdmxWPmx2WH6WgFfTdu9xfkYf3k1g5wD1zccTVySEEh1",
         "vault": "2SopYTn3qTv6ErLozifjGWdKVBaDYFEPiqSFaCMtMWh1",
         "mint": "4m6RasYPotduEiQqBZAgcrVuSNtCFmPCXfkHSXZv2grg",
-        "ownerToken": "2puzth6oRYqgovwEAPCGVnvkU2x1Un15vy24SEcQ3SQj",
-        "posterToken": null
+        "ownerAta": "2puzth6oRYqgovwEAPCGVnvkU2x1Un15vy24SEcQ3SQj",
+        "posterAta": null
       },
       "ix": {
         "programId": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
@@ -275,8 +275,8 @@
         "rentPayer": "EdmxWPmx2WH6WgFfTdu9xfkYf3k1g5wD1zccTVySEEh1",
         "vault": "2SopYTn3qTv6ErLozifjGWdKVBaDYFEPiqSFaCMtMWh1",
         "mint": "4m6RasYPotduEiQqBZAgcrVuSNtCFmPCXfkHSXZv2grg",
-        "ownerToken": "2puzth6oRYqgovwEAPCGVnvkU2x1Un15vy24SEcQ3SQj",
-        "posterToken": "2E3pshKJH25eapBoyYB33NRWBU2C9K7jKzZCGkqPoWzn"
+        "ownerAta": "2puzth6oRYqgovwEAPCGVnvkU2x1Un15vy24SEcQ3SQj",
+        "posterAta": "2E3pshKJH25eapBoyYB33NRWBU2C9K7jKzZCGkqPoWzn"
       },
       "ix": {
         "programId": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",

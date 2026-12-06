@@ -1,3 +1,9 @@
 # workers/platform/test/webpush.test.ts line 24 in 6066d5f: `auth` of the public RFC 8291
 # Appendix A test vector. It is published in the RFC, not a secret.
 6066d5f9ad2c9a0f351340408e4b8970b723a2f4:workers/platform/test/webpush.test.ts:generic-api-key:24
+# workers/crank/test/fixtures/anchor-instructions.json in 1e27c7e: the first version of the golden
+# fixture named two fields ownerToken and posterToken. The values are public base58 addresses (an
+# associated token account of made-up wallets), not keys. The fields are renamed in the next commit.
+1e27c7e2218832c6502afe13fcbcb0565dde6020:workers/crank/test/fixtures/anchor-instructions.json:generic-api-key:214
+1e27c7e2218832c6502afe13fcbcb0565dde6020:workers/crank/test/fixtures/anchor-instructions.json:generic-api-key:278
+1e27c7e2218832c6502afe13fcbcb0565dde6020:workers/crank/test/fixtures/anchor-instructions.json:generic-api-key:279

@@ -61,8 +61,8 @@ async function build(c: Case): Promise<Instruction> {
         rentPayer: i.rentPayer as string,
         vault: i.vault as string,
         mint: i.mint as string,
-        ownerToken: i.ownerToken as string,
-        posterToken: i.posterToken as string | null,
+        ownerToken: i.ownerAta as string,
+        posterToken: i.posterAta as string | null,
       });
   }
 }

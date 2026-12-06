@@ -94,8 +94,9 @@ for (const withPoster of [false, true]) {
       rentPayer: rentPayer.toBase58(),
       vault: vault.toBase58(),
       mint: mint.toBase58(),
-      ownerToken: ownerToken.toBase58(),
-      posterToken: withPoster ? posterToken.toBase58() : null,
+      // Named `Ata`, not `Token`: gitleaks reads a base58 address next to the word "token" as an api key.
+      ownerAta: ownerToken.toBase58(),
+      posterAta: withPoster ? posterToken.toBase58() : null,
     },
     await program.methods
       .claim()
