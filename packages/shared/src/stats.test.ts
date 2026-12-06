@@ -213,6 +213,7 @@ describe("foldFacts", () => {
     ];
     expect(vaultHits(fs)).toEqual([true, true, false, true]);
     expect(foldFacts(emptyTotals("W"), fs).streak).toEqual({ current: 1, best: 2 });
+    expect(foldFacts(emptyTotals("W"), fs).streakRuns).toEqual([2]);
   });
 });
 
