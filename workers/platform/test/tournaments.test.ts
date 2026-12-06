@@ -361,3 +361,59 @@ describe("prize result upload", () => {
     ).toBe(0);
   });
 });
+
+describe("community tournaments", () => {
+  const NOW = 1_900_000_000;
+  const owner = randomAddress();
+  const input = { title: "Club cup", startsAt: NOW + 7200, endsAt: NOW + 7200 + 86_400 };
+
+  async function community(id: string, members: number, ageDays: number) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM community_members WHERE community_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM communities WHERE id = ?").bind(id),
+      env.DB.prepare(
+        `INSERT INTO communities (id, slug, name, visibility, owner, member_count, created_at, updated_at, last_active_at)
+         VALUES (?1, ?1, ?1, 'public', ?2, ?3, ?4, ?4, ?4)`,
+      ).bind(id, owner, members, NOW - ageDays * 86_400),
+      env.DB.prepare(
+        `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at)
+         VALUES (?1, ?2, 'owner', 'active', 1, 1)`,
+      ).bind(id, owner),
+    ]);
+  }
+
+  it("lets an owner make a draft, refuses young, small or foreign communities, and caps three", async () => {
+    const { createCommunityTournament } = await import("../src/tournaments/community");
+    await community("club", 8, 10);
+    const id = await createCommunityTournament(env, "club", owner, input, NOW);
+    const row = await env.DB.prepare(
+      "SELECT status, community_id, organizer, rules FROM tournaments WHERE id = ?",
+    )
+      .bind(id)
+      .first<{ status: string; community_id: string; organizer: string; rules: string }>();
+    expect(row?.status).toBe("draft");
+    expect(row?.organizer).toBe(owner);
+    expect(JSON.parse(row?.rules ?? "{}").bestRounds).toBeNull();
+
+    await expect(
+      createCommunityTournament(env, "club", randomAddress(), input, NOW),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await community("tiny", 2, 10);
+    await expect(createCommunityTournament(env, "tiny", owner, input, NOW)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    await community("new", 8, 1);
+    await expect(createCommunityTournament(env, "new", owner, input, NOW)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    await expect(
+      createCommunityTournament(env, "club", owner, { ...input, startsAt: NOW + 60 }, NOW),
+    ).rejects.toMatchObject({ code: "bad_request" });
+
+    await createCommunityTournament(env, "club", owner, input, NOW);
+    await createCommunityTournament(env, "club", owner, input, NOW);
+    await expect(createCommunityTournament(env, "club", owner, input, NOW)).rejects.toMatchObject({
+      code: "conflict",
+    });
+  });
+});
