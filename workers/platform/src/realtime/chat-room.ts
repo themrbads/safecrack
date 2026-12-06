@@ -14,6 +14,7 @@
 //   msgs(slot PK, seq, body)  a ring: slot = seq % keep (300 public, 500 global, 2,000 DMs,
 //                             3,000 groups), so nothing grows and nothing needs deleting
 //   held(n PK, wallet, at, body)  messages the content check held (author-only, no seq, 200 kept)
+//   held_day(wallet PK, day, n)   held messages per wallet per UTC day (the daily mute counts these)
 //   meta(k PK, v)             room state, written on state changes and every 32 messages
 //   cooldown(wallet PK, until)
 //   quota(wallet PK, day, n)  posts per wallet per UTC day, saved every 10th post
@@ -34,7 +35,7 @@ import {
   type RoomStatus,
   SYSTEM_SENDER,
 } from "@safecrack/shared/chat";
-import { dmPeers } from "../chat/dm-pairs";
+import { dmPeers, REQUEST_RESERVATION_SECS } from "../chat/dm-pairs";
 import { notifier, safety } from "../chat/deps";
 import { KIND_RULES, scopeFor } from "../chat/rules";
 import type { Env } from "../lib/env";
@@ -133,7 +134,12 @@ interface Att {
   bl?: string[];
 }
 
-type StoredMessage = ChatMessage & { orig?: string; q?: 1 };
+type StoredMessage = ChatMessage & {
+  orig?: string;
+  q?: 1;
+  removedAt?: number;
+  authorDeleted?: 1;
+};
 
 type Author = NonNullable<ChatMessage["author"]>;
 
@@ -141,7 +147,7 @@ type Author = NonNullable<ChatMessage["author"]>;
 type HeldMessage = StoredMessage & { cid?: string };
 
 const toPublic = (m: StoredMessage): ChatMessage => {
-  const { orig: _o, q: _q, ...rest } = m;
+  const { orig: _o, q: _q, removedAt: _r, authorDeleted: _a, ...rest } = m;
   return rest;
 };
 
@@ -162,6 +168,7 @@ export class ChatRoom extends DurableObject<Env> {
   /** `wallet:cid` of sends being checked right now. */
   private inflight = new Set<string>();
   private quota = new Map<string, { day: number; n: number; saved: number }>();
+  private requestVersion = 0;
   private peers: [string, string] | null | undefined;
   /** Sockets that said resume (rebuilt from their attachments once after a wake-up). */
   private resumed: Set<WebSocket> | null = null;
@@ -182,9 +189,15 @@ export class ChatRoom extends DurableObject<Env> {
       "CREATE TABLE IF NOT EXISTS msgs (slot INTEGER PRIMARY KEY, seq INTEGER NOT NULL, body TEXT NOT NULL)",
     );
     sql.exec(
+      "CREATE INDEX IF NOT EXISTS msgs_with_original ON msgs (seq) WHERE body ->> 'orig' IS NOT NULL",
+    );
+    sql.exec(
       "CREATE TABLE IF NOT EXISTS held (n INTEGER PRIMARY KEY, wallet TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL)",
     );
     sql.exec("CREATE INDEX IF NOT EXISTS held_wallet ON held (wallet, at)");
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS held_day (wallet TEXT PRIMARY KEY, day INTEGER NOT NULL, n INTEGER NOT NULL)",
+    );
     sql.exec(
       "CREATE TABLE IF NOT EXISTS cooldown (wallet TEXT PRIMARY KEY, until INTEGER NOT NULL)",
     );
@@ -386,6 +399,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (Math.random() < 0.05) {
       this.ctx.storage.sql.exec("DELETE FROM cooldown WHERE until < ?", now);
       this.ctx.storage.sql.exec("DELETE FROM quota WHERE day < ?", Math.floor(now / DAY_MS));
+      this.ctx.storage.sql.exec("DELETE FROM held_day WHERE day < ?", Math.floor(now / DAY_MS));
     }
     if (live.length) await this.schedule(now + this.alarmDelay());
     // No sockets: nothing is rescheduled; the room sleeps until someone connects.
@@ -481,25 +495,50 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /**
-   * A DM request's one message (route-checked: privacy, blocks, content, daily and per-pair
-   * caps). Until the recipient accepts, the sender's further sends get `request_pending`. Null if
-   * the text is refused (empty, over 300 characters, too many lines) or the request is already
-   * in (a repeat call stores nothing).
+   * Store the one message for a D1 reservation. Its sender and attempt identify the
+   * durable receipt, so a lost RPC response can be retried without storing new text.
    */
-  async requestMessage(from: string, text: string, attempt = 1): Promise<ChatMessage | null> {
-    const cur = this.state().request;
-    if (cur?.from === from && (cur.attempt ?? 1) === attempt) return null;
+  async requestMessage(from: string, to: string, text: string, attempt: number): Promise<boolean> {
+    const version = this.requestVersion;
+    const allowed = await this.env.DB.prepare(
+      `SELECT 1 FROM chat_requests WHERE sender = ?1 AND recipient = ?2 AND room_id = ?3
+        AND attempts = ?4 AND status = 'preparing' AND updated_at > ?5`,
+    )
+      .bind(
+        from,
+        to,
+        this.roomId,
+        attempt,
+        Math.floor(Date.now() / 1000) - REQUEST_RESERVATION_SECS,
+      )
+      .first();
+    const state = this.state();
+    if (!allowed || state.retiredAt || version !== this.requestVersion) return false;
+    const current = state.request;
+    if (current?.from === from && (current.attempt ?? 1) === attempt) return true;
     const { text: body, problem } = cleanMessage(text, CHAT_LIMITS.requestTextMax);
-    if (problem) return null;
-    const msg = this.store({ from, text: body });
-    this.state().request = { from, sent: 1, attempt };
-    this.saveMeta();
-    await this.fanout(msg);
-    return toPublic(msg);
+    if (problem) return false;
+    try {
+      this.ctx.storage.transactionSync(() => {
+        this.store({ from, text: body });
+        state.request = { from, sent: 1, attempt };
+        this.saveMeta();
+      });
+    } catch (err) {
+      // The transaction also rolls back the message when writing its receipt fails.
+      // Reload the caches before the next retry reads the head or receipt.
+      this.meta = null;
+      this.headSeq = null;
+      this.loudSeq = 0;
+      this.recent = null;
+      throw err;
+    }
+    return true;
   }
 
   /** The recipient accepted (or the request is gone): normal chat from now on. */
   async clearRequest(): Promise<void> {
+    this.requestVersion++;
     if (!this.state().request) return;
     this.state().request = null;
     this.saveMeta();
@@ -543,12 +582,26 @@ export class ChatRoom extends DurableObject<Env> {
         .toArray()[0];
       return row ? (JSON.parse(row.body) as StoredMessage) : null;
     }
-    return this.rawRange(seq, seq)[0] ?? null;
+    const message = this.rawRange(seq, seq)[0];
+    if (message?.orig === undefined) return message ?? null;
+    const legacy =
+      message.removedAt === undefined
+        ? this.state().removed?.find((r) => r.seq === seq)
+        : undefined;
+    const removedAt = message.removedAt ?? legacy?.at ?? 0;
+    if (
+      (!message.authorDeleted && !legacy?.ad && removedAt > 0) ||
+      removedAt > Date.now() - EVIDENCE_KEEP_MS
+    )
+      return message;
+    const { orig: _original, ...tombstone } = message;
+    return tombstone;
   }
 
   /**
    * Moderator or room admin removal: a tombstone and a `del` frame, the original kept for a
-   * moderator to restore. `dropOriginal` (the author deleting their own message) keeps nothing.
+   * moderator to restore. An author's own deletion keeps evidence for seven days and cannot be
+   * reversed.
    * Idempotent.
    */
   async remove(seq: number, held = false, opts: { dropOriginal?: boolean } = {}): Promise<boolean> {
@@ -558,15 +611,30 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const m = this.rawRange(seq, seq)[0];
     if (!m) return false;
-    if (m.deleted) return true;
+    const meta = this.state();
+    const legacyRemoval =
+      m.removedAt === undefined ? meta.removed?.find((r) => r.seq === seq) : undefined;
+    if (
+      m.deleted &&
+      (!opts.dropOriginal || m.orig === undefined || m.authorDeleted || legacyRemoval?.ad)
+    )
+      return true;
     // Everybody but moderators stops seeing the text at once. The original stays (7 days for the
     // author's own delete, moderation's retention for a removal) so a report still has evidence.
     const { orig: _o, ...rest } = m;
-    this.writeMessage({ ...rest, deleted: true, text: "", orig: m.text });
-    const meta = this.state();
+    const at = m.deleted ? (m.removedAt ?? legacyRemoval?.at ?? 0) : Date.now();
+    const authorDeleted = opts.dropOriginal ? (1 as const) : undefined;
+    this.writeMessage({
+      ...rest,
+      deleted: true,
+      text: "",
+      orig: m.orig ?? m.text,
+      removedAt: at,
+      authorDeleted,
+    });
     meta.removed = [
       ...(meta.removed ?? []).filter((r) => r.seq !== seq),
-      { seq, id: m.id, at: Date.now(), ...(opts.dropOriginal ? { ad: 1 as const } : {}) },
+      { seq, id: m.id, at, ...(authorDeleted ? { ad: authorDeleted } : {}) },
     ].slice(-CHAT_LIMITS.removalLog);
     const wasPinned = meta.pinned?.seq === seq;
     if (wasPinned) meta.pinned = null;
@@ -608,7 +676,12 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const m = this.rawRange(seq, seq)[0];
     if (!m?.deleted || m.orig === undefined) return !!m;
-    const { orig, deleted: _d, ...rest } = m;
+    const legacyRemoval =
+      m.removedAt === undefined ? this.state().removed?.find((r) => r.seq === seq) : undefined;
+    // Old tombstones that fell out of the replay log cannot be classified safely.
+    if (m.authorDeleted || legacyRemoval?.ad || (m.removedAt === undefined && !legacyRemoval))
+      return false;
+    const { orig, deleted: _d, removedAt: _r, authorDeleted: _a, ...rest } = m;
     const back: StoredMessage = { ...rest, text: orig };
     this.writeMessage(back);
     const meta = this.state();
@@ -635,21 +708,48 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const removedLen = now - cutoffs.removed * 1000;
     const heldLen = now - cutoffs.held * 1000;
-    const cutFor = (r: Removal) =>
-      now - (r.ad ? Math.min(removedLen, EVIDENCE_KEEP_MS) : removedLen);
     const cut = sql.exec("DELETE FROM held WHERE at < ?", cutoffs.held * 1000);
     changed += cut.rowsWritten;
+
+    // The partial index scans only tombstones with original text, bounded by the ring size.
+    // New rows carry their own deadline inputs. The log supplies dates for older rows.
+    const legacy = JSON.stringify(meta.removed ?? []);
+    const selfDeleteMs = Math.min(removedLen, EVIDENCE_KEEP_MS);
+    const removalDeadlines = `
+      WITH legacy AS (
+        SELECT value ->> 'seq' AS seq, value ->> 'at' AS at, value ->> 'ad' AS author_deleted
+        FROM json_each(?1)
+      ), removals AS (
+        SELECT msgs.body, COALESCE(msgs.body ->> 'removedAt', legacy.at, 0)
+          + CASE WHEN COALESCE(msgs.body ->> 'authorDeleted', legacy.author_deleted, 0) = 1
+                 THEN ?2 ELSE ?3 END AS deadline
+        FROM msgs LEFT JOIN legacy ON msgs.seq = legacy.seq
+        WHERE msgs.body ->> 'orig' IS NOT NULL
+      )`;
+    const remaining = Math.max(0, limit - changed);
+    const candidates = sql
+      .exec<{ body: string; deadline: number }>(
+        `${removalDeadlines} SELECT body, deadline FROM removals ORDER BY deadline LIMIT ?4`,
+        legacy,
+        selfDeleteMs,
+        removedLen,
+        remaining + 1,
+      )
+      .toArray();
     let next = Infinity;
-    for (const r of meta.removed ?? []) {
-      const m = this.rawRange(r.seq, r.seq)[0];
-      if (!m?.deleted || m.orig === undefined) continue;
-      if (changed < limit && r.at < cutFor(r)) {
-        const { orig: _o, ...rest } = m;
-        this.writeMessage(rest);
-        changed++;
-        continue;
+    for (const [index, row] of candidates.entries()) {
+      if (index >= remaining || row.deadline > now) {
+        next = row.deadline;
+        break;
       }
-      next = Math.min(next, r.at + (r.ad ? Math.min(removedLen, EVIDENCE_KEEP_MS) : removedLen));
+      const {
+        orig: _o,
+        removedAt: _r,
+        authorDeleted: _a,
+        ...rest
+      } = JSON.parse(row.body) as StoredMessage;
+      this.writeMessage(rest);
+      changed++;
     }
     const oldestHeld = sql.exec<{ at: number | null }>("SELECT MIN(at) AS at FROM held").one().at;
     if (oldestHeld !== null) next = Math.min(next, oldestHeld + heldLen);
@@ -1183,13 +1283,15 @@ export class ChatRoom extends DurableObject<Env> {
 
     // A wallet whose messages keep being held can't fill the review queue: muted here for the day.
     const dayStart = Math.floor(now / DAY_MS) * DAY_MS;
-    const heldToday = this.ctx.storage.sql
-      .exec<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM held WHERE wallet = ? AND at >= ?",
-        wallet,
-        dayStart,
-      )
-      .one().n;
+    // Counted in its own row, so the 200-message trim of `held` can't shrink it.
+    const heldToday =
+      this.ctx.storage.sql
+        .exec<{ n: number }>(
+          "SELECT n FROM held_day WHERE wallet = ? AND day = ?",
+          wallet,
+          Math.floor(now / DAY_MS),
+        )
+        .toArray()[0]?.n ?? 0;
     if (heldToday >= CHAT_LIMITS.heldPerWalletPerDay) return err("muted", dayStart + DAY_MS - now);
 
     // Rate: 5 per 10 s across this wallet's sockets; slow mode by kind.
@@ -1526,6 +1628,12 @@ export class ChatRoom extends DurableObject<Env> {
       msg.from,
       msg.at,
       JSON.stringify(msg),
+    );
+    sql.exec(
+      `INSERT INTO held_day (wallet, day, n) VALUES (?1, ?2, 1)
+       ON CONFLICT (wallet) DO UPDATE SET n = CASE WHEN day = ?2 THEN n + 1 ELSE 1 END, day = ?2`,
+      msg.from,
+      Math.floor(msg.at / DAY_MS),
     );
     // Only the newest 200 are kept (a held message nobody reviewed isn't worth unbounded rows).
     if (m.heldN > CHAT_LIMITS.heldMax)

@@ -416,15 +416,14 @@ chatRoutes.delete("/chat/rooms/:roomId/messages/:seq", requireSession, async (c)
   if (a instanceof Response) return a;
   const seq = Number(c.req.param("seq"));
   if (!Number.isInteger(seq) || seq < 1) return errorResponse(c, "bad_request", "Bad seq");
+  await rateLimit(c.env, `chat:msg-delete:${a.wallet}`, 120, 3600);
   const room = chatRoom(c.env, a.room.id);
   const msg = await room.getMessage(seq);
   if (!msg) return notAvailable(c);
-  await rateLimit(c.env, `chat:msg-delete:${a.wallet}`, 120, 3600);
   const own = msg.from === a.wallet;
   if (!own && !a.staff)
     return errorResponse(c, "forbidden", "You can only delete your own messages");
-  // An author deleting their own message keeps nothing; an admin's removal keeps the original
-  // for moderators (restore, reports) until retention drops it.
+  // An author's deletion keeps short-lived report evidence. Admin removals can also be restored.
   await room.remove(seq, false, { dropOriginal: own });
   return c.json({ ok: true });
 });
@@ -440,9 +439,9 @@ chatRoutes.post("/chat/rooms/:roomId/messages/:seq/block", requireSession, async
   if (a instanceof Response) return a;
   const seq = Number(c.req.param("seq"));
   if (!Number.isInteger(seq) || seq < 1) return errorResponse(c, "bad_request", "Bad seq");
+  await rateLimit(c.env, `blocks:${a.wallet}`, 20, 3600);
   const msg = await chatRoom(c.env, a.room.id).getMessage(seq);
   if (!msg || msg.from === a.wallet || msg.from === "system") return notAvailable(c);
-  await rateLimit(c.env, `blocks:${a.wallet}`, 20, 3600);
   const blocker = a.wallet as string;
   await addBlock(c.env, blocker, msg.from, nowSecs());
   return c.json({ ok: true, ref: await blockRefFor(c.env, blocker, msg.from) });

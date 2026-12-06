@@ -426,6 +426,58 @@ describe("ChatRoom: safety", () => {
     expect(ca.of("msg")[1].text).toBe("oops");
   });
 
+  it("prunes all expired author-deleted originals across bounded ticks", async () => {
+    const stub = chatRoom(env, fresh());
+    const count = CHAT_LIMITS.removalLog + 3;
+    await runInDurableObject(stub, async (o: ChatRoom, state) => {
+      for (let seq = 1; seq <= count; seq++) {
+        await o.system(`evidence ${seq}`, { quiet: true });
+        expect(await o.remove(seq, false, { dropOriginal: true })).toBe(true);
+      }
+      expect(await o.restore(1)).toBe(false);
+      expect(await o.restore(count)).toBe(false);
+      expect(await o.getMessage(1)).toMatchObject({ orig: "evidence 1", deleted: true });
+      const old = Date.now() - 8 * 86_400_000;
+      state.storage.sql.exec(
+        "UPDATE msgs SET body = json_set(body, '$.removedAt', ?) WHERE seq < ?",
+        old,
+        count,
+      );
+    });
+    const now = Math.floor(Date.now() / 1000);
+    const cutoffs = { removed: now - 30 * 86_400, held: now - 14 * 86_400 };
+    expect(await stub.prune(cutoffs, 2)).toBe(2);
+    expect(await stub.prune(cutoffs, count)).toBe(count - 3);
+    expect(await stub.prune(cutoffs, count)).toBe(0);
+    expect(await stub.getMessage(1)).not.toHaveProperty("orig");
+    expect(await stub.getMessage(count - 1)).not.toHaveProperty("orig");
+    expect(await stub.getMessage(count)).toMatchObject({ orig: `evidence ${count}` });
+    expect(await stub.restore(count)).toBe(false);
+  });
+
+  it("honors an author deletion after a moderator removal", async () => {
+    const stub = chatRoom(env, fresh());
+    await stub.system("example");
+    expect(await stub.remove(1)).toBe(true);
+    expect(await stub.remove(1, false, { dropOriginal: true })).toBe(true);
+    expect(await stub.restore(1)).toBe(false);
+    expect(await stub.getMessage(1)).toMatchObject({ orig: "example", text: "", deleted: true });
+  });
+
+  it("drops legacy originals with unknown removal history without restoring them", async () => {
+    const stub = chatRoom(env, fresh());
+    await stub.system("legacy");
+    await runInDurableObject(stub, async (_room, state) => {
+      state.storage.sql.exec(
+        "UPDATE msgs SET body = json_set(body, '$.orig', body ->> 'text', '$.text', '', '$.deleted', json('true')) WHERE seq = 1",
+      );
+    });
+    expect(await stub.restore(1)).toBe(false);
+    const now = Math.floor(Date.now() / 1000);
+    expect(await stub.prune({ removed: now - 30 * 86_400, held: now - 14 * 86_400 }, 10)).toBe(1);
+    expect(await stub.getMessage(1)).not.toHaveProperty("orig");
+  });
+
   it("read-only and locked rooms refuse sends; staff can still post in read-only", async () => {
     const r = fresh();
     const staff = await connectRoom(r, randomAddress(), {

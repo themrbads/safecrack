@@ -427,6 +427,30 @@ describe("vault room sync is bounded per tick (should-fix 14)", () => {
     await syncVaultRooms(env, (now + 121) * 1000);
     expect(await locked()).toBe(12);
   });
+
+  it("makes at most 4 new rooms a tick, and the rest come on the next tick", async () => {
+    const { default: deployment } = await import("../../../deployments/devnet.json");
+    const now = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < MAX_NEW_ROOMS + 3; i++)
+      await env.DB.prepare(
+        "INSERT INTO rounds (address, pool, round_id, lock_ts, state, closed_at) VALUES (?, ?, ?, ?, 0, NULL)",
+      )
+        .bind(randomAddress(), deployment.cryptoPool.address, 800_000_000 + i, now + 3_600)
+        .run();
+    const rooms = async () =>
+      (
+        (await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM chat_rooms WHERE kind = 'vault'",
+        ).first()) as {
+          n: number;
+        }
+      ).n;
+    const before = await rooms();
+    await syncVaultRooms(env, now * 1000);
+    expect(await rooms()).toBe(before + MAX_NEW_ROOMS);
+    await syncVaultRooms(env, now * 1000);
+    expect(await rooms()).toBeGreaterThan(before + MAX_NEW_ROOMS);
+  });
 });
 
 describe("moderation's policy hooks (the #38 review)", () => {
@@ -651,8 +675,23 @@ describe("the round-2 re-review (should-fix items)", () => {
     expect(got).toMatchObject({ deleted: true, text: "", orig: "regret" });
   });
 
-  it("the vault tick makes at most 4 new rooms, and the rest come on the next tick", async () => {
-    expect(MAX_NEW_ROOMS).toBe(4);
+  it("held messages: the daily mute survives the 200-message trim", async () => {
+    const room = `asset:T${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const w = randomAddress();
+    await runInDurableObject(chatRoom(env, room), async (o: ChatRoom) => {
+      for (let i = 0; i < CHAT_LIMITS.heldPerWalletPerDay; i++)
+        // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+        (o as any).storeHeld({ from: w, text: `h${i}`, cid: `cid-trim-${i}` });
+      // Other wallets' held messages push all of this wallet's rows out of the 200 kept.
+      for (let i = 0; i < CHAT_LIMITS.heldMax + 5; i++)
+        // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+        (o as any).storeHeld({ from: randomAddress(), text: `x${i}`, cid: `cid-other-${i}` });
+    });
+    const c = await connectRoom(room, w);
+    await c.resume();
+    say(c, "still muted");
+    await until(() => c.of("error").length === 1);
+    expect(c.of("error")[0]).toMatchObject({ code: "muted" });
   });
 
   it("an announcement runs the content check", async () => {

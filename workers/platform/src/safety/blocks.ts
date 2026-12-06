@@ -77,10 +77,15 @@ export async function addBlock(
 ): Promise<boolean> {
   const r = await env.DB.prepare(
     `INSERT OR IGNORE INTO blocks (blocker, blocked, created_at, block_ref)
-     VALUES (?1, ?2, ?3, 'b_' || lower(hex(randomblob(16))))`,
+     SELECT ?1, ?2, ?3, 'b_' || lower(hex(randomblob(16)))
+      WHERE (SELECT COUNT(*) FROM blocks WHERE blocker = ?1) < ?4`,
   )
-    .bind(blocker, blocked, now)
+    .bind(blocker, blocked, now, MAX_BLOCKS)
     .run();
+  const created = (r.meta.changes ?? 0) > 0;
+  if (!created && !(await hasBlocked(env, blocker, blocked))) {
+    throw new ApiException("conflict", `You can block up to ${MAX_BLOCKS} wallets`);
+  }
   forgetBlocks(blocker, blocked);
   const results = await Promise.allSettled(hooks.map((hook) => hook(env, blocker, blocked)));
   for (const res of results) {
@@ -88,7 +93,7 @@ export async function addBlock(
       log("error", "safety.block_hook_failed", { err: String(res.reason) });
     }
   }
-  return (r.meta.changes ?? 0) > 0;
+  return created;
 }
 
 /** Has `blocker` already blocked `blocked`? */

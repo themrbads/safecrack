@@ -119,7 +119,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.25 | Database Engineering | Database partitioning |  |
 | L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
 | L13.3.27 | Database Engineering | Disaster recovery |  |
-| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log) |
+| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log); [Chat SQLite retention](../research/chat-on-durable-objects.md) and [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (author-deleted text) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
 | L13.3.31 | Database Engineering | Multi-tenant architecture |  |

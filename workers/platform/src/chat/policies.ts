@@ -139,14 +139,22 @@ export const messageAdapter = {
   ) {
     // prune_at is "wake me at": the room works out when its next item expires. Each room woken is
     // a Durable Object request, so a tick wakes at most 3 (the rest wait for the next one).
+    const now = nowSecs();
     const { results } = await env.DB.prepare(
-      "SELECT id FROM chat_rooms WHERE prune_at IS NOT NULL AND prune_at < ? ORDER BY prune_at LIMIT ?",
+      `SELECT id, kind, status, closes_at FROM chat_rooms
+        WHERE prune_at IS NOT NULL AND prune_at <= ? ORDER BY prune_at LIMIT ?`,
     )
-      .bind(nowSecs(), Math.min(limit, PRUNE_ROOMS_PER_TICK))
-      .all<{ id: string }>();
+      .bind(now, Math.min(limit, PRUNE_ROOMS_PER_TICK))
+      .all<{ id: string; kind: string; status: string; closes_at: number | null }>();
     let changed = 0;
     for (const r of results) {
-      changed += await chatRoom(env, r.id).prune(cutoffs, limit - changed);
+      const stub = chatRoom(env, r.id);
+      if (r.kind === "dm" && r.status === "closed" && r.closes_at !== null && r.closes_at <= now) {
+        await stub.clear();
+        changed++;
+      } else {
+        changed += await stub.prune(cutoffs, limit - changed);
+      }
     }
     return changed;
   },
@@ -169,10 +177,13 @@ export async function onBlock(env: Env, blocker: string, blocked: string): Promi
       ).bind(room, now),
       env.DB.prepare(
         `UPDATE chat_requests SET status = 'declined', updated_at = ?2
-         WHERE room_id = ?1 AND status = 'pending'`,
+         WHERE room_id = ?1 AND status IN ('preparing', 'pending')`,
       ).bind(room, now),
+      env.DB.prepare(
+        "UPDATE chat_rooms SET status = 'closed' WHERE id = ? AND status != 'closed'",
+      ).bind(room),
     ]);
-    if (res[0]?.meta.changes) {
+    if (res.some((r) => r.meta.changes)) {
       const stub = chatRoom(env, room);
       for (const w of [blocker, blocked]) await stub.memberChanged(w, { gone: true });
       // Not clear(): a harasser could erase the evidence before the other side reports. The

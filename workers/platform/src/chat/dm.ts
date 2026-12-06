@@ -17,7 +17,7 @@ import {
 import type { Env } from "../lib/env";
 import { chatRoom, memberOf } from "./access";
 import { graph, notifier, safety } from "./deps";
-import { dmRoomFor, findDmRoom } from "./dm-pairs";
+import { dmRoomFor, findDmRoom, REQUEST_RESERVATION_SECS } from "./dm-pairs";
 import { peopleFor, walletForWho } from "./people";
 import { ensureRoom } from "./rooms";
 
@@ -159,66 +159,107 @@ export async function sendRequest(
   if (verdict.verdict !== "allow") throw new DmRefused("blocked_content");
 
   const now = nowSecs();
-  // Cheap early refusal, so a sender at the limit doesn't make a room per target.
-  const today = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM chat_requests WHERE sender = ? AND updated_at > ?",
-  )
-    .bind(me, now - 86_400)
-    .first<{ n: number }>();
-  if ((today?.n ?? 0) >= CHAT_LIMITS.requestsPerDay) throw new DmRefused("request_limit");
+  const minTime = now - 86_400;
+  const previous = env.DB.prepare(
+    "SELECT status, room_id, attempts FROM chat_requests WHERE sender = ? AND recipient = ?",
+  ).bind(me, other);
+  type Attempt = { status: string; room_id: string; attempts: number };
+  const existing = await previous.first<Attempt>();
+  // A retry can finish a reservation even after the sender reaches the daily cap.
+  if (existing?.status !== "preparing") {
+    const today = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM chat_requests WHERE sender = ? AND updated_at > ?",
+    )
+      .bind(me, minTime)
+      .first<{ n: number }>();
+    if ((today?.n ?? 0) >= CHAT_LIMITS.requestsPerDay) throw new DmRefused("request_limit");
+  }
 
   const room = await dmRoomFor(env, me, other);
   await ensureRoom(env, { kind: "dm", ref: room.slice(3) });
-  // The limits, the request and both member rows are one batch (one transaction): either the
-  // request exists with its two rows, or nothing was written. The count and the write are one
-  // statement, so two parallel requests can't both pass the limits.
+  // Claim the limits in D1 before writing text. Preparing requests have no members and
+  // are invisible to the recipient. Retries resume the same attempt, including across workers.
+  const claimed =
+    existing?.status === "preparing" && existing.room_id === room
+      ? existing
+      : await env.DB.prepare(
+          `INSERT INTO chat_requests (sender, recipient, room_id, status, attempts, created_at, updated_at)
+         SELECT ?1, ?2, ?3, 'preparing', 1, ?4, ?4
+          WHERE (SELECT COUNT(*) FROM chat_requests WHERE sender = ?1 AND updated_at > ?5) < ?6
+            AND COALESCE((SELECT attempts FROM chat_requests WHERE sender = ?1 AND recipient = ?2), 0) < ?7
+            AND NOT EXISTS (SELECT 1 FROM chat_requests WHERE sender = ?2 AND recipient = ?1
+                             AND room_id = ?3 AND status IN ('preparing', 'pending'))
+            AND EXISTS (SELECT 1 FROM chat_rooms WHERE id = ?3 AND status = 'open')
+            AND NOT EXISTS (SELECT 1 FROM chat_members WHERE room_id = ?3 AND wallet = ?2
+                             AND status IN ('active', 'removed'))
+            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker = ?1 AND blocked = ?2)
+                             OR (blocker = ?2 AND blocked = ?1))
+         ON CONFLICT (sender, recipient) DO UPDATE SET
+           status = 'preparing', room_id = excluded.room_id, attempts = attempts + 1,
+           updated_at = excluded.updated_at
+         WHERE chat_requests.status IN ('accepted', 'declined')
+         RETURNING status, room_id, attempts`,
+        )
+          .bind(
+            me,
+            other,
+            room,
+            now,
+            minTime,
+            CHAT_LIMITS.requestsPerDay,
+            CHAT_LIMITS.requestsPerPairEver,
+          )
+          .first<Attempt>();
+  const reservation = claimed ?? (await previous.first<Attempt>());
+  if (reservation?.status !== "preparing" || reservation.room_id !== room) {
+    if (reservation?.status === "pending") throw new DmRefused("request_pending");
+    if ((reservation?.attempts ?? 0) >= CHAT_LIMITS.requestsPerPairEver)
+      throw new DmRefused("request_limit");
+    const used = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM chat_requests WHERE sender = ? AND updated_at > ?",
+    )
+      .bind(me, minTime)
+      .first<{ n: number }>();
+    if ((used?.n ?? 0) >= CHAT_LIMITS.requestsPerDay) throw new DmRefused("request_limit");
+    throw new DmRefused("not_available");
+  }
+
+  const attempt = reservation.attempts;
+  const stub = chatRoom(env, room);
+  if (!(await stub.requestMessage(me, other, clean.text, attempt))) {
+    const row = await previous.first<Attempt>();
+    if (row?.status === "pending") throw new DmRefused("request_pending");
+    throw new DmRefused("not_available");
+  }
+
+  // Publish the request and both memberships together after the room confirms it has the
+  // message. The predicates prevent a concurrent accept, block or retry from resurrecting it.
+  const mayPublish = `status = 'preparing' AND chat_requests.updated_at > ?9
+    AND EXISTS (SELECT 1 FROM chat_dm_pairs WHERE room_id = ?3)
+    AND EXISTS (SELECT 1 FROM chat_rooms WHERE id = ?3 AND status = 'open')
+    AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker = ?1 AND blocked = ?2)
+      OR (blocker = ?2 AND blocked = ?1))`;
   const member = env.DB.prepare(
     `INSERT INTO chat_members (room_id, wallet, role, status, invited_by, created_at, updated_at)
-     SELECT ?1, ?2, 'member', ?3, ?4, ?5, ?5
-      WHERE EXISTS (SELECT 1 FROM chat_requests
-                     WHERE sender = ?6 AND recipient = ?7 AND room_id = ?1
-                       AND status = 'pending' AND updated_at = ?5)
+     SELECT ?3, ?5, 'member', ?6, ?7, ?8, ?8 WHERE EXISTS (
+       SELECT 1 FROM chat_requests WHERE sender = ?1 AND recipient = ?2 AND room_id = ?3
+        AND attempts = ?4 AND ${mayPublish})
      ON CONFLICT (room_id, wallet) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`,
   );
-  const [claimed] = await env.DB.batch([
+  const cutoff = nowSecs() - REQUEST_RESERVATION_SECS;
+  const [, , published] = await env.DB.batch([
+    member.bind(me, other, room, attempt, me, "active", null, now, cutoff),
+    member.bind(me, other, room, attempt, other, "request", me, now, cutoff),
     env.DB.prepare(
-      `INSERT INTO chat_requests (sender, recipient, room_id, status, attempts, created_at, updated_at)
-       SELECT ?1, ?2, ?3, 'pending', 1, ?4, ?4
-        WHERE (SELECT COUNT(*) FROM chat_requests WHERE sender = ?1 AND updated_at > ?5) < ?6
-          AND COALESCE((SELECT attempts FROM chat_requests WHERE sender = ?1 AND recipient = ?2), 0) < ?7
-       ON CONFLICT (sender, recipient) DO UPDATE SET
-         status = 'pending', room_id = excluded.room_id, attempts = attempts + 1, updated_at = ?4
-         WHERE chat_requests.status != 'pending'`,
-    ).bind(
-      me,
-      other,
-      room,
-      now,
-      now - 86_400,
-      CHAT_LIMITS.requestsPerDay,
-      CHAT_LIMITS.requestsPerPairEver,
-    ),
-    member.bind(room, me, "active", null, now, me, other),
-    member.bind(room, other, "request", me, now, me, other),
+      `UPDATE chat_requests SET status = 'pending' WHERE sender = ?1 AND recipient = ?2
+        AND room_id = ?3 AND attempts = ?4 AND ${mayPublish.replace("?9", "?5")}`,
+    ).bind(me, other, room, attempt, cutoff),
   ]);
-  if (!claimed?.meta.changes) {
-    const row = await env.DB.prepare(
-      "SELECT status FROM chat_requests WHERE sender = ? AND recipient = ?",
-    )
-      .bind(me, other)
-      .first<{ status: string }>();
-    throw new DmRefused(row?.status === "pending" ? "request_pending" : "request_limit");
+  if (!published?.meta.changes) {
+    const row = await previous.first<Attempt>();
+    if (row?.status === "pending") throw new DmRefused("request_pending");
+    throw new DmRefused("not_available");
   }
-  const attempt =
-    (
-      await env.DB.prepare("SELECT attempts FROM chat_requests WHERE sender = ? AND recipient = ?")
-        .bind(me, other)
-        .first<{ attempts: number }>()
-    )?.attempts ?? 1;
-
-  const stub = chatRoom(env, room);
-  await stub.requestMessage(me, clean.text, attempt);
-  await stub.memberChanged(other, { cw: "read_only" });
   await notifier.notify(env, {
     kind: "dm_request",
     to: other,
