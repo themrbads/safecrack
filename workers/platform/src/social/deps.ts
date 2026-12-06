@@ -77,8 +77,8 @@ export const notifier = {
 // profiles-stats' cards (src/profiles/cards.ts). Never send a wallet next to a card: a hidden
 // wallet would leak. Send the card alone; its `wallet` is null when hidden.
 export const profiles = {
-  getProfileCards: (env: DepsEnv, wallets: string[], viewer?: string) =>
-    getProfileCards(env, wallets, viewer),
+  getProfileCards: (env: DepsEnv, wallets: string[], viewer?: string, fresh = false) =>
+    getProfileCards(env, wallets, viewer, Date.now(), { fresh }),
 
   /** A handle (or a public wallet address) to the wallet behind it; null if unknown or hidden. */
   async resolve(env: DepsEnv, handleOrWallet: string): Promise<string | null> {

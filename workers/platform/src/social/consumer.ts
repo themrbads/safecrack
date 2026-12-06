@@ -9,7 +9,7 @@
 // level_up and streak_milestone arrive through recordActivity() from progression.
 import { type ActivityInput, LEGS, type SafecrackEvent } from "@safecrack/shared";
 import type { Env } from "../lib/env";
-import { activityInsert, getPrivacyMany } from "./graph";
+import { activityInsert } from "./graph";
 
 /** 50 play-USDC (6 decimals): ten times a ticket. */
 export const BIG_WIN = 50_000_000n;
@@ -57,14 +57,9 @@ export function activitiesFromEvents(events: SafecrackEvent[]): ActivityInput[] 
 }
 
 export async function socialConsumer(events: SafecrackEvent[], env: Env): Promise<void> {
+  if (env.FEATURE_SOCIAL_GRAPH !== "on") return;
   const acts = activitiesFromEvents(events);
   if (!acts.length) return;
-  const privacy = await getPrivacyMany(
-    env,
-    acts.map((a) => a.actor),
-  );
-  const keep = acts.filter((a) => privacy.get(a.actor)?.showActivity !== false);
-  if (!keep.length) return;
-  // Throws on a D1 error, so the queue retries the batch (inserts are ON CONFLICT DO NOTHING).
-  await env.DB.batch(keep.map((a) => activityInsert(env.DB, a)));
+  // The insert checks privacy atomically. A D1 error retries the deduplicated page.
+  await env.DB.batch(acts.map((a) => activityInsert(env.DB, a)));
 }

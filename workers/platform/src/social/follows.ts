@@ -19,6 +19,13 @@ const BURST_WINDOW_SECS = 600;
 const NEW_ACCOUNT_SECS = 3600;
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
+const BELOW_CAP = "COALESCE((SELECT following FROM follow_counts WHERE wallet = ?1), 0) < ?3";
+
+const followLimit = () =>
+  new ApiException(
+    "conflict",
+    `You follow ${FOLLOW_CAP.toLocaleString("en")} players, the most allowed`,
+  );
 
 /** Every refusal caused by a block or privacy reads the same, so nobody learns who blocked whom. */
 export const NOT_AVAILABLE = "Not available";
@@ -83,12 +90,7 @@ export async function follow(
   const counts = await env.DB.prepare("SELECT following FROM follow_counts WHERE wallet = ?")
     .bind(actor)
     .first<{ following: number }>();
-  if ((counts?.following ?? 0) >= FOLLOW_CAP) {
-    throw new ApiException(
-      "conflict",
-      `You follow ${FOLLOW_CAP.toLocaleString("en")} players, the most allowed`,
-    );
-  }
+  if ((counts?.following ?? 0) >= FOLLOW_CAP) throw followLimit();
 
   await rateLimit(env, `follow:${actor}`, FOLLOWS_PER_HOUR, 3600, "Too many follows, try later");
   if (await isFreshAccount(env, actor)) {
@@ -105,41 +107,45 @@ export async function follow(
   const status = pending ? "pending" : "active";
   const now = nowSecs();
   const db = env.DB;
-  const noEdge = "NOT EXISTS (SELECT 1 FROM follows WHERE follower = ?1 AND followee = ?2)";
+  const canFollow = `NOT EXISTS (SELECT 1 FROM follows WHERE follower = ?1 AND followee = ?2) AND ${BELOW_CAP}`;
   const targetCol = pending ? "requests" : "followers";
-  const [, , inserted, seen] = await db.batch([
+  const [seen, , inserted] = await db.batch([
     db
       .prepare(
-        pending
-          ? // A request doesn't count as following until it's accepted; still make the row.
-            `INSERT INTO follow_counts (wallet) SELECT ?1 WHERE ${noEdge}
-             ON CONFLICT(wallet) DO NOTHING`
-          : `INSERT INTO follow_counts (wallet, following) SELECT ?1, 1 WHERE ${noEdge}
-             ON CONFLICT(wallet) DO UPDATE SET following = following + 1`,
+        `INSERT INTO follow_seen (follower, followee, created_at) SELECT ?1, ?2, ?4 WHERE ${canFollow}
+         ON CONFLICT DO NOTHING RETURNING 1 AS first`,
       )
-      .bind(actor, target),
+      .bind(actor, target, FOLLOW_CAP, now),
     db
       .prepare(
-        `INSERT INTO follow_counts (wallet, ${targetCol}) SELECT ?2, 1 WHERE ${noEdge}
+        `INSERT INTO follow_counts (wallet, ${targetCol}) SELECT ?2, 1 WHERE ${canFollow}
          ON CONFLICT(wallet) DO UPDATE SET ${targetCol} = ${targetCol} + 1`,
       )
-      .bind(actor, target),
+      .bind(actor, target, FOLLOW_CAP),
     db
       .prepare(
         `INSERT INTO follows (follower, followee, status, notify_bell, created_at)
-         VALUES (?, ?, ?, 0, ?) ON CONFLICT(follower, followee) DO NOTHING RETURNING id`,
+         SELECT ?1, ?2, ?4, 0, ?5 WHERE ${canFollow} RETURNING id`,
       )
-      .bind(actor, target, status, now),
+      .bind(actor, target, FOLLOW_CAP, status, now),
+    // Only an edge inserted by the preceding statement can change the requester's count.
     db
       .prepare(
-        `INSERT INTO follow_seen (follower, followee, created_at) VALUES (?, ?, ?)
-         ON CONFLICT DO NOTHING RETURNING 1 AS first`,
+        pending
+          ? `INSERT INTO follow_counts (wallet) SELECT ?1 WHERE changes() = 1
+             ON CONFLICT(wallet) DO NOTHING`
+          : `INSERT INTO follow_counts (wallet, following) SELECT ?1, 1 WHERE changes() = 1
+             ON CONFLICT(wallet) DO UPDATE SET following = following + 1`,
       )
-      .bind(actor, target, now),
+      .bind(actor),
   ]);
   forgetWallet(actor);
 
-  if (!inserted?.results.length) return resultOf(await edgeOf(env, actor, target));
+  if (!inserted?.results.length) {
+    const edge = await edgeOf(env, actor, target);
+    if (!edge) throw followLimit();
+    return resultOf(edge);
+  }
 
   // New follower notifies once per pair, ever: unfollow and refollow can't ping again.
   if (seen?.results.length) {
@@ -191,26 +197,32 @@ export async function acceptRequest(env: Env, owner: string, requester: string):
   const db = env.DB;
   const isPending =
     "EXISTS (SELECT 1 FROM follows WHERE follower = ?1 AND followee = ?2 AND status = 'pending')";
+  const canAccept = `${isPending} AND ${BELOW_CAP}`;
   const [, , updated] = await db.batch([
     db
       .prepare(
-        `INSERT INTO follow_counts (wallet, following) SELECT ?1, 1 WHERE ${isPending}
+        `UPDATE follow_counts SET followers = followers + 1, requests = MAX(requests - 1, 0)
+         WHERE wallet = ?2 AND ${canAccept}`,
+      )
+      .bind(requester, owner, FOLLOW_CAP),
+    db
+      .prepare(
+        `INSERT INTO follow_counts (wallet, following) SELECT ?1, 1 WHERE ${canAccept}
          ON CONFLICT(wallet) DO UPDATE SET following = following + 1`,
       )
-      .bind(requester, owner),
+      .bind(requester, owner, FOLLOW_CAP),
+    // The preceding statement's count increment admits this request in the same transaction.
     db
       .prepare(
-        `UPDATE follow_counts SET followers = followers + 1, requests = MAX(requests - 1, 0)
-         WHERE wallet = ?2 AND ${isPending}`,
-      )
-      .bind(requester, owner),
-    db
-      .prepare(
-        `UPDATE follows SET status = 'active' WHERE follower = ? AND followee = ? AND status = 'pending'
+        `UPDATE follows SET status = 'active'
+         WHERE follower = ? AND followee = ? AND status = 'pending' AND changes() = 1
          RETURNING id`,
       )
       .bind(requester, owner),
   ]);
+  if (!updated?.results.length && (await edgeOf(env, requester, owner))?.status === "pending") {
+    throw new ApiException("conflict", "This player has reached the follow limit");
+  }
   forgetWallet(owner, requester);
   return Boolean(updated?.results.length);
 }

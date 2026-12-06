@@ -56,6 +56,10 @@ export async function pruneActivities(db: D1Database, now: number): Promise<void
 }
 
 const RANK = "ORDER BY gained DESC, followers DESC, accuracy DESC, calls DESC, w";
+const excludedProfile = (
+  wallet: string,
+) => `EXISTS (SELECT 1 FROM profiles p WHERE p.wallet = ${wallet}
+  AND (p.profile_visibility = 'private' OR p.wallet_visibility = 'hidden' OR p.hide_from_boards = 1))`;
 
 /**
  * Top 200 by followers gained in 7 days, with at least 20 calls, not private and not opted out.
@@ -67,7 +71,7 @@ export async function buildDiscovery(db: D1Database, now: number): Promise<void>
   const common = `
     gained AS (SELECT followee AS w, COUNT(*) AS g FROM follows
                WHERE status = 'active' AND created_at > ?1 GROUP BY followee)`;
-  const select = (cand: string, hidden: string) => `
+  const select = (cand: string) => `
     WITH ${common}, cand AS (${cand}),
     ranked AS (
       SELECT c.w, COALESCE(fc.followers, 0) AS followers, COALESCE(g.g, 0) AS gained,
@@ -76,7 +80,7 @@ export async function buildDiscovery(db: D1Database, now: number): Promise<void>
       LEFT JOIN gained g ON g.w = c.w
       LEFT JOIN follow_counts fc ON fc.wallet = c.w
       LEFT JOIN privacy_settings ps ON ps.wallet = c.w
-      WHERE COALESCE(ps.appear_in_suggestions, 1) = 1 ${hidden}
+      WHERE COALESCE(ps.appear_in_suggestions, 1) = 1 AND NOT ${excludedProfile("c.w")}
     )
     INSERT INTO player_discovery (rank, wallet, followers, gained_7d, calls, accuracy, built_at)
     SELECT ROW_NUMBER() OVER (${RANK}), w, followers, gained, calls, accuracy, ?2
@@ -84,14 +88,11 @@ export async function buildDiscovery(db: D1Database, now: number): Promise<void>
   const withStats = select(
     `SELECT wallet AS w, calls, CAST(correct AS REAL) / calls AS accuracy
      FROM player_stats WHERE calls >= ${MIN_CALLS}`,
-    `AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.wallet = c.w
-                     AND (p.profile_visibility = 'private' OR p.hide_from_boards = 1))`,
   );
   const fromTickets = select(
     `SELECT owner AS w, COUNT(*) * 5 AS calls, NULL AS accuracy FROM tickets
      WHERE owner IS NOT NULL AND outcome IN ('won', 'lost')
      GROUP BY owner HAVING COUNT(*) * 5 >= ${MIN_CALLS}`,
-    "",
   );
   const clear = db.prepare("DELETE FROM player_discovery");
   try {
@@ -106,6 +107,7 @@ export async function buildDiscovery(db: D1Database, now: number): Promise<void>
 export const socialNightly: Job = {
   name: "social-nightly",
   async run(env: Env, _ctx: ExecutionContext, scheduledTime: number) {
+    if (env.FEATURE_SOCIAL_GRAPH !== "on") return;
     const at = new Date(scheduledTime);
     if (at.getUTCHours() !== NIGHTLY_HOUR_UTC) return;
     const now = Math.floor(scheduledTime / 1000);
@@ -157,8 +159,10 @@ export interface DiscoveryRow {
 
 export async function discoveryList(env: Pick<Env, "DB">, limit = 50): Promise<DiscoveryRow[]> {
   const { results } = await env.DB.prepare(
-    `SELECT rank, wallet, followers, gained_7d, calls, accuracy FROM player_discovery
-     ORDER BY rank LIMIT ?`,
+    `SELECT d.rank, d.wallet, d.followers, d.gained_7d, d.calls, d.accuracy
+     FROM player_discovery d LEFT JOIN privacy_settings ps ON ps.wallet = d.wallet
+     WHERE COALESCE(ps.appear_in_suggestions, 1) = 1 AND NOT ${excludedProfile("d.wallet")}
+     ORDER BY d.rank LIMIT ?`,
   )
     .bind(limit)
     .all<DiscoveryRow>();
@@ -184,7 +188,18 @@ export function forgetSuggestions(viewer: string) {
  */
 export async function suggestionsFor(env: Pick<Env, "DB">, viewer: string): Promise<Suggestion[]> {
   const hit = suggestCache.get(viewer);
-  if (hit && Date.now() - hit.at < SUGGEST_TTL_MS) return hit.value;
+  if (hit && Date.now() - hit.at < SUGGEST_TTL_MS) {
+    const [privacy, blocked] = await Promise.all([
+      getPrivacyMany(
+        env,
+        hit.value.map((c) => c.wallet),
+      ),
+      safety.blockedSet(env, viewer),
+    ]);
+    return hit.value.filter(
+      (c) => !blocked.has(c.wallet) && privacy.get(c.wallet)?.appearInSuggestions !== false,
+    );
+  }
 
   const [followed, blocked, requested] = await Promise.all([
     followingIds(env, viewer),

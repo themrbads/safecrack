@@ -1,16 +1,16 @@
 // social-graph: follow rules, privacy, lists, feed, consumer, suggestions and the nightly job.
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import type { SafecrackEvent } from "@safecrack/shared";
+import { FOLLOW_CAP, type SafecrackEvent } from "@safecrack/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashToken, SESSION_COOKIE } from "../src/auth/session";
 import worker from "../src/index";
 import { handleQueue } from "../src/indexer/publish";
-import { clearSocialRouteCache } from "../src/routes/social";
 import { socialConsumer } from "../src/social/consumer";
 import { communityFeed, notifier, safety } from "../src/social/deps";
 import { clearSuggestionCache, runNightly, socialNightly } from "../src/social/discovery";
 import { feedActors, readActivities } from "../src/social/feed";
+import { getPrivacy, recordActivity } from "../src/social/graph";
 import { api, BASE, randomAddress } from "./helpers";
 import { resetSocial } from "./social-helpers";
 
@@ -71,7 +71,6 @@ async function activity(actor: string, createdAt: number, key = crypto.randomUUI
 
 beforeEach(async () => {
   await resetSocial();
-  clearSocialRouteCache();
   clearSuggestionCache();
   await ensureBlocks();
   await db.prepare("DELETE FROM blocks").run();
@@ -208,6 +207,62 @@ describe("private accounts", () => {
     expect(list.hidden).toBe(false);
     expect(list.items).toHaveLength(1);
   });
+
+  it("accepts only one concurrent request when the requester is one follow below the cap", async () => {
+    const [requester, a, b] = [await player(), await player(), await player()];
+    const requests = await Promise.all(
+      [a, b].map(async (owner) => {
+        await call(owner, "/me/privacy", "PUT", { approveFollowers: true });
+        expect((await followP(requester, owner)).status).toBe(200);
+        const { items } = (await (await call(owner, "/follows/requests")).json()) as Json;
+        return { owner, id: items[0].id };
+      }),
+    );
+    await db
+      .prepare("UPDATE follow_counts SET following = ? WHERE wallet = ?")
+      .bind(FOLLOW_CAP - 1, requester.wallet)
+      .run();
+
+    const responses = await Promise.all(
+      requests.map(({ owner, id }) => call(owner, `/follows/requests/${id}/accept`, "POST")),
+    );
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await counts(requester.wallet)).toMatchObject({ following: FOLLOW_CAP });
+    for (const [index, { owner }] of requests.entries()) {
+      const accepted = responses[index]?.status === 200;
+      expect(await counts(owner.wallet)).toEqual({
+        followers: accepted ? 1 : 0,
+        following: 0,
+        requests: accepted ? 0 : 1,
+      });
+    }
+  });
+
+  it("enforces the cap when a direct follow races a request acceptance", async () => {
+    const [requester, privateOwner, publicOwner] = [await player(), await player(), await player()];
+    await call(privateOwner, "/me/privacy", "PUT", { approveFollowers: true });
+    await followP(requester, privateOwner);
+    const { items } = (await (await call(privateOwner, "/follows/requests")).json()) as Json;
+    await db
+      .prepare("UPDATE follow_counts SET following = ? WHERE wallet = ?")
+      .bind(FOLLOW_CAP - 1, requester.wallet)
+      .run();
+
+    const [direct, accepted] = await Promise.all([
+      followP(requester, publicOwner),
+      call(privateOwner, `/follows/requests/${items[0].id}/accept`, "POST"),
+    ]);
+    expect([direct.status, accepted.status].sort()).toEqual([200, 409]);
+    expect(await counts(requester.wallet)).toMatchObject({ following: FOLLOW_CAP });
+    expect(await counts(publicOwner.wallet)).toEqual(
+      direct.ok ? { followers: 1, following: 0, requests: 0 } : null,
+    );
+    expect(await counts(privateOwner.wallet)).toEqual({
+      followers: accepted.ok ? 1 : 0,
+      following: 0,
+      requests: accepted.ok ? 0 : 1,
+    });
+  });
 });
 
 describe("lists", () => {
@@ -294,13 +349,77 @@ describe("feed", () => {
     const res = await call(v, "/feed");
     const body = (await res.json()) as Json;
     expect(body.items.map((i: Json) => i.actor.wallet)).toEqual([ok.wallet]);
-    // Same content within 15 s: the ETag answers 304.
+    // Recomputing the same visible content still answers 304.
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     const etag = res.headers.get("etag") as string;
     const again = await api("/api/v1/feed", {
       cookie: v.cookie,
       headers: { "if-none-match": etag },
     });
     expect(again.status).toBe(304);
+  });
+
+  it("rechecks wallet and activity privacy after a previously public feed response", async () => {
+    const viewer = await player();
+    const author = await player();
+    await followP(viewer, author);
+    const ticket = randomAddress();
+    const ts = now() - 100;
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO profiles (wallet, handle, wallet_visibility, created_at, updated_at) VALUES (?, 'mask', 'public', 1, 1)",
+        )
+        .bind(author.wallet),
+      db
+        .prepare(
+          `INSERT INTO activities (actor, kind, ref_type, ref_id, payload, occurred_at, created_at, dedupe_key)
+         VALUES (?, 'big_win', 'ticket', ?, '{"amount":"90000000"}', ?, ?, 'win')`,
+        )
+        .bind(author.wallet, ticket, ts, ts),
+      db
+        .prepare(
+          `INSERT INTO activities (actor, kind, payload, occurred_at, created_at, dedupe_key)
+         VALUES (?, 'achievement', '{}', ?, ?, 'achievement')`,
+        )
+        .bind(author.wallet, ts, ts),
+    ]);
+    const first = await call(viewer, "/feed");
+    const oldEtag = first.headers.get("etag") as string;
+    expect(await first.text()).toContain(ticket);
+    await db
+      .prepare("UPDATE profiles SET wallet_visibility = 'hidden' WHERE wallet = ?")
+      .bind(author.wallet)
+      .run();
+    const hidden = await api("/api/v1/feed", {
+      cookie: viewer.cookie,
+      headers: { "if-none-match": oldEtag },
+    });
+    expect(hidden.status).toBe(200);
+    const body = (await hidden.json()) as Json;
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({
+      kind: "achievement",
+      actor: { handle: "mask", wallet: null },
+    });
+    expect(JSON.stringify(body)).not.toContain(author.wallet);
+    expect(JSON.stringify(body)).not.toContain(ticket);
+    expect(JSON.stringify(body)).not.toContain("90000000");
+
+    // Mutate D1 directly, as if the setting changed in a different isolate.
+    await getPrivacy(env, author.wallet);
+    await db
+      .prepare("INSERT INTO privacy_settings (wallet, show_activity, updated_at) VALUES (?, 0, 1)")
+      .bind(author.wallet)
+      .run();
+    await recordActivity(env, { actor: author.wallet, kind: "achievement", dedupeKey: "late" });
+    expect(
+      await db.prepare("SELECT COUNT(*) AS n FROM activities WHERE dedupe_key = 'late'").first("n"),
+    ).toBe(0);
+    expect(await (await call(viewer, "/feed")).json()).toMatchObject({
+      items: [],
+      nextCursor: null,
+    });
   });
 
   it("reads under 300 rows for a viewer following 200 players with 2 activities a day", async () => {
@@ -529,6 +648,18 @@ describe("discovery, suggestions and the nightly job", () => {
     const body = (await (await call(v, "/discover/suggested")).json()) as Json;
     expect(body.items.map((s: Json) => s.player.wallet)).toEqual([popular, lone]);
     expect(body.items[0].shared).toBe(2);
+
+    await db.batch([
+      db
+        .prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, 1)")
+        .bind(popular, v.wallet),
+      db
+        .prepare(
+          "INSERT INTO privacy_settings (wallet, appear_in_suggestions, updated_at) VALUES (?, 0, 1)",
+        )
+        .bind(lone),
+    ]);
+    expect(await (await call(v, "/discover/suggested")).json()).toEqual({ items: [] });
   });
 
   it("recount fixes drifted counts, discovery ranks by followers gained", async () => {
@@ -587,6 +718,26 @@ describe("discovery, suggestions and the nightly job", () => {
     await db.prepare("DELETE FROM tickets").run();
   });
 
+  it("omits a discovery snapshot entry as soon as the player hides their wallet", async () => {
+    const wallet = randomAddress();
+    await db
+      .prepare(
+        "INSERT INTO player_discovery (rank, wallet, followers, gained_7d, calls, accuracy, built_at) VALUES (1, ?, 3, 2, 50, 0.8, 1)",
+      )
+      .bind(wallet)
+      .run();
+    expect(await (await call(null, "/discover/players")).json()).toMatchObject({
+      items: [{ player: { wallet } }],
+    });
+    await db
+      .prepare(
+        "INSERT INTO profiles (wallet, handle, wallet_visibility, created_at, updated_at) VALUES (?, 'discoverymask', 'hidden', 1, 1)",
+      )
+      .bind(wallet)
+      .run();
+    expect(await (await call(null, "/discover/players")).json()).toEqual({ items: [] });
+  });
+
   it("the job runs once a night, at 03:00 UTC", async () => {
     const at = Date.UTC(2026, 11, 5, 3, 1);
     const ctx = createExecutionContext();
@@ -601,6 +752,24 @@ describe("discovery, suggestions and the nightly job", () => {
 });
 
 describe("flag", () => {
+  it("skips queue and nightly writes when the feature is off", async () => {
+    const off = { ...env, FEATURE_SOCIAL_GRAPH: "off" };
+    const events: SafecrackEvent[] = [
+      {
+        id: "sig:0:AchievementUnlocked",
+        type: "AchievementUnlocked",
+        version: 1,
+        occurredAt: new Date().toISOString(),
+        source: "chain",
+        data: { user: randomAddress(), achievementId: "first_vault" },
+      },
+    ];
+    await socialConsumer(events, off);
+    await socialNightly.run(off, createExecutionContext(), Date.UTC(2026, 11, 5, 3, 1));
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM activities").first("n")).toBe(0);
+    expect(await db.prepare("SELECT value FROM social_state").first("value")).toBeNull();
+  });
+
   it("FEATURE_SOCIAL_GRAPH off answers 404 on every social route", async () => {
     const ctx = createExecutionContext();
     const res = await worker.fetch(

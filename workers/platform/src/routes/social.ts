@@ -137,7 +137,6 @@ social.post("/follows/:target", flagOn, requireSession, async (c) => {
   const target = await targetOf(c, c.req.param("target"), me(c));
   const res = await follow(c.env, me(c), target, waitUntil(c));
   forgetSuggestions(me(c));
-  dropFeedCache(me(c));
   return c.json(res);
 });
 
@@ -153,7 +152,6 @@ social.delete("/follows/:target", flagOn, requireSession, async (c) => {
   const wallet = await profiles.resolve(c.env, c.req.param("target"));
   if (!wallet) throw new ApiException("not_found", NOT_AVAILABLE);
   const res = await unfollow(c.env, me(c), wallet);
-  dropFeedCache(me(c));
   return c.json(res);
 });
 
@@ -336,21 +334,16 @@ async function viewerFlags(c: C, viewer: string | undefined, wallets: string[]) 
 // ---------------------------------------------------------------------------------------------
 // Feed
 
-const FEED_TTL_MS = 15_000;
-const feedCache = new Map<string, { at: number; body: string; etag: string }>();
-
 async function etagOf(body: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
   return `W/"${[...new Uint8Array(d).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("")}"`;
 }
 
-function cachedJson(c: C, entry: { body: string; etag: string }) {
-  if (c.req.header("if-none-match") === entry.etag) return c.body(null, 304, { etag: entry.etag });
-  return c.body(entry.body, 200, {
-    "content-type": "application/json",
-    etag: entry.etag,
-    "cache-control": "private, max-age=15",
-  });
+function feedJson(c: C, body: string, etag: string) {
+  c.header("cache-control", "private, no-store");
+  c.header("etag", etag);
+  if (c.req.header("if-none-match") === etag) return c.body(null, 304);
+  return c.body(body, 200, { "content-type": "application/json" });
 }
 
 describeRoute({
@@ -365,10 +358,6 @@ social.get("/feed", flagOn, requireSession, async (c) => {
   const raw = c.req.query("cursor");
   const cursor = decodeCursor(raw);
   if (cursor === null) throw new ApiException("bad_request", "Invalid cursor");
-  const key = `${me(c)}:${raw ?? ""}`;
-  const hit = feedCache.get(key);
-  if (hit && Date.now() - hit.at < FEED_TTL_MS) return cachedJson(c, hit);
-
   const actors = await feedActors(c.env, me(c));
   const page = await readActivities(c.env, actors, cursor);
   const body = JSON.stringify({
@@ -376,10 +365,7 @@ social.get("/feed", flagOn, requireSession, async (c) => {
     nextCursor: page.nextCursor,
     following: actors.length,
   });
-  const entry = { at: Date.now(), body, etag: await etagOf(body) };
-  if (feedCache.size > 2_000) feedCache.clear();
-  feedCache.set(key, entry);
-  return cachedJson(c, entry);
+  return feedJson(c, body, await etagOf(body));
 });
 
 describeRoute({
@@ -390,6 +376,7 @@ describeRoute({
   auth: true,
 });
 social.get("/feed/communities", flagOn, requireSession, async (c) => {
+  c.header("cache-control", "private, no-store");
   localLimit(`feed:${me(c)}`, 30, 60);
   const actors = (await feedActors(c.env, me(c))).slice(0, 100);
   const byWallet = actors.length ? await communityFeed.communityIdsOf(c.env, actors) : new Map();
@@ -421,17 +408,22 @@ describeRoute({
   tags: ["social"],
 });
 social.get("/discover/players", flagOn, async (c) => {
+  c.header("cache-control", "private, no-store");
   localLimit(`social-read:${c.req.header("cf-connecting-ip") ?? "local"}`, 120, 60);
   const viewer = await viewerOf(c);
   const blocked = viewer ? await safety.blockedSet(c.env, viewer) : new Set<string>();
   const rows = (await discoveryList(c.env, 50)).filter((r) => !blocked.has(r.wallet));
   const wallets = rows.map((r) => r.wallet);
   const [cards, flags] = await Promise.all([
-    profiles.getProfileCards(c.env, wallets, viewer),
+    profiles.getProfileCards(c.env, wallets, viewer, true),
     viewerFlags(c, viewer, wallets),
   ]);
+  const eligibleRows = rows.filter(({ wallet }) => {
+    const card = cards.get(wallet);
+    return card && !card.walletHidden && !card.private && !card.hideFromBoards;
+  });
   return c.json({
-    items: rows.map((r) => ({
+    items: eligibleRows.map((r) => ({
       rank: r.rank,
       player: cards.get(r.wallet),
       target: cards.get(r.wallet)?.handle ?? cards.get(r.wallet)?.wallet ?? null,
@@ -452,12 +444,14 @@ describeRoute({
   auth: true,
 });
 social.get("/discover/suggested", flagOn, requireSession, async (c) => {
+  c.header("cache-control", "private, no-store");
   localLimit(`feed:${me(c)}`, 30, 60);
   const list = await suggestionsFor(c.env, me(c));
   const cards = await profiles.getProfileCards(
     c.env,
     list.map((s) => s.wallet),
     me(c),
+    true,
   );
   return c.json({
     items: list.map((s) => ({
@@ -579,7 +573,6 @@ social.post("/mutes/:target", flagOn, requireSession, jsonBody(MuteBody), async 
   )
     .bind(me(c), target, scope, Math.floor(Date.now() / 1000))
     .run();
-  dropFeedCache(me(c));
   return c.json({ muted: true, scope });
 });
 
@@ -596,14 +589,5 @@ social.delete("/mutes/:target", flagOn, requireSession, async (c) => {
   await c.env.DB.prepare("DELETE FROM mutes WHERE muter = ? AND muted = ?")
     .bind(me(c), target)
     .run();
-  dropFeedCache(me(c));
   return c.json({ muted: false });
 });
-
-function dropFeedCache(viewer: string) {
-  for (const k of feedCache.keys()) if (k.startsWith(`${viewer}:`)) feedCache.delete(k);
-}
-
-export function clearSocialRouteCache() {
-  feedCache.clear();
-}

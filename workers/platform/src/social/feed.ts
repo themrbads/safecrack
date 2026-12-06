@@ -1,13 +1,13 @@
 // Owned by workstream: social-graph. The activity feed: pull on read, no fan-out (ADR 0017).
 //
-// A page reads the viewer's followed ids (cached 60 s), drops muted and blocked actors, and asks
+// A page reads current follows and activity privacy, drops muted and blocked actors, and asks
 // `activities` for the newest 30 rows of those actors in growing time windows (3 h, 12 h, 36 h,
 // 72 h back from the cursor), stopping as soon as a page is full. Each window picks the cheaper
 // of two plans (SCAN_SQL / seekSql below); most pages stop after the first window.
-import { FEED_WINDOW_SECS, LIST_PAGE } from "@safecrack/shared";
+import { FEED_WINDOW_SECS, FOLLOW_CAP, LIST_PAGE } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { profiles, safety } from "./deps";
-import { followingIds, mutedSet } from "./graph";
+import { mutedSet } from "./graph";
 
 const WINDOWS_SECS = [3 * 3600, 12 * 3600, 36 * 3600, FEED_WINDOW_SECS];
 
@@ -56,15 +56,17 @@ export interface FeedPage {
 }
 
 const COLS = "id, actor, kind, ref_type, ref_id, payload, occurred_at, created_at";
+const visibleTicket = `((ref_type IS NOT 'ticket' AND kind NOT IN ('perfect_ticket', 'big_win'))
+  OR NOT EXISTS (SELECT 1 FROM profiles WHERE wallet = activities.actor AND wallet_visibility = 'hidden'))`;
 // Two plans for one window [floor, hi). "scan" reads the window's rows in id order and keeps the
 // followed actors in memory: it reads every row in the window. "seek" jumps into the actor index
 // once per followed actor (chunks of 96, D1 allows 100 bound values): about 2 rows read per actor
 // even when the actor has nothing in the window. ids are dense, so `hi - floor` is the window's
 // row count, and we pick the cheaper plan. Measured in test/social.test.ts with meta.rows_read.
 const SCAN_SQL = `SELECT ${COLS} FROM activities NOT INDEXED
-  WHERE id >= ? AND id < ? AND created_at >= ? ORDER BY id DESC`;
+  WHERE id >= ? AND id < ? AND created_at >= ? AND ${visibleTicket} ORDER BY id DESC`;
 const seekSql = (n: number) => `SELECT ${COLS} FROM activities INDEXED BY idx_activities_actor
-  WHERE actor IN (${Array(n).fill("?").join(",")}) AND id >= ? AND id < ? AND created_at >= ?
+  WHERE actor IN (${Array(n).fill("?").join(",")}) AND id >= ? AND id < ? AND created_at >= ? AND ${visibleTicket}
   ORDER BY id DESC LIMIT ?`;
 const SEEK_COST_PER_ACTOR = 2;
 /** A scan never returns more rows than this to the Worker (CPU and memory). */
@@ -137,14 +139,23 @@ export async function readActivities(
   return { rows, nextCursor, rowsRead, plans };
 }
 
-/** The ids a viewer's feed reads: followed, minus muted (any scope) and blocked. */
+/** Accepted follows that still show their activity, excluding muted and blocked actors. */
 export async function feedActors(env: Pick<Env, "DB">, viewer: string): Promise<string[]> {
   const [followed, muted, blocked] = await Promise.all([
-    followingIds(env, viewer),
+    env.DB.prepare(
+      `SELECT f.followee FROM follows f
+       LEFT JOIN privacy_settings p ON p.wallet = f.followee
+       WHERE f.follower = ? AND f.status = 'active' AND COALESCE(p.show_activity, 1) = 1
+       ORDER BY f.created_at DESC, f.id DESC LIMIT ?`,
+    )
+      .bind(viewer, FOLLOW_CAP)
+      .all<{ followee: string }>(),
     mutedSet(env, viewer, "feed"),
     safety.blockedSet(env, viewer),
   ]);
-  return followed.filter((w) => !muted.has(w) && !blocked.has(w));
+  return followed.results.flatMap(({ followee }) =>
+    muted.has(followee) || blocked.has(followee) ? [] : [followee],
+  );
 }
 
 export interface FeedItem {
@@ -167,15 +178,26 @@ export async function toItems(
     env,
     rows.map((r) => r.actor),
     viewer,
+    true,
   );
-  return rows.map((r) => ({
-    id: r.id,
-    kind: r.kind,
-    actor: cards.get(r.actor) as FeedItem["actor"],
-    ref: r.ref_type && r.ref_id ? { type: r.ref_type, id: r.ref_id } : null,
-    payload: safeJson(r.payload),
-    occurredAt: r.occurred_at,
-  }));
+  return rows.flatMap((r) => {
+    const actor = cards.get(r.actor);
+    if (!actor) return [];
+    // A ticket link, exact time or payout could connect the actor's handle to the chain.
+    const chainTicket =
+      r.ref_type === "ticket" || r.kind === "perfect_ticket" || r.kind === "big_win";
+    if (actor.wallet === null && chainTicket) return [];
+    return [
+      {
+        id: r.id,
+        kind: r.kind,
+        actor,
+        ref: r.ref_type && r.ref_id ? { type: r.ref_type, id: r.ref_id } : null,
+        payload: safeJson(r.payload),
+        occurredAt: r.occurred_at,
+      },
+    ];
+  });
 }
 
 function safeJson(s: string): Record<string, unknown> {

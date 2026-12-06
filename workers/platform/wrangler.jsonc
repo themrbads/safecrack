@@ -89,7 +89,7 @@
         "ENVIRONMENT": "staging",
         "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
         "FEATURE_PROFILES": "on",
-        "FEATURE_SOCIAL_GRAPH": "on"
+        "FEATURE_SOCIAL_GRAPH": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
