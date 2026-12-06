@@ -80,6 +80,6 @@ The first chain-v2 build was 512 KB (from 320 KB). Building with `opt-level = "z
 
 The verified upload was followed by a request to add 3,808 bytes. In a read-only simulation, the devnet loader rejected that request and logged the 10,240-byte minimum. A 10,240-byte request against the same account succeeded in simulation. That rules out account order or fee-payer funding as the cause of the extension rejection. The alternative checked instruction is currently disabled on devnet.
 
-The deploy helper reserves at least 10 KiB when the ELF outgrows ProgramData, or just the remaining capacity near the account limit. It includes the real extension in its rent quote. The deployment and canary wait for the deployer balance to cover the buffer and fee. The current program stays live while waiting.
+The deploy helper reserves at least 10 KiB when the ELF outgrows ProgramData, or just the remaining capacity near the account limit. It includes the real extension in its rent quote. The upgrade script stops with an error if the deployer balance is short, before sending anything, so the current program stays live.
 
 Sources checked 2026-12-04. [Solana program deployment](https://solana.com/developers/docs/core/programs/program-deployment) and [SIMD-0431](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0431-minimum-extend-program-size.md).

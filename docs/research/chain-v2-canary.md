@@ -95,6 +95,5 @@ The organizer's tournament prize list of 20 and 10 play-USDC was checked before 
 | Both prizes paid | `3VatPYnzN5b4X7unDFJdP1XAG4bsR3Av9uKvb4Qw99Re48Swfa9u9yQqMPo5kQevgFsENMSCtJUsjkhNGvAG5QJ3` |
 | Round 227 settled | `2DUwUWzxbWKuCSjHUzB3iMmxYLLnw8KsDeDrgqTet8AJR4mH5vfugkT9YiDzXhSeyvN14qJQJxsSLaDmqgb5Mbkh` |
 | Duel refunds after settlement | `62xchGSD53R5xyqx9WiG6MtmnCJ3X5BWWWTXQZ3KPMFi4opsV2sNNvGoRpWYP5UwKb1Tnq5MbqAW68gChhn2dU7L` |
-
 | T1 prize funds returned after the deadline | `3pA7zXwP2KRpLffVnVX6EpWfydxWKEZEGKwzwVvrCzVJqwFH3yvP9DnHm6TbequpxqEY1TbLuu2ALaL1DmzraPKB` |
 | Fully paid T2 vault closed | `4b1dM79nHSWNiuYSwETciLNDkwmGBKFTSHFTXK9MC7JxmGMWJr34zCnch1uneYjCf9HGLMY2ZZH4zyaeQLgbDo9b` |
