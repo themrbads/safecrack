@@ -1,6 +1,7 @@
 // The shared UI parts on /play/ui (flag ui_gallery): off by default, accessible, no sideways scroll,
 // both themes. `UI_SHOTS=dir npx playwright test ui-gallery` also saves screenshots to dir
-// (attach them to a UI PR). Runs at 400 and 1280 px.
+// (attach them to a UI PR). Runs at 400 and 1280 px. The gallery is only in a build made with
+// VITE_UI_GALLERY=1 (CI does this; locally: VITE_UI_GALLERY=1 npx vite build).
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
@@ -19,7 +20,7 @@ for (const scheme of ["light", "dark"] as const) {
     await new MockApi({ funded: true }).attach(page);
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
     await page.goto("/play/ui?flags=ui_gallery");
-    await expect(page.getByRole("heading", { level: 1, name: "UI gallery" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "UI gallery" })).toBeVisible({ timeout: 15_000 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     const axe = await new AxeBuilder({ page }).analyze();

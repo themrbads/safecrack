@@ -6,6 +6,11 @@ import { cx } from "./cx";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Sheets open at once, innermost last. Only the innermost answers Escape, and the page scroll lock
+// is taken by the first and given back by the last, whatever order they close in.
+const stack: symbol[] = [];
+let savedOverflow = "";
+
 /**
  * A dialog over the page: centred on a desktop, a sheet rising from the bottom on a phone.
  * Escape, the close button or a tap on the dim closes it. Focus moves in, stays in, and goes back
@@ -37,11 +42,16 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
-    const scroll = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const me = Symbol("sheet");
+    if (stack.length === 0) {
+      savedOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    stack.push(me);
     // Start on the first field or action inside; fall back to the dialog itself.
     (box.current?.querySelector<HTMLElement>("[data-autofocus], input, textarea, select") ?? box.current)?.focus();
     const keys = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== me) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         close.current();
@@ -63,7 +73,8 @@ export function Sheet({
     document.addEventListener("keydown", keys);
     return () => {
       document.removeEventListener("keydown", keys);
-      document.body.style.overflow = scroll;
+      stack.splice(stack.indexOf(me), 1);
+      if (stack.length === 0) document.body.style.overflow = savedOverflow;
       before?.focus?.();
     };
   }, [open]);

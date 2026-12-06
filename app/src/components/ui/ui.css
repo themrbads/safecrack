@@ -398,7 +398,7 @@ textarea.ui-input {
 }
 @media (pointer: coarse) {
   .ui-tab {
-    min-height: 40px;
+    min-height: var(--control-h);
   }
 }
 .ui-tab:hover:not([aria-selected="true"], :disabled) {

@@ -38,9 +38,16 @@ import {
 import { useFlag } from "../../lib/flags";
 import * as theme from "../../lib/theme";
 
-/** Every shared part on one page, for checking light and dark at 1440 and 400 px. Dev only: flag ui_gallery, off by default. */
+/**
+ * Every shared part on one page, for checking light and dark at 1440 and 400 px.
+ * Two gates: the build (dev server, or a build made with VITE_UI_GALLERY=1, which CI does for e2e)
+ * and the flag ui_gallery. A production build has the first gate shut, so `?flags=ui_gallery` does nothing there.
+ */
+const BUILT_IN = import.meta.env.DEV || import.meta.env.VITE_UI_GALLERY === "1";
+
 export function UiGallery() {
-  const on = useFlag("ui_gallery");
+  const flag = useFlag("ui_gallery");
+  const on = BUILT_IN && flag;
   const [tab, setTab] = useState("day");
   const [sheet, setSheet] = useState(false);
   const [sw, setSw] = useState(true);

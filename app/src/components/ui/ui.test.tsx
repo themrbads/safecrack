@@ -126,6 +126,38 @@ describe("Sheet", () => {
     fireEvent.keyDown(send, { key: "Tab" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
   });
+  it("stacked sheets: Escape closes only the top one, and the page scroll comes back once", () => {
+    const outer = vi.fn();
+    const inner = vi.fn();
+    const { rerender } = render(
+      <>
+        <Sheet open onClose={outer} title="Outer">
+          <input aria-label="a" />
+        </Sheet>
+        <Sheet open onClose={inner} title="Inner">
+          <input aria-label="b" />
+        </Sheet>
+      </>,
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    rerender(
+      <>
+        <Sheet open={false} onClose={outer} title="Outer" />
+        <Sheet open onClose={inner} title="Inner" />
+      </>,
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    rerender(
+      <>
+        <Sheet open={false} onClose={outer} title="Outer" />
+        <Sheet open={false} onClose={inner} title="Inner" />
+      </>,
+    );
+    expect(document.body.style.overflow).toBe("");
+  });
 });
 
 describe("Switch, ListRow, EmptyState, Avatar", () => {

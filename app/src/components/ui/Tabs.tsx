@@ -63,7 +63,7 @@ export function Tabs({
           id={`${idBase}-tab-${t.id}`}
           className="ui-tab"
           aria-selected={t.id === value}
-          aria-controls={`${idBase}-panel-${t.id}`}
+          aria-controls={t.id === value ? `${idBase}-panel-${t.id}` : undefined}
           tabIndex={t.id === value ? 0 : -1}
           disabled={t.disabled}
           onClick={() => onChange(t.id)}
