@@ -48,7 +48,8 @@ export const FEED_PAGE = 50;
 export const WALLETS_PER_BATCH = 50;
 /** Bound source rows and D1 round queries independently, including incomplete ticket rows. */
 export const TICKET_PAGE = 32;
-const ROUND_PAGE = 8;
+/** Vaults a step reads tickets for. Each costs one D1 query, so the cron passes fewer. */
+export const ROUND_PAGE = 8;
 /** A wallet can hold at most 32 tickets per vault (one account per five-bit pick mask). */
 export const REFOLD_PAGE = 64;
 /** Catch-up looks this far back for vaults whose ticket count doesn't match the ledger. */
@@ -129,6 +130,7 @@ export interface StepOptions {
   catchUp?: boolean;
   pageSize?: number;
   ticketPage?: number;
+  roundPage?: number;
   walletsPerBatch?: number;
   /** Test hook: called before each batch is sent; throwing simulates a crash mid-run. */
   beforeBatch?: (index: number) => void | Promise<void>;
@@ -276,6 +278,7 @@ export async function resetStats(db: D1Database): Promise<void> {
 export async function rollupStep(db: D1Database, opts: StepOptions): Promise<StepResult> {
   const { now } = opts;
   const pageSize = Math.min(opts.pageSize ?? FEED_PAGE, FEED_PAGE);
+  const roundPage = Math.min(opts.roundPage ?? ROUND_PAGE, ROUND_PAGE);
   const result: StepResult = {
     txs: 0,
     rounds: 0,
@@ -318,9 +321,9 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
   const { results: queued } = await db
     .prepare(`SELECT s.round FROM stats_rounds s JOIN rounds r ON r.address = s.round
       WHERE s.pending = 2 AND r.state IN (1, 2) ORDER BY s.updated_at, s.round LIMIT ?`)
-    .bind(ROUND_PAGE + 1)
+    .bind(roundPage + 1)
     .all<{ round: string }>();
-  const roundIds = new Set(queued.slice(0, ROUND_PAGE).map((row) => row.round));
+  const roundIds = new Set(queued.slice(0, roundPage).map((row) => row.round));
   // Revisit early rows whose missing entry details arrived after the scan passed them.
   const revisit = new Map<string, number>();
   const touch = (round: string, rowid: number) => {
@@ -377,7 +380,7 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
   // Keep the oldest pending work ahead of newly discovered rounds regardless of SQL row order.
   const rank = new Map([...roundIds].map((id, index) => [id, index]));
   rounds.sort((a, b) => (rank.get(a.address) ?? 0) - (rank.get(b.address) ?? 0));
-  const active = rounds.slice(0, ROUND_PAGE);
+  const active = rounds.slice(0, roundPage);
   result.rounds = active.length;
   const poolIds = [...new Set(active.map((r) => r.pool))];
   const pools = new Map<string, PoolRow>();
@@ -477,8 +480,7 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
   );
   result.facts = facts.length;
   result.pending = [...roundScan.values()].filter((p) => p.pending > 0).length;
-  result.queued =
-    queued.length > ROUND_PAGE || [...roundScan.values()].some((p) => p.pending === 2);
+  result.queued = queued.length > roundPage || [...roundScan.values()].some((p) => p.pending === 2);
 
   // Group by wallet and write, WALLETS_PER_BATCH wallets per batch.
   const byWallet = new Map<string, TicketFact[]>();
