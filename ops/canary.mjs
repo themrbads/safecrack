@@ -5,6 +5,7 @@
 //   node canary.mjs              rounds 0-3 (rollover, win + claim, void, settle), duels, tournament claims (~25 min)
 //   node canary.mjs reclaim      after the claim deadline: organizer takes back the rest
 //   node canary.mjs followup     the follow-up fixes on the existing canary pool (~20 min)
+//   node canary.mjs followup-recover <round id>  close an interrupted followup round and duel
 //   node canary.mjs followup-reclaim   waits ~2 h: root after the posting grace, funding after the deadline, reclaim
 //
 // Every step's signature and decoded events go to deployments/canary-devnet.json.
@@ -451,6 +452,49 @@ if (process.argv[2] === "followup") {
   process.exit(0);
 }
 
+// Recover one interrupted follow-up. The test wallets' private keys are not needed.
+if (process.argv[2] === "followup-recover") {
+  const id = Number(process.argv[3]);
+  if (!Number.isSafeInteger(id) || id < 0) throw new Error("a canary round id is required");
+  const round = roundKey(id);
+  const duelEntry = Object.entries(results.duels).filter(([name]) => name.startsWith("E")).at(-1);
+  if (!duelEntry || !results.followup?.stray) throw new Error("no interrupted follow-up found");
+  const [name, address] = duelEntry;
+  const duel = new PublicKey(address);
+  const state = await retry(() => program.account.duel.fetch(duel));
+  if (!state.round.equals(round)) throw new Error("round does not belong to the interrupted duel");
+  const r = await retry(() => program.account.round.fetch(round));
+  if (r.state === ROUND.OPEN) {
+    const action = stored(r.start) && stored(r.end)
+      ? await M.settle().accountsPartial({ pool, round }).instruction()
+      : await M.voidRound().accountsPartial({ pool, round, authority: ops.publicKey }).instruction();
+    await step(`round ${id}: close interrupted canary`, [action]);
+  }
+  await retry(() => closeOut(id));
+  if (state.state === 1) {
+    const accounts = duelAccounts(duel, round, state.challenger, state.opponent);
+    await mustFail("duel E: settle paying fay's stray token account", [
+      await M.settleDuel().accountsPartial({
+        ...accounts, challengerToken: new PublicKey(results.followup.stray),
+      }).instruction(),
+    ], [], "NotAssociatedTokenAccount");
+    const balance = async (wallet) => BigInt((await connection.getTokenAccountBalance(ata(wallet))).value.amount);
+    const wallets = [state.challenger, state.opponent];
+    const before = await Promise.all(wallets.map(balance));
+    const sig = await step(`duel ${name}: refund both sides after interrupted canary`, [
+      ...payeeAtas(...wallets), await M.settleDuel().accountsPartial(accounts).instruction(),
+    ]);
+    const after = await Promise.all(wallets.map(balance));
+    const refunded = after.map((amount, i) => Number(amount - before[i]) / USDC);
+    const bothRefunded = refunded.every((amount) => amount === 10);
+    results.followup.duelE = { sig, refunded, bothRefunded };
+    save();
+    if (!bothRefunded) throw new Error(`expected two 10 play-USDC refunds, got ${refunded}`);
+  }
+  await retry(() => finalReport(results.players));
+  process.exit(0);
+}
+
 // Start it any time after `followup`; it waits. Past T1's posting grace (1 h after the
 // end) its root is refused; past the deadline (2 h) funding is refused and the
 // organizer takes back T1's 5 (no root) and T2's leftovers (none).
@@ -459,17 +503,29 @@ if (process.argv[2] === "followup-reclaim") {
   const [t1, t2] = [new PublicKey(T1), new PublicKey(T2)];
   await waitUntil(end + 3600 + 30);
   const root = Array.from(createHash("sha256").update("any root").digest());
-  await mustFail("tournament T1: root refused after the posting grace (under an hour left to claim)", [
-    await M.postTournamentRoot(root, new BN(5 * USDC)).accountsPartial({ tournament: t1, vault: tVaultPda(t1), organizer: ops.publicKey }).instruction(),
-  ], [], "ClaimWindowTooShort");
+  const first = await retry(() => program.account.tournament.fetch(t1));
+  if (!first.reclaimed) {
+    const expired = now() > claimDeadline;
+    await mustFail(expired ? "tournament T1: root refused after the deadline" : "tournament T1: root refused after the posting grace", [
+      await M.postTournamentRoot(root, new BN(5 * USDC)).accountsPartial({ tournament: t1, vault: tVaultPda(t1), organizer: ops.publicKey }).instruction(),
+    ], [], expired ? "ClaimsClosed" : "ClaimWindowTooShort");
+  }
   await waitUntil(claimDeadline + 2);
   const fundT1 = async () =>
     M.fundTournament(new BN(USDC)).accountsPartial({ tournament: t1, vault: tVaultPda(t1), funder: ops.publicKey, funderToken: ata(ops.publicKey), mint }).instruction();
-  await mustFail("tournament T1: funding after the deadline", [await fundT1()], [], "ClaimsClosed");
+  if (!first.reclaimed) {
+    await mustFail("tournament T1: funding after the deadline", [await fundT1()], [], "ClaimsClosed");
+  }
   const reclaimIx = (t) =>
     M.reclaimTournament().accountsPartial({ tournament: t, vault: tVaultPda(t), organizer: ops.publicKey, organizerToken: ata(ops.publicKey), mint }).instruction();
-  await step("tournament T1: reclaim its 5", [await reclaimIx(t1)]);
-  await step("tournament T2: reclaim (all claimed, closes the vault)", [await reclaimIx(t2)]);
+  for (const [label, tournament] of [["T1", t1], ["T2", t2]]) {
+    const current = await retry(() => program.account.tournament.fetch(tournament));
+    if (current.reclaimed) continue;
+    const balance = await connection.getTokenAccountBalance(tVaultPda(tournament));
+    const returned = Number(balance.value.amount) / USDC;
+    await step(`tournament ${label}: reclaim ${returned} play-USDC and close its vault`, [await reclaimIx(tournament)]);
+    if (await connection.getAccountInfo(tVaultPda(tournament))) throw new Error(`${label} vault is still open`);
+  }
   process.exit(0);
 }
 
