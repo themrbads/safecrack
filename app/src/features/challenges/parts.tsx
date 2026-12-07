@@ -17,7 +17,6 @@ export const STATUS: Record<ChallengeStatus, { label: string; tone: "neutral" | 
   cancelled: { label: "Cancelled", tone: "outline" },
   expired: { label: "Expired", tone: "outline" },
   declined: { label: "Declined", tone: "outline" },
-  blocked: { label: "Not available", tone: "outline" },
 };
 
 export const StatusBadge = ({ status }: { status: ChallengeStatus }) => (

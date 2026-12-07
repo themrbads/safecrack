@@ -83,8 +83,7 @@ export const useChallenge = (id: string) =>
   useQuery({
     queryKey: ["duels", "one", id],
     queryFn: () => req<{ challenge: ChallengeView }>(`/${encodeURIComponent(id)}`).then((r) => r.challenge),
-    refetchInterval: (q) =>
-      q.state.data && ["settled", "cancelled", "declined", "expired", "blocked"].includes(q.state.data.status) ? false : 8_000,
+    refetchInterval: (q) => (q.state.data && ["settled", "cancelled", "declined", "expired"].includes(q.state.data.status) ? false : 8_000),
     retry: (n, e) => !(e instanceof HttpError && e.status === 404) && n < 2,
   });
 export const useVersus = (a: string, b: string) =>

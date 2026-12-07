@@ -270,8 +270,7 @@ function Side({
 }
 
 function Steps({ c }: { c: ChallengeView }) {
-  const accepted =
-    c.status !== "invited" && c.status !== "declined" && c.status !== "expired" && c.status !== "blocked" && c.opponent !== null;
+  const accepted = c.status !== "invited" && c.status !== "declined" && c.status !== "expired" && c.opponent !== null;
   const linked = [c.challenger.picks, c.opponent?.picks].filter((p) => p !== null && p !== undefined).length;
   const items = [
     { text: c.open ? "Anyone with the link can take this" : "They accept and match your stake", done: accepted },
