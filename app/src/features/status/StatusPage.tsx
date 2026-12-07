@@ -60,7 +60,7 @@ function Board() {
           )
         }
         actions={
-          <LinkButton href={REPORT_URL} variant="ghost" target="_blank" rel="noreferrer">
+          <LinkButton href={REPORT_URL} target="_blank" rel="noreferrer">
             Report a problem
           </LinkButton>
         }

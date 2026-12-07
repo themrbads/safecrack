@@ -18,7 +18,7 @@ export function DegradedBanner() {
         tone={s.status === "down" ? "danger" : "signal"}
         title={s.status === "down" ? "Something is broken." : "Safecrack is running slow."}
         action={
-          <LinkButton to="/status" variant="ghost" size="sm">
+          <LinkButton to="/status" size="sm">
             Details
           </LinkButton>
         }
