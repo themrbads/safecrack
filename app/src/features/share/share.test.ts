@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberCode, storedCode } from "./referral";
 import { ApiError, type Profile } from "../profiles/api";
+import { setFlagOverrides } from "../../lib/analytics";
+import { setHumanSlot } from "../../lib/turnstile";
 import { referralHumanToken } from "./turnstile";
 import { channels } from "./useShare";
 import { walletPublic } from "./walletPublic";
@@ -30,35 +32,43 @@ describe("stored invite code", () => {
 
 describe("referral human check", () => {
   afterEach(() => {
-    window.turnstile = undefined;
+    vi.unstubAllEnvs();
+    setFlagOverrides({});
+    setHumanSlot(null);
+    delete window.turnstile;
   });
 
-  it("asks for no token when the build has no site key", async () => {
-    expect(await referralHumanToken("")).toBeUndefined();
+  it("asks for no token when the build has no site key or the flag is off", async () => {
+    expect(await referralHumanToken()).toBeUndefined();
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "site-key");
+    expect(await referralHumanToken()).toBeUndefined();
   });
 
-  it("renders the widget for the referral action and returns its token", async () => {
-    const remove = vi.fn();
+  it("draws the app's one widget for the referral action and returns its token", async () => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "site-key");
+    setFlagOverrides({ turnstile: true });
+    setHumanSlot(document.createElement("div"));
     const render = vi.fn((_el, opts) => {
       opts.callback("tok");
       return "w1";
     });
-    window.turnstile = { render, remove };
-    expect(await referralHumanToken("site-key")).toBe("tok");
+    window.turnstile = { render, remove: vi.fn() };
+    expect(await referralHumanToken()).toBe("tok");
     expect(render.mock.calls[0]?.[1]).toMatchObject({ sitekey: "site-key", action: "referral" });
-    expect(remove).toHaveBeenCalledWith("w1");
-    expect(document.body.children.length).toBe(0);
   });
 
   it("rejects when the challenge fails, so the code is kept for the next sign-in", async () => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "site-key");
+    setFlagOverrides({ turnstile: true });
+    setHumanSlot(document.createElement("div"));
     window.turnstile = {
       render: (_el, opts) => {
-        opts["error-callback"]();
+        (opts["error-callback"] as () => void)();
         return "w2";
       },
       remove: () => {},
     };
-    await expect(referralHumanToken("site-key")).rejects.toThrow("human check failed");
+    await expect(referralHumanToken()).rejects.toThrow("human check didn't finish");
   });
 });
 
