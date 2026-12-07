@@ -7,6 +7,7 @@ import {
   createCommunityTournamentSchema,
   entryGateForPrizes,
   entryRulesSchema,
+  prizeSharesSchema,
   registerBodySchema,
   scoringRulesSchema,
   TOURNAMENT_ID_RE,
@@ -345,6 +346,20 @@ const ops: MiddlewareHandler<AppBindings> = async (c, next) => {
 tournaments.use("/internal/tournaments", ops);
 tournaments.use("/internal/tournaments/*", ops);
 
+/** JSON with sorted keys, so two spellings of the same rules compare equal. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v);
+}
+
 const hex32 = z.string().regex(/^[0-9a-f]{64}$/);
 const zInternalCreate = z.object({
   id: tournamentId,
@@ -362,10 +377,7 @@ const zInternalCreate = z.object({
     .string()
     .regex(/^\d{1,15}$/)
     .default("0"),
-  prizeShares: z
-    .array(z.number().int().min(0).max(10_000))
-    .max(TOURNAMENT_LIMITS.maxPrizes)
-    .default([]),
+  prizeShares: prizeSharesSchema.default([]),
   chain: z
     .object({
       address: z.string().min(32).max(44),
@@ -393,6 +405,29 @@ tournaments.post("/internal/tournaments", jsonBody(zInternalCreate), async (c) =
       "Cash prizes need invite-only, community or level 3 and 20 tickets entry rules",
     );
   }
+  // Once people have registered, the gate they passed and the prize they play for are fixed:
+  // changing either would leave entrants in who fail the new gate. A community tournament keeps
+  // its community. Past open, the SQL below changes nothing.
+  const prior = await c.env.DB.prepare(
+    "SELECT entry, prize_total, entrants, community_id FROM tournaments WHERE id = ?1",
+  )
+    .bind(b.id)
+    .first<{ entry: string; prize_total: number; entrants: number; community_id: string | null }>();
+  let entryJson = JSON.stringify(b.entry);
+  if (prior?.community_id && b.entry.communityId !== prior.community_id) {
+    throw new ApiException("conflict", "A community tournament keeps its community entry rule");
+  }
+  if (prior && prior.entrants > 0) {
+    const same = canonical(JSON.parse(prior.entry)) === canonical(b.entry);
+    if (!same || prior.prize_total !== Number(b.prizeTotal)) {
+      throw new ApiException(
+        "conflict",
+        "Players have registered; the entry rules and prize total can't change now",
+      );
+    }
+    // Bind the stored text so the SQL guard below can compare it exactly.
+    entryJson = prior.entry;
+  }
   const now = nowSecs();
   await c.env.DB.prepare(
     `INSERT INTO tournaments (id, kind, title, description, status, starts_at, ends_at, register_until, pool,
@@ -405,7 +440,8 @@ tournaments.post("/internal/tournaments", jsonBody(zInternalCreate), async (c) =
        chain_id = COALESCE(excluded.chain_id, chain_id),
        chain_address = COALESCE(excluded.chain_address, chain_address),
        funded = MAX(funded, excluded.funded), updated_at = excluded.updated_at
-       WHERE status IN ('draft', 'open')`,
+       WHERE status IN ('draft', 'open')
+         AND (entrants = 0 OR (entry = excluded.entry AND prize_total = excluded.prize_total))`,
   )
     .bind(
       b.id,
@@ -418,7 +454,7 @@ tournaments.post("/internal/tournaments", jsonBody(zInternalCreate), async (c) =
       b.pool,
       JSON.stringify(b.rules),
       b.rulesHash ?? null,
-      JSON.stringify(b.entry),
+      entryJson,
       Number(b.prizeTotal),
       JSON.stringify(b.prizeShares),
       b.chain?.id ?? null,

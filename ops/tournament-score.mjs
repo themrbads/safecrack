@@ -26,6 +26,8 @@ const asKey = (wallet) => {
 
 /** The standings and prize list for already-fetched inputs. Pure: no clock, no network. */
 export function computeResult({ rules, window, entrants, rounds, tickets, prizeTotal, shares }) {
+  // The Worker's prizeSharesSchema says the same: every share counts, and they can't pass 100%.
+  if (shares.reduce((a, x) => a + x, 0) > 10_000) throw new Error("the prize shares add up to over 100%");
   const rows = scoreTournament(rules, { window, entrants, rounds, tickets });
   const paid = splitPrizes(rows, BigInt(prizeTotal), shares);
   const rankOf = new Map(rows.map((r) => [r.wallet, r.rank]));
@@ -33,9 +35,14 @@ export function computeResult({ rules, window, entrants, rounds, tickets, prizeT
 }
 
 /** The Worker's upload body for a prize list (tournament key = the escrow's address). */
-export function resultBody(tournamentKey, paid, toKey = asKey) {
+export function resultBody(tournamentKey, paid, toKey = asKey, prizeTotal = undefined) {
   const prizes = paid.map((p) => ({ wallet: toKey(p.wallet), amount: p.amount }));
   const tree = prizeTree(tournamentKey, prizes);
+  // post_tournament_root wants the leaves to add up to exactly the prize total: a smaller list
+  // locks winners out, a larger one is refused by the Worker and by the chain.
+  if (prizeTotal !== undefined && tree.total !== BigInt(prizeTotal)) {
+    throw new Error(`the prizes add up to ${tree.total}, not the prize total ${prizeTotal}; refusing to build the list`);
+  }
   return {
     root: tree.root.toString("hex"),
     total: tree.total.toString(),
@@ -112,7 +119,7 @@ async function main() {
   for (const p of paid) console.log(`  rank ${p.rank}  ${p.wallet}  ${p.amount}`);
   if (!paid.length) return console.log("no prizes to publish");
   if (!full.chain) throw new Error("this tournament has no escrow yet (chain.address missing)");
-  const body = resultBody(asKey(full.chain.address), paid);
+  const body = resultBody(asKey(full.chain.address), paid, asKey, full.prizeTotal);
   console.log(`root ${body.root}\ntotal ${body.total}`);
   if (flags.includes("--upload")) {
     const res = await fetch(`${api}/api/v1/internal/tournaments/${id}/result`, {

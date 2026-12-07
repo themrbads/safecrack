@@ -8,7 +8,9 @@ import { ensureRoom, postSystemMessage } from "../chat/rooms";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
-import { notify } from "../notifications/notify";
+import type { CallBudget } from "../notifications/budget";
+import { deliverNotification } from "../notifications/notify";
+import { kickSender } from "../notifications/sender";
 import { assertAllowed, canPostIn, checkContent, reportHeld } from "../safety";
 import type { TournamentRow } from "./store";
 
@@ -94,12 +96,26 @@ export async function listAnnouncements(
   return results;
 }
 
-/** Notify the next entrants of the oldest announcement still being sent. Returns D1 calls used. */
+/** Subrequests one notify() may spend (notifications/notify.ts counts at most these five). */
+const NOTIFY_COST = 5;
+/** What a page needs besides the notifications: the sender kick and the cursor write. */
+const PAGE_RESERVE = 2;
+
+/**
+ * Notify the next entrants of the oldest announcement still being sent. Every notification is
+ * awaited and its subrequests are drawn from `calls`. The cursor moves only over entrants whose
+ * notification was settled (sent, or refused for good: blocked, muted, capped, a duplicate); at
+ * the first transient failure, or when the budget is low, the page stops there and the next
+ * tick starts at that entrant (the dedupe key makes a repeat harmless). Returns the calls used.
+ */
 export async function notifyPending(
   env: Env,
-  ctx: Pick<ExecutionContext, "waitUntil">,
   now: number,
+  calls: CallBudget,
 ): Promise<{ calls: number }> {
+  const start = calls.left;
+  const used = () => start - calls.left;
+  calls.spend();
   const a = await env.DB.prepare(
     `SELECT a.id, a.tournament_id AS tid, a.author, a.text, a.notified, a.notify_cursor AS cur, t.title
        FROM tournament_announcements a JOIN tournaments t ON t.id = a.tournament_id
@@ -115,33 +131,51 @@ export async function notifyPending(
       cur: string;
       title: string;
     }>();
-  if (!a) return { calls: 1 };
+  if (!a) return { calls: used() };
+  calls.spend();
   const { results } = await env.DB.prepare(
     `SELECT wallet FROM tournament_entries WHERE tournament_id = ?1 AND wallet > ?2
       ORDER BY wallet LIMIT ?3`,
   )
     .bind(a.tid, a.cur, NOTIFY_PER_TICK)
     .all<{ wallet: string }>();
-  const recipients = results.filter((r) => r.wallet !== a.author);
-  for (const r of recipients) {
-    ctx.waitUntil(
-      notify(env, {
-        kind: "tournament_announcement",
-        to: r.wallet,
-        actor: a.author,
-        ref: { type: "tournament", id: a.tid },
-        dedupeKey: `t:${a.tid}:ann:${a.id}`,
-        data: { name: a.title, text: a.text },
-      }),
-    );
+  const kicks: number[] = [];
+  let settled = 0;
+  for (const r of results) {
+    if (r.wallet !== a.author) {
+      if (calls.left < NOTIFY_COST + PAGE_RESERVE) break;
+      const outcome = await deliverNotification(
+        env,
+        {
+          kind: "tournament_announcement",
+          to: r.wallet,
+          actor: a.author,
+          ref: { type: "tournament", id: a.tid },
+          dedupeKey: `t:${a.tid}:ann:${a.id}`,
+          data: { name: a.title, text: a.text },
+        },
+        now,
+        { calls, kicks },
+      );
+      if (outcome === "transient") break;
+    }
+    settled++;
   }
-  const last = results[results.length - 1];
-  const sent = a.notified + results.length;
-  const finished = results.length < NOTIFY_PER_TICK || sent >= TOURNAMENT_LIMITS.notifyPage;
+  if (kicks.length && calls.left >= 1) {
+    calls.spend();
+    await kickSender(env, Math.min(...kicks));
+  }
+  // Nothing settled (a transient failure, or no budget): leave the cursor where it is.
+  if (settled === 0 && results.length > 0) return { calls: used() };
+  const sent = a.notified + settled;
+  const finished =
+    (settled === results.length && results.length < NOTIFY_PER_TICK) ||
+    sent >= TOURNAMENT_LIMITS.notifyPage;
+  calls.spend();
   await env.DB.prepare(
     "UPDATE tournament_announcements SET notified = ?2, notify_cursor = ?3 WHERE id = ?1",
   )
-    .bind(a.id, sent, finished ? DONE : (last?.wallet ?? DONE))
+    .bind(a.id, sent, finished ? DONE : (results[settled - 1]?.wallet ?? a.cur))
     .run();
-  return { calls: 3 };
+  return { calls: used() };
 }

@@ -39,6 +39,15 @@ test("every proof in the upload body reaches its root and the leaves add up", ()
   assert.equal(body.prizes.reduce((s, p) => s + BigInt(p.amount), 0n), 100n);
 });
 
+test("refuses shares over 100% and a list that doesn't add up to the prize total", () => {
+  assert.throws(() => computeResult({ ...base, shares: [10_000, 10_000] }), /over 100%/);
+  const { paid } = computeResult(base);
+  assert.equal(resultBody(key("T"), paid, key, "100").total, "100");
+  assert.throws(() => resultBody(key("T"), paid, key, "90"), /not the prize total/);
+  const short = computeResult({ ...base, shares: [5000, 3000] });
+  assert.throws(() => resultBody(key("T"), short.paid, key, "100"), /not the prize total/);
+});
+
 test("input order does not change the result", () => {
   const a = computeResult(base);
   const b = computeResult({ ...base, tickets: [...base.tickets].reverse(), entrants: [...base.entrants].reverse() });

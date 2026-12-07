@@ -7,10 +7,13 @@
 //   5. close it when the window is over and every round is settled: one rescan for tickets
 //      indexed late, then ranks and stats, completion events for entrants (100 a tick),
 //      announcements of the result
+//   6. page through announcements waiting for entrants, every notification counted; it goes
+//      before scoring on every other tick so neither starves the other
 // The jobs share one cron budget (lib/cron-budget.ts): this one asks for what it needs before
 // each step and stops when the invocation has less left.
 // It does nothing unless FEATURE_TOURNAMENTS = "on". Every step is safe to run twice.
 import {
+  activityInputSchema,
   type TournamentKind,
   nextWindow,
   rulesFor,
@@ -22,7 +25,8 @@ import type { Env } from "../lib/env";
 import type { CronBudget } from "../lib/cron-budget";
 import { log } from "../lib/log";
 import { externalEventStatement } from "../progression/external";
-import { recordActivity } from "../social/graph";
+import { activityInsert } from "../social/graph";
+import { Budget } from "../notifications/budget";
 import { ensureRoom, postSystemMessage } from "../chat/rooms";
 import { notifyPending } from "./announce";
 import { copyQualifiers } from "./series";
@@ -32,6 +36,9 @@ import { COLUMNS, enabled, type TournamentRow } from "./store";
 export const CALLS = 10;
 /** Calls the close step may make (open-round check, ranks, series seats, final write). */
 export const CLOSE_CALLS = 6;
+/** Calls finishing step 1 makes (completion events, the step write) and step 2 (podium, one batch, the room line). */
+export const EVENTS_CALLS = 2;
+export const ANNOUNCE_CALLS = 6;
 /** Sign-up opens this long before the window starts. */
 export const OPEN_LEAD_SECS = 24 * 3600;
 /** A round still open this long after the window ends no longer holds up the result. */
@@ -109,7 +116,8 @@ export async function runTournaments(
   if (cap < 1) return { calls };
   const { results: rows } = await env.DB.prepare(
     `SELECT ${COLUMNS} FROM tournaments
-      WHERE status IN ('draft', 'open', 'live')
+      WHERE (status = 'draft' AND held = 0)
+         OR status IN ('open', 'live')
          OR (status = 'scoring' AND final_step < 3)
          OR (status = 'paid' AND final_step BETWEEN 1 AND 2)
       ORDER BY starts_at LIMIT 40`,
@@ -149,6 +157,15 @@ export async function runTournaments(
     calls++;
   }
 
+  // 6 (turn order). Announcements waiting to reach entrants. A page costs about nine calls (its notifications
+  // are counted, not fire-and-forget), more than scoring leaves over, so the two take turns: on
+  // odd 5-minute slots announcements go first and scoring gets what remains.
+  const announceFirst = Math.floor(now / 300) % 2 === 1;
+  const announce = async () => {
+    if (calls + 3 <= cap) calls += (await notifyPending(env, now, new Budget(cap - calls))).calls;
+  };
+  if (announceFirst) await announce();
+
   // 4. scoring: one tournament a tick. Round robin: whoever waited longest for a turn, so a
   // tournament with nothing to score can't hold the turn every tick (its turn is recorded even
   // then, see scoreStep).
@@ -170,10 +187,12 @@ export async function runTournaments(
 
   // 5b. finish the close of tournaments already ranked (events, announcements)
   const closing = rows.find((t) => t.final_step >= 1 && t.final_step < 3);
-  if (closing && calls + 3 <= CALLS) calls += await finishClose(env, ctx, closing, now);
+  if (closing) {
+    const need = closing.final_step === 1 ? EVENTS_CALLS : ANNOUNCE_CALLS;
+    if (calls + need <= cap) calls += await finishClose(env, closing, now);
+  }
 
-  // 6. announcements waiting to reach entrants
-  if (calls + 3 <= CALLS) calls += (await notifyPending(env, ctx, now)).calls;
+  if (!announceFirst) await announce();
   return { calls };
 }
 
@@ -252,12 +271,7 @@ async function closeIfDone(env: Env, t: TournamentRow, now: number): Promise<num
 }
 
 /** Step 2 and 3 of closing: completion events 100 entrants a tick, then announce the result. */
-async function finishClose(
-  env: Env,
-  ctx: Pick<ExecutionContext, "waitUntil">,
-  t: TournamentRow,
-  now: number,
-): Promise<number> {
+async function finishClose(env: Env, t: TournamentRow, now: number): Promise<number> {
   if (t.final_step === 1) {
     const { results } = await env.DB.prepare(
       `SELECT wallet, rank, perfect FROM tournament_scores
@@ -284,43 +298,44 @@ async function finishClose(
     await env.DB.batch(stmts);
     return 2;
   }
-  // final_step 2: tell the room and the feed about the podium, once
+  // final_step 2: tell the room and the feed about the podium, once. The podium rows go in the
+  // same batch as the step (one call, and the dedupe keys make a repeat harmless); the room line
+  // is awaited and counted: ensureRoom, then postSystemMessage (room, durable object, pin).
   const { results: podium } = await env.DB.prepare(
     `SELECT wallet, rank, points FROM tournament_scores
       WHERE tournament_id = ?1 AND qualified = 1 AND rank BETWEEN 1 AND 3 ORDER BY rank, wallet LIMIT 6`,
   )
     .bind(t.id)
     .all<{ wallet: string; rank: number; points: number }>();
-  await env.DB.prepare(
-    // Prize money: payable once the organizer's root is on chain (the status follows it).
-    `UPDATE tournaments SET final_step = 3, updated_at = ?2,
-       status = CASE WHEN status = 'scoring' AND root IS NOT NULL THEN 'paid' ELSE status END
-      WHERE id = ?1 AND final_step = 2`,
-  )
-    .bind(t.id, now)
-    .run();
-  for (const p of podium) {
-    ctx.waitUntil(
-      recordActivity(env, {
-        actor: p.wallet,
-        kind: "tournament_result",
-        ref: { type: "tournament", id: t.id },
-        payload: { tournamentId: t.id, rank: p.rank, points: p.points },
-        dedupeKey: `tr:${t.id}:${p.wallet}`,
-        occurredAt: t.ends_at,
-      }),
-    );
+  const activities = podium.flatMap((p) => {
+    const parsed = activityInputSchema.safeParse({
+      actor: p.wallet,
+      kind: "tournament_result",
+      ref: { type: "tournament", id: t.id },
+      payload: { tournamentId: t.id, rank: p.rank, points: p.points },
+      dedupeKey: `tr:${t.id}:${p.wallet}`,
+      occurredAt: t.ends_at,
+    });
+    return parsed.success ? [activityInsert(env.DB, parsed.data)] : [];
+  });
+  await env.DB.batch([
+    env.DB.prepare(
+      // Prize money: payable once the organizer's root is on chain (the status follows it).
+      `UPDATE tournaments SET final_step = 3, updated_at = ?2,
+         status = CASE WHEN status = 'scoring' AND root IS NOT NULL THEN 'paid' ELSE status END
+        WHERE id = ?1 AND final_step = 2`,
+    ).bind(t.id, now),
+    ...activities,
+  ]);
+  try {
+    const room = await ensureRoom(env, { kind: "tournament", ref: t.id, title: t.title });
+    await postSystemMessage(env, room, `${t.title} is over. Final standings are up.`, {
+      pinned: true,
+    });
+  } catch (err) {
+    log("warn", "tournaments.room_failed", { id: t.id, err: String(err) });
   }
-  ctx.waitUntil(
-    ensureRoom(env, { kind: "tournament", ref: t.id, title: t.title })
-      .then((room) =>
-        postSystemMessage(env, room, `${t.title} is over. Final standings are up.`, {
-          pinned: true,
-        }),
-      )
-      .catch((err) => log("warn", "tournaments.room_failed", { id: t.id, err: String(err) })),
-  );
-  return 2;
+  return ANNOUNCE_CALLS;
 }
 
 export const tournamentsJob: Job = {

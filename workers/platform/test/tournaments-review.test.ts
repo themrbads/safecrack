@@ -10,6 +10,9 @@ import {
 } from "@safecrack/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { acceptGuidelines } from "../src/safety";
+import { clearGraphCache } from "../src/social/graph";
+import { Budget } from "../src/notifications/budget";
+import { notifyPending } from "../src/tournaments/announce";
 import { runTournaments } from "../src/tournaments/job";
 import { leafOf, node } from "../src/tournaments/merkle";
 import { getTournament } from "../src/tournaments/store";
@@ -303,6 +306,109 @@ describe("standings use the shared rules", () => {
   });
 });
 
+describe("standings friend flag", () => {
+  it("is never set on a row that shows as a hidden or private player", async () => {
+    const [viewer, shown, hidden, priv] = [
+      randomAddress(),
+      randomAddress(),
+      randomAddress(),
+      randomAddress(),
+    ];
+    await addTournament("t-friend", { status: "live" });
+    await profile(shown, { handle: "shown", displayName: "Shown" });
+    await profile(hidden, { handle: "hider", hide: true });
+    await profile(priv, { handle: "secret", private: true });
+    for (const w of [viewer, shown, hidden, priv]) await enter("t-friend", w);
+    await env.DB.batch(
+      [shown, hidden, priv].map((w) =>
+        env.DB.prepare(
+          "INSERT INTO follows (follower, followee, status, created_at) VALUES (?1, ?2, 'active', 0)",
+        ).bind(viewer, w),
+      ),
+    );
+    clearGraphCache();
+    const res = await get("/tournaments/t-friend/standings", await sessionFor(viewer));
+    const body = (await res.json()) as {
+      rows: Array<{
+        friend: boolean;
+        you: boolean;
+        person: { handle: string | null; hidden: boolean };
+      }>;
+    };
+    const flagged = body.rows.filter((r) => r.friend);
+    expect(flagged.map((r) => r.person.handle)).toEqual(["shown"]);
+    // Nothing in the hidden or private rows says the viewer follows them.
+    expect(
+      body.rows.filter((r) => !r.you && r.person.handle === null).every((r) => !r.friend),
+    ).toBe(true);
+    expect(body.rows.length).toBe(4);
+  });
+});
+
+describe("announcement fan-out under a budget", () => {
+  async function announced() {
+    const org = randomAddress();
+    const entrants = [randomAddress(), randomAddress(), randomAddress()].sort();
+    await addTournament("t-fan", { status: "live", organizer: org });
+    for (const w of entrants) await enter("t-fan", w);
+    await env.DB.prepare(
+      "INSERT INTO tournament_announcements (tournament_id, author, text, created_at, held) VALUES ('t-fan', ?, 'hello', ?, 0)",
+    )
+      .bind(org, T0)
+      .run();
+    return entrants;
+  }
+  const state = () =>
+    env.DB.prepare("SELECT notified, notify_cursor AS cur FROM tournament_announcements").first<{
+      notified: number;
+      cur: string;
+    }>();
+  const inbox = async () =>
+    (
+      await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM notifications WHERE kind = 'tournament_announcement'",
+      ).first<{ n: number }>()
+    )?.n;
+
+  it("sends nothing and keeps the cursor when the budget is low", async () => {
+    await announced();
+    const used = await notifyPending({ ...env, ...ON }, T0 + 10, new Budget(5));
+    expect(used.calls).toBeLessThanOrEqual(5);
+    expect(await inbox()).toBe(0);
+    expect(await state()).toEqual({ notified: 0, cur: "" });
+  });
+
+  it("keeps the recipient for the next tick after a transient failure", async () => {
+    const entrants = await announced();
+    const flaky = {
+      ...env,
+      ...ON,
+      DB: new Proxy(env.DB, {
+        get(target, key) {
+          if (key === "batch") {
+            return async () => {
+              throw new Error("Too many subrequests by single Worker invocation");
+            };
+          }
+          const v = Reflect.get(target, key) as unknown;
+          return typeof v === "function" ? v.bind(target) : v;
+        },
+      }),
+    };
+    await notifyPending(flaky, T0 + 10, new Budget(20));
+    expect(await state()).toEqual({ notified: 0, cur: "" });
+    // The next tick, healthy, starts at the same entrant and reaches both of the page.
+    const calls = new Budget(20);
+    const ok = await notifyPending({ ...env, ...ON }, T0 + 20, calls);
+    expect(ok.calls).toBeLessThanOrEqual(20);
+    expect(await inbox()).toBe(2);
+    expect(await state()).toEqual({ notified: 2, cur: entrants[1] });
+    await notifyPending({ ...env, ...ON }, T0 + 30, new Budget(20));
+    expect(await inbox()).toBe(3);
+    expect((await state())?.cur).toBe("~done");
+  });
+});
+
 describe("held text", () => {
   const link = "https://bit.ly/xyz";
 
@@ -516,6 +622,34 @@ describe("prize list", () => {
     expect(rows).toEqual({ amount: "60", claimed: 1 });
   });
 
+  it("refuses a list over the prize total or the escrow, and never raises the total", async () => {
+    const { w0, w1 } = await listed();
+    // 70 + 40 = 110 is over the prize total of 100 even though the leaves and root are honest.
+    expect((await upload(await body(w0, w1, ["70", "40"]))).status).toBe(400);
+    await env.DB.prepare("UPDATE tournaments SET funded = 90 WHERE id = 't-prize'").run();
+    expect((await upload(await body(w0, w1))).status).toBe(400);
+    expect(await count()).toBe(0);
+    await env.DB.prepare("UPDATE tournaments SET funded = 100 WHERE id = 't-prize'").run();
+    // Under the total is stored, and the displayed pot stays what it was.
+    expect((await upload(await body(w0, w1, ["50", "40"]))).status).toBe(200);
+    const t = await getTournament(env, "t-prize", true);
+    expect(t?.prize_total).toBe(100);
+  });
+
+  it("stores the rows of the list that matches a root already posted", async () => {
+    const { w0, w1 } = await listed();
+    const b = await body(w0, w1);
+    await env.DB.prepare("UPDATE tournaments SET root = ? WHERE id = 't-prize'").bind(b.root).run();
+    expect((await upload(await body(w0, w1, ["70", "30"]))).status).toBe(409);
+    expect(await count()).toBe(0);
+    expect((await upload(b)).status).toBe(200);
+    expect(await count()).toBe(2);
+    expect((await getTournament(env, "t-prize", true))?.published_root).toBe(b.root);
+    // Once a prize is claimed, nothing is replaced.
+    await env.DB.prepare("UPDATE tournaments SET claims = 1 WHERE id = 't-prize'").run();
+    expect((await upload(await body(w0, w1, ["70", "30"]))).status).toBe(409);
+  });
+
   it("shows no amount or leaf for a hidden player, only to them", async () => {
     const { w0, w1 } = await listed();
     await profile(w0, { handle: "alice", displayName: "Alice" });
@@ -596,6 +730,97 @@ describe("entry gate for prizes", () => {
       );
     expect((await make({})).status).toBe(400);
     expect((await make({ inviteOnly: true })).status).toBe(200);
+  });
+
+  it("refuses shares over 100% when ops creates a tournament", async () => {
+    const res = await post(
+      "/internal/tournaments",
+      {
+        id: "cup-2",
+        kind: "community",
+        title: "Cup",
+        startsAt: T0,
+        endsAt: T0 + 3600,
+        rules: DEFAULT_RULES,
+        entry: { inviteOnly: true },
+        prizeTotal: "100",
+        prizeShares: [10_000, 10_000],
+      },
+      undefined,
+      ADMIN,
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("locks the entry rules and prize total once players registered", async () => {
+    const gated = { inviteOnly: true };
+    const make = (over: object) =>
+      post(
+        "/internal/tournaments",
+        {
+          id: "cup-3",
+          kind: "community",
+          title: "Cup",
+          startsAt: T0 + 86_400,
+          endsAt: T0 + 90_000,
+          rules: DEFAULT_RULES,
+          entry: gated,
+          prizeTotal: "0",
+          ...over,
+        },
+        undefined,
+        ADMIN,
+      );
+    const row = () =>
+      env.DB.prepare("SELECT entry, prize_total, title FROM tournaments WHERE id = 'cup-3'").first<{
+        entry: string;
+        prize_total: number;
+        title: string;
+      }>();
+    expect((await make({})).status).toBe(200);
+    // No entrants yet: the rules may still change.
+    expect((await make({ entry: { ...gated, minLevel: 1 } })).status).toBe(200);
+    await enter("cup-3", randomAddress());
+    // Same rules, same total: a title edit goes through.
+    expect(
+      (await make({ entry: { minLevel: 1, inviteOnly: true }, title: "Cup two" })).status,
+    ).toBe(200);
+    expect((await row())?.title).toBe("Cup two");
+    // A prize added, or a gate loosened or dropped, is refused and changes nothing.
+    const same = { ...gated, minLevel: 1 };
+    expect((await make({ entry: same, prizeTotal: "5" })).status).toBe(409);
+    expect((await make({ entry: gated })).status).toBe(409);
+    expect((await make({ entry: { ...same, minTickets: 20 } })).status).toBe(409);
+    const after = await row();
+    expect(JSON.parse(after?.entry ?? "{}")).toEqual(same);
+    expect(after?.prize_total).toBe(0);
+  });
+
+  it("keeps a community tournament's community", async () => {
+    await addTournament("t-comm", {
+      status: "draft",
+      startsAt: T0 + 86_400,
+      endsAt: T0 + 90_000,
+      entry: { communityId: "club" },
+      communityId: "club",
+    });
+    const res = await post(
+      "/internal/tournaments",
+      {
+        id: "t-comm",
+        kind: "community",
+        title: "Cup",
+        startsAt: T0 + 86_400,
+        endsAt: T0 + 90_000,
+        rules: DEFAULT_RULES,
+        entry: {},
+      },
+      undefined,
+      ADMIN,
+    );
+    expect(res.status).toBe(409);
+    const t = await getTournament(env, "t-comm", true);
+    expect(JSON.parse(t?.entry ?? "{}")).toEqual({ communityId: "club" });
   });
 
   it("keeps the scheduled tournaments points-only", async () => {

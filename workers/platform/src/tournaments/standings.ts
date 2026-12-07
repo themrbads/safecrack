@@ -130,15 +130,23 @@ export async function standingsPage(
   const friends = new Set(following);
   const shape = (r: RawRow): StandingRow => {
     const you = r.wallet === viewer;
+    const person = personOf(cards.get(r.wallet), you);
     return {
       rank: r.rank,
-      person: personOf(cards.get(r.wallet), you),
+      person,
       points: r.points,
       rounds: r.rounds,
       perfect: r.perfect,
       qualified: r.qualified === 1,
       you,
-      friend: !you && friends.has(r.wallet) && !blocked.has(r.wallet),
+      // Only a row shown by name can say "you follow them": on a "Hidden player" or private row
+      // the flag would let a follower pick out the person.
+      friend:
+        !you &&
+        !person.hidden &&
+        person.handle !== null &&
+        friends.has(r.wallet) &&
+        !blocked.has(r.wallet),
     };
   };
   const onPage = me ? rows.some((r) => r.wallet === me.wallet) : false;

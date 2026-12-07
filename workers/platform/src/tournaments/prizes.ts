@@ -61,7 +61,10 @@ const MAX_SAFE_TOTAL = BigInt(Number.MAX_SAFE_INTEGER);
  * the rank the Worker's own standings gave it. The Worker still never decides an amount.
  *
  * It can be replaced only while it is a draft: once the organizer's root is on chain, or any
- * prize is claimed, it is frozen (the same root again is accepted as a no-op).
+ * prize is claimed, it is frozen (the same root again is accepted as a no-op). The one thing
+ * still allowed after the root is posted is storing the rows of the list that rebuilds exactly
+ * that root, while nothing is claimed. An upload never changes the prize total: the amounts must
+ * fit inside it (and inside what the escrow holds, when known).
  */
 export async function acceptResult(
   env: Pick<Env, "DB">,
@@ -73,7 +76,9 @@ export async function acceptResult(
   if (t.final_step < 1) {
     throw new ApiException("conflict", "The tournament isn't ranked yet; publish after it closes");
   }
-  if (t.root !== null || t.claims > 0 || t.status === "paid") {
+  const frozen = t.root !== null || t.claims > 0 || t.status === "paid";
+  const matchesPosted = t.root !== null && t.claims === 0 && body.root === t.root;
+  if (frozen && !matchesPosted) {
     throw new ApiException("conflict", "The root is already posted on chain; the list is final");
   }
   if (!entryGateForPrizes(entryOf(t))) {
@@ -104,6 +109,12 @@ export async function acceptResult(
     throw new ApiException("bad_request", `Prizes add up to ${sum}, not ${body.total}`);
   }
   if (sum > MAX_SAFE_TOTAL) throw new ApiException("bad_request", "Total too large");
+  if (sum > BigInt(t.prize_total)) {
+    throw new ApiException("bad_request", `Prizes add up to ${sum}, over the prize total`);
+  }
+  if (t.funded > 0 && sum > BigInt(t.funded)) {
+    throw new ApiException("bad_request", `Prizes add up to ${sum}, more than the escrow holds`);
+  }
   for (const [i, p] of body.prizes.entries()) {
     let leaf: string;
     try {
@@ -137,13 +148,14 @@ export async function acceptResult(
   }
 
   const stmts: D1PreparedStatement[] = [
-    // Guarded twice: nothing is replaced once the root is on chain or a prize was claimed. If a
-    // guard blocks the delete, the inserts below hit the primary key and the whole batch rolls back.
+    // Guarded twice: nothing is replaced once a different root is on chain or a prize was claimed.
+    // If a guard blocks the delete, the inserts below hit the primary key and the whole batch
+    // rolls back.
     env.DB.prepare(
       `DELETE FROM tournament_prizes WHERE tournament_id = ?1
-          AND EXISTS (SELECT 1 FROM tournaments WHERE id = ?1 AND root IS NULL AND claims = 0)
+          AND EXISTS (SELECT 1 FROM tournaments WHERE id = ?1 AND (root IS NULL OR root = ?2) AND claims = 0)
           AND NOT EXISTS (SELECT 1 FROM tournament_prizes WHERE tournament_id = ?1 AND claimed = 1)`,
-    ).bind(t.id),
+    ).bind(t.id, body.root),
   ];
   for (const [i, p] of body.prizes.entries()) {
     stmts.push(
@@ -155,15 +167,14 @@ export async function acceptResult(
   }
   stmts.push(
     env.DB.prepare(
-      `UPDATE tournaments SET published_root = ?2, prize_total = MAX(prize_total, ?3),
-              rules_hash = COALESCE(?4, rules_hash), chain_address = COALESCE(?5, chain_address),
-              chain_id = COALESCE(?6, chain_id), claim_deadline = COALESCE(?7, claim_deadline),
-              root_sig = COALESCE(?8, root_sig), updated_at = ?9
-        WHERE id = ?1 AND root IS NULL AND claims = 0`,
+      `UPDATE tournaments SET published_root = ?2,
+              rules_hash = COALESCE(?3, rules_hash), chain_address = COALESCE(?4, chain_address),
+              chain_id = COALESCE(?5, chain_id), claim_deadline = COALESCE(?6, claim_deadline),
+              root_sig = COALESCE(?7, root_sig), updated_at = ?8
+        WHERE id = ?1 AND (root IS NULL OR root = ?2) AND claims = 0`,
     ).bind(
       t.id,
       body.root,
-      Number(body.total),
       body.rulesHash ?? null,
       body.chain?.address ?? null,
       body.chain?.id ?? null,
