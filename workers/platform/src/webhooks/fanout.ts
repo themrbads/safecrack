@@ -4,12 +4,12 @@
 // Cost when nobody subscribes (the common case): zero queue operations, zero Durable Object calls
 // and no D1 write; the subscription list comes from a 30 s isolate cache. See ADR 0028.
 import type { SafecrackEvent } from "@safecrack/shared";
-import { WEBHOOK_LIMITS } from "@safecrack/shared/webhooks";
+import { WEBHOOK_LIMITS, type WebhookEvent } from "@safecrack/shared/webhooks";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { takeLimit } from "../lib/rate-limit";
 import { formatEvents, isWebhookType } from "./format";
-import { activeSubscriptions, randomId } from "./store";
+import { activeSubscriptions, randomId, type Subscription } from "./store";
 
 export const webhooksOn = (env: Pick<Env, "FEATURE_WEBHOOKS">) => env.FEATURE_WEBHOOKS === "on";
 
@@ -35,9 +35,34 @@ function coalescePrizePool(events: SafecrackEvent[], nowMs: number): SafecrackEv
   return events.filter((e) => e.type !== "PrizePoolUpdated" || keep.has(e.id));
 }
 
+/** What one consumer invocation may spend (50 subrequests in all): see ADR 0028. */
+export const FANOUT_LIMITS = {
+  /** One daily-cap Durable Object call per developer. */
+  developersPerInvocation: 10,
+  /** Rows one invocation may insert and queue (3 `sendBatch` calls at most). */
+  deliveriesPerInvocation: 300,
+};
+
+/** The rest of a fan-out that did not fit in one invocation: already formatted, privacy applied. */
+export interface DeferredFanOut {
+  bodies: WebhookEvent[];
+  /** Developers still to serve. */
+  devs: string[];
+}
+/** `{ d }` is one delivery to send; `{ fan }` hands the rest of a fan-out to a later invocation. */
+export interface WebhookQueueMessage {
+  d?: string;
+  fan?: DeferredFanOut;
+}
+
 export interface FanOutResult {
   queued: number;
+  /** Rows written as `dead` (the queue was down). */
   dead: number;
+  /** Deliveries never written: a developer over 500 a day, or the shared queue allowance spent. */
+  skipped: number;
+  /** Developers handed to a later invocation. */
+  deferred: number;
 }
 
 export async function fanOutEvents(
@@ -45,7 +70,7 @@ export async function fanOutEvents(
   events: SafecrackEvent[],
   nowMs = Date.now(),
 ): Promise<FanOutResult> {
-  const result: FanOutResult = { queued: 0, dead: 0 };
+  const result: FanOutResult = { queued: 0, dead: 0, skipped: 0, deferred: 0 };
   if (!webhooksOn(env)) return result;
   let list = events.filter((e) => isWebhookType(e.type));
   if (!list.length) return result;
@@ -58,39 +83,53 @@ export async function fanOutEvents(
 
   const bodies = await formatEvents(env, list, wanted);
   if (!bodies.length) return result;
+  return fanOutBodies(env, bodies, subs, nowMs);
+}
 
+/**
+ * Cheap checks first, writes last: a developer's 500 a day and the shared Queues allowance are
+ * taken BEFORE any row is inserted, so a developer over the cap (or a spent allowance) costs no D1
+ * write. A delivery row is about 4 row writes, and D1 allows 100k a day. Developers beyond
+ * `developersPerInvocation` (or `deliveriesPerInvocation` rows) go to one `{ fan }` queue message.
+ */
+export async function fanOutBodies(
+  env: Env,
+  bodies: WebhookEvent[],
+  subs: Subscription[],
+  nowMs: number,
+  only?: ReadonlySet<string>,
+): Promise<FanOutResult> {
+  const result: FanOutResult = { queued: 0, dead: 0, skipped: 0, deferred: 0 };
   const now = Math.floor(nowMs / 1000);
-  const rows: { id: string; developer: string; endpoint: string }[] = [];
-  const stmts: D1PreparedStatement[] = [];
+  type Pair = { developer: string; endpoint: string; body: WebhookEvent };
+  const byDev = new Map<string, Pair[]>();
   for (const body of bodies) {
-    const text = JSON.stringify(body);
     for (const sub of subs) {
+      if (only && !only.has(sub.developer)) continue;
       if (!sub.events.has(body.type as never)) continue;
-      const id = randomId("dl_");
-      rows.push({ id, developer: sub.developer, endpoint: sub.id });
-      // The unique (endpoint_id, event_id) makes a replayed event a no-op: changes = 0.
-      stmts.push(
-        env.DB.prepare(
-          `INSERT INTO webhook_deliveries
-             (id, endpoint_id, event_id, event_type, status, attempts, body, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?)
-           ON CONFLICT (endpoint_id, event_id) DO NOTHING`,
-        ).bind(id, sub.id, body.id, body.type, text, now, now),
-      );
+      const mine = byDev.get(sub.developer) ?? [];
+      mine.push({ developer: sub.developer, endpoint: sub.id, body });
+      byDev.set(sub.developer, mine);
     }
   }
-  if (!stmts.length) return result;
-  const inserted = await env.DB.batch(stmts);
-  const fresh = rows.filter((_, i) => (inserted[i]?.meta.changes ?? 0) > 0);
-  if (!fresh.length) return result;
+  if (!byDev.size) return result;
 
-  // Budgets. Per developer first (500 a day), then the shared Queues allowance (3 ops each).
-  const allowed: string[] = [];
-  const over: string[] = [];
-  const byDev = new Map<string, typeof fresh>();
-  for (const r of fresh) byDev.set(r.developer, [...(byDev.get(r.developer) ?? []), r]);
-  const underDevCap: typeof fresh = [];
+  const served: [string, Pair[]][] = [];
+  const later: string[] = [];
+  let rows = 0;
   for (const [dev, mine] of byDev) {
+    const fits =
+      served.length < FANOUT_LIMITS.developersPerInvocation &&
+      (served.length === 0 || rows + mine.length <= FANOUT_LIMITS.deliveriesPerInvocation);
+    if (fits) {
+      served.push([dev, mine]);
+      rows += mine.length;
+    } else later.push(dev);
+  }
+
+  // 1. Per developer: 500 first deliveries a day.
+  const underDevCap: Pair[] = [];
+  for (const [dev, mine] of served) {
     const { granted } = await takeLimit(
       env,
       `webhooks:dev:${dev}`,
@@ -99,8 +138,10 @@ export async function fanOutEvents(
       DAY,
     );
     underDevCap.push(...mine.slice(0, granted));
-    over.push(...mine.slice(granted).map((r) => r.id));
+    result.skipped += mine.length - granted;
   }
+  // 2. The shared Queues allowance, 3 operations a delivery.
+  let allowed: Pair[] = [];
   if (underDevCap.length) {
     const { granted } = await takeLimit(
       env,
@@ -110,25 +151,70 @@ export async function fanOutEvents(
       DAY,
     );
     const n = Math.floor(granted / WEBHOOK_LIMITS.opsPerDelivery);
-    allowed.push(...underDevCap.slice(0, n).map((r) => r.id));
-    over.push(...underDevCap.slice(n).map((r) => r.id));
+    allowed = underDevCap.slice(0, n);
+    result.skipped += underDevCap.length - n;
   }
-  if (over.length) {
-    await markDead(env, over, "budget", now);
-    result.dead += over.length;
+  if (result.skipped) {
+    log("warn", "webhooks.fanout_over_budget", { skipped: result.skipped });
   }
-  for (let i = 0; i < allowed.length; i += 100) {
-    const chunk = allowed.slice(i, i + 100);
-    try {
-      await env.WEBHOOKS.sendBatch(chunk.map((d) => ({ body: { d } })));
-      result.queued += chunk.length;
-    } catch (err) {
-      log("error", "webhooks.queue_send_failed", { err: String(err), count: chunk.length });
-      await markDead(env, chunk, "queue", now);
-      result.dead += chunk.length;
+
+  // 3. Insert what is paid for, in one batch. The unique (endpoint_id, event_id) makes a replayed
+  // event a no-op: changes = 0.
+  const ids: string[] = [];
+  if (allowed.length) {
+    const stmts = allowed.map((p) => {
+      const id = randomId("dl_");
+      ids.push(id);
+      return env.DB.prepare(
+        `INSERT INTO webhook_deliveries
+           (id, endpoint_id, event_id, event_type, status, attempts, body, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?)
+         ON CONFLICT (endpoint_id, event_id) DO NOTHING`,
+      ).bind(id, p.endpoint, p.body.id, p.body.type, JSON.stringify(p.body), now, now);
+    });
+    const inserted = await env.DB.batch(stmts);
+    const fresh = ids.filter((_, i) => (inserted[i]?.meta.changes ?? 0) > 0);
+    for (let i = 0; i < fresh.length; i += 100) {
+      const chunk = fresh.slice(i, i + 100);
+      try {
+        await env.WEBHOOKS.sendBatch(chunk.map((d) => ({ body: { d } })));
+        result.queued += chunk.length;
+      } catch (err) {
+        log("error", "webhooks.queue_send_failed", { err: String(err), count: chunk.length });
+        await markDead(env, chunk, "queue", now);
+        result.dead += chunk.length;
+      }
     }
   }
+
+  // 4. The developers that did not fit: one message, paid from the same allowance (3 operations).
+  if (later.length) await defer(env, bodies, later, result);
   return result;
+}
+
+async function defer(
+  env: Env,
+  bodies: WebhookEvent[],
+  devs: string[],
+  result: FanOutResult,
+): Promise<void> {
+  const fan: DeferredFanOut = { bodies, devs };
+  const { granted } = await takeLimit(
+    env,
+    QUEUE_BUDGET_KEY,
+    WEBHOOK_LIMITS.opsPerDelivery,
+    WEBHOOK_LIMITS.queueOpsPerDay,
+    DAY,
+  );
+  try {
+    if (granted < WEBHOOK_LIMITS.opsPerDelivery) throw new Error("queue allowance spent");
+    if (JSON.stringify(fan).length > 100_000) throw new Error("too large to hand over");
+    await env.WEBHOOKS.send({ fan });
+    result.deferred += devs.length;
+  } catch (err) {
+    log("error", "webhooks.fanout_defer_failed", { err: String(err), developers: devs.length });
+    result.skipped += devs.length;
+  }
 }
 
 export async function markDead(

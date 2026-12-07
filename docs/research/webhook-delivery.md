@@ -100,15 +100,18 @@ Budget math:
 
 So the cap is **6,000 webhook queue operations a day**, which is at most 2,000 first deliveries if every one
 works, or about 660 deliveries that fail all the way. We count operations, not messages: a successful message
-spends 3 when queued, every retry spends 1 more when scheduled. When the budget is spent, new deliveries are
-written as `dead` with reason `budget` (no queue write), and a retry that cannot be paid is also `dead: budget`.
+spends 3 when queued, every retry spends 1 more when scheduled. The caps are taken BEFORE any D1 insert (a delivery row is about 4 row writes of D1's 100k a day), so
+when a developer's 500 a day or the shared allowance is spent, new deliveries are skipped and logged
+(`webhooks.fanout_over_budget`), not written. A retry that cannot be paid is `dead: budget`.
 The developer sees it in the delivery log. Per developer: 500 first deliveries a day.
 
 D1 cost per delivery: one insert at fan-out, one update per attempt. About 3 writes on a clean delivery,
 8 on a dead one. At the cap (2,000 deliveries) that is at most 6,000 to 16,000 of the 100,000 daily writes
 (6 to 16 percent). Prune keeps 100 rows per endpoint, deletes in chunks of 200.
 
-Durable Object cost: one `RateLimiter` request per fan-out batch for the global budget and one per developer.
+Durable Object cost: one `RateLimiter` request per fan-out batch for the global budget and one per developer,
+and at most 10 developers (300 rows) per consumer invocation. The rest go in one `{ fan }` message on the
+webhooks queue (3 operations from the same allowance) that a later invocation serves.
 
 ## Fan-out cost when nobody listens
 

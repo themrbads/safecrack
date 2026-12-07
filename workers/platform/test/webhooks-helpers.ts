@@ -5,7 +5,11 @@ import type { SafecrackEvent } from "@safecrack/shared";
 import { vi } from "vitest";
 import type { Env } from "../src/lib/env";
 import { clearCardCache } from "../src/profiles/cards";
-import { resetFanOutState, QUEUE_BUDGET_KEY } from "../src/webhooks/fanout";
+import {
+  QUEUE_BUDGET_KEY,
+  resetFanOutState,
+  type WebhookQueueMessage,
+} from "../src/webhooks/fanout";
 import { clearEndpointCache } from "../src/webhooks/store";
 import { api, randomAddress } from "./helpers";
 import { user } from "./chat-helpers";
@@ -62,7 +66,7 @@ export async function resetQueueBudget() {
   );
 }
 
-export function fakeQueue<T = { d: string }>() {
+export function fakeQueue<T = WebhookQueueMessage>() {
   const sent: T[] = [];
   return {
     sent,
@@ -78,7 +82,7 @@ export function fakeQueue<T = { d: string }>() {
   };
 }
 
-export type FakeQueue<T = { d: string }> = ReturnType<typeof fakeQueue<T>>;
+export type FakeQueue<T = WebhookQueueMessage> = ReturnType<typeof fakeQueue<T>>;
 
 /** The env with the webhook queues swapped for fakes. */
 export function envWith(

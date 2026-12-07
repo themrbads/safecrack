@@ -164,7 +164,7 @@
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
-            "FEATURE_WEBHOOKS": "off",
+        "FEATURE_WEBHOOKS": "off",
         "FEATURE_TOURNAMENTS": "off",
         "FEATURE_EMBED": "off",
         "FEATURE_DEVELOPER_PORTAL": "off",

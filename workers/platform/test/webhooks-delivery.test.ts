@@ -30,6 +30,7 @@ import {
 } from "./webhooks-helpers";
 
 const NOW = 1_800_000_000_000; // ms
+const none0 = { queued: 0, dead: 0, skipped: 0, deferred: 0 };
 const MASTER = "test-webhook-master-secret";
 
 beforeEach(async () => {
@@ -58,12 +59,12 @@ const settled = () =>
 describe("fan-out", () => {
   it("queues one delivery for a subscribed endpoint, and none when nobody subscribes", async () => {
     const none = fakeQueue();
-    expect(await fanOutEvents(envWith(none), [settled()], NOW)).toEqual({ queued: 0, dead: 0 });
+    expect(await fanOutEvents(envWith(none), [settled()], NOW)).toEqual(none0);
     expect(none.sent).toHaveLength(0);
 
     const { ep, q, e } = await setup(["VaultSettled"]);
     clearEndpointCache();
-    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ queued: 1, dead: 0 });
+    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ ...none0, queued: 1 });
     expect(q.sent).toHaveLength(1);
     const rows = await deliveries(ep.id);
     expect(rows).toHaveLength(1);
@@ -98,7 +99,7 @@ describe("fan-out", () => {
   it("does nothing at all while the flag is off", async () => {
     const { q } = await setup(["VaultSettled"]);
     const off = envWith(q, undefined, { FEATURE_WEBHOOKS: "off" });
-    expect(await fanOutEvents(off, [settled()], NOW)).toEqual({ queued: 0, dead: 0 });
+    expect(await fanOutEvents(off, [settled()], NOW)).toEqual(none0);
     expect(q.sent).toHaveLength(0);
     expect(await deliveries()).toHaveLength(0);
   });
@@ -118,14 +119,14 @@ describe("fan-out", () => {
   it("marks deliveries dead (queue) when the queue is down, and sends nothing", async () => {
     const { q, e } = await setup(["VaultSettled"]);
     q.failNext = true;
-    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ queued: 0, dead: 1 });
+    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ ...none0, dead: 1 });
     const [row] = await deliveries();
     expect(row).toMatchObject({ status: "dead", reason: "queue" });
   });
 });
 
 describe("budgets", () => {
-  it("drops deliveries to dead:budget when the developer's 500 a day are spent", async () => {
+  it("writes nothing when the developer's 500 a day are spent", async () => {
     const { dev, q, e } = await setup(["VaultSettled"]);
     await takeLimit(
       env,
@@ -134,17 +135,33 @@ describe("budgets", () => {
       WEBHOOK_LIMITS.deliveriesPerDeveloperPerDay,
       86_400,
     );
-    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ queued: 0, dead: 1 });
+    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ ...none0, skipped: 1 });
     expect(q.sent).toHaveLength(0);
-    expect((await deliveries())[0]).toMatchObject({ status: "dead", reason: "budget" });
+    expect(await deliveries()).toHaveLength(0); // no D1 write at all
   });
 
-  it("drops deliveries to dead:budget when the shared Queues allowance is spent", async () => {
+  it("writes nothing when the shared Queues allowance is spent", async () => {
     const { q, e } = await setup(["VaultSettled"]);
     await takeLimit(env, QUEUE_BUDGET_KEY, 6_000, 6_000, 86_400);
-    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ queued: 0, dead: 1 });
+    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ ...none0, skipped: 1 });
     expect(q.sent).toHaveLength(0);
-    expect((await deliveries())[0]).toMatchObject({ status: "dead", reason: "budget" });
+    expect(await deliveries()).toHaveLength(0);
+  });
+
+  it("checks the caps before the insert: a busy chain over the cap costs no D1 batch", async () => {
+    const { dev, e } = await setup(["VaultSettled"]);
+    await takeLimit(env, `webhooks:dev:${dev.wallet}`, 500, 500, 86_400);
+    let writes = 0;
+    const db = new Proxy(env.DB, {
+      get(t, k) {
+        if (k === "batch" || k === "exec") writes++;
+        const v = Reflect.get(t, k) as unknown;
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const events = Array.from({ length: 40 }, () => settled());
+    expect(await fanOutEvents({ ...e, DB: db }, events, NOW)).toEqual({ ...none0, skipped: 40 });
+    expect(writes).toBe(0);
   });
 
   it("charges 3 operations per queued delivery and 1 per retry", async () => {
@@ -152,9 +169,44 @@ describe("budgets", () => {
     await takeLimit(env, QUEUE_BUDGET_KEY, 5_995, 6_000, 86_400); // 5 left
     await fanOutEvents(e, [settled()], NOW); // 3 spent, 2 left
     expect(q.sent).toHaveLength(1);
-    await fanOutEvents(e, [settled()], NOW); // needs 3, only 2 left
+    await fanOutEvents(e, [settled()], NOW); // needs 3, only 2 left: skipped, not written
     expect(q.sent).toHaveLength(1);
-    expect((await deliveries()).filter((r) => r.reason === "budget")).toHaveLength(1);
+    expect(await deliveries()).toHaveLength(1);
+  });
+
+  it("serves at most 10 developers per invocation and hands the rest on in one message", async () => {
+    const q = fakeQueue();
+    const e = envWith(q);
+    for (let i = 0; i < 12; i++) {
+      const dev = await developer();
+      await addEndpoint(dev.cookie, { events: ["VaultSettled"] });
+    }
+    const first = await fanOutEvents(e, [settled()], NOW);
+    expect(first).toEqual({ ...none0, queued: 10, deferred: 2 });
+    const fan = q.sent.filter((m) => m.fan);
+    expect(fan).toHaveLength(1);
+    expect(fan[0]?.fan?.devs).toHaveLength(2);
+    expect(await deliveries()).toHaveLength(10);
+
+    // The later invocation serves the other two; nobody gets a second copy.
+    const msg = { ...message("x"), body: fan[0] } as unknown as ReturnType<typeof message>;
+    await deliverBatch(batchOf(msg), e, NOW);
+    expect(msg.acked).toBe(true);
+    const rows = await deliveries();
+    expect(rows).toHaveLength(12);
+    expect(new Set(rows.map((r) => r.endpoint_id)).size).toBe(12);
+  });
+
+  it("drops the hand-over (and says so) when the queue allowance is spent", async () => {
+    const q = fakeQueue();
+    const e = envWith(q);
+    for (let i = 0; i < 11; i++) {
+      const dev = await developer();
+      await addEndpoint(dev.cookie, { events: ["VaultSettled"] });
+    }
+    await takeLimit(env, QUEUE_BUDGET_KEY, 5_970, 6_000, 86_400); // 30 left: exactly 10 deliveries
+    expect(await fanOutEvents(e, [settled()], NOW)).toEqual({ ...none0, queued: 10, skipped: 1 });
+    expect(q.sent.some((m) => m.fan)).toBe(false);
   });
 });
 

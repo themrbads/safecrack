@@ -14,6 +14,7 @@ import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
 import { routes } from "./routes";
 import { deliverBatch } from "./webhooks/deliver";
+import type { WebhookQueueMessage } from "./webhooks/fanout";
 import { shareRoute } from "./share/og";
 
 export { RateLimiter } from "./lib/rate-limit";
@@ -102,6 +103,6 @@ export default {
   // `safecrack-webhooks[-staging]` is the webhook delivery queue (workstream: sdk-webhooks).
   queue: (batch, env) =>
     /^safecrack-webhooks(-staging)?$/.test(batch.queue)
-      ? deliverBatch(batch as MessageBatch<{ d: string }>, env)
+      ? deliverBatch(batch as MessageBatch<WebhookQueueMessage>, env)
       : handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
 } satisfies ExportedHandler<Env>;

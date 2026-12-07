@@ -12,9 +12,15 @@ import {
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { takeLimit } from "../lib/rate-limit";
-import { QUEUE_BUDGET_KEY, webhooksOn } from "./fanout";
+import { fanOutBodies, QUEUE_BUDGET_KEY, webhooksOn, type WebhookQueueMessage } from "./fanout";
 import { checkWebhookUrl } from "./ssrf";
-import { activeSecrets, type DeliveryRow, type EndpointRow, loadForSend } from "./store";
+import {
+  activeSecrets,
+  activeSubscriptions,
+  type DeliveryRow,
+  type EndpointRow,
+  loadForSend,
+} from "./store";
 
 export interface SendResult {
   /** HTTP status, null when no response came back. */
@@ -83,12 +89,16 @@ interface Outcome {
 }
 
 export async function deliverBatch(
-  batch: MessageBatch<{ d: string }>,
+  batch: MessageBatch<WebhookQueueMessage>,
   env: Env,
   nowMs = Date.now(),
 ): Promise<void> {
   const now = Math.floor(nowMs / 1000);
-  const msgs = batch.messages;
+  // `{ fan }`: the rest of a fan-out that did not fit in the consumer that began it.
+  const fans = batch.messages.filter((m) => m.body?.fan);
+  for (const m of fans.slice(0, 1)) await runDeferred(env, m, nowMs);
+  for (const m of fans.slice(1)) m.retry({ delaySeconds: 5 }); // one per invocation: its own budget
+  const msgs = batch.messages.filter((m) => !m.body?.fan) as Message<{ d: string }>[];
   const loaded = await loadForSend(env, [...new Set(msgs.map((m) => m.body?.d).filter(Boolean))]);
   const outcomes = await Promise.all(msgs.map((m) => handle(env, m, loaded.get(m.body?.d), now)));
   const stmts = outcomes.flatMap((o) => o.stmts);
@@ -103,6 +113,21 @@ export async function deliverBatch(
     }
   }
   for (const o of outcomes) o.settle();
+}
+
+/** Serve the developers a fan-out left for later (it may hand the rest on again). */
+async function runDeferred(env: Env, msg: Message<WebhookQueueMessage>, nowMs: number) {
+  const fan = msg.body?.fan;
+  try {
+    if (fan && webhooksOn(env)) {
+      const subs = await activeSubscriptions(env, nowMs);
+      await fanOutBodies(env, fan.bodies, subs, nowMs, new Set(fan.devs));
+    }
+    msg.ack();
+  } catch (err) {
+    log("error", "webhooks.fanout_deferred_failed", { err: String(err) });
+    msg.retry({ delaySeconds: 30 });
+  }
 }
 
 async function handle(
