@@ -57,6 +57,8 @@
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
     "FEATURE_CHAT_GROUPS": "off",
+    // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
+    "FEATURE_SOCIAL_GRAPH": "off",
     "FEATURE_PUBLIC_API": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -120,11 +122,13 @@
         // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
         "FEATURE_NOTIFICATIONS": "off",
         "FEATURE_PUSH": "off",
-        "FEATURE_COMMUNITIES": "on",
+        "FEATURE_COMMUNITIES": "off",
         "FEATURE_MODES": "off",
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
+        // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
+        "FEATURE_SOCIAL_GRAPH": "off",
         "FEATURE_PUBLIC_API": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

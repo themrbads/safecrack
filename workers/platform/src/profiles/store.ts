@@ -1,5 +1,6 @@
 // Owned by workstream: profiles-stats. Profile rows, privacy, and the 5 s isolate cache.
-// A public profile read is one D1 query, or none within 5 s in the same isolate.
+// A public profile read is one D1 round trip (profile + player_stats in one batch), or none
+// within 5 s in the same isolate.
 import {
   cleanText,
   DEFAULT_AVATAR,
@@ -16,6 +17,7 @@ import {
 } from "@safecrack/shared";
 import { ApiException } from "../lib/errors";
 import { forgetCard, PRIVACY_LAG_MS } from "./cards";
+import type { StatsSummary } from "./summary";
 
 export interface ProfileRow {
   wallet: string;
@@ -32,10 +34,17 @@ export interface ProfileRow {
   updated_at: number;
 }
 
-/** A wallet's profile as stored. */
+export interface StatsRow {
+  summary: string;
+  first_played_at: number | null;
+  updated_at: number;
+}
+
+/** A wallet's profile and stats as stored; `profile` is null for a wallet that never signed in. */
 export interface Target {
   wallet: string;
   profile: ProfileRow | null;
+  stats: StatsRow | null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -78,11 +87,15 @@ export async function targetByWallet(db: D1Database, wallet: string, nowMs = Dat
   const key = `w:${wallet}`;
   const hit = cached(key, nowMs);
   if (hit !== undefined) return hit;
-  const profile = await db
-    .prepare("SELECT * FROM profiles WHERE wallet = ?")
-    .bind(wallet)
-    .first<ProfileRow>();
-  const value = profile ? { wallet, profile } : null;
+  const [p, s] = await db.batch([
+    db.prepare("SELECT * FROM profiles WHERE wallet = ?").bind(wallet),
+    db
+      .prepare("SELECT summary, first_played_at, updated_at FROM player_stats WHERE wallet = ?")
+      .bind(wallet),
+  ]);
+  const profile = (p?.results[0] as ProfileRow | undefined) ?? null;
+  const stats = (s?.results[0] as StatsRow | undefined) ?? null;
+  const value = profile || stats ? { wallet, profile, stats } : null;
   remember(key, value, nowMs);
   return value;
 }
@@ -94,11 +107,18 @@ export async function targetByHandle(db: D1Database, rawHandle: string, nowMs = 
   const key = `h:${handle}`;
   const hit = cached(key, nowMs);
   if (hit !== undefined) return hit;
-  const profile = await db
-    .prepare("SELECT * FROM profiles WHERE handle = ?")
-    .bind(handle)
-    .first<ProfileRow>();
-  const value = profile ? { wallet: profile.wallet, profile } : null;
+  const [p, s] = await db.batch([
+    db.prepare("SELECT * FROM profiles WHERE handle = ?").bind(handle),
+    db
+      .prepare(
+        `SELECT summary, first_played_at, updated_at FROM player_stats
+         WHERE wallet = (SELECT wallet FROM profiles WHERE handle = ?)`,
+      )
+      .bind(handle),
+  ]);
+  const profile = (p?.results[0] as ProfileRow | undefined) ?? null;
+  const stats = (s?.results[0] as StatsRow | undefined) ?? null;
+  const value = profile ? { wallet: profile.wallet, profile, stats } : null;
   remember(key, value, nowMs);
   return value;
 }
@@ -109,6 +129,10 @@ export const canView = (t: Target, viewer: string | undefined) =>
 
 export const walletHidden = (t: Target) => t.profile?.wallet_visibility === "hidden";
 
+/** Chain-derived details can correlate an otherwise hidden wallet with its public handle. */
+export const canViewChainActivity = (t: Target, viewer: string | undefined) =>
+  !walletHidden(t) || t.wallet === viewer;
+
 // ---------------------------------------------------------------------------------------------
 // What the API returns
 
@@ -116,16 +140,32 @@ export function publicProfile(t: Target, viewer: string | undefined) {
   const p = t.profile;
   const owner = t.wallet === viewer;
   const hidden = walletHidden(t);
+  const showActivity = canViewChainActivity(t, viewer);
+  const summary = showActivity && t.stats ? (JSON.parse(t.stats.summary) as StatsSummary) : null;
   return {
     handle: p?.handle ?? null,
     displayName: p?.display_name ?? null,
     bio: p?.bio ?? null,
     avatar: p?.avatar ?? DEFAULT_AVATAR,
     /** Null when the owner hid it (owners always see their own). */
-    wallet: hidden && !owner ? null : t.wallet,
+    wallet: showActivity ? t.wallet : null,
     walletHidden: hidden,
-    createdAt: p?.created_at ?? null,
+    /** Profile creation, or the first ticket for a wallet that never signed in. */
+    createdAt: p?.created_at ?? (showActivity ? t.stats?.first_played_at : null) ?? null,
     isOwner: owner,
+    headline: summary && {
+      vaults: summary.totals.vaults,
+      tickets: summary.totals.tickets,
+      correct: summary.totals.correct,
+      calls: summary.totals.calls,
+      accuracy: summary.accuracy.overall.pct,
+      sol: summary.accuracy.byAsset.SOL.pct,
+      btc: summary.accuracy.byAsset.BTC.pct,
+      currentStreak: summary.streak.current,
+      bestStreak: summary.streak.best,
+      bestRound: summary.bestRound,
+      favouriteMode: summary.favouriteMode,
+    },
     ...(owner && p
       ? {
           settings: {

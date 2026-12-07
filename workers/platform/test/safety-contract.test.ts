@@ -1,7 +1,7 @@
 // The safety contract other Wave 3 workstreams build on: blocks both ways, sanctions, guidelines,
 // new-account limits, scope policies, checkContent with its classifier fallback, reportHeld.
 import { env } from "cloudflare:test";
-import { NOT_AVAILABLE } from "@safecrack/shared/safety";
+import { NOT_AVAILABLE, parseScopeKey, scopeKey } from "@safecrack/shared/safety";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiException } from "../src/lib/errors";
 import {
@@ -19,7 +19,7 @@ import {
 } from "../src/safety";
 import { clearAccountCaches } from "../src/safety/accounts";
 import { clearBlockCache } from "../src/safety/blocks";
-import { unregister } from "../src/safety/registry";
+import { scopePolicy, unregister } from "../src/safety/registry";
 import { clearSanctionCaches } from "../src/safety/sanctions";
 import { api, errorOf, randomAddress } from "./helpers";
 import { addPlayer, player, sanction } from "./safety-helpers";
@@ -372,5 +372,20 @@ describe("blocked and missing users look the same", () => {
     expect(blocked).toEqual({ code: "not_found", message: NOT_AVAILABLE });
     const unknown = await errorOf(await api("/api/v1/no-such-user"));
     expect(unknown.code).toBe(blocked?.code);
+  });
+});
+
+describe("team scope", () => {
+  it("is closed until the teams policy registers: nobody reads or posts", async () => {
+    unregister("team", "policy");
+    const p = await player();
+    const { acceptGuidelines } = await import("../src/safety/accounts");
+    await acceptGuidelines(env, p.wallet);
+    const t = { kind: "team", id: "k3m9x2" } as const;
+    expect(await canPostIn(env, p.wallet, t, "message")).toEqual({ ok: false, reason: "privacy" });
+    expect(await scopePolicy("team").canRead(env, p.wallet, "k3m9x2")).toBe(false);
+    expect(await scopePolicy("team").roleOf(env, p.wallet, "k3m9x2")).toBeNull();
+    expect(parseScopeKey("team:k3m9x2")).toEqual(t);
+    expect(scopeKey(t)).toBe("team:k3m9x2");
   });
 });

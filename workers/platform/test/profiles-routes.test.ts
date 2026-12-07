@@ -1,12 +1,18 @@
 // Profile routes: sign-in, handle rules, edits only by the owner, privacy, the feature flag, and
-// profile cards.
+// profile cards, and stats / series / history served from the rollup's rows.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { applyTransactions } from "../src/indexer/apply";
+import { decodeTransaction } from "../src/indexer/decode";
 import worker from "../src/index";
+import { PUBLIC_READS_PER_MINUTE } from "../src/routes/profiles";
 import { clearCardCache, getProfileCards, PRIVACY_LAG_MS } from "../src/profiles/cards";
 import { clearProfileCache, targetByHandle } from "../src/profiles/store";
-import { resetLocalLimits } from "../src/lib/rate-limit";
+import { getPlayerTotals } from "../src/profiles/totals";
+import { localLimit, resetLocalLimits } from "../src/lib/rate-limit";
+import { drain, STATS_TABLES } from "../src/profiles/rollup";
 import { api, BASE, errorOf, newWallet, signText } from "./helpers";
+import { resetDb, TXS } from "./indexer-helpers";
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies in tests
 type Json = any;
@@ -44,6 +50,7 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM profiles"),
     env.DB.prepare("DELETE FROM handle_history"),
+    ...STATS_TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   ]);
   resetLocalLimits();
   clearProfileCache();
@@ -256,13 +263,13 @@ describe("privacy", () => {
   it("answers junk handles with a 404 without a lookup, and limits public reads per IP", async () => {
     expect((await get("/profiles/x")).status).toBe(404);
     expect((await get("/profiles/has%20space")).status).toBe(404);
-    let last = 0;
-    for (let i = 0; i < 121; i++) {
-      last = (
-        await api("/api/v1/profiles/nobody_x", { headers: { "cf-connecting-ip": "10.9.9.9" } })
-      ).status;
-    }
-    expect(last).toBe(429);
+    // Fill this IP's window directly so the test doesn't depend on how fast 120 requests run.
+    for (let i = 0; i < PUBLIC_READS_PER_MINUTE; i++)
+      localLimit("profiles:ip:10.9.9.9", PUBLIC_READS_PER_MINUTE, 60);
+    const res = await api("/api/v1/profiles/nobody_x", {
+      headers: { "cf-connecting-ip": "10.9.9.9" },
+    });
+    expect(res.status).toBe(429);
     expect((await get("/profiles/nobody_x")).status).toBe(404);
   });
 
@@ -338,5 +345,128 @@ describe("profile cards", () => {
     expect((await getProfileCards(env, [a.wallet])).get(a.wallet)?.handle).toBe("before_x");
     await put(a.cookie, { displayName: "After" });
     expect((await getProfileCards(env, [a.wallet])).get(a.wallet)?.displayName).toBe("After");
+  });
+});
+
+describe("stats from the rollup", () => {
+  const PLAYER = "8vAsEStQmbaaNGyZipGjbhvbfYjarX9ZjK81ruUYtWTh";
+  beforeEach(async () => {
+    await resetDb();
+    await applyTransactions(
+      env.DB,
+      TXS.map((t) => decodeTransaction(t)),
+      "backfill",
+    );
+    await drain(env.DB, 1_796_400_000);
+  });
+
+  it("serves a wallet that never signed in, with its stats", async () => {
+    const p = (await (await get(`/profiles/by-wallet/${PLAYER}`)).json()) as Json;
+    expect(p.profile).toMatchObject({ handle: null, wallet: PLAYER });
+    expect(p.profile.headline).toMatchObject({ tickets: 1, correct: 3, calls: 5, accuracy: 60 });
+    const s = (await (await get(`/profiles/by-wallet/${PLAYER}/stats`)).json()) as Json;
+    expect(s.stats.accuracy.byAsset.BTC).toEqual({ correct: 2, total: 2, pct: 100 });
+    expect(s.stats.streak).toEqual({ current: 1, best: 1, history: [1] });
+    // A wallet with no tickets and no profile doesn't exist here.
+    expect((await get("/profiles/by-wallet/11111111111111111111111111111111")).status).toBe(404);
+    expect((await get("/profiles/by-wallet/not-a-wallet")).status).toBe(400);
+  });
+
+  it("getPlayerTotals reads a few wallets cheaply and skips private profiles", async () => {
+    const totals = await getPlayerTotals(env, [PLAYER, "11111111111111111111111111111111"]);
+    expect(totals.size).toBe(1);
+    expect(totals.get(PLAYER)).toMatchObject({
+      tickets: 1,
+      calls: 5,
+      correct: 3,
+      accuracy: 60,
+      btc: { correct: 2, total: 2 },
+    });
+    await env.DB.prepare(
+      `INSERT INTO profiles (wallet, handle, avatar, profile_visibility, created_at, updated_at)
+       VALUES (?, 'shy', 'ring-1', 'private', 1, 1)`,
+    )
+      .bind(PLAYER)
+      .run();
+    expect((await getPlayerTotals(env, [PLAYER])).size).toBe(0);
+    expect((await getPlayerTotals(env, [PLAYER], PLAYER)).size).toBe(1);
+    await expect(
+      getPlayerTotals(
+        env,
+        Array.from({ length: 91 }, (_, i) => `w${i}`),
+      ),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it("serves series and history, and history follows wallet visibility", async () => {
+    const week = (await (
+      await get(`/profiles/by-wallet/${PLAYER}/stats/series?period=week`)
+    ).json()) as Json;
+    expect(week.points).toEqual([{ t: "2026-11-30", value: 60, correct: 3, calls: 5 }]);
+    const day = (await (
+      await get(`/profiles/by-wallet/${PLAYER}/stats/series?metric=tickets&span=7`)
+    ).json()) as Json;
+    expect(day.points).toHaveLength(7);
+    expect((await get(`/profiles/by-wallet/${PLAYER}/stats/series?metric=nope`)).status).toBe(400);
+
+    const h = (await (await get(`/profiles/by-wallet/${PLAYER}/history?limit=1`)).json()) as Json;
+    expect(h.items[0]).toMatchObject({ state: "settled", score: 3, picks: 21, outcome: "lost" });
+    expect(h.items[0].results).toEqual([false, true, true, false, true]);
+    expect(h.items[0].entrySig).toBeTruthy();
+    expect((await get(`/profiles/by-wallet/${PLAYER}/history?cursor=%%%`)).status).toBe(400);
+
+    await env.DB.prepare(
+      `INSERT INTO profiles (wallet, handle, avatar, wallet_visibility, created_at, updated_at)
+       VALUES (?, 'hider', 'ring-1', 'hidden', 1, 1)`,
+    )
+      .bind(PLAYER)
+      .run();
+    clearProfileCache();
+    const hidden = await get("/profiles/hider/history?limit=1");
+    expect(hidden.headers.get("cache-control")).toBe("private, no-store");
+    expect(await hidden.json()).toEqual({ items: [], nextCursor: null });
+    expect(await (await get("/profiles/hider/history?cursor=%%%")).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(await (await get("/profiles/hider/stats")).json()).toEqual({
+      stats: null,
+      updatedAt: null,
+    });
+    for (const period of ["day", "week"]) {
+      const response = await get(`/profiles/hider/stats/series?period=${period}`);
+      expect(await response.json()).toEqual({ metric: "accuracy", period, points: [] });
+    }
+    const identity = (await (await get("/profiles/hider")).json()) as Json;
+    expect(identity.profile).toMatchObject({ handle: "hider", wallet: null, headline: null });
+    expect((await get(`/profiles/by-wallet/${PLAYER}/history`)).status).toBe(404);
+  });
+
+  it("shows the hidden wallet owner the same history and stats as their personal dashboard", async () => {
+    const owner = await signIn();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE tickets SET owner = ? WHERE owner = ?").bind(owner.wallet, PLAYER),
+      env.DB.prepare("UPDATE player_stats SET wallet = ? WHERE wallet = ?").bind(
+        owner.wallet,
+        PLAYER,
+      ),
+    ]);
+    expect(
+      (await put(owner.cookie, { handle: "mine_hidden", walletVisibility: "hidden" })).status,
+    ).toBe(200);
+    for (const suffix of ["/history", "/stats", "/stats/series?period=week"]) {
+      const [handle, own] = await Promise.all([
+        get(`/profiles/mine_hidden${suffix}`, owner.cookie),
+        get(`/profiles/me${suffix}`, owner.cookie),
+      ]);
+      expect(handle.status).toBe(200);
+      expect(await handle.json()).toEqual(await own.json());
+    }
+    const hiddenHistory = (await (
+      await get("/profiles/mine_hidden/history", owner.cookie)
+    ).json()) as Json;
+    expect(hiddenHistory.items[0]).toMatchObject({ score: 3, picks: 21 });
+    expect(hiddenHistory.items[0].ticket).toBeTruthy();
+    expect(hiddenHistory.items[0].entrySig).toBeTruthy();
   });
 });
