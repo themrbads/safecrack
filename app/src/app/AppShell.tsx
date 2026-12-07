@@ -1,6 +1,7 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
+import { HumanCheck } from "../components/HumanCheck";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
 import { NotificationBell } from "../features/notifications/NotificationBell";
@@ -234,6 +235,7 @@ export function AppShell() {
 
       {(s || vaultOpen) && (
         <main className="main">
+          <HumanCheck />
           {funding === "working" && <p className="note">Setting up your wallet with 50.00 play-USDC…</p>}
           {funding?.startsWith("failed") && (
             <div className="note bad" role="alert">
