@@ -6,6 +6,7 @@ import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { chatRoutes } from "./chat";
 import { communities } from "./communities";
+import { extras } from "./extras";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
@@ -50,3 +51,5 @@ routes.route("/", chainRoutes);
 routes.route("/", discussions);
 // Teams: rosters, invites, team accuracy, matches (workstream: teams).
 routes.route("/", teams);
+// Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
+routes.route("/", extras);
