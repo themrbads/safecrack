@@ -455,13 +455,74 @@ describe("ChatRoom: safety", () => {
     expect(await stub.restore(count)).toBe(false);
   });
 
-  it("honors an author deletion after a moderator removal", async () => {
+  it("an author deleting after a moderator removal keeps the moderator's window and restore", async () => {
     const stub = chatRoom(env, fresh());
     await stub.system("example");
     expect(await stub.remove(1)).toBe(true);
     expect(await stub.remove(1, false, { dropOriginal: true })).toBe(true);
-    expect(await stub.restore(1)).toBe(false);
     expect(await stub.getMessage(1)).toMatchObject({ orig: "example", text: "", deleted: true });
+    // 8 days on: an author's own delete would be gone, a moderator removal still is not.
+    await runInDurableObject(stub, async (_o, state) => {
+      state.storage.sql.exec(
+        "UPDATE msgs SET body = json_set(body, '$.removedAt', ?) WHERE seq = 1",
+        Date.now() - 8 * 86_400_000,
+      );
+    });
+    const now = Math.floor(Date.now() / 1000);
+    expect(await stub.prune({ removed: now - 30 * 86_400, held: now - 14 * 86_400 }, 10)).toBe(0);
+    expect(await stub.getMessage(1)).toMatchObject({ orig: "example" });
+    expect(await stub.restore(1)).toBe(true);
+  });
+
+  it("a legacy author tombstone (flag only in the removal log) is neither restored nor shown to moderators past 7 days", async () => {
+    const stub = chatRoom(env, fresh());
+    await stub.system("legacy");
+    const old = Date.now() - 8 * 86_400_000;
+    await runInDurableObject(stub, async (o: ChatRoom, state) => {
+      // The old layout: no removedAt or authorDeleted on the row, the log has `at` and `ad`.
+      state.storage.sql.exec(
+        "UPDATE msgs SET body = json_set(body, '$.orig', body ->> 'text', '$.text', '', '$.deleted', json('true')) WHERE seq = 1",
+      );
+      // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+      const r = o as any;
+      r.state().removed = [{ seq: 1, id: r.rawRange(1, 1)[0].id, at: old, ad: 1 }];
+      r.saveMeta();
+    });
+    expect(await stub.restore(1)).toBe(false);
+    expect(await stub.getMessage(1)).not.toHaveProperty("orig");
+    const now = Math.floor(Date.now() / 1000);
+    expect(await stub.prune({ removed: now - 30 * 86_400, held: now - 14 * 86_400 }, 10)).toBe(1);
+    expect(await stub.getMessage(1)).not.toHaveProperty("orig");
+  });
+
+  it("fails closed when profile cards can't load: nobody is shown under an alias", async () => {
+    const stub = chatRoom(env, fresh());
+    const wallet = randomAddress();
+    await runInDurableObject(stub, async (o: ChatRoom) => {
+      // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+      const r = o as any;
+      const real = r.env;
+      r.env = {
+        ...real,
+        DB: {
+          prepare() {
+            throw new Error("d1 down");
+          },
+          batch() {
+            throw new Error("d1 down");
+          },
+        },
+      };
+      try {
+        const msg = r.store({ from: wallet, text: "hello" });
+        expect(await r.views([msg])).toEqual([]);
+        expect(r.known(wallet)).toBe(false);
+      } finally {
+        r.env = real;
+      }
+      const msg = r.rawRange(1, 1)[0];
+      expect((await r.views([msg])).map((m: { text: string }) => m.text)).toEqual(["hello"]);
+    });
   });
 
   it("drops legacy originals with unknown removal history without restoring them", async () => {

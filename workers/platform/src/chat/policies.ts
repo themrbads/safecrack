@@ -7,7 +7,7 @@ import { type Permission, permissionsFor } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
 import { chatRoom, kindEnabled, memberOf } from "./access";
 import { safety, type Verdict } from "./deps";
-import { findDmRoom } from "./dm-pairs";
+import { dmRoomFor, findDmRoom, REQUEST_RESERVATION_SECS } from "./dm-pairs";
 import { scopeFor } from "./rules";
 
 const OK: Verdict = { ok: true };
@@ -149,7 +149,15 @@ export const messageAdapter = {
     let changed = 0;
     for (const r of results) {
       const stub = chatRoom(env, r.id);
-      if (r.kind === "dm" && r.status === "closed" && r.closes_at !== null && r.closes_at <= now) {
+      if (r.kind === "dm" && (await retireAbandonedRequest(env, r.id, now))) {
+        await stub.clear();
+        changed++;
+      } else if (
+        r.kind === "dm" &&
+        r.status === "closed" &&
+        r.closes_at !== null &&
+        r.closes_at <= now
+      ) {
         await stub.clear();
         changed++;
       } else {
@@ -159,6 +167,26 @@ export const messageAdapter = {
     return changed;
   },
 };
+
+/**
+ * A first DM message that was stored but never published (a lost worker, a failed write) is
+ * dropped once its reservation lapses: the pair moves to a fresh room and gets the attempt back.
+ * True when the old room was retired and should be cleared.
+ */
+async function retireAbandonedRequest(env: Env, room: string, now: number): Promise<boolean> {
+  const stale = await env.DB.prepare(
+    `SELECT sender, recipient FROM chat_requests
+      WHERE room_id = ?1 AND status = 'preparing' AND updated_at <= ?2 LIMIT 1`,
+  )
+    .bind(room, now - REQUEST_RESERVATION_SECS)
+    .first<{ sender: string; recipient: string }>();
+  if (!stale) return false;
+  await dmRoomFor(env, stale.sender, stale.recipient); // rotates the pair off this room
+  const closed = await env.DB.prepare("SELECT 1 FROM chat_rooms WHERE id = ? AND status = 'closed'")
+    .bind(room)
+    .first();
+  return closed !== null;
+}
 
 /**
  * A block between two wallets: their DM is closed for both (its messages are kept out of sight

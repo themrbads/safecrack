@@ -104,14 +104,20 @@ export async function hasBlocked(env: Env, blocker: string, blocked: string): Pr
   return row !== null;
 }
 
-/** Raw address writes may not be used to link a hidden wallet to a block reference. */
-export async function hidesBlockWallet(env: Env, wallet: string): Promise<boolean> {
-  const hidden = await env.DB.prepare(
-    "SELECT 1 FROM profiles WHERE wallet = ?1 AND wallet_visibility = 'hidden'",
+/**
+ * Raw address calls (POST and DELETE /blocks/:wallet) work only for a known account whose wallet
+ * is not hidden. An unknown address and a hidden one both answer "not available", so the route
+ * can't be used to test which addresses are hidden accounts. A hidden player is blocked from
+ * chat (by message) and unblocked by reference.
+ */
+export async function blockableWallet(env: Env, wallet: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT 1 FROM players WHERE wallet = ?1
+       AND NOT EXISTS (SELECT 1 FROM profiles WHERE wallet = ?1 AND wallet_visibility = 'hidden')`,
   )
     .bind(wallet)
     .first();
-  return hidden !== null;
+  return row !== null;
 }
 
 export async function removeBlock(env: Env, blocker: string, blocked: string): Promise<boolean> {

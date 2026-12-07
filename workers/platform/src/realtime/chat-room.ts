@@ -250,9 +250,11 @@ export class ChatRoom extends DurableObject<Env> {
     try {
       cards = await getProfileCards(this.env, need);
     } catch (e) {
-      // A failed refresh must not extend disclosure from an expired card.
+      // Fail closed: an expired card is not reused, and nobody is shown under an alias that a
+      // reader's block (by wallet) would not match. Their messages wait until cards load again.
       log("warn", "chat.cards_failed", { err: String(e) });
-      cards = new Map();
+      for (const w of need) this.authors.delete(w);
+      return;
     }
     for (const w of need) {
       const c = cards.get(w);
@@ -278,7 +280,12 @@ export class ChatRoom extends DurableObject<Env> {
   private async views(msgs: StoredMessage[], bl?: string[]): Promise<ChatMessage[]> {
     const shown = bl?.length ? msgs.filter((m) => !bl.includes(m.from)) : msgs;
     await this.prime(shown.map((m) => m.from));
-    return shown.map((m) => this.view(m));
+    return shown.filter((m) => this.known(m.from)).map((m) => this.view(m));
+  }
+
+  /** Is this author resolved (after `prime`)? A system line always is. */
+  private known(wallet: string): boolean {
+    return wallet === SYSTEM_SENDER || this.authors.has(wallet);
   }
 
   /** The id other clients see for this wallet (after `prime`). */
@@ -612,17 +619,13 @@ export class ChatRoom extends DurableObject<Env> {
     const m = this.rawRange(seq, seq)[0];
     if (!m) return false;
     const meta = this.state();
-    const legacyRemoval =
-      m.removedAt === undefined ? meta.removed?.find((r) => r.seq === seq) : undefined;
-    if (
-      m.deleted &&
-      (!opts.dropOriginal || m.orig === undefined || m.authorDeleted || legacyRemoval?.ad)
-    )
-      return true;
+    // Already removed: an author deleting after a moderator keeps the moderator's longer window
+    // (and its restore), so a deletion can't cut the evidence of a report.
+    if (m.deleted) return true;
     // Everybody but moderators stops seeing the text at once. The original stays (7 days for the
     // author's own delete, moderation's retention for a removal) so a report still has evidence.
     const { orig: _o, ...rest } = m;
-    const at = m.deleted ? (m.removedAt ?? legacyRemoval?.at ?? 0) : Date.now();
+    const at = Date.now();
     const authorDeleted = opts.dropOriginal ? (1 as const) : undefined;
     this.writeMessage({
       ...rest,
@@ -973,6 +976,8 @@ export class ChatRoom extends DurableObject<Env> {
   /** A stored message to everyone in the room, each as the client should see it. */
   private async fanout(msg: StoredMessage, except?: WebSocket): Promise<void> {
     await this.prime([msg.from]);
+    // Stored either way: an unresolved author's line reaches clients with their next history.
+    if (!this.known(msg.from)) return;
     this.broadcast({ t: "msg", ...this.view(msg) }, except, msg.from);
   }
 
@@ -984,7 +989,7 @@ export class ChatRoom extends DurableObject<Env> {
 
   private pinnedView(): ChatMessage | null {
     const p = this.state().pinned;
-    return p ? this.view(p) : null;
+    return p && this.known(p.from) ? this.view(p) : null;
   }
 
   private async hello(ws: WebSocket, att: Att): Promise<void> {

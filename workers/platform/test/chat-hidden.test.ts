@@ -191,8 +191,29 @@ describe("hidden wallets stay hidden", () => {
     expect(ref).toMatch(/^b_[a-f0-9]{32}$/);
     const direct = (method: "POST" | "DELETE") =>
       api(`/api/v1/blocks/${ghost.wallet}`, { method, cookie: reader.cookie });
+    // A hidden wallet and an address nobody has used give the same answer, and write nothing.
+    const stranger = randomAddress();
+    const probe = (method: "POST" | "DELETE", wallet: string) =>
+      api(`/api/v1/blocks/${wallet}`, { method, cookie: reader.cookie });
+    for (const method of ["POST", "DELETE"] as const) {
+      const hiddenRes = await probe(method, ghost.wallet);
+      const unknownRes = await probe(method, stranger);
+      expect(hiddenRes.status).toBe(404);
+      expect(unknownRes.status).toBe(404);
+      const shape = async (res: Response) => {
+        const { error } = (await res.json()) as { error: { code: string; message: string } };
+        return { code: error.code, message: error.message };
+      };
+      expect(await shape(hiddenRes)).toEqual(await shape(unknownRes));
+    }
+    expect(
+      await env.DB.prepare("SELECT 1 FROM blocks WHERE blocker = ? AND blocked = ?")
+        .bind(reader.wallet, stranger)
+        .first(),
+    ).toBeNull();
     expect((await direct("POST")).status).toBe(404);
-    expect((await direct("DELETE")).status).toBe(200);
+    // The block made from chat is still there: only its reference removes it.
+    expect((await direct("DELETE")).status).toBe(404);
     const listed = await api("/api/v1/blocks", { cookie: reader.cookie });
     const list = await text(listed);
     expect(list).not.toContain(ghost.wallet);

@@ -50,7 +50,8 @@ export async function dmRoomFor(env: Pick<Env, "DB">, x: string, y: string): Pro
     if (!old?.rotate) return found;
 
     // Publication and rotation both check the current room in a D1 transaction. Only
-    // expire an attempt that is still unpublished, and mark its old text for cleanup.
+    // expire an attempt that is still unpublished, give back the attempt it used (nobody
+    // saw it) and mark its old text for cleanup.
     const obsolete = `NOT EXISTS (SELECT 1 FROM chat_dm_pairs WHERE a = ?2 AND b = ?3 AND room_id = ?1)`;
     await env.DB.batch([
       env.DB.prepare(
@@ -62,7 +63,7 @@ export async function dmRoomFor(env: Pick<Env, "DB">, x: string, y: string): Pro
           WHERE id = ?1 AND ${obsolete} AND ${expired}`,
       ).bind(found, a, b, before, now),
       env.DB.prepare(
-        `UPDATE chat_requests SET status = 'declined'
+        `UPDATE chat_requests SET status = 'declined', attempts = MAX(attempts - 1, 0)
           WHERE room_id = ?1 AND ((sender = ?2 AND recipient = ?3) OR (sender = ?3 AND recipient = ?2))
             AND status = 'preparing' AND updated_at <= ?4 AND ${obsolete}`,
       ).bind(found, a, b, before),

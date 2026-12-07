@@ -13,7 +13,7 @@ import { dmPolicy, groupPolicy, messageAdapter } from "../src/chat/policies";
 import { KIND_RULES } from "../src/chat/rules";
 import { MAX_NEW_ROOMS, syncVaultRooms } from "../src/chat/vault";
 import type { ChatRoom } from "../src/realtime/chat-room";
-import { createReport } from "../src/safety/reports";
+import { createReport, REPORTS_PER_DAY } from "../src/safety/reports";
 import { clearGraphCache } from "../src/social/graph";
 import { api, randomAddress } from "./helpers";
 import { connectApi, connectRoom, say, until, user, wrap, type User } from "./chat-helpers";
@@ -477,6 +477,22 @@ describe("moderation's policy hooks (the #38 review)", () => {
     } finally {
       describe.mockRestore();
     }
+  });
+
+  it("a refused report still spends the reporter's daily limit", async () => {
+    const owner = await user();
+    const outsider = await user();
+    const { room } = await group(owner);
+    const report = () =>
+      createReport(env, outsider.wallet, {
+        targetKind: "message",
+        targetId: messageId(room, 1),
+        reason: "spam",
+      });
+    for (let i = 0; i < REPORTS_PER_DAY; i++)
+      await expect(report()).rejects.toMatchObject({ code: "not_found" });
+    // Past the limit the answer changes, so a prober can't try ids without cost.
+    await expect(report()).rejects.toMatchObject({ code: "rate_limited" });
   });
 
   it("canReport: a participant can report a DM message, a non-participant can't", async () => {

@@ -85,10 +85,11 @@ export async function createReport(
       "You've reached today's report limit",
     );
   if (adapter.authorizeReport) {
+    // Spent before the answer, so a refusal costs the same and a prober can't try ids for free.
+    await spendReporterLimit();
     if (!(await adapter.authorizeReport(env, reporter, body.targetId))) {
       throw new ApiException("not_found", NOT_AVAILABLE);
     }
-    await spendReporterLimit();
   }
   const info = await adapter.describe(env, body.targetId);
   if (!info) throw new ApiException("not_found", NOT_AVAILABLE);

@@ -226,6 +226,13 @@ export async function sendRequest(
 
   const attempt = reservation.attempts;
   const stub = chatRoom(env, room);
+  // If this attempt is never published, the retention tick wakes the room after the reservation
+  // lapses, drops the unseen text and gives the attempt back.
+  await env.DB.prepare(
+    "UPDATE chat_rooms SET prune_at = MIN(COALESCE(prune_at, ?1), ?1) WHERE id = ?2",
+  )
+    .bind(now + REQUEST_RESERVATION_SECS + 1, room)
+    .run();
   if (!(await stub.requestMessage(me, other, clean.text, attempt))) {
     const row = await previous.first<Attempt>();
     if (row?.status === "pending") throw new DmRefused("request_pending");

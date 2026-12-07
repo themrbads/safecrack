@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { chatRoom } from "../src/chat/access";
 import { dmRoomFor } from "../src/chat/dm-pairs";
-import { onBlock } from "../src/chat/policies";
+import { messageAdapter, onBlock } from "../src/chat/policies";
 import { ensureRoom } from "../src/chat/rooms";
 import { notifier, safety } from "../src/chat/deps";
 import { clearGraphCache } from "../src/social/graph";
@@ -230,6 +230,82 @@ describe("DM matrix", () => {
     const after = await dmRoomFor(env, a.wallet, b.wallet);
     expect(after).not.toBe(before);
     expect(await chatRoom(env, after).headSeqNow()).toBe(0);
+  });
+
+  it("an unpublished request lapses after an hour: the pair moves rooms and gets the attempt back", async () => {
+    const a = await user();
+    const b = await user();
+    const before = await dmRoomFor(env, a.wallet, b.wallet);
+    await ensureRoom(env, { kind: "dm", ref: before.slice(3) });
+    const stub = chatRoom(env, before);
+    const now = Math.floor(Date.now() / 1000);
+    const reserve = (at: number) =>
+      env.DB.prepare(
+        `INSERT INTO chat_requests (sender, recipient, room_id, status, attempts, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'preparing', 2, ?4, ?4)
+         ON CONFLICT (sender, recipient) DO UPDATE SET status = 'preparing', updated_at = ?4`,
+      )
+        .bind(a.wallet, b.wallet, before, at)
+        .run();
+    // Fresh: the pair keeps its room, and the text can be stored.
+    await reserve(now);
+    expect(await dmRoomFor(env, a.wallet, b.wallet)).toBe(before);
+    expect(await stub.requestMessage(a.wallet, b.wallet, "never published", 2)).toBe(true);
+    // An hour and a second on, the reservation is dead: nothing more is stored for it.
+    await reserve(now - 3601);
+    expect(await stub.requestMessage(a.wallet, b.wallet, "late", 2)).toBe(false);
+    const after = await dmRoomFor(env, a.wallet, b.wallet);
+    expect(after).not.toBe(before);
+    expect(await dmRoomFor(env, b.wallet, a.wallet)).toBe(after);
+    expect(
+      await env.DB.prepare(
+        "SELECT status, attempts FROM chat_requests WHERE sender = ? AND recipient = ?",
+      )
+        .bind(a.wallet, b.wallet)
+        .first(),
+    ).toEqual({ status: "declined", attempts: 1 });
+    expect(
+      await env.DB.prepare("SELECT status FROM chat_rooms WHERE id = ?").bind(before).first(),
+    ).toEqual({ status: "closed" });
+  });
+
+  it("the retention tick drops the text of an abandoned request", async () => {
+    const a = await user();
+    const b = await user();
+    const room = await dmRoomFor(env, a.wallet, b.wallet);
+    await ensureRoom(env, { kind: "dm", ref: room.slice(3) });
+    const stub = chatRoom(env, room);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO chat_requests (sender, recipient, room_id, status, attempts, created_at, updated_at)
+       VALUES (?1, ?2, ?3, 'preparing', 1, ?4, ?4)`,
+    )
+      .bind(a.wallet, b.wallet, room, now)
+      .run();
+    expect(await stub.requestMessage(a.wallet, b.wallet, "abandoned text", 1)).toBe(true);
+    expect(await stub.headSeqNow()).toBe(1);
+    // The reservation lapsed an hour ago and the room's wake-up is due.
+    await env.DB.batch([
+      env.DB.prepare("UPDATE chat_requests SET updated_at = ? WHERE room_id = ?").bind(
+        now - 3601,
+        room,
+      ),
+      env.DB.prepare("UPDATE chat_rooms SET prune_at = 1 WHERE id = ?").bind(room),
+    ]);
+    await messageAdapter.prune(
+      env,
+      { removed: now - 30 * 86_400, held: now - 14 * 86_400, deleted: now - 30 * 86_400 },
+      50,
+    );
+    expect(await stub.headSeqNow()).toBe(0);
+    expect(
+      await env.DB.prepare(
+        "SELECT status, attempts FROM chat_requests WHERE sender = ? AND recipient = ?",
+      )
+        .bind(a.wallet, b.wallet)
+        .first(),
+    ).toEqual({ status: "declined", attempts: 0 });
+    expect(await dmRoomFor(env, a.wallet, b.wallet)).not.toBe(room);
   });
 
   it("decline is silent: the sender still sees 'sent', the recipient loses access", async () => {

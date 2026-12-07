@@ -61,9 +61,9 @@ import { clearSanctionCaches, globalRole } from "../safety/sanctions";
 import { endAllSessions, endOneSession, listSessions } from "../safety/sessions";
 import {
   addBlock,
+  blockableWallet,
   countBlocks,
   hasBlocked,
-  hidesBlockWallet,
   isBlockRef,
   listBlocks,
   MAX_BLOCKS,
@@ -104,7 +104,7 @@ safety.post("/blocks/:wallet", requireSession, async (c) => {
   const target = walletParam(c.req.param("wallet"));
   if (target === me) throw new ApiException("bad_request", "You can't block yourself");
   await rateLimit(c.env, `blocks:${me}`, BLOCKS_PER_HOUR, 3600);
-  if (await hidesBlockWallet(c.env, target)) throw new ApiException("not_found", "Not available");
+  if (!(await blockableWallet(c.env, target))) throw new ApiException("not_found", "Not available");
   const already = await hasBlocked(c.env, me, target);
   if (!already && (await countBlocks(c.env, me)) >= MAX_BLOCKS) {
     throw new ApiException("conflict", `You can block up to ${MAX_BLOCKS} wallets`);
@@ -127,7 +127,12 @@ safety.delete("/blocks/:wallet", requireSession, async (c) => {
   const target = isBlockRef(value) ? null : walletParam(value);
   await rateLimit(c.env, `blocks:${me}`, BLOCKS_PER_HOUR, 3600);
   if (target === null) await removeBlockByRef(c.env, me, value);
-  else await removeBlock(c.env, me, target);
+  else {
+    // Same answer for hidden and unknown wallets; a hidden player's block is removed by ref.
+    if (!(await blockableWallet(c.env, target)))
+      throw new ApiException("not_found", "Not available");
+    await removeBlock(c.env, me, target);
+  }
   return c.json({ wallet: target, blocked: false });
 });
 
