@@ -4,7 +4,7 @@ Researched 2026-12-04 for the sharing-growth workstream. Code: `workers/platform
 
 ## The problem
 
-A referral programme pays (here: XP and badges) for bringing new players. A **Sybil attack** is one person pretending to be many: they make wallets, "refer" them to themselves, and farm the reward. On Solana, wallets are free and instant, so wallet count proves nothing. Any reward worth having will be farmed. The design question is how to make farming cost more than it pays.
+A referral programme pays (here: XP for the referrer) for bringing new players. A **Sybil attack** is one person pretending to be many: they make wallets, "refer" them to themselves, and farm the reward. On Solana, wallets are free and instant, so wallet count proves nothing. Any reward worth having will be farmed. The design question is how to make farming cost more than it pays.
 
 ## How others handle it
 
@@ -29,7 +29,7 @@ A referral programme pays (here: XP and badges) for bringing new players. A **Sy
    - Per referrer: 1 new referral a minute and 20 a day, counted in a Durable Object.
    - Per campaign: a daily and total cap, plus start and end dates. Over a cap → 429; ended → 409. No row is written, so the player can still be referred later.
 4. **Qualify on a real ticket.** A pending referral qualifies only when the indexer has a ticket owned by the referred wallet, which is chain-derived data. The update uses `UPDATE … RETURNING`, so it happens once. Three places trigger it: the queue consumer on `TicketConfirmed`, a lazy check in `/referrals/me`, and a cron every 10 minutes.
-5. **Reward = event, not money.** Qualifying writes `referral_rewards` with id `referral:<referred wallet>` (one per player ever) and sends `ReferralQualified` to the events queue for progression (XP, badges). A failed send is retried by the cron (`sent_at` is null until sent). Consumers must be idempotent on the event id.
+5. **Reward = event, not money.** Qualifying writes `referral_rewards` with id `referral:<referred wallet>` (one per player ever) and sends `ReferralQualified` to the events queue for progression (XP). A failed send is retried by the cron (`sent_at` is null until sent). Consumers must be idempotent on the event id.
 6. **Flags, not bans.** Once a referrer has 3 or more qualified players and they all share one IP bucket, or the same funding wallet paid for their first tickets (excluding the relayer), a flag is raised. Admins (`ADMIN_WALLETS`) see flags and mark them `ok` or `abuse`. Nothing is automatic.
 
 ## Known weaknesses (accepted)

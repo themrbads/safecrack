@@ -1,3 +1,4 @@
+import { tailParam } from "@safecrack/shared/share";
 import { useDevice } from "../../lib/device";
 import { track } from "../../lib/analytics";
 import { claimFaucet, queueBuy, share, undoBuy } from "../../state/actions";
@@ -7,8 +8,10 @@ import { useUi } from "../../state/ui";
 import { activeSigner, useWalletStore } from "../../state/wallet";
 import { VaultChatDock } from "../chat/VaultChatDock";
 import { ModeBar } from "../modes/ModeBar";
+import { useProfile } from "../profiles/api";
 import { ticketAddress } from "../share/ticketAddress";
 import { useShare } from "../share/useShare";
+import { walletPublic } from "../share/walletPublic";
 import { Builder } from "../ticket-builder/Builder";
 import { Rail } from "./Rail";
 import { Strip } from "./Strip";
@@ -21,11 +24,14 @@ export function VaultPage() {
   const wallet = useWalletStore((w) => w.connected?.wallet.name);
   const dev = useDevice();
   const sharing = useShare();
+  const mine = useProfile("me", sharing.enabled);
   // With the sharing flag, the receipt's share opens the sheet with the ticket's own page.
   const shareTicket = (t: { pool: string; roundId: number; picks: number }) => {
     const owner = activeSigner().address;
     const ticket = ticketAddress(s.programId, t.pool, t.roundId, owner, t.picks);
-    sharing.open({ kind: "ticket", roundId: t.roundId, ticket, tail: `${owner}-${t.picks}` });
+    // The tail value carries the wallet, so a hidden (or unchecked) wallet shares without it.
+    const showWallet = walletPublic({ profile: mine.data?.profile, error: mine.error });
+    sharing.open({ kind: "ticket", roundId: t.roundId, ticket, tail: tailParam(owner, t.picks, showWallet) });
   };
   return (
     <>

@@ -227,30 +227,12 @@ export async function modelFor(env: Env, cardId: string): Promise<CardModel | nu
         description: "Earned by making calls on Safecrack.",
       };
     }
+    // Tournaments and communities have no tables yet, so no id is real. Drawing a card for any
+    // slug would let anyone put their own text on a branded card. Each one gets a model here when
+    // its table lands (read the name from the table, never from the URL).
     case "t":
-      // Wired when tournaments ships: standings from its table. Sample rows until then.
-      return id
-        ? {
-            kind: "tournament",
-            name: humanize(id),
-            sample: true,
-            rows: [
-              { rank: 1, name: "Top player", score: "—" },
-              { rank: 2, name: "Second place", score: "—" },
-              { rank: 3, name: "Third place", score: "—" },
-            ],
-          }
-        : null;
     case "c":
-      // Wired when communities ships. Sample text until then.
-      return id
-        ? {
-            kind: "community",
-            name: humanize(id),
-            line: "Make your calls together, every 15 minutes.",
-            sample: true,
-          }
-        : null;
+      return null;
     case "invite":
       return { kind: "invite" };
     case "default":

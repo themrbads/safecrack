@@ -96,6 +96,21 @@ test("the share sheet opens from the receipt and copies the ticket's link", asyn
   await expect(sheet).toBeHidden();
 });
 
+test("a hidden wallet's ticket link leaves the address out", async ({ page }) => {
+  const api = new MockApi({ funded: true });
+  await setup(page, api);
+  await page.route(/\/api\/v1\/profiles\/me/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", json: { profile: { walletHidden: true }, sections: {} } }),
+  );
+  await page.goto("/play/?flags=sharing");
+  await lockTicket(page);
+  await page.getByRole("button", { name: "Share so friends can tail it" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Copy link" }).click();
+  const [link] = await copied(page);
+  expect(link).toMatch(/\/play\/vault\/42\?t=[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+  expect(link).not.toContain("tail=");
+});
+
 test("a vault page offers sharing and tailing a shared ticket", async ({ page }) => {
   await setup(page, new MockApi({ funded: true }));
   await page.goto("/play/vault/42?flags=sharing&tail=9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin-21");

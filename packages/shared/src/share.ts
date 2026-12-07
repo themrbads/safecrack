@@ -45,6 +45,15 @@ export const APP_BASE = "/play";
 
 const enc = encodeURIComponent;
 
+/**
+ * The `tail` value for a ticket link: `<owner>-<picks>`, or undefined when the sharer's wallet
+ * isn't known to be public. The link would carry the address, so a hidden wallet (or one we
+ * couldn't check) leaves it out and the link still opens the ticket's page.
+ */
+export function tailParam(owner: string, picks: number, walletPublic: boolean): string | undefined {
+  return walletPublic ? `${owner}-${picks}` : undefined;
+}
+
 /** Path (with query) of the app screen for a share input. */
 export function sharePath(input: ShareInput): string {
   switch (input.kind) {

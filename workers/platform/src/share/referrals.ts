@@ -7,7 +7,7 @@
 // - A pending referral qualifies when the indexer has a ticket owned by the referred wallet.
 // - Qualifying writes a reward row (id "referral:<referred>") in the same D1 batch as the status
 //   change (so one can't exist without the other), then sends ReferralQualified to the
-//   EVENTS queue; progression turns it into XP and badges. Rewards are never money.
+//   EVENTS queue; progression's ledger turns it into XP for the referrer (no badge). Rewards are never money.
 // - Abuse checks reject and record a reason; patterns across a referrer's players raise a flag for
 //   an admin to review. Nothing here bans anyone automatically.
 import {
@@ -62,7 +62,16 @@ export function ipPrefix(ip: string): string {
 }
 
 /** Keyed hash of the IP's prefix: equal buckets compare, but D1 never holds an IP. */
-export async function ipBucket(env: Pick<Env, "NONCE_SECRET">, ip: string): Promise<string> {
+export async function ipBucket(
+  env: Pick<Env, "NONCE_SECRET" | "ENVIRONMENT">,
+  ip: string,
+): Promise<string> {
+  // Without a secret the hash could be recomputed from an IP guess, so production refuses
+  // instead of using a public key. Staging and dev fall back to a fixed one.
+  if (!env.NONCE_SECRET && env.ENVIRONMENT === "production") {
+    log("error", "NONCE_SECRET is missing in production");
+    throw new ApiException("upstream_unavailable", "Invites are not set up yet");
+  }
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(`referral-ip:${env.NONCE_SECRET ?? "dev"}`),
@@ -442,45 +451,69 @@ export const REFERRAL_XP = 50;
 export const REFERRAL_XP_MAX_GRANTS = 20;
 
 /**
- * Grant the referrer XP for one ReferralQualified event. Goes in progression's ledger the way a
- * quest claim does (source "quest", which a refold keeps and sums into xp_quests), keyed by the
- * referred wallet, so a second delivery changes nothing. Badges are not granted here: progression
- * derives them from play, and a refold would delete one added from outside.
+ * Grant referrers XP for ReferralQualified events. Goes in progression's ledger the way a quest
+ * claim does (source "quest", which a refold keeps and sums into xp_quests), keyed by the referred
+ * wallet, so a second delivery changes nothing. Badges are not granted here: progression derives
+ * them from play, and a refold would delete one added from outside.
+ *
+ * Three D1 calls for the whole list, however long it is (the queue hands over up to 20 events and
+ * a Worker gets 50 subrequests): one batch of every insert and total update, one read of the new
+ * totals, one batch of level updates. Returns how many events granted XP.
  */
-export async function grantReferralXp(env: Env, e: SafecrackEvent): Promise<boolean> {
-  if (e.type !== "ReferralQualified") return false;
-  const { referrer, referred } = e.data;
-  const at = Math.floor(Date.parse(e.occurredAt) / 1000) || now();
-  const sourceId = `referral.${referred}`;
+export async function grantReferralXpMany(env: Env, events: SafecrackEvent[]): Promise<number> {
+  const qualified = events.flatMap((e) => (e.type === "ReferralQualified" ? [e] : []));
+  if (!qualified.length) return 0;
+  const referrers = [...new Set(qualified.map((e) => e.data.referrer))];
   const quests =
     "(SELECT COALESCE(SUM(amount), 0) FROM xp_ledger WHERE wallet = ? AND source = 'quest')";
-  const [ins] = await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO xp_ledger (id, wallet, source, source_id, amount, reason, signature, rules_version, created_at)
-       SELECT ?1 || ':quest:' || ?2, ?1, 'quest', ?2, ?3, 'invited a friend who played', NULL, ?4, ?5
-       WHERE (SELECT COUNT(*) FROM xp_ledger WHERE wallet = ?1 AND source_id LIKE 'referral.%') < ?6
-       ON CONFLICT(id) DO NOTHING RETURNING id`,
-    ).bind(referrer, sourceId, REFERRAL_XP, RULES_VERSION, at, REFERRAL_XP_MAX_GRANTS),
-    env.DB.prepare(
-      `UPDATE player_progress SET xp_quests = ${quests}, xp_total = xp_derived + ${quests}, updated_at = ?
-       WHERE wallet = ? AND xp_quests IS NOT ${quests}`,
-    ).bind(referrer, referrer, now(), referrer, referrer),
+  const results = await env.DB.batch([
+    ...qualified.map((e) =>
+      env.DB.prepare(
+        `INSERT INTO xp_ledger (id, wallet, source, source_id, amount, reason, signature, rules_version, created_at)
+         SELECT ?1 || ':quest:' || ?2, ?1, 'quest', ?2, ?3, 'invited a friend who played', NULL, ?4, ?5
+         WHERE (SELECT COUNT(*) FROM xp_ledger WHERE wallet = ?1 AND source_id LIKE 'referral.%') < ?6
+         ON CONFLICT(id) DO NOTHING RETURNING id`,
+      ).bind(
+        e.data.referrer,
+        `referral.${e.data.referred}`,
+        REFERRAL_XP,
+        RULES_VERSION,
+        Math.floor(Date.parse(e.occurredAt) / 1000) || now(),
+        REFERRAL_XP_MAX_GRANTS,
+      ),
+    ),
+    // After every insert, so each referrer's totals see all of their new rows.
+    ...referrers.map((referrer) =>
+      env.DB.prepare(
+        `UPDATE player_progress SET xp_quests = ${quests}, xp_total = xp_derived + ${quests}, updated_at = ?
+         WHERE wallet = ? AND xp_quests IS NOT ${quests}`,
+      ).bind(referrer, referrer, now(), referrer, referrer),
+    ),
   ]);
-  const granted = (ins?.results?.length ?? 0) > 0;
-  if (granted) {
-    const row = await env.DB.prepare("SELECT xp_total FROM player_progress WHERE wallet = ?")
-      .bind(referrer)
-      .first<{ xp_total: number }>();
-    if (row) {
-      const level = levelForXp(row.xp_total);
-      await env.DB.prepare(
-        "UPDATE player_progress SET level = ? WHERE wallet = ? AND level IS NOT ?",
-      )
-        .bind(level, referrer, level)
-        .run();
-    }
+  const paid = qualified.filter((_, i) => (results[i]?.results?.length ?? 0) > 0);
+  if (!paid.length) return 0;
+  const granted = new Set(paid.map((e) => e.data.referrer));
+  const who = [...granted];
+  const totals = await env.DB.prepare(
+    `SELECT wallet, xp_total FROM player_progress WHERE wallet IN (${who.map(() => "?").join(",")})`,
+  )
+    .bind(...who)
+    .all<{ wallet: string; xp_total: number }>();
+  if (totals.results.length) {
+    await env.DB.batch(
+      totals.results.map((r) =>
+        env.DB.prepare(
+          "UPDATE player_progress SET level = ?1 WHERE wallet = ?2 AND level IS NOT ?1",
+        ).bind(levelForXp(r.xp_total), r.wallet),
+      ),
+    );
   }
-  return granted;
+  return paid.length;
+}
+
+/** One event's worth of {@link grantReferralXpMany}: true when it granted XP. */
+export async function grantReferralXp(env: Env, e: SafecrackEvent): Promise<boolean> {
+  return (await grantReferralXpMany(env, [e])) > 0;
 }
 
 /**
@@ -490,10 +523,8 @@ export async function grantReferralXp(env: Env, e: SafecrackEvent): Promise<bool
 export async function referralConsumer(events: SafecrackEvent[], env: Env): Promise<void> {
   if (env.FEATURE_REFERRALS !== "on") return;
   const owners = new Set<string>();
-  for (const e of events) {
-    if (e.type === "TicketConfirmed") owners.add(e.data.owner);
-    else if (e.type === "ReferralQualified") await grantReferralXp(env, e);
-  }
+  for (const e of events) if (e.type === "TicketConfirmed") owners.add(e.data.owner);
+  await grantReferralXpMany(env, events);
   if (owners.size) await qualifyReferrals(env, [...owners].slice(0, 90));
 }
 

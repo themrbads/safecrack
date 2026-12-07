@@ -6,6 +6,7 @@ import {
   pasteText,
   shareTarget,
   sharePath,
+  tailParam,
 } from "./share";
 
 const TICKET = "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti";
@@ -30,6 +31,18 @@ describe("share targets", () => {
     expect(cardIdOf({ kind: "achievement", handle: "x", achievementId: "first-crack" })).toBe(
       "u/x/first-crack",
     );
+  });
+
+  it("leaves the owner's address out of the link when the wallet is hidden or unchecked", () => {
+    const OWNER = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+    const link = (tail: string | undefined) =>
+      shareTarget("https://s.test", { kind: "ticket", roundId: 7, ticket: TICKET, tail }).url;
+    expect(link(tailParam(OWNER, 21, true))).toBe(
+      `https://s.test/play/vault/7?t=${TICKET}&tail=${OWNER}-21`,
+    );
+    const hidden = link(tailParam(OWNER, 21, false));
+    expect(hidden).toBe(`https://s.test/play/vault/7?t=${TICKET}`);
+    expect(hidden).not.toContain(OWNER);
   });
 
   it("makes X and Telegram intents, and paste text for Discord", () => {

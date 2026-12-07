@@ -460,4 +460,14 @@ describe("IP buckets", () => {
       await ipBucket({ NONCE_SECRET: "other" }, "1.2.3.4"),
     );
   });
+
+  it("refuses to hash with the built-in key in production, but not in staging or dev", async () => {
+    await expect(ipBucket({ ENVIRONMENT: "production" }, "1.2.3.4")).rejects.toMatchObject({
+      code: "upstream_unavailable",
+    });
+    expect(await ipBucket({ ENVIRONMENT: "staging" }, "1.2.3.4")).toMatch(/^[0-9a-f]{16}$/);
+    expect(await ipBucket({ ENVIRONMENT: "production", NONCE_SECRET: "s" }, "1.2.3.4")).toMatch(
+      /^[0-9a-f]{16}$/,
+    );
+  });
 });

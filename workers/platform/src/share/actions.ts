@@ -20,6 +20,7 @@ import { rateLimit, refundLimit } from "../lib/rate-limit";
 import { getHotKey } from "../lib/solana/hot-key";
 import { getRpc, latestBlockhash, type Rpc } from "../lib/solana/rpc";
 import type { Job } from "../jobs";
+import { getProfileCards } from "../profiles/cards";
 import { cardRef } from "./og";
 import { modelFor } from "./targets";
 
@@ -273,7 +274,14 @@ actionRoutes.post("/actions/vault/:roundId", async (c) => {
   if (!round) return fail(404, "Unknown vault");
   if (c.req.query("go") === "app") {
     const t = c.req.query("t");
-    const q = t && isAddress(t) ? `?t=${t}` : "";
+    let q = t && isAddress(t) ? `?t=${t}` : "";
+    // The app's tail page reads `tail=<owner>-<picks>`, so a tailed ticket carries both. A
+    // hidden wallet stays out of the link, the same rule the share sheet follows.
+    const tail = t && isAddress(t) ? await tailOf(c.env, t, round.round_id) : null;
+    if (tail) {
+      const card = (await getProfileCards(c.env, [tail.owner])).get(tail.owner);
+      if (card && !card.walletHidden) q += `&tail=${tail.owner}-${tail.picks}`;
+    }
     return json({
       type: "external-link",
       externalLink: `${origin}/play/vault/${round.round_id}${q}`,

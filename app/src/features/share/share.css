@@ -20,3 +20,11 @@
   padding-left: var(--s-5);
   color: var(--ink-2);
 }
+.share-human-check {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: var(--s-4);
+  display: flex;
+  justify-content: center;
+  z-index: var(--z-sheet);
+}

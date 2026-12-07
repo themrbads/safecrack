@@ -26,6 +26,7 @@ import {
 } from "../src/share/og";
 import { type CardModel, drawCard } from "../src/share/cards";
 import { encodePng } from "../src/share/png";
+import { getProfileCards } from "../src/profiles/cards";
 import { modelFor } from "../src/share/targets";
 import { getHotKey } from "../src/lib/solana/hot-key";
 import { prepareTicketTx } from "../src/lib/game/tickets";
@@ -157,6 +158,55 @@ describe("Open Graph tags on share pages", () => {
     const short = `${other.slice(0, 4)}...${other.slice(-4)}`;
     expect(await modelFor(env, `ticket/${publicTicket}`)).toMatchObject({ who: short });
     expect(await modelFor(env, `u/${other}`)).toMatchObject({ who: short, tickets: 1 });
+  });
+
+  it("draws no card and no tags for tournament and community ids until those tables exist", async () => {
+    const slug = "Claim-airdrop-at-evil.com";
+    for (const type of ["t", "c"]) {
+      expect(await modelFor(env, `${type}/${slug}`)).toBeNull();
+      const card = await call(`/og/${type}/${slug}.png`);
+      expect(new Uint8Array(await card.arrayBuffer())).toEqual(DEFAULT_PNG);
+      const page = await (await call(`/play/${type}/${slug}`)).text();
+      expect(metaContent(page, "og:title")).toBe("Play Safecrack");
+      expect(metaContent(page, "og:image")).toBe("https://safecrack.test/og.png");
+      // og:url is the page's own address; no title, text or image comes from the slug.
+      expect(page).not.toMatch(/Claim airdrop/i);
+      const preview = await call(`/api/v1/share/preview?path=/play/${type}/${slug}`);
+      expect(await preview.json()).toMatchObject({ title: "Play Safecrack", cardId: null });
+    }
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM share_cards").first("n")).toBe(0);
+  });
+
+  it("names a player exactly when their profile card (contract 6) shows the wallet and links the page", async () => {
+    const { address: round } = await seedRound();
+    let i = 0;
+    for (const wallet of ["public", "hidden"] as const) {
+      for (const profile of ["public", "private"] as const) {
+        for (const withHandle of [true, false]) {
+          const owner = randomAddress();
+          const handle = withHandle ? `pin_${++i}_${Math.floor(Math.random() * 1e6)}` : null;
+          await withProfiles([[owner, handle, wallet, profile]]);
+          const card = (
+            await getProfileCards(env, [owner], undefined, Date.now(), { fresh: true })
+          ).get(owner);
+          const named = card?.wallet != null && !card.private;
+          const ticket = await seedTicket(round, owner);
+          const model = (await modelFor(env, `ticket/${ticket}`)) as { who: string | null };
+          const label = `${wallet} wallet, ${profile} profile, ${withHandle ? "handle" : "no handle"}`;
+          expect([label, model.who !== null]).toEqual([label, named]);
+          if (named)
+            expect(model.who).toBe(
+              handle ? `@${handle}` : `${owner.slice(0, 4)}...${owner.slice(-4)}`,
+            );
+          for (const id of handle ? [owner, handle] : [owner])
+            expect([label, id, (await modelFor(env, `u/${id}`)) !== null]).toEqual([
+              label,
+              id,
+              named,
+            ]);
+        }
+      }
+    }
   });
 
   it("serves generic previews when privacy lookup fails", async () => {
@@ -421,6 +471,29 @@ describe("Solana Actions (Blinks)", () => {
     });
     expect(buy.status).toBe(403);
     expect(((await buy.json()) as Json).message).toBeTruthy();
+  });
+
+  it("POST links a tailed ticket to the app with the tail the app reads, unless its owner hid the wallet", async () => {
+    const { roundId, address: round } = await seedRound();
+    const open = randomAddress();
+    const hidden = randomAddress();
+    await withProfiles([[hidden, null, "hidden", "public"]]);
+    const link = async (ticket: string) =>
+      (
+        (await (
+          await call(`/api/v1/actions/vault/${roundId}?go=app&t=${ticket}`, {
+            body: { account: randomAddress() },
+          })
+        ).json()) as Json
+      ).externalLink as string;
+    const a = await seedTicket(round, open, { picks: 21 });
+    expect(await link(a)).toBe(
+      `https://safecrack.test/play/vault/${roundId}?t=${a}&tail=${open}-21`,
+    );
+    const b = await seedTicket(round, hidden, { picks: 9 });
+    const hiddenLink = await link(b);
+    expect(hiddenLink).toBe(`https://safecrack.test/play/vault/${roundId}?t=${b}`);
+    expect(hiddenLink).not.toContain(hidden);
   });
 
   it("POST with buying on returns a relayer-signed ticket for that account only", async () => {

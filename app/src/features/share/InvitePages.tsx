@@ -102,7 +102,7 @@ export function InvitesPage() {
         <PageHeader
           back={{ to: "/you", label: "You" }}
           title="Invite friends"
-          description="When a friend you invite plays their first ticket, you both get XP. Play money only: invites never pay out play-USDC."
+          description="When a friend you invite plays their first ticket, you get 50 XP. Play money only: invites never pay out play-USDC."
         />
         {error?.signedOut && (
           <EmptyState
@@ -175,7 +175,7 @@ export function InvitesPage() {
                 <li>Your friend opens your link, then signs in. The first link they opened is the one that counts.</li>
                 <li>It counts once their first ticket is on chain.</li>
                 <li>Your own wallets, wallets linked to yours, people already playing and people on your network don't count.</li>
-                <li>Up to 20 new invites a day. Rewards are XP and badges, never play-USDC.</li>
+                <li>Up to 20 new invites a day. Each friend who counts earns you 50 XP, up to 20 friends in all. Never play-USDC.</li>
               </ul>
             </Section>
           </>

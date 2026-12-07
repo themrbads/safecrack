@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from "react-router";
 import { Chip } from "../../components/Chip";
+import { Button, LinkButton, Row } from "../../components/ui";
 import { Pins } from "../../components/Pins";
 import { usdc } from "../../lib/format";
 import { roundStatus } from "../../lib/game";
@@ -47,18 +48,14 @@ export function VaultRound() {
       </header>
       {r.result != null && r.state === 1 && <Pins picks={r.result} labels={s.pool.legs.map((l) => l.label)} />}
       {(tail || share.enabled) && (
-        <div className="row-actions">
+        <Row>
           {tail && r.state === 0 && (
-            <Link to={`/tail?tail=${encodeURIComponent(tail)}`} className="btn btn-primary">
+            <LinkButton variant="primary" to={`/tail?tail=${encodeURIComponent(tail)}`}>
               Tail this ticket
-            </Link>
+            </LinkButton>
           )}
-          {share.enabled && (
-            <button type="button" className="btn btn-ghost" onClick={() => share.open({ kind: "vault_result", roundId: r.id })}>
-              Share this vault
-            </button>
-          )}
-        </div>
+          {share.enabled && <Button onClick={() => share.open({ kind: "vault_result", roundId: r.id })}>Share this vault</Button>}
+        </Row>
       )}
       <p>
         <Link to="/">Back to the open vault</Link>

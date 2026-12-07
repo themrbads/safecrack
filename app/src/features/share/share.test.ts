@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberCode, storedCode } from "./referral";
+import { ApiError, type Profile } from "../profiles/api";
 import { referralHumanToken } from "./turnstile";
 import { channels } from "./useShare";
+import { walletPublic } from "./walletPublic";
 
 describe("share channels", () => {
   it("offer the phone's share sheet only where the browser has one", () => {
@@ -57,5 +59,21 @@ describe("referral human check", () => {
       remove: () => {},
     };
     await expect(referralHumanToken("site-key")).rejects.toThrow("human check failed");
+  });
+});
+
+describe("wallet in a shared link", () => {
+  const profile = (walletHidden: boolean) => ({ walletHidden }) as Profile;
+
+  it("goes in only when the profile says public, or no profile can exist", () => {
+    expect(walletPublic({ profile: profile(false) })).toBe(true);
+    expect(walletPublic({ profile: profile(true) })).toBe(false);
+    for (const status of [0, 401, 404]) expect(walletPublic({ error: new ApiError("x", status) })).toBe(true);
+  });
+
+  it("stays out while the profile is loading or its check failed", () => {
+    expect(walletPublic({})).toBe(false);
+    expect(walletPublic({ error: new ApiError("x", 500) })).toBe(false);
+    expect(walletPublic({ error: new Error("network") })).toBe(false);
   });
 });

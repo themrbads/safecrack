@@ -3,6 +3,10 @@
 // token: staging and dev still work, and production's Worker refuses (fails closed) until both
 // TURNSTILE_SECRET and VITE_TURNSTILE_SITE_KEY are set (HUMAN-NEEDED H-W2S).
 
+// When the turnstile-widget branch lands (the faucet's widget in lib/turnstile.ts), this should
+// become that module's token call with action "referral" instead of a second widget.
+import "./share.css";
+
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const TIMEOUT_MS = 30_000;
 
@@ -56,8 +60,8 @@ export async function referralHumanToken(
   if (!siteKey) return undefined;
   const api = await loadScript();
   const host = document.createElement("div");
-  // Invisible unless Cloudflare needs the player to interact.
-  host.style.cssText = "position:fixed;inset:auto 0 16px 0;display:flex;justify-content:center;z-index:50";
+  // Invisible unless Cloudflare needs the player to interact. Position and layer are tokens in share.css.
+  host.className = "share-human-check";
   document.body.append(host);
   let id: string | undefined;
   try {
