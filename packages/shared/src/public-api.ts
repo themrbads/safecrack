@@ -473,7 +473,7 @@ export const zTournament = z.object({
 });
 export const zTournamentDetail = zTournament.extend({
   description: z.string(),
-  /** The board scope to read standings from: /leaderboards/tournament:<id> once tournaments ship. */
+  /** The board scope to read standings from: /leaderboards/tournament:<id> once the public tournament routes are wired (they are a stub today). */
   board: z.string(),
 });
 export const zTournamentQuery = zPageQuery.extend({

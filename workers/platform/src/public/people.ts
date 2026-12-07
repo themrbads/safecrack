@@ -32,7 +32,7 @@ const PROFILE = { scope: "profiles:read", group: "profiles", anonymous: true } a
 const STATS = { scope: "stats:read", group: "profiles", anonymous: true } as const;
 const BOARD = { scope: "leaderboards:read", group: "leaderboards", anonymous: true } as const;
 
-const notFound = () => new ApiException("not_found", "Profile not found");
+const notFound = () => new ApiException("not_found", "Not available");
 
 /**
  * The profile behind a handle, as an anonymous viewer sees it. Missing, private and badly
@@ -130,7 +130,7 @@ people.get(
       const access = await communityAccess(c.env, board.slice("community:".length), null);
       if (!canReadAccess(access)) throw new ApiException("not_found", "Not available");
     } else if (board !== "global") {
-      // tournament: and team: boards arrive with their workstreams.
+      // tournament: and team: boards are not wired to the public API yet.
       throw new ApiException("not_found", "Not available");
     }
     const after = decodeCursor(q.cursor);

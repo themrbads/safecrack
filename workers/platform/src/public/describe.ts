@@ -11,6 +11,7 @@ export function describePublic(doc: {
   scope: Parameters<typeof publicRoute>[0]["scope"];
   anonymous?: boolean;
   query?: z.ZodObject;
+  contentTypes?: string[];
   response: z.ZodType;
   example: unknown;
 }): void {
@@ -21,6 +22,7 @@ export function describePublic(doc: {
     description: doc.description,
     tags: ["public"],
     query: doc.query,
+    contentTypes: doc.contentTypes,
     response: doc.response,
     example: doc.example,
     publicApi: { scope: doc.scope, anonymous: doc.anonymous },

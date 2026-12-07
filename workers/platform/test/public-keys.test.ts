@@ -368,6 +368,9 @@ describe("flag and CORS", () => {
         "/api/v1/public/health",
         "/api/v1/public/openapi.json",
         "/api/v1/public/nothing",
+        "/api/v1/public/vaults",
+        "/api/v1/public/rounds/1/verify",
+        "/api/v1/public/datasets/rounds.csv",
         "/api/v1/developer/keys",
       ]) {
         const res = await withEnv(path, { FEATURE_PUBLIC_API: flag });

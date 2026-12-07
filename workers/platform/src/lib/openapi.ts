@@ -16,6 +16,8 @@ export interface RouteDoc {
   auth?: boolean;
   /** Longer text under the summary (public API routes). */
   description?: string;
+  /** Non-JSON 200 content types (CSV, JSON lines): the example is then a string sample. */
+  contentTypes?: string[];
   /** An example 200 response body (public API routes have one each). */
   example?: unknown;
   /** Public API route: needs an API key (Bearer or X-API-Key), or none when `anonymous`. */
@@ -88,12 +90,15 @@ export function openapiDocument(
     op.responses = {
       "200": {
         description: "OK",
-        content: {
-          "application/json": {
-            schema: r.response ? schema(r.response) : {},
-            ...(r.example === undefined ? {} : { example: r.example }),
-          },
-        },
+        content: Object.fromEntries(
+          (r.contentTypes ?? ["application/json"]).map((type) => [
+            type,
+            {
+              schema: r.contentTypes ? { type: "string" } : r.response ? schema(r.response) : {},
+              ...(r.example === undefined ? {} : { example: r.example }),
+            },
+          ]),
+        ),
       },
       default: {
         description: "Error",

@@ -187,6 +187,7 @@ describe("communities and tournaments", () => {
     await addCommunity("secret-room", { visibility: "private" });
     await addCommunity("old-room", { archived: true });
     await addCommunity("ghost-room", { owner: ghost.wallet });
+    await addCommunity("closed-room", { owner: closed.wallet });
     const list = await get("/communities?mode=popular");
     const slugs = list.body.data.map((c: Json) => c.slug);
     expect(slugs).toContain("open-room");
@@ -198,12 +199,20 @@ describe("communities and tournaments", () => {
     const g = await get("/communities/ghost-room");
     expect(g.body.owner.wallet).toBeNull();
     expect(JSON.stringify(g.body)).not.toContain(ghost.wallet);
+    // An owner with a private profile has no owner object at all: no handle, name or avatar.
+    const c = await get("/communities/closed-room");
+    expect(c.body.slug).toBe("closed-room");
+    expect(c.body.owner).toBeNull();
+    const cdump = JSON.stringify(c.body);
+    for (const secret of [closed.wallet, closed.handle, `Name ${closed.handle}`, "ring-2"]) {
+      expect(cdump, secret).not.toContain(secret);
+    }
     for (const s of ["secret-room", "old-room", "missing", "BAD SLUG!"]) {
       expect((await pubGet(`/communities/${s}`, key)).status, s).toBe(404);
     }
   });
 
-  it("serves empty tournaments to live keys until the feature ships", async () => {
+  it("tournament routes are a stub: live keys get an empty list and 404, only sandbox keys see samples", async () => {
     const list = await get("/tournaments");
     expect(list.body).toEqual({ data: [], next: null });
     expect((await pubGet("/tournaments/sandbox-cup-1", key)).status).toBe(404);

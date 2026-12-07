@@ -45,7 +45,13 @@ describe("public OpenAPI document", () => {
       expect(op, r).toBeTruthy();
       expect(op.summary, r).toBeTruthy();
       expect(op.tags, r).toContain("public");
-      const ok = op.responses?.["200"]?.content?.["application/json"];
+      // Dataset downloads are CSV or JSON lines, not JSON.
+      const types =
+        r === "/datasets/{file}" ? ["text/csv", "application/x-ndjson"] : ["application/json"];
+      for (const type of types) {
+        expect(op.responses?.["200"]?.content?.[type], `${r} ${type}`).toBeTruthy();
+      }
+      const ok = op.responses?.["200"]?.content?.[types[0] as string];
       expect(ok?.example, `${r} example`).toBeTruthy();
       expect(ok?.schema, `${r} schema`).toBeTruthy();
       const methods = Object.keys(doc.paths[`/api/v1/public${r}`]);

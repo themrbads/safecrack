@@ -115,20 +115,23 @@ community.get("/public/communities/:slug", publicRoute(COMMUNITY), async (c) => 
   let owner = null;
   if (row.owner !== SYSTEM_OWNER) {
     const card = (await getProfileCards(c.env, [row.owner], undefined)).get(row.owner);
-    owner = card ? personOf(card) : null;
+    // A private profile has no public name, handle or avatar: no owner, as boardOf does.
+    owner = card && !card.private ? personOf(card) : null;
   }
   return sendJson(c, communityDetailOf(row, owner), "warm");
 });
 
 // ---------------------------------------------------------------------------------------------
-// Tournaments. The tournaments workstream (Wave 4) has not shipped, so a live key sees an empty
-// list and 404 on a detail until it does ("wired when owners ship"); a sandbox key sees samples.
+// Tournaments: a STUB. The tournaments feature is merged (migration 0026), but these routes are
+// not wired to its tables yet: a live key always gets an empty list and a 404 on a detail, and
+// only a sandbox key (sk_test_) sees fixtures. Wiring them means reading only public tournaments,
+// behind the tournaments flag, with entrants through getProfileCards, so it needs its own PR.
 
 describePublic({
   path: "/tournaments",
   summary: "Tournaments",
   description:
-    "Empty until the tournaments feature is live. Sandbox keys return sample tournaments.",
+    "Not wired yet: live keys always get an empty list. Sandbox keys return sample tournaments.",
   ...TOURNAMENT,
   query: zTournamentQuery,
   response: pageOf(zTournament),
@@ -157,6 +160,7 @@ community.get(
 describePublic({
   path: "/tournaments/:id",
   summary: "One tournament",
+  description: "Not wired yet: live keys always get 404. Sandbox keys return sample tournaments.",
   ...TOURNAMENT,
   response: zTournamentDetail,
   example: SANDBOX_TOURNAMENTS[0],
@@ -165,8 +169,8 @@ community.get("/public/tournaments/:id", publicRoute(TOURNAMENT), async (c) => {
   const id = c.req.param("id");
   if (c.get("sandbox")) {
     const t = SANDBOX_TOURNAMENTS.find((x) => x.id === id);
-    if (!t) throw new ApiException("not_found", "Tournament not found");
+    if (!t) throw notAvailable();
     return sendJson(c, zTournamentDetail.parse(t), "warm");
   }
-  throw new ApiException("not_found", "Tournament not found");
+  throw notAvailable();
 });

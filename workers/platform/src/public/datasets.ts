@@ -83,8 +83,10 @@ describePublic({
     "`file` is `rounds`, `crowd` or `prices` plus `.csv` or `.jsonl`. `from` and `to` are required and at most 30 days apart; a page holds at most 2,000 rows. When more follow, the `x-next-cursor` header holds the `cursor` for the next page. Licensed CC0.",
   ...ROUTE,
   query: Q,
+  contentTypes: ["text/csv", "application/x-ndjson"],
   response: zDatasetList.pick({ license: true }),
-  example: { license: "CC0-1.0" },
+  example:
+    "lock_ts,round,round_id,pool,mode,state,tickets,pot\r\n1700000000,Round111,42,Pool111,classic,settled,12,60000000\r\n",
 });
 
 const sampleRow = (name: Dataset, columns: { name: string; type: string }[]) => {
