@@ -15,6 +15,8 @@ import { log, requestLog } from "./lib/log";
 import { runObservedJobs } from "./observability/cron";
 import { reportError } from "./observability/report";
 import { routes } from "./routes";
+import { deliverBatch } from "./webhooks/deliver";
+import type { WebhookQueueMessage } from "./webhooks/fanout";
 import { shareRoute } from "./share/og";
 import { apiHeaders, withSecurityHeaders } from "./security/http";
 
@@ -109,5 +111,9 @@ export default {
   },
   scheduled: (controller, env, ctx) => runCron(controller, env, ctx),
   // Events queue consumer. Owned by indexer; consumers register in src/indexer/publish.ts.
-  queue: (batch, env) => handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
+  // `safecrack-webhooks[-staging]` is the webhook delivery queue (workstream: sdk-webhooks).
+  queue: (batch, env) =>
+    /^safecrack-webhooks(-staging)?$/.test(batch.queue)
+      ? deliverBatch(batch as MessageBatch<WebhookQueueMessage>, env)
+      : handleQueue(batch as MessageBatch<{ events: unknown[] }>, env),
 } satisfies ExportedHandler<Env>;

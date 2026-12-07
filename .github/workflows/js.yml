@@ -17,6 +17,8 @@ jobs:
       - run: npm test
       - run: node --test ops/merkle.test.mjs ops/mode-schedule.test.mjs ops/rpc-failover.test.mjs ops/duel-settle.test.mjs scripts/ai-eval.test.mjs
       - run: node --test ops/merkle.test.mjs ops/mode-schedule.test.mjs ops/rpc-failover.test.mjs scripts/lib/ops.test.mjs tests/load/lib.test.mjs
+      # The SDK tarball must build and stay under 30 KB (ADR 0028); sdk-release.yml attaches it to releases.
+      - run: npm run pack:check -w packages/sdk
 
   e2e:
     runs-on: ubuntu-latest

@@ -18,6 +18,7 @@ import { notificationsConsumer } from "../notifications/events";
 import { deadLetterIfSpent } from "../observability/job-runs";
 import { reportError } from "../observability/report";
 import { isLivePool } from "../realtime";
+import { webhooksConsumer } from "../webhooks/fanout";
 import { referralConsumer } from "../share/referrals";
 import { socialConsumer } from "../social/consumer";
 
@@ -111,7 +112,12 @@ export async function lockDueRounds(db: D1Database, now: number): Promise<Safecr
  * gets every valid event and MUST be idempotent on `event.id`: Queues deliver at least once.
  */
 export type EventConsumer = (events: SafecrackEvent[], env: Env) => Promise<void>;
-export const consumers: EventConsumer[] = [notificationsConsumer, socialConsumer, referralConsumer];
+export const consumers: EventConsumer[] = [
+  notificationsConsumer,
+  socialConsumer,
+  referralConsumer,
+  webhooksConsumer,
+];
 
 export async function handleQueue(
   batch: MessageBatch<{ events: unknown[] }>,

@@ -27,6 +27,7 @@ import { partnersJob } from "./partners";
 import { apiUsageJob } from "./public/job";
 import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
+import { webhooksJob } from "./webhooks/job";
 import { progressionTick } from "./progression/evaluate";
 import { tournamentsJob } from "./tournaments/job";
 import { statsRollupJob } from "./profiles/job";
@@ -86,6 +87,8 @@ export const jobs: Job[] = [
   // Analytics rollup (ADR 0037): minute 23 hourly, plus catch-up ticks at minute % 10 === 3 only
   // while work is left. No outside requests; at most 6 D1 calls a tick (analytics/rollup.ts MAX_CALLS).
   analyticsJob,
+  // Webhooks: 0 D1 calls most ticks; 1 on tick % 5 === 0 and 1 batch on tick % 60 === 1 (webhooks/job.ts).
+  webhooksJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,

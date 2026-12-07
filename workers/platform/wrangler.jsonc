@@ -63,6 +63,9 @@
     "FEATURE_CHAT_GROUPS": "on",
     "FEATURE_TOURNAMENTS": "on",
     "FEATURE_TEAMS": "on",
+=======
+    // Webhooks ("on" | "off"). Secret: WEBHOOK_MASTER_SECRET (wrangler secret put).
+    "FEATURE_WEBHOOKS": "on",
     // Vault widget (/embed.js, /embed/vault, /api/v1/embed/vault) and the developer portal screens.
     "FEATURE_EMBED": "on",
     "FEATURE_DEVELOPER_PORTAL": "on",
@@ -105,13 +108,28 @@
   "ai": { "binding": "AI" },
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
   "queues": {
-    "producers": [{ "binding": "EVENTS", "queue": "safecrack-events" }],
+    "producers": [
+      { "binding": "EVENTS", "queue": "safecrack-events" },
+      { "binding": "WEBHOOKS", "queue": "safecrack-webhooks" },
+      { "binding": "WEBHOOKS_DLQ", "queue": "safecrack-webhooks-dlq" }
+    ],
     "consumers": [
       {
         "queue": "safecrack-events",
         "max_batch_size": 50,
         "max_batch_timeout": 5,
         "max_retries": 3
+      },
+      // Webhook deliveries: small batches and low concurrency so one slow receiver cannot hold
+      // the rest; max_retries covers our 6 attempts (ADR 0028).
+      {
+        "queue": "safecrack-webhooks",
+        "max_batch_size": 10,
+        "max_batch_timeout": 2,
+        "max_concurrency": 2,
+        "max_retries": 6,
+        "retry_delay": 30,
+        "dead_letter_queue": "safecrack-webhooks-dlq"
       }
     ]
   },
@@ -186,6 +204,8 @@
         "FEATURE_SOLANA_PAY": "on",
         "FEATURE_TEAMS": "on",
         "FEATURE_PARTNERS": "on",
+=======
+        "FEATURE_WEBHOOKS": "on",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "on",
         "FEATURE_ABUSE_RULES": "on",
@@ -210,13 +230,26 @@
       },
       "ai": { "binding": "AI" },
       "queues": {
-        "producers": [{ "binding": "EVENTS", "queue": "safecrack-events-staging" }],
+        "producers": [
+          { "binding": "EVENTS", "queue": "safecrack-events-staging" },
+          { "binding": "WEBHOOKS", "queue": "safecrack-webhooks-staging" },
+          { "binding": "WEBHOOKS_DLQ", "queue": "safecrack-webhooks-dlq-staging" }
+        ],
         "consumers": [
           {
             "queue": "safecrack-events-staging",
             "max_batch_size": 50,
             "max_batch_timeout": 5,
             "max_retries": 3
+          },
+          {
+            "queue": "safecrack-webhooks-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 2,
+            "max_concurrency": 2,
+            "max_retries": 6,
+            "retry_delay": 30,
+            "dead_letter_queue": "safecrack-webhooks-dlq-staging"
           }
         ]
       },

@@ -14,6 +14,7 @@ import { game } from "./game";
 import { healthRoutes } from "./health";
 import { profileRoutes } from "./profiles";
 import { publicApi } from "./public";
+import { webhooks } from "./webhooks";
 import { leaderboards } from "./leaderboards";
 import { analytics } from "./analytics";
 import { insights } from "./insights";
@@ -86,11 +87,14 @@ routes.route("/", shareRoutes);
 routes.route("/", discussions);
 // Teams: rosters, invites, team accuracy, matches (workstream: teams).
 routes.route("/", teams);
+=======
 // Tournaments: schedule, sign-up, standings, prizes (workstream: tournaments; 404 unless FEATURE_TOURNAMENTS=on).
 routes.route("/", tournaments);
 // The vault widget's public data (workstream: embed-portal).
 routes.route("/", embed);
 // Public REST API, API keys and developer account (workstream: public-api).
 routes.route("/", publicApi);
+// Webhook endpoints and the event poll (workstream: sdk-webhooks).
+routes.route("/", webhooks);
 // Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
 routes.route("/", extras);

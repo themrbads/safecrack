@@ -1,6 +1,7 @@
 // Shared helpers (platform-core owns; any workstream may add small helpers here).
 import type { SafecrackEvent } from "@safecrack/shared";
 import type { PushSender } from "../notifications/sender";
+import type { WebhookQueueMessage } from "../webhooks/fanout";
 import type { RateLimiter } from "./rate-limit";
 
 export interface Env {
@@ -100,6 +101,15 @@ export interface Env {
   // Public API (workstream: public-api)
   /** Var. Only "on" serves /api/v1/public/* and /api/v1/developer/*; anything else answers 404. */
   FEATURE_PUBLIC_API?: string;
+  // Webhooks (workstream: sdk-webhooks)
+  /** Var. Only "on" serves /api/v1/developer/webhooks/*, /api/v1/public/events and delivers webhooks. */
+  FEATURE_WEBHOOKS?: string;
+  /** Secret. Master key every endpoint's signing secret is derived from (32+ random bytes, any string). */
+  WEBHOOK_MASTER_SECRET?: string;
+  /** Deliveries to send: one message `{ d: <delivery id> }` each (and `{ fan }` for a deferred fan-out). */
+  WEBHOOKS: Queue<WebhookQueueMessage>;
+  /** Deliveries that used up every attempt (kept 4 days for inspection). */
+  WEBHOOKS_DLQ: Queue<{ d: string; endpoint: string; reason: string }>;
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
