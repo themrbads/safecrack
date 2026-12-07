@@ -12,6 +12,10 @@ async function setup(page: Page, api: MockApi) {
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.route(/\/og\//, (r) => r.abort());
   await api.attach(page);
+  // Signed out has no profile, so no wallet setting to honour (a test can route its own).
+  await page.route(/\/api\/v1\/profiles\/me/, (r) =>
+    r.fulfill({ status: 404, contentType: "application/json", json: { error: { code: "not_found", message: "Not found" } } }),
+  );
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Record copies instead of touching the real clipboard.
   await page.addInitScript(() => {
