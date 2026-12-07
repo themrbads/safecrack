@@ -10,14 +10,14 @@ Every Safecrack ticket is a Solana account owned by the player's wallet, and eve
 
 - **The address is the join key.** Once a handle is shown next to an address, anyone can paste the address into an explorer and see the wallet's whole history: other apps, other tokens, other games. Hiding the address only helps if no response ever puts the two side by side.
 - **Lookups by address undo hiding.** If `/profiles/by-wallet/<address>` returns the profile of a hidden wallet, anyone who knows the address learns the handle. The same goes for a card lookup keyed by address.
-- **Explorer links carry the address.** A ticket account or transaction signature leads straight to the wallet in one click, so history rows must drop them for a hidden wallet.
-- **Timing and amounts.** Even without addresses, "bought a ticket in vault 1234 at 14:02 with picks YNYNY" can be matched against chain data. We can't remove that without hiding history entirely, so a hidden wallet's history keeps the game facts (vault, picks, score) and drops only the direct links. The app says so.
+- **Explorer links carry the address.** A ticket account or transaction signature leads straight to the wallet in one click, so history must stay owner-only for a hidden wallet. Its pagination can expose the same identifiers.
+- **Timing and amounts.** Even without addresses, "bought a ticket in vault 1234 at 14:02 with picks YNYNY" can be matched against chain data. Amounts, exact stats, and participation timelines can also identify a wallet. Other viewers see the profile identity without its history, chain-derived sections, stat details, or time series.
 
 ## What we do
 
 | Setting | Effect for other people | What it cannot do |
 |---|---|---|
-| Wallet hidden | No address in any response; by-address profile lookup is a 404; a card fetched by address comes back blank; history drops ticket addresses and signatures | Stop someone matching vault times and picks against the chain |
+| Wallet hidden | No address in any response; by-address profile lookup is a 404; a card fetched by address comes back blank; history, stats, and their pagination are owner-only | Hide tickets from the chain |
 | Profile private | Profile page, stats and history are a 404 | Hide the person's name in chat or discussions where they posted |
 | Hide from boards | Leaderboards skip the wallet (read by the leaderboards workstream) | Hide tickets from the chain |
 
