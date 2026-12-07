@@ -62,7 +62,7 @@ import {
 import { nowSecs } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { GAME_POOLS, modesOn, poolServed } from "../lib/game/deployment";
+import { CRYPTO_POOL, GAME_POOLS, modesOn, poolServed } from "../lib/game/deployment";
 import { guardSpend } from "../lib/game/budget";
 import { cosign, decodeWireTransaction, verifyPlayerSignatures } from "../lib/game/tickets";
 import { describeRoute } from "../lib/openapi";
@@ -108,6 +108,7 @@ challengeRoutes.get("/challenges/options", async (c) => {
     cap: STAKE_CAP,
     pools: pools.map((pool) => ({
       pool,
+      main: pool === (CRYPTO_POOL as string),
       rounds: results
         .filter((r) => r.pool === pool)
         .slice(0, 4)
