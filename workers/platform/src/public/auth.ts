@@ -31,7 +31,23 @@ export interface PublicRouteOptions {
 
 type Ctx = Context<PublicBindings>;
 
-const ip = (c: Ctx) => c.req.header("cf-connecting-ip") ?? "local";
+/**
+ * The caller's address for limits. An IPv6 customer owns a whole /64, so counting single
+ * addresses would let one person rotate through billions of them: key those by the /64.
+ */
+export function ipKey(raw: string): string {
+  if (!raw.includes(":")) return raw;
+  const [head = "", tail] = raw.toLowerCase().split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
+const ip = (c: Ctx) => ipKey(c.req.header("cf-connecting-ip") ?? "local");
 const AUTH_FAILS_PER_MINUTE = 30;
 /** Query parameters that look like someone put a secret in the URL, where proxies would log it. */
 const SECRET_PARAMS = ["api_key", "apikey", "access_token"];
@@ -116,7 +132,7 @@ async function authenticate(
     meter.record(key.id, o.group, 429);
     throw throttled(v.window, v.retryAfter);
   }
-  const day = await meter.checkDay(c.env, key.id, key.tier);
+  const day = await meter.checkDay(c.env, `${key.developer}:${key.tier}`, key.tier);
   if (!day.ok) {
     meter.record(key.id, o.group, 429);
     throw throttled(

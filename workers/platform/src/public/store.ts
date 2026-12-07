@@ -91,15 +91,28 @@ export async function listKeys(env: Env, wallet: string): Promise<ApiKeyView[]> 
 export async function createKey(
   env: Env,
   wallet: string,
-  input: { name: string; kind: KeyKind; scopes?: PublicScope[] },
+  input: {
+    name: string;
+    kind: KeyKind;
+    scopes?: PublicScope[];
+    /** A rotation keeps the old key's tier (a partner stays a partner). Test keys are always sandbox. */
+    tier?: Tier;
+    /** The key being rotated: it is in its grace period, so it is not counted against the caps. */
+    replaces?: string;
+  },
   now: number,
+  /** Runs after the caps pass and before the insert, e.g. to spend the daily sign-up budget. */
+  beforeInsert?: () => Promise<void>,
 ): Promise<{ key: string; apiKey: ApiKeyView }> {
   if (!KEY_KINDS.includes(input.kind)) throw new ApiException("bad_request", "Unknown key kind");
-  // Keys in their rotation grace period (revoked_at set) no longer count toward the cap.
+  // A key in its rotation grace period still works, so it still counts toward the caps (otherwise
+  // rotating again and again would pile up valid keys). Only the key being rotated is left out.
+  const replaces = input.replaces ?? "";
   const mine = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM api_keys WHERE developer = ? AND kind = ? AND revoked_at IS NULL",
+    `SELECT COUNT(*) AS n FROM api_keys
+     WHERE developer = ? AND kind = ? AND id != ? AND (revoked_at IS NULL OR revoked_at > ?)`,
   )
-    .bind(wallet, input.kind)
+    .bind(wallet, input.kind, replaces, now)
     .first<{ n: number }>();
   if ((mine?.n ?? 0) >= MAX_KEYS_PER_DEVELOPER) {
     throw new ApiException(
@@ -109,8 +122,11 @@ export async function createKey(
   }
   if (input.kind === "live") {
     const all = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM api_keys WHERE kind = 'live' AND revoked_at IS NULL",
-    ).first<{ n: number }>();
+      `SELECT COUNT(*) AS n FROM api_keys
+       WHERE kind = 'live' AND id != ? AND (revoked_at IS NULL OR revoked_at > ?)`,
+    )
+      .bind(replaces, now)
+      .first<{ n: number }>();
     if ((all?.n ?? 0) >= MAX_LIVE_KEYS_TOTAL) {
       throw new ApiException(
         "upstream_unavailable",
@@ -124,7 +140,8 @@ export async function createKey(
   }
   const fresh = await generateKey(input.kind);
   const scopes = input.scopes ? [...new Set(input.scopes)] : [...PUBLIC_SCOPES];
-  const tier: Tier = input.kind === "test" ? "sandbox" : "free";
+  const tier: Tier = input.kind === "test" ? "sandbox" : (input.tier ?? "free");
+  await beforeInsert?.();
   await env.DB.prepare(
     `INSERT INTO api_keys (id, developer, name, kind, prefix, key_hash, scopes, tier, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
