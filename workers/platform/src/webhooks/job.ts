@@ -9,6 +9,9 @@ import { clearEndpointCache } from "./store";
 
 export const webhooksJob: Job = {
   name: "webhooks",
+  // The only minutes that do anything. D1 calls count against the tick's shared budget (jobs.ts
+  // hands every job a metered `env.DB`, lib/cron-budget.ts), and a skipped tick costs nothing.
+  due: (minute) => minute % 5 === 0 || minute === 1,
   async run(env, _ctx, scheduledTime) {
     if (!webhooksOn(env)) return;
     const tick = Math.floor(scheduledTime / 60_000);
