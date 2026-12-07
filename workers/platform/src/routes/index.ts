@@ -9,6 +9,7 @@ import { communities } from "./communities";
 import { extras } from "./extras";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
+import { publicApi } from "./public";
 import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
@@ -51,5 +52,7 @@ routes.route("/", chainRoutes);
 // Share previews, Blinks and referrals (workstream: sharing-growth).
 routes.route("/", shareRoutes);
 routes.route("/", discussions);
+// Public REST API, API keys and developer account (workstream: public-api).
+routes.route("/", publicApi);
 // Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
 routes.route("/", extras);

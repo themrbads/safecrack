@@ -67,7 +67,8 @@
     // sharing-growth (docs/adr/0007): "on" turns each on.
     "FEATURE_SHARE": "off",
     "FEATURE_REFERRALS": "off",
-    "FEATURE_BLINK_BUY": "off"
+    "FEATURE_BLINK_BUY": "off",
+    "FEATURE_PUBLIC_API": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -143,7 +144,8 @@
         "FEATURE_SOCIAL_GRAPH": "off",
         "FEATURE_SHARE": "off",
         "FEATURE_REFERRALS": "off",
-        "FEATURE_BLINK_BUY": "off"
+        "FEATURE_BLINK_BUY": "off",
+        "FEATURE_PUBLIC_API": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
