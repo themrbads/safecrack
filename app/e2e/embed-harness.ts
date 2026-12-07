@@ -74,13 +74,15 @@ export async function startHarness(previewUrl: string): Promise<Harness> {
         return json(429, { error: { code: "rate_limited", message: "Slow down a little" } }, { "retry-after": "30" });
       if (h.mode === "missing") return json(404, { error: { code: "not_found", message: "No such vault" } });
       if (h.mode === "empty") return json(200, { now: Math.floor(Date.now() / 1000), vault: null, tournament: null });
-      return json(200, fixture(h.mode), { "cache-control": "public, max-age=5" });
+      return json(200, fixture(h.mode), { "cache-control": "no-store" });
     }
     const real = await handleEmbedRequest(new Request(url, { method: req.method }) as Parameters<typeof handleEmbedRequest>[0], env);
     if (real && url.pathname !== "/embed/widget.js" && url.pathname !== "/embed/widget.css") return send(res, real);
     // Everything else: the built app and the widget's own files, from vite preview.
+    // Ask preview for plain, unconditional bytes: this proxy re-wraps them in a Response.
+    const { "accept-encoding": _enc, "if-none-match": _etag, "if-modified-since": _since, ...forward } = req.headers;
     const up = httpRequest(
-      { host: preview.hostname, port: preview.port, path: req.url, method: req.method, headers: { ...req.headers, host: preview.host } },
+      { host: preview.hostname, port: preview.port, path: req.url, method: req.method, headers: { ...forward, host: preview.host } },
       async (r: IncomingMessage) => {
         const body = await new Promise<Buffer>((ok) => {
           const parts: Buffer[] = [];

@@ -32,7 +32,7 @@ const frame = (page: import("@playwright/test").Page) => page.frameLocator('ifra
 test("a widget on a foreign page shows the live vault and grows to fit", async ({ page, context }) => {
   await show(page, { layout: "full" });
   const f = frame(page);
-  await expect(f.getByText("135.00")).toBeVisible();
+  await expect(f.locator(".w-fig")).toHaveText("135.00");
   await expect(f.getByText("23 tickets")).toBeVisible();
   await expect(f.getByRole("heading", { name: "Five calls" })).toBeVisible();
   await expect(f.locator(".w-call")).toHaveCount(5);
@@ -53,7 +53,7 @@ test("a widget on a foreign page shows the live vault and grows to fit", async (
 
 test("the widget is framed by a stranger, the app is not", async ({ page }) => {
   await show(page, {});
-  await expect(frame(page).getByText("135.00")).toBeVisible();
+  await expect(frame(page).locator(".w-fig")).toHaveText("135.00");
   h.page = `<!doctype html><iframe id="app" src="${h.safecrack}/play/" width="600" height="400"></iframe>`;
   await page.goto(h.blog);
   await expect
@@ -70,7 +70,7 @@ test("the widget is framed by a stranger, the app is not", async ({ page }) => {
 
 test("a message from the wrong origin does not move the frame", async ({ page }) => {
   await show(page, { layout: "full" });
-  await expect(frame(page).getByText("135.00")).toBeVisible();
+  await expect(frame(page).locator(".w-fig")).toHaveText("135.00");
   const before = (await page.locator("iframe").boundingBox())?.height;
   // The blog page itself (a different origin from the loader's) tries to resize the frame.
   await page.evaluate(() => window.postMessage({ type: "safecrack:embed", height: 1100 }, "*"));
@@ -88,7 +88,7 @@ test("hostile settings in the snippet are harmless", async ({ page }) => {
       `<div data-safecrack="vault" data-brand="&lt;img src=x onerror=alert(1)&gt;" data-accent="red;}body{display:none" data-logo="javascript:alert(1)" data-vault="1;DROP"></div><script async src="${o}/embed.js"></script>`,
   );
   await page.goto(h.blog);
-  await expect(frame(page).getByText("135.00")).toBeVisible();
+  await expect(frame(page).locator(".w-fig")).toHaveText("135.00");
   // Bad brand was dropped (control character rule), so the default name shows; nothing ran.
   await expect(frame(page).locator(".w-brand")).toHaveText("Safecrack");
   expect(errors).toEqual([]);
@@ -125,11 +125,11 @@ test.describe("states", () => {
 
   test("server down and rate limited show a message and a retry", async ({ page }) => {
     await show(page, {}, "down");
-    await expect(frame(page).getByText("Cannot reach Safecrack")).toBeVisible();
+    await expect(frame(page).getByText("Cannot reach Safecrack").first()).toBeVisible();
     await expect(frame(page).getByRole("button", { name: "Try now" })).toBeVisible();
     h.hits.data = 0;
     await show(page, {}, "limited");
-    await expect(frame(page).getByText("Too many requests")).toBeVisible();
+    await expect(frame(page).getByText("Too many requests").first()).toBeVisible();
     expect(h.hits.data).toBe(1);
   });
 

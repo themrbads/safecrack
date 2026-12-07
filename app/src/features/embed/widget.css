@@ -288,6 +288,11 @@ body {
   text-align: center;
 }
 
+/* The hidden attribute must win over the display rules below. */
+[hidden] {
+  display: none !important;
+}
+
 /* messages: loading, empty, error, paused, offline */
 .w-msg {
   display: flex;
