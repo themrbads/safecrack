@@ -242,7 +242,10 @@ export async function statsFor(
   )
     .bind(teamId)
     .all<StatRow>();
-  return { "7d": r.results.find((x) => x.win === "7d"), all: r.results.find((x) => x.win === "all") };
+  return {
+    "7d": r.results.find((x) => x.win === "7d"),
+    all: r.results.find((x) => x.win === "all"),
+  };
 }
 
 /** Rank of a team on a window among public ranked teams, or null while unranked. */

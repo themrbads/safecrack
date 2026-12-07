@@ -18,6 +18,7 @@ import { z } from "zod";
 import { requireSession } from "../auth/session";
 import { canReadAccess, communityAccess } from "../communities/policy";
 import { viewerOf } from "../communities/viewer";
+import { canUseRoom, teamAccess } from "../teams/policy";
 import { walletStatement } from "../leaderboards/aggregate";
 import { daysOfPairs } from "../leaderboards/flags";
 import { enabled } from "../leaderboards/job";
@@ -98,6 +99,15 @@ async function assertBoardReadable(
   scope: string,
   wallet: string | null,
 ): Promise<void> {
+  if (scope.startsWith("team:")) {
+    // A team's board is for its active roster only (teams workstream); with the flag off it is gone.
+    const ok =
+      c.env.FEATURE_TEAMS === "on" &&
+      canUseRoom(await teamAccess(c.env, scope.slice("team:".length), wallet, { fresh: true }));
+    if (!ok) throw new ApiException("not_found", "Not available");
+    c.header("cache-control", "private, no-store");
+    return;
+  }
   if (!scope.startsWith("community:")) return;
   const access = await communityAccess(c.env, scope.slice("community:".length), wallet, {
     fresh: true,
@@ -211,7 +221,11 @@ describeRoute({
 });
 leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   const { scope, period, metric } = boardArgs(c);
-  await assertBoardReadable(c, scope, scope.startsWith("community:") ? await viewerOf(c) : null);
+  await assertBoardReadable(
+    c,
+    scope,
+    scope.startsWith("community:") || scope.startsWith("team:") ? await viewerOf(c) : null,
+  );
   const limit = Number(c.req.query("limit") ?? 50);
   const after = decodeCursor(c.req.query("cursor"));
   if (!Number.isInteger(limit) || limit < 1 || limit > TOP_N || after === null) {
@@ -224,7 +238,7 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   if (!c.res.headers.has("cache-control")) {
     c.header("cache-control", `public, max-age=${PRIVACY_LAG_MS / 1000}`);
   }
-  const communityBoard = scope.startsWith("community:");
+  const communityBoard = scope.startsWith("community:") || scope.startsWith("team:");
   let got = communityBoard ? undefined : cache.get(key);
   if (!got || Date.now() - got.at >= got.ttl) {
     got = await readBoard(c.env.DB, scope, period, metric, limit, after, now);

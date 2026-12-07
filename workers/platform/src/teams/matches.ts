@@ -20,7 +20,16 @@ import {
   roomIdFor,
 } from "./deps";
 import { activeRoster } from "./members";
-import { addHistory, isAdminWallet, isPublicLive, notAvailable, type TeamRow, teamById, teamBySlug, toSummary } from "./store";
+import {
+  addHistory,
+  isAdminWallet,
+  isPublicLive,
+  notAvailable,
+  type TeamRow,
+  teamById,
+  teamBySlug,
+  toSummary,
+} from "./store";
 
 type Ctx = Pick<ExecutionContext, "waitUntil">;
 
@@ -90,9 +99,13 @@ export async function proposeMatch(
   }
   for (const t of [a, b]) {
     if ((await activeRoster(env, t.id)).length < TEAM_LIMITS.minRanked) {
-      throw new ApiException("forbidden", `A team needs ${TEAM_LIMITS.minRanked} players to play a match.`, {
-        problem: "small_team",
-      });
+      throw new ApiException(
+        "forbidden",
+        `A team needs ${TEAM_LIMITS.minRanked} players to play a match.`,
+        {
+          problem: "small_team",
+        },
+      );
     }
   }
   const id = newId();
@@ -105,7 +118,17 @@ export async function proposeMatch(
         AND NOT EXISTS (SELECT 1 FROM team_matches WHERE status = 'declined' AND decided_at > ?9
               AND ((a_team = ?2 AND b_team = ?3) OR (a_team = ?3 AND b_team = ?2)))`,
   )
-    .bind(id, a.id, b.id, body.rounds, body.startsAt, actor, now, TEAM_LIMITS.pendingMatchesMax, now - TEAM_LIMITS.redeclineSecs)
+    .bind(
+      id,
+      a.id,
+      b.id,
+      body.rounds,
+      body.startsAt,
+      actor,
+      now,
+      TEAM_LIMITS.pendingMatchesMax,
+      now - TEAM_LIMITS.redeclineSecs,
+    )
     .run();
   if (!r.meta.changes) {
     throw new ApiException("conflict", "Too many open matches, or that team said no recently.", {
@@ -146,9 +169,13 @@ export async function answerMatch(
     }
     for (const t of [a, b]) {
       if (t.status !== "active" || (await activeRoster(env, t.id)).length < TEAM_LIMITS.minRanked) {
-        throw new ApiException("forbidden", `A team needs ${TEAM_LIMITS.minRanked} players to play a match.`, {
-          problem: "small_team",
-        });
+        throw new ApiException(
+          "forbidden",
+          `A team needs ${TEAM_LIMITS.minRanked} players to play a match.`,
+          {
+            problem: "small_team",
+          },
+        );
       }
     }
   }

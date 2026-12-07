@@ -188,7 +188,10 @@ export const TEAM_SLUG_PROBLEMS: Record<TeamSlugProblem, string> = {
 export function teamSlugProblem(slug: string): TeamSlugProblem | null {
   if (slug.length < TEAM_LIMITS.slugMin || slug.length > TEAM_LIMITS.slugMax) return "length";
   if (!/^[a-z0-9_-]+$/.test(slug)) return "chars";
-  if (RESERVED_SLUGS.has(slug) || ["new", "manage", "matches", "leaderboard"].includes(slug)) {
+  if (
+    RESERVED_SLUGS.has(slug) ||
+    ["new", "manage", "matches", "leaderboard", "mine"].includes(slug)
+  ) {
     return "reserved";
   }
   return null;

@@ -18,6 +18,7 @@ import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
 import { social } from "./social";
 import { safety } from "./safety";
+import { teams } from "./teams";
 
 export const VERSION = "0.1.0";
 
@@ -47,3 +48,5 @@ routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
 routes.route("/", discussions);
+// Teams: rosters, invites, team accuracy, matches (workstream: teams).
+routes.route("/", teams);

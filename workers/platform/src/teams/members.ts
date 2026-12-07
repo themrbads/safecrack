@@ -59,7 +59,9 @@ export function membershipOf(
   teamId: string,
   wallet: string,
 ): Promise<MemberRow | null> {
-  return env.DB.prepare(`SELECT ${MEMBER_COLS} FROM team_members WHERE team_id = ?1 AND wallet = ?2`)
+  return env.DB.prepare(
+    `SELECT ${MEMBER_COLS} FROM team_members WHERE team_id = ?1 AND wallet = ?2`,
+  )
     .bind(teamId, wallet)
     .first<MemberRow>();
 }
@@ -87,9 +89,7 @@ const recount = (env: Pick<Env, "DB">, teamId: string, now: number) =>
 export const isOpen = (t: TeamRow) => t.status === "active" && t.removed_at === null;
 
 const say = (env: Env, ctx: Ctx, t: TeamRow, text: string, opts?: { pinned?: boolean }) =>
-  ctx.waitUntil(
-    postSystemMessage(env, roomIdFor("team", t.id), text, opts).catch(() => {}),
-  );
+  ctx.waitUntil(postSystemMessage(env, roomIdFor("team", t.id), text, opts).catch(() => {}));
 
 // ---------- invitations ----------
 
@@ -119,7 +119,11 @@ export async function inviteHandle(
   }
   const prior = await membershipOf(env, team.id, target);
   if (prior?.status === "active") return { ok: true };
-  if (prior?.status === "left" && prior.left_at && now - prior.left_at < TEAM_LIMITS.rejoinCooldownSecs) {
+  if (
+    prior?.status === "left" &&
+    prior.left_at &&
+    now - prior.left_at < TEAM_LIMITS.rejoinCooldownSecs
+  ) {
     return { ok: true };
   }
   const open = await env.DB.prepare(
@@ -152,9 +156,13 @@ export async function inviteHandle(
 async function assertInviteBudget(env: Env, teamId: string, now: number): Promise<void> {
   const n = await invitesToday(env, teamId, now);
   if (n >= TEAM_LIMITS.invitesPerDay) {
-    throw new ApiException("rate_limited", "This team has sent its invites for today. Try again tomorrow.", {
-      problem: "invites_daily",
-    });
+    throw new ApiException(
+      "rate_limited",
+      "This team has sent its invites for today. Try again tomorrow.",
+      {
+        problem: "invites_daily",
+      },
+    );
   }
 }
 
@@ -181,7 +189,14 @@ export async function createLink(
     `INSERT INTO team_invites (team_id, code, created_by, max_uses, expires_at, created_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
   )
-    .bind(team.id, code, actor, Math.min(maxUses, TEAM_LIMITS.linkMaxUses), now + TEAM_LIMITS.inviteTtlSecs, now)
+    .bind(
+      team.id,
+      code,
+      actor,
+      Math.min(maxUses, TEAM_LIMITS.linkMaxUses),
+      now + TEAM_LIMITS.inviteTtlSecs,
+      now,
+    )
     .run();
   return (await env.DB.prepare("SELECT * FROM team_invites WHERE code = ?1")
     .bind(code)
@@ -249,7 +264,9 @@ export async function joinTeam(
         .first<InviteRow>();
   // A removed player gets back in only by a new invite to their own handle.
   if (!invite || (mine?.status === "removed" && code)) {
-    throw new ApiException("forbidden", "That invite doesn't work. Ask for a new one.", { problem: "invite" });
+    throw new ApiException("forbidden", "That invite doesn't work. Ask for a new one.", {
+      problem: "invite",
+    });
   }
   const claim = await env.DB.prepare(
     `UPDATE team_invites SET uses = uses + 1
@@ -258,7 +275,9 @@ export async function joinTeam(
     .bind(invite.id, now)
     .run();
   if (!claim.meta.changes) {
-    throw new ApiException("forbidden", "That invite has run out or expired.", { problem: "invite" });
+    throw new ApiException("forbidden", "That invite has run out or expired.", {
+      problem: "invite",
+    });
   }
   const added = await env.DB.prepare(
     `INSERT INTO team_members (team_id, wallet, role, status, joined_at, left_at, invited_by)
@@ -320,7 +339,10 @@ export async function removeMember(
   target: string,
   now: number,
 ) {
-  const [a, t] = await Promise.all([membershipOf(env, team.id, actor), membershipOf(env, team.id, target)]);
+  const [a, t] = await Promise.all([
+    membershipOf(env, team.id, actor),
+    membershipOf(env, team.id, target),
+  ]);
   if (!t || t.status !== "active" || !canRemove(a?.status === "active" ? a.role : null, t.role)) {
     throw new ApiException("forbidden", "You can't remove that player.");
   }
@@ -350,8 +372,15 @@ export async function setRole(
   role: "officer" | "member",
   now: number,
 ) {
-  const [a, t] = await Promise.all([membershipOf(env, team.id, actor), membershipOf(env, team.id, target)]);
-  if (!t || t.status !== "active" || !canSetRole(a?.status === "active" ? a.role : null, t.role, role)) {
+  const [a, t] = await Promise.all([
+    membershipOf(env, team.id, actor),
+    membershipOf(env, team.id, target),
+  ]);
+  if (
+    !t ||
+    t.status !== "active" ||
+    !canSetRole(a?.status === "active" ? a.role : null, t.role, role)
+  ) {
     throw new ApiException("forbidden", "You can't change that player's role.");
   }
   if (role === "officer" && t.role !== "officer") {
@@ -375,7 +404,9 @@ export async function setRole(
       .bind(team.id, target, role)
       .run();
   }
-  await env.DB.prepare("UPDATE team_teams SET updated_at = ?2 WHERE id = ?1").bind(team.id, now).run();
+  await env.DB.prepare("UPDATE team_teams SET updated_at = ?2 WHERE id = ?1")
+    .bind(team.id, now)
+    .run();
   forgetAccess(team.id, target);
 }
 

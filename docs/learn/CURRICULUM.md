@@ -388,7 +388,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
-| L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
+| L13.10.14 | Gamification And Competitive Systems | Team competitions | [team-competition-design](../research/team-competition-design.md), [roles-and-invites-patterns](../research/roles-and-invites-patterns.md); [ADR 0033](../adr/0033-teams-scoring-scope-limits.md) (mean of the top 5, `team` scope, limits); `packages/shared/src/teams.ts` (`scoreTeam`, `canDo`), `workers/platform/src/teams/rounds.ts`, `matches.ts`, `members.ts` |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics | [player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance || [game-mode-design](../research/game-mode-design.md) (difficulty from leg thresholds, live yes-rates); [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) |

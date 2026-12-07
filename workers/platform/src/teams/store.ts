@@ -49,9 +49,9 @@ export const TEAM_COLS = `id, slug, name, name_key, tag, colour, emblem, bio, vi
 
 export const nowSecs = () => Math.floor(Date.now() / 1000);
 
-export const notAvailable = (): never => {
+export function notAvailable(): never {
   throw new ApiException("not_found", "Not available");
-};
+}
 
 export function isAdminWallet(env: Pick<Env, "ADMIN_WALLETS">, wallet: string | undefined) {
   if (!wallet) return false;
@@ -128,9 +128,13 @@ async function checkText(
 ): Promise<{ held: boolean; labels: string[] }> {
   const r = await checkContent(env, { wallet, scope: { kind: "public" }, kind: "profile", text });
   if (r.verdict === "block") {
-    throw new ApiException("bad_request", "Some of that text isn't allowed here. Try rewording it.", {
-      labels: r.labels,
-    });
+    throw new ApiException(
+      "bad_request",
+      "Some of that text isn't allowed here. Try rewording it.",
+      {
+        labels: r.labels,
+      },
+    );
   }
   return { held: r.verdict === "hold", labels: r.labels };
 }
@@ -138,11 +142,13 @@ async function checkText(
 function checkNameAndSlug(name: string | undefined, slug: string | undefined, admin: boolean) {
   if (name !== undefined) {
     const p = teamNameProblem(name, { admin });
-    if (p) throw new ApiException("bad_request", TEAM_NAME_PROBLEMS[p], { field: "name", problem: p });
+    if (p)
+      throw new ApiException("bad_request", TEAM_NAME_PROBLEMS[p], { field: "name", problem: p });
   }
   if (slug !== undefined) {
     const p = teamSlugProblem(slug);
-    if (p) throw new ApiException("bad_request", TEAM_SLUG_PROBLEMS[p], { field: "slug", problem: p });
+    if (p)
+      throw new ApiException("bad_request", TEAM_SLUG_PROBLEMS[p], { field: "slug", problem: p });
   }
 }
 
@@ -162,9 +168,13 @@ export async function checkCreateLimits(env: Env, wallet: string, now: number): 
     .bind(wallet, now - 86_400)
     .first<{ owned: number; today: number; joined: number }>();
   if ((row?.owned ?? 0) >= TEAM_LIMITS.ownedMax) {
-    throw new ApiException("forbidden", "You already lead a team. Hand it over or disband it first.", {
-      problem: "owned",
-    });
+    throw new ApiException(
+      "forbidden",
+      "You already lead a team. Hand it over or disband it first.",
+      {
+        problem: "owned",
+      },
+    );
   }
   if ((row?.today ?? 0) >= TEAM_LIMITS.createPerDay) {
     throw new ApiException("rate_limited", "You can start one team a day. Try again tomorrow.", {

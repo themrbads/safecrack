@@ -4,7 +4,7 @@
 // every message. A removed or blocked member loses access within that cache, at once on the
 // isolate that made the change.
 import { permissionsFor } from "@safecrack/shared/safety";
-import { type TeamRole, type TeamStatus, type TeamVisibility } from "@safecrack/shared/teams";
+import type { TeamRole, TeamStatus, TeamVisibility } from "@safecrack/shared/teams";
 import type { Env } from "../lib/env";
 import { registerScopePolicy, type ScopePolicy } from "./deps";
 

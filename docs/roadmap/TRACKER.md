@@ -139,19 +139,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | review | #19 |  |
 | F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | review | #19 |  |
 | F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | review | #19 |  |
-| F3.5.01 | Team Vaults | Create a team | W4 | teams | todo |  |  |
-| F3.5.02 | Team Vaults | Team name and branding | W4 | teams | todo |  |  |
-| F3.5.03 | Team Vaults | Team profile | W4 | teams | todo |  |  |
-| F3.5.04 | Team Vaults | Team invitations | W4 | teams | todo |  |  |
-| F3.5.05 | Team Vaults | Team membership management | W4 | teams | todo |  |  |
-| F3.5.06 | Team Vaults | Team prediction competitions | W4 | teams | todo |  |  |
-| F3.5.07 | Team Vaults | Team accuracy | W4 | teams | todo |  |  |
-| F3.5.08 | Team Vaults | Team rankings | W4 | teams | todo |  |  |
-| F3.5.09 | Team Vaults | Team leaderboards | W4 | teams | todo |  |  |
-| F3.5.10 | Team Vaults | Team challenges | W4 | teams | todo |  |  |
-| F3.5.11 | Team Vaults | Team achievements | W4 | teams | todo |  |  |
-| F3.5.12 | Team Vaults | Team history | W4 | teams | todo |  |  |
-| F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | todo |  |  |
+| F3.5.01 | Team Vaults | Create a team | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.02 | Team Vaults | Team name and branding | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.03 | Team Vaults | Team profile | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.04 | Team Vaults | Team invitations | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.05 | Team Vaults | Team membership management | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.06 | Team Vaults | Team prediction competitions | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.07 | Team Vaults | Team accuracy | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.08 | Team Vaults | Team rankings | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.09 | Team Vaults | Team leaderboards | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.10 | Team Vaults | Team challenges | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.11 | Team Vaults | Team achievements | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.12 | Team Vaults | Team history | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | review | #PR | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
 | F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | todo |  |  |
 | F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | todo |  |  |
 | F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | todo |  |  |

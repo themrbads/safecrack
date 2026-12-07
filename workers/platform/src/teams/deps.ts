@@ -18,6 +18,7 @@ export {
   registerContentAdapter,
   registerScopePolicy,
   reportHeld,
+  type ScopePolicy,
 } from "../safety";
 export { recordActivity } from "../social/graph";
 
