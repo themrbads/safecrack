@@ -12,7 +12,7 @@ const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=exp
 const ACTION = "faucet";
 /** Registering as a developer (POST /developer/register verifies this action). */
 /** The actions a token can be made for (the Worker checks each). */
-export type HumanAction = "faucet" | "referral" | "developer_register";
+export type HumanAction = "faucet" | "referral" | "developer_register" | "assistant";
 export const REGISTER_ACTION = "developer_register";
 const SLOT_WAIT_MS = 5_000;
 const CHECK_MS = 90_000;

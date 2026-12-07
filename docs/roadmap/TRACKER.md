@@ -405,13 +405,6 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | review | #22 | lives in profiles-stats; insights shows your ticket per vault and links, no copy |
 | F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | review | #22 | filters: dates, asset, keyword, outcome, crowd wrong, market |
 | F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | review | #22 | CSV/JSON exports, 5,000 rows, cursor, CC0, ADR 0008 |
-| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | todo |  |  |
-| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | todo |  |  |
-| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | todo |  |  |
-| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | todo |  |  |
-| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | todo |  |  |
-| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | todo |  |  |
-| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo |  |  |
 | F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | review | #66 | market_summaries: one row per asset per vault, template first, AI replaces it (`aimarket/`) |
 | F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | review | #66 | SOL brief from `market_facts` |
 | F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | review | #66 | BTC brief from `market_facts` |
@@ -420,11 +413,6 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | review | #66 | facts: price, 15m/1h/24h/7d change, range, vault result, crowd |
 | F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | review | #66 | validator rejects any number not in the facts; fixed disclaimer line |
 | F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | review | #66 | best and worst day of the last 30 in the facts |
-| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | todo |  |  |
-| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | todo |  |  |
-| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | todo |  |  |
-| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | todo |  |  |
-| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | todo |  |  |
 | F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | review | #66 | daily digest per public community (`aicommunity/digest.ts`), flag `FEATURE_AI_COMMUNITY` |
 | F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | partial | #66 | shared types and `ai_digests.kind = tournament` are ready; the close hook waits for the tournaments tables to merge (not built yet) |
 | F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | review | #66 | top terms counted in code (`topic_trends`), model names the top 3 when budget allows |
@@ -445,6 +433,18 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
 | F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
 | F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag; Lighthouse checks allowed |
 | F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag |
 | F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | review | #12 | `lib/wallets/standard.ts`; docs/research/wallet-standard.md |
@@ -675,11 +675,6 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | todo |  |  |
 | F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | todo |  |  |
 | F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | todo |  |  |
-| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | todo |  |  |
-| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo |  |  |
-| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | todo |  |  |
-| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | todo |  |  |
-| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo |  |  |
 | F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | review | #63 | Not used: Workers static assets serve the app (ADR 0035 d6, cloudflare-extras.md) |
 | F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; nothing to configure (cloudflare-extras.md) |
 | F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; Terraform manages no DNS yet (cloudflare-extras.md) |
@@ -690,6 +685,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.9.08 | Additional Cloudflare Services | Hyperdrive | W7 | observability-reliability | review | #63 | Not needed: no external Postgres |
 | F11.9.09 | Additional Cloudflare Services | Analytics | W7 | observability-reliability | review | #63 | GraphQL Analytics API feeds the quota meter (needs a read token, HUMAN-NEEDED); meter reads "unknown" without it |
 | F11.9.10 | Additional Cloudflare Services | Wrangler CLI | W7 | observability-reliability | review | #63 | Used; deploys by hand with the repo-local login, never in agent sessions |
+| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | F12.1.01 | Core Infrastructure | Workers | W0 | adr | evaluate |  |  |
 | F12.1.02 | Core Infrastructure | Durable Objects | W0 | adr | evaluate |  |  |
 | F12.1.03 | Core Infrastructure | D1 | W0 | adr | evaluate |  |  |
@@ -893,6 +893,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
 | P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | review | #52 | foundation (#50) plus every data route (#52); behind FEATURE_PUBLIC_API |
 | P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | review | #52 | GET /api/v1/public/openapi.json: every route has an example; test checks refs and size |
+| P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
 | P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
 | P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |

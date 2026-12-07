@@ -15,6 +15,8 @@ export * from "./notifications";
 export * from "./social";
 export * from "./discussions";
 export * from "./security";
+export * from "./ai";
+export * from "./ai-rules";
 export * from "./tournaments";
 export * from "./aisummaries";
 export * from "./analytics";

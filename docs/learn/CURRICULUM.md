@@ -454,6 +454,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.09 | Ai Engineering | RAG || [llm-summaries-cached](../research/llm-summaries-cached.md); digests read stored posts and write a summary: `aicommunity/digest.ts`, `search.ts` (retrieve from D1, never from the index) |
 | L13.12.10 | Ai Engineering | AI evaluation || [ADR 0026](../adr/0026-ai-market-community.md) (results); `evals/market.json`, `evals/community.json`; `workers/platform/test/ai-evals.test.ts` |
 | L13.12.11 | Ai Engineering | Hallucination prevention || [llm-summaries-cached](../research/llm-summaries-cached.md); `aimarket/validate.ts` (every number must come from the facts); `aicommunity/classifier.ts` (untrusted text) |
+| L13.12.01 | Ai Engineering | Large language models || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md) |
+| L13.12.02 | Ai Engineering | Model inference || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/gateway.ts` |
+| L13.12.03 | Ai Engineering | Prompt engineering || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `workers/platform/src/ai/assistant/prompt.ts` (assistant PR) |
+| L13.12.04 | Ai Engineering | Structured outputs || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `packages/shared/src/ai.ts` (`ModelAnswer`) |
+| L13.12.05 | Ai Engineering | Function calling || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/gateway.ts` |
+| L13.12.06 | Ai Engineering | Tool calling || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/tools/registry.ts` |
+| L13.12.10 | Ai Engineering | AI evaluation || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `evals/assistant.json` (assistant PR) |
+| L13.12.11 | Ai Engineering | Hallucination prevention || [prompt-injection-defences](../research/prompt-injection-defences.md); `workers/platform/src/ai/guard.ts` (assistant PR) |
 | L13.12.12 | Ai Engineering | Context management |  |
 | L13.12.13 | Ai Engineering | Model selection |  |
 | L13.12.14 | Ai Engineering | AI security |  |
@@ -473,6 +481,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.13 | Ai Engineering | Model selection | [llm-inference-basics](../research/llm-inference-basics.md) (choosing a model, why ids change) |
 | L13.12.14 | Ai Engineering | AI security | [ai-security-data-privacy](../research/ai-security-data-privacy.md); injection and hidden-wallet cases in `evals/seed-analytics.json` |
 | L13.12.15 | Ai Engineering | Data privacy | [ai-security-data-privacy](../research/ai-security-data-privacy.md); no prompts or answers stored (ADR 0037) |
+| L13.12.14 | Ai Engineering | AI security || [prompt-injection-defences](../research/prompt-injection-defences.md) |
+| L13.12.15 | Ai Engineering | Data privacy || [prompt-injection-defences](../research/prompt-injection-defences.md); `migrations/0029_ai.sql` (counts only, no text stored) |
 | L13.12.16 | Ai Engineering | Machine learning fundamentals |  |
 | L13.12.17 | Ai Engineering | Classification |  |
 | L13.12.18 | Ai Engineering | Regression |  |

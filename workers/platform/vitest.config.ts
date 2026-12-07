@@ -28,6 +28,9 @@ export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
+      // The AI binding in wrangler.jsonc is remote-only and needs a logged-in account. Tests
+      // never call it: they put a scripted fake on env.AI (test/ai/mock-ai.ts).
+      remoteBindings: false,
       miniflare: {
         bindings: {
           ENVIRONMENT: "test",
@@ -57,6 +60,8 @@ export default defineConfig(async () => ({
           FEATURE_MODES: "off",
           FEATURE_PUSH: "off",
           FEATURE_BLINK_BUY: "off",
+          // The wrangler value is "on"; the assistant suites switch it on, the flag-off tests rely on this.
+          FEATURE_AI: "off",
           FEATURE_CHAT: "on",
           FEATURE_CHAT_DMS: "on",
           FEATURE_CHAT_GROUPS: "on",

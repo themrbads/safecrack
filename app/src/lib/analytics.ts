@@ -33,6 +33,8 @@ export const EVENTS = [
   "tournament_joined",
   "assistant_asked",
   "ai_answer_rated",
+  "assistant_question",
+  "assistant_answer",
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 export type Props = Record<string, string | number | boolean | null | undefined>;

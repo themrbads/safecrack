@@ -7,6 +7,7 @@ import { Link, useParams } from "react-router";
 import { Pins } from "../../components/Pins";
 import { track } from "../../lib/analytics";
 import { plural, two, usdc } from "../../lib/format";
+import { useFlag } from "../../lib/flags";
 import { useGame } from "../../state/game";
 import { useAccount } from "./useAccount";
 import { bps, getRound, insightsBase, price, type RoundDetail } from "./api";
@@ -20,6 +21,7 @@ export function RoundPage() {
   const { s } = useGame();
   const account = useAccount();
   const id = useParams().roundId ?? "";
+  const assistantOn = useFlag("ai_assistant");
   useEffect(() => {
     track("round_viewed", { round_id: id });
   }, [id]);
@@ -54,6 +56,12 @@ export function RoundPage() {
       <MarketPanel roundId={Number(id)} />
       <p>
         <Link to="/insights">All vaults</Link> · <Link to="/">Back to the open vault</Link>
+        {assistantOn && /^\d{1,19}$/.test(id) && (
+          <>
+            {" "}
+            · <Link to={`/assistant?q=${encodeURIComponent(`What happened in round ${id}?`)}`}>Ask about this vault</Link>
+          </>
+        )}
       </p>
     </section>
   );

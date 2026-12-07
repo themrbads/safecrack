@@ -42,4 +42,6 @@ infra/terraform/.terraform/
 *.tfstate
 *.tfstate.*
 infra/terraform/terraform.tfvars
+# Eval sets are checked in (not secrets).
+!evals/*.json
 *.tsbuildinfo

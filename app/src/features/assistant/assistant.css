@@ -1,0 +1,67 @@
+/* The assistant (workstream: ai-assistant). Placement only: every look comes from components/ui. */
+
+.as-layout {
+  display: grid;
+  gap: var(--s-6);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .as-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .as-aside {
+    position: sticky;
+    top: calc(var(--top-h) + var(--s-4));
+  }
+}
+.as-log {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  min-height: 12rem;
+}
+.as-msg {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 62ch;
+}
+.as-you {
+  justify-self: end;
+}
+.as-text {
+  color: var(--ink-1);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.as-fine {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.as-quota[data-over] {
+  color: var(--danger);
+}
+.as-starters,
+.as-cites {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.as-cites {
+  justify-content: flex-start;
+  align-items: center;
+}
+.as-start {
+  height: auto;
+  white-space: normal;
+  text-align: left;
+}
+@media (max-width: 639px) {
+  .as-starters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

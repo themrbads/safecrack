@@ -66,6 +66,8 @@
     // Vault widget (/embed.js, /embed/vault, /api/v1/embed/vault) and the developer portal screens.
     "FEATURE_EMBED": "on",
     "FEATURE_DEVELOPER_PORTAL": "on",
+    // AI assistant: only "on" serves /api/v1/assistant. Workers AI is free (10,000 neurons a day); the FAQ answers without it.
+    "FEATURE_AI": "on",
     // Solana extras: oracle panel, Token-2022 credentials, Discord and Telegram bots, Solana Pay QR.
     "FEATURE_ORACLE_PANEL": "on",
     "FEATURE_CREDENTIALS": "on",
@@ -99,6 +101,8 @@
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // "vectorize": [{ "binding": "VECTORIZE", "index_name": "safecrack-posts" }],  // ai-market-community: see HUMAN-NEEDED.md
+  // Workers AI (free: 10,000 neurons a day, reset 00:00 UTC). Only src/ai/gateway.ts touches it.
+  "ai": { "binding": "AI" },
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "safecrack-events" }],
@@ -175,6 +179,7 @@
         "FEATURE_TOURNAMENTS": "on",
         "FEATURE_EMBED": "on",
         "FEATURE_DEVELOPER_PORTAL": "on",
+        "FEATURE_AI": "on",
         "FEATURE_ORACLE_PANEL": "on",
         "FEATURE_CREDENTIALS": "on",
         "FEATURE_BOTS": "on",
@@ -203,7 +208,7 @@
         "FEATURE_STATUS": "on",
         "FEATURE_ERROR_REPORTING": "on"
       },
-      // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+      "ai": { "binding": "AI" },
       "queues": {
         "producers": [{ "binding": "EVENTS", "queue": "safecrack-events-staging" }],
         "consumers": [
