@@ -10,13 +10,24 @@ import {
   getTransactionDecoder,
 } from "@solana/kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ACTION_HEADERS, assertSafeActionTx } from "../src/share/actions";
-import { CARD_MAX_BYTES, escapeAttr, metaTags, pruneCards } from "../src/share/og";
+import {
+  ACTION_HEADERS,
+  ACTION_POSTS_PER_MINUTE_ALL,
+  assertSafeActionTx,
+} from "../src/share/actions";
+import {
+  CARD_MAX_BYTES,
+  escapeAttr,
+  metaTags,
+  pruneCards,
+  RENDERS_PER_CARD_PER_HOUR,
+} from "../src/share/og";
 import { type CardModel, drawCard } from "../src/share/cards";
 import { encodePng } from "../src/share/png";
 import { modelFor } from "../src/share/targets";
 import { getHotKey } from "../src/lib/solana/hot-key";
 import { prepareTicketTx } from "../src/lib/game/tickets";
+import { resetBudgetCache } from "../src/lib/game/budget";
 import { rateLimit, spendBudget } from "../src/lib/rate-limit";
 import { ctxSlot, mockRpc, newWallet, randomAddress, b64, account } from "./helpers";
 import { call, DEFAULT_PNG, LEGS, SHELL, seedRound, seedTicket } from "./share-helpers";
@@ -306,7 +317,7 @@ describe("/og cards", () => {
   it("falls back to the static image when today's render budget is used up", async () => {
     const { roundId } = await seedRound();
     const ip = "10.250.0.1";
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < RENDERS_PER_CARD_PER_HOUR; i++) {
       // Different content each time (ticket count), so each is a new render.
       await env.DB.prepare("UPDATE rounds SET tickets = ? WHERE round_id = ?")
         .bind(i + 10, roundId)
@@ -318,6 +329,23 @@ describe("/og cards", () => {
     await env.DB.prepare("UPDATE rounds SET tickets = 99 WHERE round_id = ?").bind(roundId).run();
     const limited = await call(`/og/vault/${roundId}.png`, { ip });
     expect(new Uint8Array(await limited.arrayBuffer())).toEqual(DEFAULT_PNG);
+  });
+
+  // Last in this file: it uses up the shared per-minute cap for a minute.
+  it("caps all Blink buys together before any RPC call", async () => {
+    const { roundId } = await seedRound();
+    for (let i = 0; i < ACTION_POSTS_PER_MINUTE_ALL + 1; i++) {
+      await rateLimit(env, "blink:all", ACTION_POSTS_PER_MINUTE_ALL, 60).catch(() => undefined);
+    }
+    // No RPC mock: reaching the RPC would fail this test.
+    const res = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: randomAddress() },
+      env: { FEATURE_BLINK_BUY: "on" },
+    });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    const body = (await res.json()) as Json;
+    expect(body.message).toMatch(/Too many tickets/);
   });
 });
 
@@ -420,7 +448,8 @@ describe("Solana Actions (Blinks)", () => {
       env: { FEATURE_BLINK_BUY: "on" },
     });
     const body = (await res.json()) as Json;
-    expect(res.status).toBe(200);
+    expect(JSON.stringify(body)).not.toContain("DEBUGNEVER");
+    expect(res.status, JSON.stringify(body)).toBe(200);
     expect(body.type).toBe("transaction");
     const tx = getTransactionDecoder().decode(getBase64Encoder().encode(body.transaction));
     const hot = await getHotKey(env);
@@ -441,6 +470,74 @@ describe("Solana Actions (Blinks)", () => {
       env: { FEATURE_BLINK_BUY: "on" },
     });
     expect(poor.status).toBe(400);
+  });
+
+  it("answers a thrown rate limit or budget stop in the Actions shape, with CORS", async () => {
+    const { roundId } = await seedRound();
+    const path = `/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`;
+    const on = { FEATURE_BLINK_BUY: "on" };
+    // This address's minute is used up: 429 from rateLimit(), thrown from inside the handler.
+    const ip = "10.251.0.1";
+    for (let i = 0; i < 10; i++) await rateLimit(env, `action:ip:${ip}`, 10, 60);
+    const limited = await call(path, { body: { account: randomAddress() }, env: on, ip });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("access-control-allow-origin")).toBe("*");
+    expect(limited.headers.get("x-action-version")).toBe("2.4");
+    const body = (await limited.json()) as Json;
+    expect(body.message).toBe("Slow down a little");
+    expect(body.error).toBeUndefined();
+    expect(limited.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("answers 503 in the Actions shape when the relayer is low on SOL", async () => {
+    const { roundId } = await seedRound();
+    const amount = new Uint8Array(165);
+    new DataView(amount.buffer).setBigUint64(64, 50_000_000n, true);
+    resetBudgetCache();
+    mockRpc({
+      getAccountInfo: () => ({ ...ctxSlot, value: account(amount) }),
+      getBalance: () => ({ ...ctxSlot, value: 1 }),
+    });
+    const res = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: (await newWallet()).address },
+      env: { FEATURE_BLINK_BUY: "on" },
+    });
+    expect(res.status).toBe(503);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    const body = (await res.json()) as Json;
+    expect(body.message).toMatch(/devnet SOL/);
+    expect(body.error).toBeUndefined();
+    resetBudgetCache();
+  });
+
+  it("charges the daily Blink count once per account and vault, not per request", async () => {
+    const { roundId } = await seedRound();
+    const owner = await newWallet();
+    const amount = new Uint8Array(165);
+    new DataView(amount.buffer).setBigUint64(64, 50_000_000n, true);
+    resetBudgetCache();
+    mockRpc({
+      getLatestBlockhash: () => ({
+        ...ctxSlot,
+        value: {
+          blockhash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+          lastValidBlockHeight: 1000,
+        },
+      }),
+      getAccountInfo: () => ({ ...ctxSlot, value: account(amount) }),
+      getBalance: () => ({ ...ctxSlot, value: 1_000_000_000 }),
+    });
+    const before = (await rateLimit(env, "budget:blink", 1_000_000, 86_400)).remaining;
+    for (const picks of ["l0=1&l1=0&l2=1&l3=0&l4=1", "l0=0&l1=0&l2=1&l3=0&l4=1"]) {
+      const res = await call(`/api/v1/actions/vault/${roundId}?${picks}`, {
+        body: { account: owner.address },
+        env: { FEATURE_BLINK_BUY: "on" },
+      });
+      expect(res.status).toBe(200);
+    }
+    // Two tickets built, one charged (the probes take one hit each).
+    const after = (await rateLimit(env, "budget:blink", 1_000_000, 86_400)).remaining;
+    expect(before - after).toBe(2);
   });
 
   it("refuses a tampered transaction with the relay checks", async () => {

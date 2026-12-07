@@ -50,10 +50,14 @@ export async function referralsApi<T>(path: string, init?: RequestInit): Promise
 
 /**
  * Called right after a sign-in. Sends the stored code (the cookie travels by itself); a final
- * answer (attributed, rejected, unknown code, ended campaign) forgets it. A busy one, a failed
+ * answer (attributed, rejected, unknown code, ended campaign) forgets it. A busy one (429, retried a few times), a failed
  * human check (403) or a check that couldn't run keeps it for the next sign-in.
  */
-export async function claimAfterSignIn(wallet: string): Promise<void> {
+/** The referrer's one-a-minute limit clears in 60 s: wait a little longer and ask again. */
+const BUSY_RETRY_MS = 65_000;
+const BUSY_RETRIES = 3;
+
+export async function claimAfterSignIn(wallet: string, attempt = 0): Promise<void> {
   if (!isFlagOn("referrals")) return;
   const code = storedCode() ?? cookieCode();
   if (!code) return;
@@ -76,5 +80,9 @@ export async function claimAfterSignIn(wallet: string): Promise<void> {
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status === 400 || status === 404 || status === 409) forgetCode();
+    // Busy (another friend just claimed this link): the code stays and the claim is retried.
+    else if (status === 429 && attempt < BUSY_RETRIES) {
+      setTimeout(() => void claimAfterSignIn(wallet, attempt + 1), BUSY_RETRY_MS);
+    }
   }
 }

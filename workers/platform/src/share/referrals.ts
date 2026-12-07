@@ -10,7 +10,13 @@
 //   EVENTS queue; progression turns it into XP and badges. Rewards are never money.
 // - Abuse checks reject and record a reason; patterns across a referrer's players raise a flag for
 //   an admin to review. Nothing here bans anyone automatically.
-import { REFERRAL_ALPHABET, REFERRAL_CODE_LENGTH, type SafecrackEvent } from "@safecrack/shared";
+import {
+  levelForXp,
+  REFERRAL_ALPHABET,
+  REFERRAL_CODE_LENGTH,
+  RULES_VERSION,
+  type SafecrackEvent,
+} from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { log } from "../lib/log";
@@ -430,11 +436,63 @@ export async function flagIfSuspicious(
     .run();
 }
 
-/** Queue consumer: a confirmed ticket may qualify its owner's referral. */
+/** XP for the referrer when someone they invited qualifies, and the most referrals that pay it. */
+export const REFERRAL_XP = 50;
+export const REFERRAL_XP_MAX_GRANTS = 20;
+
+/**
+ * Grant the referrer XP for one ReferralQualified event. Goes in progression's ledger the way a
+ * quest claim does (source "quest", which a refold keeps and sums into xp_quests), keyed by the
+ * referred wallet, so a second delivery changes nothing. Badges are not granted here: progression
+ * derives them from play, and a refold would delete one added from outside.
+ */
+export async function grantReferralXp(env: Env, e: SafecrackEvent): Promise<boolean> {
+  if (e.type !== "ReferralQualified") return false;
+  const { referrer, referred } = e.data;
+  const at = Math.floor(Date.parse(e.occurredAt) / 1000) || now();
+  const sourceId = `referral.${referred}`;
+  const quests =
+    "(SELECT COALESCE(SUM(amount), 0) FROM xp_ledger WHERE wallet = ? AND source = 'quest')";
+  const [ins] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO xp_ledger (id, wallet, source, source_id, amount, reason, signature, rules_version, created_at)
+       SELECT ?1 || ':quest:' || ?2, ?1, 'quest', ?2, ?3, 'invited a friend who played', NULL, ?4, ?5
+       WHERE (SELECT COUNT(*) FROM xp_ledger WHERE wallet = ?1 AND source_id LIKE 'referral.%') < ?6
+       ON CONFLICT(id) DO NOTHING RETURNING id`,
+    ).bind(referrer, sourceId, REFERRAL_XP, RULES_VERSION, at, REFERRAL_XP_MAX_GRANTS),
+    env.DB.prepare(
+      `UPDATE player_progress SET xp_quests = ${quests}, xp_total = xp_derived + ${quests}, updated_at = ?
+       WHERE wallet = ? AND xp_quests IS NOT ${quests}`,
+    ).bind(referrer, referrer, now(), referrer, referrer),
+  ]);
+  const granted = (ins?.results?.length ?? 0) > 0;
+  if (granted) {
+    const row = await env.DB.prepare("SELECT xp_total FROM player_progress WHERE wallet = ?")
+      .bind(referrer)
+      .first<{ xp_total: number }>();
+    if (row) {
+      const level = levelForXp(row.xp_total);
+      await env.DB.prepare(
+        "UPDATE player_progress SET level = ? WHERE wallet = ? AND level IS NOT ?",
+      )
+        .bind(level, referrer, level)
+        .run();
+    }
+  }
+  return granted;
+}
+
+/**
+ * Queue consumer: a confirmed ticket may qualify its owner's referral, and a qualified referral
+ * pays its XP. Both are safe to repeat (the queue delivers at least once).
+ */
 export async function referralConsumer(events: SafecrackEvent[], env: Env): Promise<void> {
   if (env.FEATURE_REFERRALS !== "on") return;
   const owners = new Set<string>();
-  for (const e of events) if (e.type === "TicketConfirmed") owners.add(e.data.owner);
+  for (const e of events) {
+    if (e.type === "TicketConfirmed") owners.add(e.data.owner);
+    else if (e.type === "ReferralQualified") await grantReferralXp(env, e);
+  }
   if (owners.size) await qualifyReferrals(env, [...owners].slice(0, 90));
 }
 
@@ -454,8 +512,8 @@ export const referralsJob = {
 
 export interface InviteStats {
   code: string;
+  /** Totals only: why an invite didn't count stays private so nobody can tune around the checks. */
   counts: Record<"pending" | "qualified" | "rejected", number>;
-  rejected: Record<string, number>;
   campaigns: {
     id: string;
     name: string;
@@ -475,17 +533,15 @@ export async function inviteStats(env: Env, wallet: string): Promise<InviteStats
     n: number;
   }>([
     env.DB.prepare(
-      "SELECT status, reason, NULL AS campaign, COUNT(*) AS n FROM referrals WHERE referrer = ? GROUP BY status, reason",
+      "SELECT status, NULL AS reason, NULL AS campaign, COUNT(*) AS n FROM referrals WHERE referrer = ? GROUP BY status",
     ).bind(wallet),
     env.DB.prepare(
       "SELECT status, NULL AS reason, campaign, COUNT(*) AS n FROM referrals WHERE referrer = ? AND campaign IS NOT NULL GROUP BY campaign, status",
     ).bind(wallet),
   ]);
   const counts = { pending: 0, qualified: 0, rejected: 0 };
-  const rejected: Record<string, number> = {};
   for (const r of byStatus?.results ?? []) {
     counts[r.status as keyof typeof counts] += r.n;
-    if (r.status === "rejected" && r.reason) rejected[r.reason] = (rejected[r.reason] ?? 0) + r.n;
   }
   const codes = await env.DB.prepare(
     `SELECT k.code, c.id, c.name, c.starts_at, c.ends_at, c.daily_cap, c.total_cap FROM referral_codes k
@@ -505,5 +561,5 @@ export async function inviteStats(env: Env, wallet: string): Promise<InviteStats
       live: campaignLive(c),
     };
   });
-  return { code, counts, rejected, campaigns };
+  return { code, counts, campaigns };
 }

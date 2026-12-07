@@ -21,9 +21,13 @@ export const referralsOn = (env: Pick<Env, "FEATURE_REFERRALS">) => env.FEATURE_
 export const CARD_CAP = 2_000;
 /** A card bigger than this isn't stored (they measure 33-50 KB). */
 export const CARD_MAX_BYTES = 60 * 1024;
-/** New renders per IP per minute, and for everyone per day (each costs ~5-8 ms CPU and a write). */
+/** New renders per IP per minute, and for everyone per day (each costs ~5-8 ms CPU and a write). The day cap is per kind of card, so
+ * tickets can't use up the vault cards' share.. */
 export const RENDERS_PER_IP_PER_MINUTE = 20;
-export const RENDERS_PER_DAY = 3_000;
+export const RENDERS_PER_DAY = 1_000;
+/** One IP's new renders a day, and one card's renders an hour (a card is stored, so repeats are waste). */
+export const RENDERS_PER_IP_PER_DAY = 200;
+export const RENDERS_PER_CARD_PER_HOUR = 4;
 /** Static fallback image (app/public/og.png). */
 export const DEFAULT_IMAGE = "/og.png";
 
@@ -110,7 +114,9 @@ async function serveCard(
 
   try {
     await rateLimit(env, `og:render:${ip(request)}`, RENDERS_PER_IP_PER_MINUTE, 60);
-    await spendBudget(env, "card_render", RENDERS_PER_DAY);
+    await rateLimit(env, `og:render:day:${ip(request)}`, RENDERS_PER_IP_PER_DAY, 86_400);
+    await rateLimit(env, `og:render:card:${cardId}`, RENDERS_PER_CARD_PER_HOUR, 3600);
+    await spendBudget(env, `card_render:${cardId.split("/")[0]}`, RENDERS_PER_DAY);
   } catch (err) {
     if (err instanceof ApiException) return staticDefault(env, url, playerCard ? PRIVATE : SHORT);
     throw err;

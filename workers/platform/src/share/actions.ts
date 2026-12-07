@@ -28,6 +28,8 @@ export const DEVNET_CHAIN = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 /** Tickets close this long before lock in a Blink, so the transaction can land in time. */
 export const LOCK_MARGIN_SECS = 30;
 export const ACTION_POSTS_PER_IP_PER_MINUTE = 10;
+/** All Blink buys together, before any RPC call. */
+export const ACTION_POSTS_PER_MINUTE_ALL = 60;
 
 export const ACTION_HEADERS: Record<string, string> = {
   "access-control-allow-origin": "*",
@@ -114,22 +116,38 @@ export function assertSafeActionTx(b64: string, relayer: string, account: string
   return tx;
 }
 
+/** True the first time this account asks to buy in this vault. */
+async function firstBuild(env: Env, account: string, roundId: number): Promise<boolean> {
+  try {
+    await rateLimit(env, `blink:built:${roundId}:${account}`, 1, 3600);
+    return true;
+  } catch (err) {
+    if (err instanceof ApiException && err.code === "rate_limited") return false;
+    throw err;
+  }
+}
+
 export const actionRoutes = new Hono<AppBindings>();
 
 actionRoutes.use("/actions/*", async (c, next) => {
   if (c.env.FEATURE_SHARE !== "on") return fail(404, "Not found");
   if (c.req.method === "OPTIONS") return actionPreflight();
-  try {
-    await next();
-  } catch (err) {
-    if (err instanceof ApiException) {
-      const status =
-        err.code === "rate_limited" ? 429 : err.code === "upstream_unavailable" ? 503 : 400;
-      return fail(status, err.message);
-    }
-    log("error", "action failed", { err: String(err) });
-    return fail(500, "Something went wrong, try again");
+  await next();
+});
+
+// Hono catches a handler's throw itself and never lets it reach a try/catch around next(), so
+// errors are turned into the Actions shape ({message} plus the CORS headers a wallet needs) here.
+actionRoutes.onError((err) => {
+  if (err instanceof ApiException) {
+    const status =
+      err.code === "rate_limited" ? 429 : err.code === "upstream_unavailable" ? 503 : 400;
+    const res = fail(status, err.message);
+    const retry = err.headers?.["retry-after"];
+    if (retry) res.headers.set("retry-after", retry);
+    return res;
   }
+  log("error", "action failed", { err: String(err) });
+  return fail(500, "Something went wrong, try again");
 });
 
 actionRoutes.get("/actions/vault/:roundId", async (c) => {
@@ -227,13 +245,26 @@ actionRoutes.post("/actions/vault/:roundId", async (c) => {
   await rateLimit(c.env, `action:ip:${ip(c)}`, ACTION_POSTS_PER_IP_PER_MINUTE, 60);
   // Its own keys and budget: a busy link must not use up the game's per-wallet or daily relays.
   await rateLimit(c.env, `blink:${account}`, 6, 60);
+  // Every address can ask, so rotating IPs and accounts must not flood the shared RPC below.
+  await rateLimit(
+    c.env,
+    "blink:all",
+    ACTION_POSTS_PER_MINUTE_ALL,
+    60,
+    "Too many tickets right now, try again in a minute",
+  );
   const rpc = getRpc(c.env);
   const hot = await getHotKey(c.env);
   const balance = await tokenAmount(rpc, await ownerTokenAccount(address(account)));
   if (balance === null || balance < BigInt(round.stake)) {
     return fail(400, "Not enough play-USDC; get some free in Safecrack first");
   }
-  await guardSpend(c.env, rpc, hot.address, "blink");
+  // The daily count is charged when the ticket is built, not when it lands (nothing tells us if
+  // it is signed). So an account is charged once per vault: asking again for the same vault (a
+  // new pick, a missed signature) is free, and only the per-minute limits above apply.
+  if (await firstBuild(c.env, account, round.round_id)) {
+    await guardSpend(c.env, rpc, hot.address, "blink");
+  }
   const b64 = await prepareTicketTx(
     {
       owner: address(account),

@@ -1,7 +1,7 @@
 // sharing-growth: referral links, attribution, abuse checks, qualification and rewards.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { REFERRAL_COOKIE } from "@safecrack/shared";
+import { REFERRAL_COOKIE, type SafecrackEvent } from "@safecrack/shared";
 import type { Env } from "../src/lib/env";
 import {
   backfillRewards,
@@ -9,6 +9,7 @@ import {
   ipBucket,
   ipPrefix,
   qualifyReferrals,
+  REFERRAL_XP,
   referralConsumer,
   sendRewards,
 } from "../src/share/referrals";
@@ -306,6 +307,47 @@ describe("qualification and rewards", () => {
     expect(sent[0]?.events[0]?.id).toBe(`referral:${me.address}`);
   });
 
+  it("pays the referrer XP once when the ReferralQualified event is consumed", async () => {
+    const a = await referrer();
+    const me = await signIn();
+    await claim(me.cookie, { code: a.code });
+    const { address: round } = await seedRound();
+    await seedTicket(round, me.address);
+    const { queue, sent } = fakeQueue();
+    await qualifyReferrals({ ...env, EVENTS: queue }, [me.address]);
+    const events = (sent[0]?.events ?? []) as SafecrackEvent[];
+    expect(events[0]?.type).toBe("ReferralQualified");
+    // Off: the event is left alone (progression flag aside, the referral flag gates it).
+    await referralConsumer(events, { ...env, FEATURE_REFERRALS: "off" });
+    const rows = () =>
+      env.DB.prepare("SELECT amount, source, source_id FROM xp_ledger WHERE wallet = ?")
+        .bind(a.address)
+        .all<{ amount: number; source: string; source_id: string }>();
+    expect((await rows()).results).toEqual([]);
+    await referralConsumer(events, { ...env, FEATURE_REFERRALS: "on" });
+    // Delivered twice: still one grant.
+    await referralConsumer(events, { ...env, FEATURE_REFERRALS: "on" });
+    expect((await rows()).results).toEqual([
+      { amount: REFERRAL_XP, source: "quest", source_id: `referral.${me.address}` },
+    ]);
+    // The totals follow when the referrer already has progress.
+    await env.DB.prepare(
+      `INSERT INTO player_progress (wallet, rules_version, state, updated_at) VALUES (?, 1, '{}', 0)
+       ON CONFLICT DO NOTHING`,
+    )
+      .bind(a.address)
+      .run();
+    const again = { ...events[0], id: "referral:other" } as SafecrackEvent;
+    again.data = { ...(again.data as object), referred: randomAddress() } as never;
+    await referralConsumer([again], { ...env, FEATURE_REFERRALS: "on" });
+    const total = await env.DB.prepare(
+      "SELECT xp_total, xp_quests FROM player_progress WHERE wallet = ?",
+    )
+      .bind(a.address)
+      .first();
+    expect(total).toEqual({ xp_total: REFERRAL_XP * 2, xp_quests: REFERRAL_XP * 2 });
+  });
+
   it("qualifies from the events queue (TicketConfirmed) and resends a reward the queue refused", async () => {
     const a = await referrer();
     const me = await signIn();
@@ -397,7 +439,7 @@ describe("qualification and rewards", () => {
     expect(stats.code).toBe(a.code);
     // a's own self-referral attempt counts as one rejected invite of a's.
     expect(stats.counts).toEqual({ pending: 1, qualified: 0, rejected: 1 });
-    expect(stats.rejected).toEqual({ self_referral: 1 });
+    expect(stats).not.toHaveProperty("rejected");
   });
 });
 

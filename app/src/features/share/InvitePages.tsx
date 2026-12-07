@@ -46,16 +46,8 @@ export function InviteLanding() {
 interface Stats {
   code: string;
   counts: { pending: number; qualified: number; rejected: number };
-  rejected: Record<string, number>;
   campaigns: { id: string; name: string; code: string; pending: number; qualified: number; live: boolean }[];
 }
-
-const REASON: Record<string, string> = {
-  self_referral: "your own wallet",
-  linked_wallet: "a wallet linked to yours",
-  existing_player: "already playing",
-  same_ip_bucket: "same network as you",
-};
 
 /** /me/invites: my link and code, how my invites are doing, and the rules. */
 export function InvitesPage() {
@@ -123,15 +115,6 @@ export function InvitesPage() {
               <dd className="num">{stats.counts.rejected}</dd>
             </div>
           </dl>
-          {Object.keys(stats.rejected).length > 0 && (
-            <p className="fine">
-              Didn't count:{" "}
-              {Object.entries(stats.rejected)
-                .map(([r, n]) => `${n} ${REASON[r] ?? r}`)
-                .join(", ")}
-              .
-            </p>
-          )}
           {stats.campaigns.length > 0 && (
             <>
               <h3 className="sub-head">Campaigns</h3>

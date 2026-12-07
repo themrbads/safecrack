@@ -67,7 +67,6 @@ async function mockAccount(page: Page, opts: { signedIn?: boolean } = {}) {
       return json(200, {
         code: CODE,
         counts: { pending: 2, qualified: 1, rejected: 1 },
-        rejected: { same_ip_bucket: 1 },
         campaigns: [],
       });
     }
