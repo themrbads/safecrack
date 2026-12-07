@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { address } from "@solana/kit";
 import {
   acceptDuelIx,
@@ -42,7 +41,6 @@ describe("relay check", () => {
       createDuelIx,
       linkDuelIx,
       settleDuelIx,
-      readFileSync,
       address,
     ];
   });
