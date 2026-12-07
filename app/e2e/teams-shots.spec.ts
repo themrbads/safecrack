@@ -57,16 +57,15 @@ const stats = (rounds: number, accuracy: number | null, ranked: boolean) => ({
   ranked,
 });
 
-const roster = (viewerRole: string | null) =>
-  [
-    { ref: "m_cap", role: "captain", joinedAt: 1_764_000_000, card: card("ace", "Ace"), you: viewerRole === "captain" },
-    { ref: "m_off", role: "officer", joinedAt: 1_764_500_000, card: card("mira"), you: false },
-    { ref: "m_a", role: "member", joinedAt: 1_765_000_000, card: card("jules", "Jules"), you: viewerRole === "member" },
-    { ref: "m_b", role: "member", joinedAt: 1_765_100_000, card: card("kofi"), you: false },
-    { ref: "m_c", role: "member", joinedAt: 1_765_200_000, card: card(null), you: false },
-    { ref: "m_d", role: "member", joinedAt: 1_765_300_000, card: card("sade"), you: false },
-    { ref: "m_e", role: "member", joinedAt: 1_765_400_000, card: card("tobi", "Tobi"), you: false },
-  ];
+const roster = (viewerRole: string | null) => [
+  { ref: "m_cap", role: "captain", joinedAt: 1_764_000_000, card: card("ace", "Ace"), you: viewerRole === "captain" },
+  { ref: "m_off", role: "officer", joinedAt: 1_764_500_000, card: card("mira"), you: false },
+  { ref: "m_a", role: "member", joinedAt: 1_765_000_000, card: card("jules", "Jules"), you: viewerRole === "member" },
+  { ref: "m_b", role: "member", joinedAt: 1_765_100_000, card: card("kofi"), you: false },
+  { ref: "m_c", role: "member", joinedAt: 1_765_200_000, card: card(null), you: false },
+  { ref: "m_d", role: "member", joinedAt: 1_765_300_000, card: card("sade"), you: false },
+  { ref: "m_e", role: "member", joinedAt: 1_765_400_000, card: card("tobi", "Tobi"), you: false },
+];
 
 const history = [
   { id: 4, kind: "match", text: "Beat Low Tide 41.2 to 38.6 over 10 vaults", at: 1_765_400_000 },
