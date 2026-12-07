@@ -48,7 +48,7 @@ export const jobs: Job[] = [
   vaultRoomsJob,
   retentionJob,
   socialNightly,
-  // Runs on minute % 5 === 4 only; at most 8 subrequests (see profiles/job.ts).
+  // Runs on minute % 5 === 4 only; reserves 10 D1 calls (see profiles/job.ts).
   statsRollupJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.

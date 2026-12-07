@@ -277,7 +277,7 @@ const readLimit: MiddlewareHandler<AppBindings> = async (c, next) => {
 describeRoute({
   method: "get",
   path: "/api/v1/profiles/me",
-  summary: "Your profile (created on first use)",
+  summary: "Your profile (read only, never creates one)",
   tags: ["profiles"],
   auth: true,
 });

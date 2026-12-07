@@ -131,6 +131,8 @@ export interface StepOptions {
   pageSize?: number;
   ticketPage?: number;
   roundPage?: number;
+  /** Asked before the refold (3 D1 calls). Return false when the tick has no room left. */
+  canRefold?: () => boolean;
   walletsPerBatch?: number;
   /** Test hook: called before each batch is sent; throwing simulates a crash mid-run. */
   beforeBatch?: (index: number) => void | Promise<void>;
@@ -513,7 +515,8 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
   }
   // A tick that counted tickets is already at its call budget: refolds wait for a quiet one.
   if (result.facts) result.queued = true;
-  else result.queued = (await refoldOne(db, now)) || result.queued;
+  else if (opts.canRefold?.() ?? true) result.queued = (await refoldOne(db, now)) || result.queued;
+  else result.queued = true;
   return result;
 }
 
