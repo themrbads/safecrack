@@ -36,7 +36,8 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "pack:check": "node scripts/pack-check.mjs"
+    "pack:check": "node scripts/pack-check.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@safecrack/shared": "*"

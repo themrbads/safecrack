@@ -181,6 +181,30 @@ export const HEADER_ATTEMPT = "safecrack-delivery-attempt";
 // ---------------------------------------------------------------------------------------------
 // Secrets and signatures (WebCrypto only: Workers, Node 20+, browsers, Deno and Bun all have it)
 
+// This package compiles with the ES2022 lib only (no DOM, no Workers types), so the few platform
+// globals used here are declared by shape. The runtime ones are the real WebCrypto objects.
+type CryptoKey = object;
+declare const crypto: {
+  subtle: {
+    importKey(
+      format: "raw",
+      key: Uint8Array<ArrayBuffer>,
+      algorithm: { name: "HMAC"; hash: "SHA-256" },
+      extractable: boolean,
+      usages: ("sign" | "verify")[],
+    ): Promise<CryptoKey>;
+    sign(algorithm: "HMAC", key: CryptoKey, data: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer>;
+    verify(
+      algorithm: "HMAC",
+      key: CryptoKey,
+      signature: Uint8Array<ArrayBuffer>,
+      data: Uint8Array<ArrayBuffer>,
+    ): Promise<boolean>;
+  };
+};
+declare const TextEncoder: new () => { encode(input: string): Uint8Array<ArrayBuffer> };
+declare function btoa(data: string): string;
+
 const enc = new TextEncoder();
 
 function b64url(bytes: Uint8Array): string {

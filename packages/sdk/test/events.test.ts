@@ -12,29 +12,35 @@ const evt = (id: string) => ({
   data: { pool: "p", roundId: "1" },
 });
 
-function setup(...replies: Parameters<typeof mockFetch>) {
+function setup(ctl: AbortController, ...replies: Parameters<typeof mockFetch>) {
   const m = mockFetch(...replies);
   const sleeps: number[] = [];
-  const ctl = new AbortController();
   const sc = new Safecrack({
     apiKey: "k",
     baseUrl: "https://api.test",
     fetch: m.fetch,
     maxRetries: 0,
+    // Yield to the event loop like a real sleep, or a loop that never idles starves timers.
     sleep: async (ms) => {
       sleeps.push(ms);
+      await new Promise((r) => setTimeout(r, 0));
     },
     random: () => 1,
   });
-  return { sc, ...m, sleeps, ctl };
+  return { sc, ...m, sleeps };
 }
 
 describe("events.poll", () => {
   it("starts from the current cursor, yields events, sends the ETag and sleeps when idle", async () => {
-    const { sc, calls, sleeps, ctl } = setup(
+    const ctl = new AbortController();
+    const { sc, calls, sleeps } = setup(
+      ctl,
       json({ data: [], next: "100" }, 200, { etag: '"a"' }),
       json({ data: [evt("e1"), evt("e2")], next: "102" }, 200, { etag: '"b"' }),
-      new Response(null, { status: 304, headers: { etag: '"b"' } }),
+      () => {
+        ctl.abort(); // the third poll is the last one
+        return new Response(null, { status: 304, headers: { etag: '"b"' } });
+      },
     );
     const got: string[] = [];
     const cursors: string[] = [];
@@ -45,21 +51,24 @@ describe("events.poll", () => {
       types: ["VaultLocked"],
     })) {
       got.push(e.id);
-      if (got.length === 2) setTimeout(() => ctl.abort(), 0);
     }
     expect(got).toEqual(["e1", "e2"]);
     expect(cursors).toEqual(["100", "102"]);
+    expect(calls).toHaveLength(3);
     expect(calls[0]?.url).not.toContain("after=");
     expect(calls[0]?.url).toContain("types=VaultLocked");
     expect(calls[1]?.url).toContain("after=100");
     expect(calls[1]?.headers["if-none-match"]).toBe('"a"');
     expect(calls[2]?.url).toContain("after=102");
     expect(calls[2]?.headers["if-none-match"]).toBe('"b"');
-    expect(sleeps[0]).toBe(1000); // idle after the first empty page; none after a page that had events
+    // idle after the empty first page and after the 304; none after the page that had events
+    expect(sleeps).toEqual([1000, 1000]);
   });
 
   it("backs off with jitter after server errors and recovers without losing the cursor", async () => {
-    const { sc, calls, sleeps, ctl } = setup(
+    const ctl = new AbortController();
+    const { sc, calls, sleeps } = setup(
+      ctl,
       apiError(500, "internal"),
       apiError(503, "unavailable"),
       json({ data: [evt("e1")], next: "7" }),
@@ -76,7 +85,9 @@ describe("events.poll", () => {
   });
 
   it("keeps going through a 429", async () => {
-    const { sc, ctl, sleeps } = setup(
+    const ctl = new AbortController();
+    const { sc, sleeps } = setup(
+      ctl,
       apiError(429, "rate_limited"),
       json({ data: [evt("e1")], next: "8" }),
     );
@@ -85,14 +96,16 @@ describe("events.poll", () => {
   });
 
   it("stops with an AuthError when the key is bad", async () => {
-    const { sc, ctl } = setup(apiError(401, "unauthorized"));
+    const ctl = new AbortController();
+    const { sc } = setup(ctl, apiError(401, "unauthorized"));
     await expect(sc.events.poll({ after: "1", signal: ctl.signal }).next()).rejects.toBeInstanceOf(
       AuthError,
     );
   });
 
   it("ends quietly when the signal is already aborted", async () => {
-    const { sc, ctl, calls } = setup(json({ data: [], next: "1" }));
+    const ctl = new AbortController();
+    const { sc, calls } = setup(ctl, json({ data: [], next: "1" }));
     ctl.abort();
     expect((await sc.events.poll({ signal: ctl.signal }).next()).done).toBe(true);
     expect(calls).toHaveLength(0);

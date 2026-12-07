@@ -323,37 +323,38 @@ export async function loadForSend(
   )
     .bind(...ids)
     .all<Record<string, unknown>>();
-  for (const r of rows.results as Record<string, never>[]) {
-    out.set(r.d_id as string, {
+  for (const r of rows.results) {
+    const g = <T>(k: string): T => r[k] as T;
+    out.set(g<string>("d_id"), {
       d: {
-        id: r.d_id,
-        endpoint_id: r.endpoint_id,
-        event_id: r.event_id,
-        event_type: r.event_type,
-        status: r.status,
-        attempts: r.attempts,
-        last_status: r.last_status,
-        last_error: r.last_error,
-        reason: r.reason,
-        next_at: r.next_at,
-        body: r.body,
-        created_at: r.d_created,
-        updated_at: r.updated_at,
+        id: g("d_id"),
+        endpoint_id: g("endpoint_id"),
+        event_id: g("event_id"),
+        event_type: g("event_type"),
+        status: g("status"),
+        attempts: g("attempts"),
+        last_status: g("last_status"),
+        last_error: g("last_error"),
+        reason: g("reason"),
+        next_at: g("next_at"),
+        body: g("body"),
+        created_at: g("d_created"),
+        updated_at: g("updated_at"),
       },
       e: {
-        id: r.e_id,
-        developer: r.developer,
-        url: r.url,
-        events: r.events,
-        description: r.description,
-        secret_version: r.secret_version,
-        previous_secret_until: r.previous_secret_until,
-        active: r.active,
-        consecutive_failures: r.consecutive_failures,
-        first_failure_at: r.first_failure_at,
-        disabled_at: r.disabled_at,
-        disabled_reason: r.disabled_reason,
-        created_at: r.e_created,
+        id: g("e_id"),
+        developer: g("developer"),
+        url: g("url"),
+        events: g("events"),
+        description: g("description"),
+        secret_version: g("secret_version"),
+        previous_secret_until: g("previous_secret_until"),
+        active: g("active"),
+        consecutive_failures: g("consecutive_failures"),
+        first_failure_at: g("first_failure_at"),
+        disabled_at: g("disabled_at"),
+        disabled_reason: g("disabled_reason"),
+        created_at: g("e_created"),
       },
     });
   }

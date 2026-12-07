@@ -52,7 +52,7 @@ export async function fanOutEvents(
   const subs = await activeSubscriptions(env, nowMs);
   if (!subs.length) return result;
   const wanted = new Set(subs.flatMap((s) => [...s.events]));
-  list = list.filter((e) => wanted.has(e.type));
+  list = list.filter((e) => (wanted as Set<string>).has(e.type));
   list = coalescePrizePool(list, nowMs);
   if (!list.length) return result;
 
