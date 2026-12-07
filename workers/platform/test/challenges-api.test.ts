@@ -179,6 +179,25 @@ describe("decline, block and expiry", () => {
       .bind(ID)
       .first<{ status: string }>();
     expect(row?.status).toBe("blocked");
+    // The API never says who blocked whom: either side just sees a declined challenge.
+    const res = await h2h(`/api/v1/challenges/${ID}`);
+    expect(((await res.json()) as { challenge: { status: string } }).challenge.status).toBe(
+      "declined",
+    );
+  });
+
+  it("leaves the job alone when the shared cron budget has no room", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await seedChallenge({ lock: now - 10 });
+    const ctx = createExecutionContext();
+    await challengesJob.run({ ...env, FEATURE_HEAD_TO_HEAD: "on" }, ctx, Date.now(), {
+      d1: { remaining: 1 },
+    } as never);
+    await waitOnExecutionContext(ctx);
+    const row = await env.DB.prepare("SELECT status FROM challenges WHERE id = ?")
+      .bind(ID)
+      .first<{ status: string }>();
+    expect(row?.status).toBe("invited");
   });
 
   it("expires an invitation after the lock and resumes after a skipped tick", async () => {

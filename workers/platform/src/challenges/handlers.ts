@@ -63,7 +63,8 @@ export const duelHandlers: ChainHandlerModule = {
          challenger = excluded.challenger, invited = excluded.invited, stake = excluded.stake,
          rent_payer = excluded.rent_payer, created_sig = excluded.created_sig, created_slot = excluded.created_slot,
          created_at = excluded.created_at
-       WHERE duels.created_sig IS NOT excluded.created_sig`,
+       WHERE duels.created_sig IS NOT excluded.created_sig
+         OR (duels.round_id IS NULL AND excluded.round_id IS NOT NULL)`,
       [
         duel,
         ix.accounts.pool,
@@ -104,7 +105,8 @@ export const duelHandlers: ChainHandlerModule = {
        ON CONFLICT(duel, player) DO UPDATE SET ticket = excluded.ticket,
          picks = COALESCE(excluded.picks, duel_links.picks), sig = excluded.sig,
          linked_at = excluded.linked_at
-       WHERE duel_links.sig IS NOT excluded.sig`,
+       WHERE duel_links.sig IS NOT excluded.sig
+         OR (duel_links.picks IS NULL AND excluded.picks IS NOT NULL)`,
       [
         ix.accounts.duel,
         ix.accounts.player,
@@ -131,7 +133,8 @@ export const duelHandlers: ChainHandlerModule = {
          winner = COALESCE(excluded.winner, duels.winner),
          to_challenger = COALESCE(excluded.to_challenger, duels.to_challenger),
          to_opponent = COALESCE(excluded.to_opponent, duels.to_opponent)
-       WHERE duels.settled_sig IS NOT excluded.settled_sig`,
+       WHERE duels.settled_sig IS NOT excluded.settled_sig
+         OR (duels.challenger_score IS NULL AND excluded.challenger_score IS NOT NULL)`,
       [
         duel,
         tx.signature,

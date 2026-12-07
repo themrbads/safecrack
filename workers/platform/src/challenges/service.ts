@@ -8,6 +8,8 @@ import {
   MAX_PENDING_OUT,
   MAX_PENDING_PER_OPPONENT,
   NO_KEY,
+  STAKE_CAP,
+  STAKE_MIN,
   stakeUnits,
 } from "@safecrack/shared/challenges";
 import { duelPda, ticketPda } from "@safecrack/shared/pdas";
@@ -199,6 +201,11 @@ export async function storeChallenge(
     throw new ApiException("bad_request", "That vault is not open for challenges");
   }
   if (acct.state !== 0) throw new ApiException("conflict", "That duel was already accepted");
+  // The program has no maximum; the app does. A stake outside the range is never listed (and stays
+  // below 2^53 base units afterwards, so Number() below is exact).
+  if (acct.stake < stakeUnits(STAKE_MIN) || acct.stake > stakeUnits(STAKE_CAP)) {
+    throw new ApiException("bad_request", `Stakes are ${STAKE_MIN} to ${STAKE_CAP} play-USDC`);
+  }
   if (acct.lockTs <= now) {
     throw new ApiException(
       "conflict",
