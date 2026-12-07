@@ -66,6 +66,9 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Teams (workstream: teams)
+  /** Var. Only "on" serves /api/v1/teams, team chat and runs the teams cron job. */
+  FEATURE_TEAMS?: string;
 }
 
 export type AppBindings = {
