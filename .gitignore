@@ -19,6 +19,7 @@ ops/logs/
 !app/package-lock.json
 dist/
 !ops/slates/*.json
+!evals/*.json
 
 # JS workspaces (wave 0)
 !package-lock.json
