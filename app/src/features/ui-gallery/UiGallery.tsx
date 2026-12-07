@@ -29,6 +29,8 @@ import {
   Stack,
   Stat,
   StatGrid,
+  CodeBlock,
+  Table,
   Switch,
   TabPanel,
   Tabs,
@@ -233,6 +235,24 @@ export function UiGallery() {
       </Section>
 
       <DataDemo />
+
+      <Section title="Code block and table">
+        <Grid min={420}>
+          <CodeBlock
+            label="Terminal"
+            code={'curl https://example.com/api/v1/public/health \\\n  -H "Authorization: Bearer $SAFECRACK_KEY"'}
+          />
+          <Table
+            label="Example table"
+            head={["Who", "Per minute", "Notes"]}
+            rows={[
+              ["No key", "20", "A small read-only part."],
+              ["Test key", "30", "Sample data only."],
+              ["Free key", "60", "Up to 3 live keys."],
+            ]}
+          />
+        </Grid>
+      </Section>
 
       <Section title="Sheet">
         <Row>
