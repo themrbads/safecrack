@@ -74,10 +74,9 @@ async function seedPeople(hidden: string, priv: string, pub: string): Promise<vo
         [pub, "plain_h"],
       ] as const
     ).flatMap(([wallet, handle]) => [
-      env.DB.prepare("UPDATE profiles SET handle = ?1, handle_key = ?1, display_name = ?1 WHERE wallet = ?2").bind(
-        handle,
-        wallet,
-      ),
+      env.DB.prepare(
+        "UPDATE profiles SET handle = ?1, handle_key = ?1, display_name = ?1 WHERE wallet = ?2",
+      ).bind(handle, wallet),
       env.DB.prepare("DELETE FROM board_entries WHERE wallet = ?").bind(wallet),
       env.DB.prepare(
         `INSERT INTO board_entries (scope, period_key, metric, wallet, score, last_slot, calls, correct,
