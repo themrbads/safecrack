@@ -1,15 +1,16 @@
 // Owned by workstream: head-to-head. The cron job (jobs.ts): expire unaccepted challenges every
 // 5 minutes, roll up the leaderboard once an hour, and send the accept and result notifications.
-// Budget per tick: at most 3 D1 calls for expiry and rollup together on the ticks that run them,
-// 1 read otherwise, and no RPC call. Notifications are capped at NOTIFY_PER_TICK. Self-healing:
+// Budget per tick: runs on minute % 5 === 2, bounds itself by `budget.d1.remaining` (see challengesJob),
+// and makes no RPC call. Notifications are capped at NOTIFY_PER_TICK. Self-healing:
 // "is it due" comes from challenge_state timestamps, not from the minute the tick landed on, so a
 // skipped tick is simply caught up by the next one.
 import { BOARD_TOP_N } from "@safecrack/shared/challenges";
 import type { Job } from "../jobs";
+import { isSubrequestLimit } from "../lib/cron-budget";
 import { nowSecs } from "../lib/db";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
-import { notify } from "../notifications/notify";
+import { deliverNotification } from "../notifications/notify";
 import { challengesOn } from "./flag";
 import { boardTotals, rankBoard, SCORED, toScored, type DuelRow } from "./records";
 
@@ -57,19 +58,19 @@ export async function rollup(env: Env, now: number): Promise<void> {
     .all<DuelRow>();
   const totals = boardTotals(results.map(toScored));
   // hideFromBoards players are left out; the same read serves every wallet in the totals.
-  const wallets = [...totals.keys()];
+  // Rank first, then look up who hid from boards for the ranked top only (at most 3 chunks of 90).
+  const top = rankBoard(totals, new Set()).slice(0, BOARD_KEEP);
   const hidden = new Set<string>();
-  for (let i = 0; i < wallets.length; i += 90) {
-    const part = wallets.slice(i, i + 90);
+  for (let i = 0; i < top.length; i += 90) {
+    const part = top.slice(i, i + 90).map(([w]) => w);
     const rows = await env.DB.prepare(
       `SELECT wallet FROM profiles WHERE hide_from_boards = 1 AND wallet IN (${part.map(() => "?").join(",")})`,
     )
       .bind(...part)
       .all<{ wallet: string }>();
     for (const r of rows.results) hidden.add(r.wallet);
-    if (i >= 270) break; // a bounded read; the next hour carries on from fresh data
   }
-  const ranked = rankBoard(totals, hidden).slice(0, BOARD_KEEP);
+  const ranked = top.filter(([w]) => !hidden.has(w));
   await env.DB.batch([
     env.DB.prepare("DELETE FROM challenge_board"),
     ...ranked.map(([w, t]) =>
@@ -95,6 +96,12 @@ interface Pending {
   voided: number;
 }
 
+/** notify() swallows its errors; a "transient" outcome means nothing went out and we must not mark it. */
+class Deferred extends Error {}
+async function send(env: Env, input: Parameters<typeof deliverNotification>[1]): Promise<void> {
+  if ((await deliverNotification(env, input)) === "transient") throw new Deferred();
+}
+
 /** The next few challenges whose accept or result nobody was told about yet. */
 export async function notifyPending(env: Env, limit = NOTIFY_PER_TICK): Promise<number> {
   const { results } = await env.DB.prepare(
@@ -113,6 +120,8 @@ export async function notifyPending(env: Env, limit = NOTIFY_PER_TICK): Promise<
     try {
       sent += await notifyOne(env, { ...c, opp: c.opp });
     } catch (err) {
+      // A limit or hiccup: nothing was sent, so nothing is marked; the next tick tries again.
+      if (err instanceof Deferred) break;
       // One bad wallet must not starve the rest: give up on this row, log it, move on.
       log("error", "challenges.notify_row_failed", { id: c.id, err: String(err) });
       await env.DB.prepare(
@@ -139,7 +148,7 @@ async function notifyOne(env: Env, c: Pending & { opp: string }): Promise<number
         : c.winner === to
           ? "You won your head-to-head"
           : "Your head-to-head is settled";
-      await notify(env, {
+      await send(env, {
         kind: "challenge_invite",
         to,
         actor: other,
@@ -155,7 +164,7 @@ async function notifyOne(env: Env, c: Pending & { opp: string }): Promise<number
       .run();
     sent++;
   } else if (c.accepted_at && !c.accept_notified) {
-    await notify(env, {
+    await send(env, {
       kind: "challenge_invite",
       to: c.challenger,
       actor: c.opp,
@@ -169,29 +178,48 @@ async function notifyOne(env: Env, c: Pending & { opp: string }): Promise<number
   return sent;
 }
 
+// D1 calls one tick may need (the job shares 50 with every other job; runJobs meters env.DB).
+const STATE_CALLS = 1;
+const EXPIRE_CALLS = 1;
+const ROLLUP_CALLS = 5; // read, up to 3 hidden-profile lookups, one batch
+const NOTIFY_CALLS = 8; // the pending read, then about 7 per notification (block check, writes, mark)
+
 export const challengesJob: Job = {
   name: "challenges",
-  async run(env, _ctx, scheduledTime) {
+  // Every 5th minute, offset away from the other 5-minute jobs (stats rollup runs at 4, progression at 1).
+  due: (minute) => minute % 5 === 2,
+  async run(env, _ctx, scheduledTime, budget) {
     if (!challengesOn(env)) return;
+    let room = budget?.d1.remaining ?? 50;
+    if (room < STATE_CALLS + EXPIRE_CALLS) return;
     const now = Math.floor(scheduledTime / 1000) || nowSecs();
     const s = await state(env);
+    room -= STATE_CALLS;
     if (now - (s.get("expired_at") ?? 0) >= EXPIRE_EVERY_SECS) {
       try {
         await expire(env, now);
+        room -= EXPIRE_CALLS;
       } catch (err) {
+        if (isSubrequestLimit(err)) return;
         log("error", "challenges.expire_failed", { err: String(err) });
       }
     }
-    if (now - (s.get("rollup_at") ?? 0) >= ROLLUP_EVERY_SECS) {
+    if (now - (s.get("rollup_at") ?? 0) >= ROLLUP_EVERY_SECS && room >= ROLLUP_CALLS) {
       try {
         await rollup(env, now);
+        room -= ROLLUP_CALLS;
       } catch (err) {
+        if (isSubrequestLimit(err)) return;
         log("error", "challenges.rollup_failed", { err: String(err) });
       }
     }
+    // As many notifications as the rest of the budget can pay for, never more than NOTIFY_PER_TICK.
+    const fit = Math.min(NOTIFY_PER_TICK, Math.floor((room - 1) / (NOTIFY_CALLS - 1)));
+    if (fit < 1) return;
     try {
-      await notifyPending(env);
+      await notifyPending(env, fit);
     } catch (err) {
+      if (isSubrequestLimit(err)) return;
       log("error", "challenges.notify_failed", { err: String(err) });
     }
   },

@@ -1,8 +1,9 @@
 // Owned by workstream: head-to-head. Hooks into other workstreams' registries: a block closes the
 // pending invitations between the pair, and the profile shows recent duels.
+import type { ProfileCard } from "@safecrack/shared";
 import type { HistoryEntry, SectionProvider } from "../profiles/sections";
 import { getProfileCards } from "../profiles/cards";
-import { registerBlockHook } from "../safety";
+import { blockedSet, registerBlockHook } from "../safety";
 import { challengesOn } from "./flag";
 import { scoredDuelsOf } from "./records";
 
@@ -22,16 +23,22 @@ export async function onBlock(
 
 registerBlockHook(onBlock);
 
+const nameable = (card: ProfileCard | undefined) => (card && !card.private ? card : undefined);
+
 /** The profile's `challenges` section: the last five scored duels, newest first. */
 export const challengesSection: SectionProvider = async (env, wallet) => {
   if (!challengesOn(env)) return {};
-  const duels = (await scoredDuelsOf(env, wallet)).slice(0, 5);
+  // A duel against someone the owner blocked (or who blocked them) is not shown.
+  const blocked = await blockedSet(env, wallet);
+  const duels = (await scoredDuelsOf(env, wallet))
+    .filter((d) => !blocked.has(d.challenger === wallet ? d.opponent : d.challenger))
+    .slice(0, 5);
   const others = duels.map((d) => (d.challenger === wallet ? d.opponent : d.challenger));
   const cards = await getProfileCards(env, others);
   const challenges: HistoryEntry[] = duels.map((d, i) => {
-    const card = cards.get(others[i] as string);
+    const card = nameable(cards.get(others[i] as string));
     return {
-      id: `${d.settledAt}:${others[i]}`,
+      id: `duel:${d.settledAt}:${i}`,
       name: `Duel vs ${card?.handle ? `@${card.handle}` : "a player"}`,
       at: d.settledAt,
       result: d.winner === null ? "Tie" : d.winner === wallet ? "Won" : "Lost",

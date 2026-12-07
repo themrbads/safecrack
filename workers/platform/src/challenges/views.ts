@@ -8,7 +8,7 @@ import {
   NOT_LINKED,
   STAKE_DECIMALS,
 } from "@safecrack/shared/challenges";
-import { offMask } from "@safecrack/shared";
+import { DEFAULT_AVATAR, offMask, type ProfileCard } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { getProfileCards } from "../profiles/cards";
 import { effectiveStatus } from "./status";
@@ -73,6 +73,12 @@ function offMaskOf(legs: string | null): number {
   } catch {
     return 0;
   }
+}
+
+/** A private profile's card without its name, for someone who is not in the duel. */
+function anonymous(card: ProfileCard | null, strip: boolean): ProfileCard | null {
+  if (!card || !strip || !card.private) return card;
+  return { ...card, handle: null, displayName: null, avatar: DEFAULT_AVATAR, href: null };
 }
 
 /** Links of many duels in one query. */
@@ -168,7 +174,8 @@ export async function buildViews(
       picks: number | null,
       score: number | null,
     ): ChallengeSide => ({
-      card: wallet ? (cards.get(wallet) ?? null) : null,
+      // A private profile is only named to the other side of the duel, never to a link visitor.
+      card: wallet ? anonymous(cards.get(wallet) ?? null, sideOfViewer === null) : null,
       picks,
       score,
     });

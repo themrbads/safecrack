@@ -19,7 +19,8 @@ export function effectiveStatus(i: StatusInput): ChallengeStatus {
   if (i.cancelledAt) return "cancelled";
   if (i.settledAt) return "settled";
   if (i.acceptedAt) return i.linked >= 2 ? "linked" : "accepted";
-  if (i.stored === "declined" || i.stored === "blocked") return i.stored;
+  // A block stays internal: the challenger sees an ordinary decline, never who blocked whom.
+  if (i.stored === "declined" || i.stored === "blocked") return "declined";
   if (i.stored === "expired" || (i.lockTs !== null && i.now >= i.lockTs)) return "expired";
   return "invited";
 }

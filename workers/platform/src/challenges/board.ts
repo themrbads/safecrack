@@ -17,7 +17,8 @@ export async function boardRows(env: Pick<Env, "DB">, limit: number): Promise<Bo
   const rows: BoardRow[] = [];
   for (const r of results) {
     const card = cards.get(r.wallet);
-    if (!card) continue;
+    // The rollup leaves hidden players out; a player who hid since then is dropped here too.
+    if (!card || card.hideFromBoards) continue;
     rows.push({
       rank: rows.length + 1,
       card,
