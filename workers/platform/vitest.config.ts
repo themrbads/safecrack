@@ -48,6 +48,8 @@ export default defineConfig(async () => ({
           FEATURE_COMMUNITIES: "on",
           FEATURE_TOURNAMENTS: "on",
           FEATURE_PROGRESSION: "on",
+          FEATURE_EMBED: "on",
+          FEATURE_DEVELOPER_PORTAL: "on",
           FEATURE_PUBLIC_API: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({

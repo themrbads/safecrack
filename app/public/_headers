@@ -1,0 +1,6 @@
+# Static files the assets engine serves without running the Worker. The Worker adds the same rule
+# to everything it serves itself (src/embed/frame.ts, ADR 0029). Only the widget's frame page
+# (/embed/vault, always answered by the Worker) may be framed by other sites.
+/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN

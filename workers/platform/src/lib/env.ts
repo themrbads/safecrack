@@ -72,6 +72,11 @@ export interface Env {
   // Tournaments (workstream: tournaments)
   /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
   FEATURE_TOURNAMENTS?: string;
+  // Embed and developer portal (workstream: embed-portal)
+  /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
+  FEATURE_EMBED?: string;
+  /** "on" lets the Worker serve the developer portal screens (/play/developers/*); else 404. */
+  FEATURE_DEVELOPER_PORTAL?: string;
   // Solana extras (workstream: solana-extras). Flags are "on" | "off"; anything else is off.
   /** "on": /api/v1/oracle/* and the oracle cron job. */
   FEATURE_ORACLE_PANEL?: string;

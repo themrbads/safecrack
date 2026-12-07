@@ -9,7 +9,7 @@
     "directory": "../../app/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/play/*"]
+    "run_worker_first": ["/api/*", "/play/*", "/embed.js", "/embed/vault"]
   },
   "d1_databases": [
     {
@@ -58,6 +58,9 @@
     "FEATURE_CHAT_DMS": "off",
     "FEATURE_CHAT_GROUPS": "off",
     "FEATURE_TOURNAMENTS": "off",
+    // Vault widget (/embed.js, /embed/vault, /api/v1/embed/vault) and the developer portal screens.
+    "FEATURE_EMBED": "off",
+    "FEATURE_DEVELOPER_PORTAL": "off",
     // Solana extras: oracle panel, Token-2022 credentials, Discord and Telegram bots, Solana Pay QR.
     "FEATURE_ORACLE_PANEL": "off",
     "FEATURE_CREDENTIALS": "off",
@@ -91,7 +94,7 @@
         "directory": "../../app/dist",
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*", "/play/*"]
+        "run_worker_first": ["/api/*", "/play/*", "/embed.js", "/embed/vault"]
       },
       "d1_databases": [
         {
@@ -134,6 +137,8 @@
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
         "FEATURE_TOURNAMENTS": "off",
+        "FEATURE_EMBED": "off",
+        "FEATURE_DEVELOPER_PORTAL": "off",
         "FEATURE_ORACLE_PANEL": "off",
         "FEATURE_CREDENTIALS": "off",
         "FEATURE_BOTS": "off",
