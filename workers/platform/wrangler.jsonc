@@ -64,6 +64,7 @@
     "FEATURE_SOLANA_PAY": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "off",
+    "FEATURE_PUBLIC_API": "off",
     // Head-to-head duels: routes, notifications and the cron job. Anything but "on" fails closed.
     "FEATURE_HEAD_TO_HEAD": "off"
   },
@@ -139,6 +140,7 @@
         "FEATURE_SOLANA_PAY": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "off",
+        "FEATURE_PUBLIC_API": "off",
         "FEATURE_HEAD_TO_HEAD": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
