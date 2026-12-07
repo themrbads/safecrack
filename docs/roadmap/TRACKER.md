@@ -411,7 +411,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
-| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | partial | #48 | assistant tool and UI chip are built; returns "not available" until ai-market-community lands its cached summaries |
+| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | todo |  |  |
 | F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | todo |  |  |
 | F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | todo |  |  |
@@ -676,10 +676,10 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | todo |  |  |
 | F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | todo |  |  |
 | F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
-| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | partial | #48 | assistant tool and UI chip are built; returns "not available" until ai-market-community lands its cached summaries |
+| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
-| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | partial | #48 | assistant tool and UI chip are built; returns "not available" until ai-market-community lands its cached summaries |
+| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | todo |  |  |
 | F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | todo |  |  |
 | F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | todo |  |  |
@@ -889,8 +889,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 50-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
-| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | partial | #48 | assistant tool and UI chip are built; returns "not available" until ai-market-community lands its cached summaries |
-| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | partial | #48 | assistant tool and UI chip are built; returns "not available" until ai-market-community lands its cached summaries |
+| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
 | P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
