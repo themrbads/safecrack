@@ -129,8 +129,9 @@ developer.post("/developer/keys", requireSession, jsonBody(zCreateKey), async (c
   const { wallet } = await activeDeveloper(c);
   const body = c.req.valid("json");
   await rateLimit(c.env, `dev:keys:${wallet}`, KEY_ACTIONS_PER_WALLET_PER_HOUR, 3600);
-  await spendBudget(c.env, "public-api-signups", SIGNUPS_PER_DAY);
-  const made = await createKey(c.env, wallet, body, nowSecs());
+  const made = await createKey(c.env, wallet, body, nowSecs(), () =>
+    spendBudget(c.env, "public-api-signups", SIGNUPS_PER_DAY),
+  );
   c.header("cache-control", "private, no-store");
   return c.json(made, 201);
 });
@@ -146,16 +147,17 @@ developer.post("/developer/keys/:id/rotate", requireSession, jsonBody(zRotateKey
   const old = await getKey(c.env, wallet, id);
   if (!old || old.revokedAt !== null) throw new ApiException("not_found", "Key not found");
   await rateLimit(c.env, `dev:keys:${wallet}`, KEY_ACTIONS_PER_WALLET_PER_HOUR, 3600);
-  await spendBudget(c.env, "public-api-signups", SIGNUPS_PER_DAY);
   const now = nowSecs();
-  // The old key stops counting toward the cap as soon as it has an end time.
   await revokeKey(c.env, wallet, id, now + graceHours * 3600);
   try {
+    // The old key is in its grace period and still counts toward the caps, except as the key
+    // being replaced; it hands its tier to the new key.
     const made = await createKey(
       c.env,
       wallet,
-      { name: old.name, kind: old.kind, scopes: old.scopes },
+      { name: old.name, kind: old.kind, scopes: old.scopes, tier: old.tier, replaces: id },
       now,
+      () => spendBudget(c.env, "public-api-signups", SIGNUPS_PER_DAY),
     );
     c.header("cache-control", "private, no-store");
     return c.json(made, 201);
