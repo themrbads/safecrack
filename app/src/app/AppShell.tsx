@@ -145,6 +145,7 @@ export function AppShell() {
   const insights = useFlag("insights");
   const progression = useFlag("progression");
   const tournaments = useFlag("tournaments");
+  const assistantOn = useFlag("ai_assistant");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
   return (
@@ -190,6 +191,11 @@ export function AppShell() {
               </button>
             )}
             <NotificationBell />
+            {assistantOn && (
+              <NavLink to="/assistant" className="icon-btn" aria-label="Ask the assistant" title="Ask the assistant">
+                <Icon name="Ask" />
+              </NavLink>
+            )}
             <button
               type="button"
               className="icon-btn theme-btn"

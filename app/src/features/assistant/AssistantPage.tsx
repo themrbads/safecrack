@@ -149,7 +149,7 @@ function Chat() {
   }, [log.length]);
 
   const ask = useMutation({
-    mutationFn: (question: string) => assistantApi.ask(question),
+    mutationFn: (question: string) => assistantApi.ask(question, !signedIn),
     onSuccess: (reply) => {
       setQuota(reply.quota);
       setLog((l) => [...l, { id: id(), role: "assistant", reply }]);

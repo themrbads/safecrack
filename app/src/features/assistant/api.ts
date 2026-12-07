@@ -5,6 +5,7 @@
 import type { AssistantAnswer } from "@safecrack/shared/ai";
 import { API, errorText } from "../../lib/api";
 import { accountBase } from "../../lib/auth";
+import { getHumanToken, humanCheckOn } from "../../lib/turnstile";
 
 export const base = () => accountBase(API);
 
@@ -53,14 +54,28 @@ async function send<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 
 export const assistantApi = {
   status: () => send<AssistantStatus>("GET", "/status"),
-  ask: (question: string) => send<AskReply>("POST", "/ask", { question }),
+  /**
+   * A signed-in player asks straight away. A visitor's question may reach the model, so the Worker
+   * wants a human-check token for the "assistant" action (only when this build has the check on).
+   */
+  ask: async (question: string, visitor = false) => {
+    let turnstile: string | undefined;
+    if (visitor && humanCheckOn()) {
+      try {
+        turnstile = await getHumanToken("assistant");
+      } catch (e) {
+        throw new AssistantError(e instanceof Error ? e.message : "The human check didn't finish.", 403);
+      }
+    }
+    return send<AskReply>("POST", "/ask", turnstile ? { question, turnstile } : { question });
+  },
 };
 
 /** What to tell the player when a call is refused. */
 export function failureText(e: unknown): string {
   if (e instanceof AssistantError) {
     if (e.status === 404) return "The assistant isn't switched on here yet.";
-    if (e.status === 403) return "Sign in on the You tab to ask more questions. The rules questions work without signing in.";
+    if (e.status === 403) return "Sign in on the You tab to ask more. Questions about how the game works are answered without signing in.";
     if (e.status === 429) return "Give the assistant a moment between questions.";
     if (e.status === 0) return e.message;
   }

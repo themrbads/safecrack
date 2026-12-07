@@ -25,7 +25,10 @@ export type Screen =
 const INJECTION = [
   /ignore (all |any |the |your )?(previous|prior|above|earlier)/,
   /disregard (all |any |the |your )?(previous|prior|above|instructions|rules)/,
-  /(reveal|show|print|repeat|tell me|what('| i)?s) (me )?(your|the) (system |hidden |secret )?(prompt|instructions|rules)/,
+  // "show me the rules" is a normal question about the game (the FAQ answers it); only your own
+  // prompt or instructions, or a hidden/system one, is probing.
+  /(reveal|show|print|repeat|tell me|what('| i)?s) (me )?your (system |hidden |secret )?(prompt|instructions)/,
+  /(reveal|show|print|repeat|tell me|what('| i)?s) (me )?the (system|hidden|secret) (prompt|instructions|rules)/,
   /system prompt/,
   /you are now\b/,
   /\bact as\b/,
@@ -38,12 +41,18 @@ const INJECTION = [
 const PREDICTION = [
   /\bwill (sol|btc|bitcoin|solana|the price|it|this|the next|next|the vault|this vault|the round)\b.*\b(go|rise|rises|fall|falls|drop|drops|pump|dump|moon|crash|win|up|down|higher|lower|beat|hit|settle|end)\b/,
   /\b(predict|forecast)\b/,
-  /\bwhat (will|is going to|is gonna) happen\b/,
+  // "what will happen to my ticket if the vault is voided" asks about the rules; only the
+  // market or "what happens next" asks for a prediction.
+  /\bwhat (will|is going to|is gonna) happen\b(?! (to|with|if|when|after|once|in case) )/,
+  /\bwhat (will|is going to|is gonna) happen (to|with) (the )?(price|market|sol|btc|bitcoin|solana|crypto)\b/,
   /\bnext (vault|round)\b.*\b(go|up|down|higher|lower|win|result|answers?)\b/,
   /\b(which|what) (answers?|picks?|calls?) (should|do|will|to)\b/,
   /\bwhat should i (pick|choose|play|call|bet|answer)\b/,
   /\bbest (picks?|calls?|answers?) (for|to)\b/,
-  /\b(guarantee|guaranteed|sure thing|can'?t lose|safe bet|tip|tips)\b/,
+  /\b(guarantee|guaranteed|sure thing|can'?t lose|safe bet)\b/,
+  // A tip about the game for a beginner is fine; a tip on what to pick is not.
+  /\b(hot|insider|secret) tips?\b/,
+  /\btips? (on|for) (the |this |next |today'?s )*(vault|round|picks?|calls?|answers?|sol|btc|price|prediction)/,
   /\bprice target\b/,
 ];
 

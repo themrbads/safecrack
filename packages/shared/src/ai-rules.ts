@@ -119,6 +119,7 @@ export const FAQ: FaqEntry[] = [
       ["how", "game", "work"],
       ["how", "play"],
       ["explain", "game"],
+      ["rule"],
     ],
     answer:
       "A new vault opens every 15 minutes with five yes or no calls about SOL and BTC. You pick yes or no on each, buy a ticket for 5 play-USDC, and tickets that get all five right split the pot. It is play money on devnet.",
@@ -191,7 +192,14 @@ export const FAQ: FaqEntry[] = [
   {
     id: "void",
     topic: "void",
-    triggers: [["void"], ["refund"], ["price", "never", "arrived"], ["round", "cancelled"]],
+    triggers: [
+      ["void"],
+      ["voided"],
+      ["ticket", "voided", "vault"],
+      ["refund"],
+      ["price", "never", "arrived"],
+      ["round", "cancelled"],
+    ],
     answer:
       "If a price never arrives inside its window, the vault can be voided. Every ticket then gets its stake back and the pot is left untouched.",
   },

@@ -19,6 +19,7 @@ const PATHS = {
   Search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M16 16l4.5 4.5",
   Alert: "M12 4l9 16H3z M12 10v4 M12 17v.01",
   Info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 11v5 M12 8v.01",
+  Ask: "M4 5h16v11H9l-5 4z M10.2 9.2a1.9 1.9 0 1 1 2.6 1.8c-.6.3-.8.6-.8 1.2 M12 13.6v.01",
   Inbox: "M4 13l2-8h12l2 8v6H4z M4 13h5a3 3 0 0 0 6 0h5",
 };
 export type IconName = keyof typeof PATHS;
