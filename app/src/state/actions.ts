@@ -8,6 +8,7 @@ import * as feel from "../lib/feel";
 import { track } from "../lib/analytics";
 import { reportError } from "../lib/errors";
 import { PROGRAM_ID } from "../lib/program";
+import { getHumanToken, humanCheckOn, needsFreshCheck } from "../lib/turnstile";
 import type { BuyArgs, GameState } from "../lib/types";
 import { useClock } from "./clock";
 import { selectedPool } from "../features/modes/store";
@@ -107,13 +108,25 @@ export function undoBuy() {
   say("Cancelled. Nothing was paid, and your calls are still set.");
 }
 
+/** The faucet, with a fresh human check first when this build asks for one. A token is single-use,
+ *  so when the Worker still says it is missing or refused, one more check runs rather than a dead end. */
+async function faucetWithCheck(owner: string) {
+  if (!humanCheckOn()) return faucet(owner);
+  try {
+    return await faucet(owner, await getHumanToken());
+  } catch (e) {
+    if (!needsFreshCheck((e as Error).message)) throw e;
+    return faucet(owner, await getHumanToken());
+  }
+}
+
 export async function claimFaucet(auto = false) {
   const ui = useUi.getState();
   const owner = activeSigner().address;
   if (auto) ui.set({ funding: "working" });
   else ui.set({ busy: true });
   try {
-    await faucet(owner);
+    await faucetWithCheck(owner);
     useUi.getState().set({ funding: "done" });
     track("faucet_claimed", { auto });
     useUi.getState().say(auto ? "Your wallet is ready with 50.00 play-USDC." : "50.00 play-USDC on the way.");
