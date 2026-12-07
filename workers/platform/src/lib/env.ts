@@ -65,9 +65,31 @@ export interface Env {
   FEATURE_CHAT?: string;
   FEATURE_CHAT_DMS?: string;
   FEATURE_CHAT_GROUPS?: string;
+  // Public API (workstream: public-api)
+  /** Var. Only "on" serves /api/v1/public/* and /api/v1/developer/*; anything else answers 404. */
+  FEATURE_PUBLIC_API?: string;
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Solana extras (workstream: solana-extras). Flags are "on" | "off"; anything else is off.
+  /** "on": /api/v1/oracle/* and the oracle cron job. */
+  FEATURE_ORACLE_PANEL?: string;
+  /** "on": /api/v1/credentials/*. */
+  FEATURE_CREDENTIALS?: string;
+  /** "on": /api/v1/bots/* (Discord and Telegram). */
+  FEATURE_BOTS?: string;
+  /** "on": the Solana Pay QR link on the vault page. */
+  FEATURE_SOLANA_PAY?: string;
+  /** Secret. Discord application public key (hex) for verifying interaction signatures. */
+  DISCORD_PUBLIC_KEY?: string;
+  /** Secret. Value given to Telegram `setWebhook` as `secret_token`. */
+  TELEGRAM_WEBHOOK_SECRET?: string;
+  /** Secret. BotFather token; only needed for result posts, not for command replies. */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** Var. The bot's username (no @), so commands addressed to other bots in a group are ignored. */
+  TELEGRAM_BOT_USERNAME?: string;
+  /** Var. Public app URL put in bot posts; the cron job has no request to take it from. */
+  PUBLIC_APP_URL?: string;
   /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
   FEATURE_SOCIAL_GRAPH?: string;
 }

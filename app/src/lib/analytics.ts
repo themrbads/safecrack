@@ -121,9 +121,20 @@ function localFlags(): Record<string, boolean> {
 }
 let overrides = localFlags();
 
-/** Is the flag on? Local override first, then PostHog, else off. */
+/** Flags a build turns on for everyone: VITE_DEFAULT_FLAGS="turnstile,other" (production sets turnstile). */
+export function buildFlags(list: string | undefined): Set<string> {
+  return new Set(
+    (list ?? "")
+      .split(",")
+      .map((f) => f.trim())
+      .filter(Boolean),
+  );
+}
+
+/** Is the flag on? Local override first, then the build's own flags, then PostHog, else off. */
 export function isFlagOn(name: string): boolean {
   if (name in overrides) return !!overrides[name];
+  if (buildFlags(import.meta.env.VITE_DEFAULT_FLAGS).has(name)) return true;
   return ph?.isFeatureEnabled(name) ?? false;
 }
 

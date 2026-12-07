@@ -21,6 +21,10 @@
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
 //   analytics_admin  /admin/analytics for the team (the Worker also needs FEATURE_ANALYTICS=on and an ADMIN_WALLETS wallet)
 //   how_it_works     /assistant/how-it-works, the explainer with a recorded assistant trace
+//   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
+//   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
+//   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
+//   solana_pay       /connect: the phone QR code (Worker: FEATURE_SOLANA_PAY)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -48,6 +52,10 @@ export type Flag =
   | "profiles"
   | "analytics_admin"
   | "how_it_works"
+  | "oracle_panel"
+  | "credentials"
+  | "bots"
+  | "solana_pay"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {

@@ -1,0 +1,46 @@
+/* Feature-only layout for the extras screens. Parts come from components/ui; this only places things. */
+.ex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.ex-qr {
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  /* A QR code is dark on light in both themes (scanners need that), so dark mode swaps the two tokens. */
+  --qr-ground: var(--bg-2);
+  --qr-dark: var(--ink-1);
+  background: var(--qr-ground);
+  width: fit-content;
+  max-width: 100%;
+}
+:root[data-theme="dark"] .ex-qr {
+  --qr-ground: var(--ink-1);
+  --qr-dark: var(--bg-1);
+}
+.ex-qr path {
+  fill: var(--qr-dark);
+}
+.ex-qr svg {
+  display: block;
+  width: min(100%, 264px);
+  height: auto;
+}
+.ex-connect {
+  display: grid;
+  gap: var(--s-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1024px) {
+  .ex-connect {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+  }
+}
+.ex-link {
+  overflow-wrap: anywhere;
+}

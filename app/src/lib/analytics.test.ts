@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ANALYTICS_EVENT_PROPS, FORBIDDEN_PROP } from "@safecrack/shared";
-import { doNotTrack, EVENTS, isFlagOn, setFlagOverrides, trackProps } from "./analytics";
+import { buildFlags, doNotTrack, EVENTS, isFlagOn, setFlagOverrides, trackProps } from "./analytics";
 
 describe("doNotTrack", () => {
   it("honours Do Not Track and Global Privacy Control", () => {
@@ -49,5 +49,23 @@ describe("events from the analytics workstream", () => {
 
   it("leave the older events alone", () => {
     expect(trackProps("ticket_failed", { reason: "x", round: 3 })).toEqual({ reason: "x", round: 3 });
+  });
+});
+
+describe("build flags", () => {
+  it("reads a comma list", () => {
+    expect([...buildFlags(" turnstile, chat ,")]).toEqual(["turnstile", "chat"]);
+    expect(buildFlags(undefined).size).toBe(0);
+  });
+
+  it("turn a flag on for everyone, but a local override still wins", () => {
+    vi.stubEnv("VITE_DEFAULT_FLAGS", "turnstile");
+    setFlagOverrides({});
+    expect(isFlagOn("turnstile")).toBe(true);
+    expect(isFlagOn("chat")).toBe(false);
+    setFlagOverrides({ turnstile: false });
+    expect(isFlagOn("turnstile")).toBe(false);
+    setFlagOverrides({});
+    vi.unstubAllEnvs();
   });
 });

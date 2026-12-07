@@ -469,16 +469,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | review | #11 | 20k µlamports on our txs; relayed priority fee capped at 200k |
 | F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | review | #11 | SetComputeUnitLimit ≤ 400k enforced by the relayer |
 | F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  | indexer workstream's ticket history API |
-| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | todo |  |  |
-| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | todo |  |  |
-| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | todo |  |  |
-| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | todo |  |  |
-| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | todo |  |  |
-| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | todo |  |  |
-| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | todo |  |  |
-| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
-| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
-| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
+| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | review | #56 | Pyth accounts read by oracleJob (D1). [ADR 0034](../adr/0034-solana-extras.md); behind FEATURE_ORACLE_PANEL |
+| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | partial |  | Researched, not built: Crossbar is dev-only rate limited and unreachable from here. [ADR 0034](../adr/0034-solana-extras.md) D2 |
+| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | review | #56 | SOL/USD in /api/v1/oracle/status |
+| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | review | #56 | BTC/USD in /api/v1/oracle/status |
+| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | review | #56 | confidence in bps and too-wide flag in /oracle/status |
+| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | review | #56 | publishTime and ageSecs in /oracle/status |
+| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | review | #56 | fresh | stale | missing verdict using the program's 180 s window |
+| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | review | #56 | oracle_health row per feed, gaps logged and gapSince shown |
+| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | review | #56 | GET /api/v1/oracle/history from price_snapshots (7 days, 200 points) |
+| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | partial | #56 | Blocked: public-api's verify route is not on main yet. `oracleStatus` and `price_snapshots` already hold what the oracle block needs (price, confidence, publish time, age); wiring is one call once the route exists |
 | F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H5). ADR 0003 |
 | F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | partial | #13 | Not used: ADR 0001 picked Helius free; the Rpc interface takes any URL |
 | F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | review | #13 | rpc.ts: getSignaturesForAddress, getTransaction, getMultipleAccounts, 429 backoff |
@@ -488,16 +488,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | review | #13 | IDL-driven decoder + order-free apply; events → safecrack-events queue + VaultRoom |
 | F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | review | #13 | Cursor backfill in the cron + scripts/reindex.mjs (full rebuild + verify) |
 | F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | review | #13 | POST /api/v1/internal/helius, constant-time secret check, dedupe by signature |
-| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
-| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | todo |  |  |
-| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | todo |  |  |
-| F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | todo |  |  |
-| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | todo |  |  |
-| F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | todo |  |  |
-| F8.5.07 | Additional Ecosystem Opportunities | DeFi partnerships | W6 | solana-extras | todo |  |  |
-| F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | todo |  |  |
-| F8.5.09 | Additional Ecosystem Opportunities | Solana mobile experiences | W6 | solana-extras | todo |  |  |
-| F8.5.10 | Additional Ecosystem Opportunities | Third-party application integrations | W6 | solana-extras | todo |  |  |
+| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | partial | #56 | QR code on /connect opens the vault (hand-written encoder, no network). Ticket purchase by wallet scan needs the sharing-growth Actions endpoint. FEATURE_SOLANA_PAY. [ADR 0034](../adr/0034-solana-extras.md) D3 |
+| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | review | #56 | Non-transferable Token-2022 mint, metadata in the mint. Backend done, devnet smoke pending ([HUMAN-NEEDED](HUMAN-NEEDED.md)). [ADR 0034](../adr/0034-solana-extras.md) D4; FEATURE_CREDENTIALS |
+| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | review | #56 | Claim needs the player's signed message; hidden wallets must confirm the public link. Gallery UI next. FEATURE_CREDENTIALS |
+| F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | partial | #56 | Researched, not built: no free resolver without a key or card was confirmed. [ADR 0034](../adr/0034-solana-extras.md) D5 |
+| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | review | #56 | Season badges use the same claim flow (`id@season`); gallery at /play/me/credentials. FEATURE_CREDENTIALS |
+| F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | partial | #56 | A mint writes one `ecosystem.credential.claimed` progression event (deterministic id, verified by the chain mint). The quest definition that counts it belongs to progression. Wallet-connect and partner-vault quests need chain evidence, so not built |
+| F8.5.07 | Additional Ecosystem Opportunities | DeFi partnerships | W6 | solana-extras | review | #56 | DeFi partner one-pager drafted in docs/partnerships/partners-one-pager.md. Outreach is Heris's |
+| F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | review | #56 | Wallet partner one-pager drafted in docs/partnerships/partners-one-pager.md. Outreach is Heris's |
+| F8.5.09 | Additional Ecosystem Opportunities | Solana mobile experiences | W6 | solana-extras | partial | #56 | MWA check not run: it needs a package download and an Android device. Steps are in docs/research/dialect-and-wallet-reach.md and HUMAN-NEEDED |
+| F8.5.10 | Additional Ecosystem Opportunities | Third-party application integrations | W6 | solana-extras | review | #56 | Covered by the public API and widget once they ship; linked from docs/partnerships/partners-one-pager.md |
 | F8.6.01 | Partner-Sponsored Vaults | DeFi protocols | W6 | partners | todo |  |  |
 | F8.6.02 | Partner-Sponsored Vaults | NFT communities | W6 | partners | todo |  |  |
 | F8.6.03 | Partner-Sponsored Vaults | Solana infrastructure providers | W6 | partners | todo |  |  |
@@ -604,16 +604,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.3.09 | Notification System | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
 | F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | review | #33 | 
 | F10.3.11 | Notification System | Notification preferences | W3 | notifications | review | #33 | 
-| F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
-| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | todo |  |  |
-| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | todo |  |  |
-| F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | todo |  |  |
-| F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | todo |  |  |
-| F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | todo |  |  |
-| F10.4.07 | Distribution Channels | Community campaigns | W6 | solana-extras | todo |  |  |
-| F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | todo |  |  |
-| F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | todo |  |  |
-| F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | todo |  |  |
+| F10.4.01 | Distribution Channels | X | W6 | solana-extras | review | #56 | X: no free posting API, so share-intent links only. Plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | review | #56 | POST /api/v1/bots/telegram, commands and result posts; needs TELEGRAM_BOT_TOKEN and secret (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D7 |
+| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | review | #56 | Discord interactions and channel-webhook formatter; needs DISCORD_PUBLIC_KEY (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D6 |
+| F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | review | #56 | Widget ships with the public API; plan in docs/partnerships/distribution.md |
+| F10.4.07 | Distribution Channels | Community campaigns | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | review | #56 | Referral links come from sharing-growth; plan in docs/partnerships/distribution.md |
+| F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
 | F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | review | #12 | `landing_viewed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | review | #12 | `practice_started`/`practice_completed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | review | #12 | `wallet_connected`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
@@ -762,9 +762,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.7.05 | Communication And Notifications | Browser notifications | W0 | adr | evaluate |  |  |
 | F12.7.06 | Communication And Notifications | PWA push notifications | W0 | adr | evaluate |  |  |
 | F12.7.07 | Communication And Notifications | User messaging | W0 | adr | evaluate |  |  |
-| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  |  |
-| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  |  |
-| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  |  |
+| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D8 (no free channel confirmed; registry email drafted for Heris) |
+| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D6 (webhooks plus HTTP interactions, no gateway) |
+| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D7 (webhook secret header, replies in the response) |
 | F12.7.11 | Communication And Notifications | X API | W0 | adr | evaluate |  |  |
 | F12.8.01 | Ai And Data Intelligence | OpenAI API | W0 | adr | evaluate |  |  |
 | F12.8.02 | Ai And Data Intelligence | Cloudflare Workers AI | W0 | adr | evaluate |  |  |
@@ -891,15 +891,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
 | P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
-| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
-| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
+| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | building |  | foundation: publicRoute(), health, CORS; data routes follow |
+| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | building |  | GET /api/v1/public/openapi.json filtered by tag; examples per route as routes land |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
-| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | todo |  |  |
-| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | todo |  |  |
-| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | todo |  |  |
+| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
+| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
+| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
-| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | todo |  |  |
+| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |
 | P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
 | P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | todo |  |  |
 | P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | todo |  |  |

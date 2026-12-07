@@ -69,6 +69,10 @@ export const routes: RouteObject[] = [
       { path: "assistant/how-it-works", element: <HowItWorksRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },
+      // Extras (oracle panel, credentials, bots and the phone QR): each loads on demand and sends you home with its flag off.
+      { path: "oracle", lazy: async () => ({ Component: (await import("../features/extras/OraclePage")).OraclePage }) },
+      { path: "me/credentials", lazy: async () => ({ Component: (await import("../features/extras/CredentialsPage")).CredentialsPage }) },
+      { path: "connect", lazy: async () => ({ Component: (await import("../features/extras/ConnectPage")).ConnectPage }) },
       { path: "u/:handle", element: <PlayerRoute /> },
       { path: "me/stats", element: <MeStatsRoute /> },
       {
