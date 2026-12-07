@@ -57,7 +57,6 @@ import {
   addEditor,
   applyPartner,
   decide,
-  memberWallets,
   type PartnerRow,
   parseLinks,
   partnerBySlug,
@@ -186,13 +185,16 @@ doc(
 );
 partnerRoutes.get("/partners/:slug", requireSession, async (c) => {
   const p = await requireMember(c.env, slugOf(c), me(c));
-  const wallets = await memberWallets(c.env, p.id);
   const roles = await c.env.DB.prepare(
     "SELECT wallet, role FROM partner_members WHERE partner_id = ?1",
   )
     .bind(p.id)
     .all<{ wallet: string; role: string }>();
-  const cards = await getProfileCards(c.env, wallets, me(c));
+  const cards = await getProfileCards(
+    c.env,
+    roles.results.map((r) => r.wallet),
+    me(c),
+  );
   const [campaigns, announcements, grants, logo] = await Promise.all([
     listCampaigns(c.env, p.id),
     listAnnouncements(c.env, p.id),
@@ -246,6 +248,39 @@ partnerRoutes.put("/partners/:slug/brand", requireSession, jsonBody(zUpdateBrand
 doc("put", "/partners/{slug}/logo", "Upload the logo (PNG or WebP, at most 32 KB, one an hour)", {
   auth: true,
 });
+/** Reads a body but stops (and refuses) once it passes `max` bytes, so a chunked upload with no
+ *  content-length can't make the Worker buffer an oversize body. */
+async function readCapped(
+  body: ReadableStream<Uint8Array> | null,
+  max: number,
+): Promise<Uint8Array> {
+  const tooBig = () =>
+    new ApiException("bad_request", "The logo must be a PNG or WebP of at most 32 KB.", {
+      field: "logo",
+    });
+  if (!body) return new Uint8Array(0);
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) {
+      await reader.cancel().catch(() => undefined);
+      throw tooBig();
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 partnerRoutes.put("/partners/:slug/logo", requireSession, async (c) => {
   const p = await requireMember(c.env, slugOf(c), me(c));
   const declared = Number(c.req.header("content-length") ?? 0);
@@ -254,7 +289,7 @@ partnerRoutes.put("/partners/:slug/logo", requireSession, async (c) => {
       field: "logo",
     });
   }
-  const buf = new Uint8Array(await c.req.arrayBuffer());
+  const buf = await readCapped(c.req.raw.body, PARTNER_LIMITS.logoMaxBytes);
   const type = await setLogo(c.env, p, me(c), buf);
   return c.json({ logo: { type, bytes: buf.length } });
 });

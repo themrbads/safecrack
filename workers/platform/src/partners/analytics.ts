@@ -98,7 +98,7 @@ const ROLLUP_PAGE = 20;
 /**
  * Recomputes today's tickets, players, sign-ups and pot added for each active campaign from the
  * indexer's read model, in at most two D1 calls: one to list campaigns, one batch of upserts.
- * Pot added counts only PotFunded from wallets on the partner's team (ADR 0030).
+ * Pot added counts only PotFunded from the partner owner's wallet (ADR 0030).
  */
 export async function runRollup(env: Env, now: number): Promise<number> {
   const { results } = await env.DB.prepare(
@@ -129,7 +129,7 @@ export async function runRollup(env: Env, now: number): Promise<number> {
                      FROM chain_events e
                     WHERE e.type = 'PotFunded' AND e.pool = ?4 AND e.occurred_at >= ?7 AND e.occurred_at < ?8
                       AND json_extract(e.envelope, '$.data.funder') IN
-                          (SELECT wallet FROM partner_members WHERE partner_id = ?1)), 0),
+                          (SELECT wallet FROM partner_members WHERE partner_id = ?1 AND role = 'owner')), 0),
          ?9
        ON CONFLICT (partner_id, campaign_id, day) DO UPDATE SET
          tickets = excluded.tickets, players = excluded.players, signups = excluded.signups,

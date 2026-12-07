@@ -104,10 +104,14 @@ export async function requireMember(
   return p;
 }
 
-/** Wallets that count as the partner for funding proof (ADR 0030): its team. */
-export async function memberWallets(env: Pick<Env, "DB">, partnerId: string): Promise<string[]> {
+/**
+ * Wallets that count as the partner for funding proof (ADR 0030): the owner's wallet only. An
+ * owner can add any wallet as an editor without its consent, so editors must not count or a
+ * partner could claim somebody else's PotFunded as its own sponsorship.
+ */
+export async function ownerWallets(env: Pick<Env, "DB">, partnerId: string): Promise<string[]> {
   const { results } = await env.DB.prepare(
-    "SELECT wallet FROM partner_members WHERE partner_id = ?1 LIMIT 10",
+    "SELECT wallet FROM partner_members WHERE partner_id = ?1 AND role = 'owner' LIMIT 10",
   )
     .bind(partnerId)
     .all<{ wallet: string }>();

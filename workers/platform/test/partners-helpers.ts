@@ -40,7 +40,10 @@ export async function call(
     "cf-connecting-ip": `10.6.${(Math.random() * 250) | 0}.${(Math.random() * 250) | 0}`,
   };
   let payload: BodyInit | undefined;
-  if (body instanceof Uint8Array) {
+  if (body instanceof ReadableStream) {
+    headers["content-type"] = "application/octet-stream";
+    payload = body;
+  } else if (body instanceof Uint8Array) {
     headers["content-type"] = "application/octet-stream";
     payload = body.slice().buffer as ArrayBuffer;
   } else if (body !== undefined) {
@@ -50,9 +53,12 @@ export async function call(
   if (user) headers.cookie = user.cookie;
   const ctx = createExecutionContext();
   const res = await worker.fetch(
-    new Request(`${BASE}/api/v1${path}`, { method, headers, body: payload }) as Parameters<
-      typeof worker.fetch
-    >[0],
+    new Request(`${BASE}/api/v1${path}`, {
+      method,
+      headers,
+      body: payload,
+      ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
+    } as RequestInit) as Parameters<typeof worker.fetch>[0],
     { ...env, ...overrides },
     ctx,
   );
@@ -161,11 +167,11 @@ export async function activeCampaign(owner: User, admin: User) {
   const { slug } = await approvedPartner(owner, admin);
   const now = nowSecs();
   const req = await call(owner, "POST", `/partners/${slug}/campaigns`, {
-    title: "Launch week",
+    title: `Launch week ${slug}`,
     theme: "themed",
     startsAt: now - 3600,
     days: 7,
-    fundingPlan: "We add 500 play-USDC.",
+    fundingPlan: `We add 500 play-USDC to ${slug}.`,
   });
   expect(req.status).toBe(201);
   const id = ((await req.json()) as Json).campaign.id as string;

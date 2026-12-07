@@ -1,7 +1,7 @@
 // Owned by workstream: partners. Campaign requests, the admin step that creates the vault, the
 // funding proof from the indexer, and the reward config. The Worker never moves money: a sponsored
 // prize is the partner's wallet calling fund_pot, and `PotFunded` in chain_events is the proof
-// (ADR 0030). A PotFunded from a wallet that isn't on the partner's team is never credited.
+// (ADR 0030). A PotFunded from any wallet but the owner's is never credited.
 import {
   type CampaignRequest,
   type CampaignStatus,
@@ -15,7 +15,7 @@ import {
 import { nowSecs } from "../lib/db";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
-import { audit, checkText, memberWallets, newId, type PartnerRow } from "./store";
+import { audit, checkText, ownerWallets, newId, type PartnerRow } from "./store";
 
 export interface CampaignRow {
   id: string;
@@ -234,7 +234,7 @@ export interface FundingRow {
 const explorer = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 
 /**
- * PotFunded events on the campaign's pool from wallets on the partner's team. A PotFunded from
+ * PotFunded events on the campaign's pool from the partner owner's wallet. A PotFunded from
  * anybody else is somebody else's gift to the pot and is not credited to the partner.
  */
 export async function fundingProof(
@@ -243,7 +243,7 @@ export async function fundingProof(
   c: Pick<CampaignRow, "pool">,
 ): Promise<{ total: string; rows: FundingRow[] }> {
   if (!c.pool) return { total: "0", rows: [] };
-  const wallets = await memberWallets(env, p.id);
+  const wallets = await ownerWallets(env, p.id);
   if (!wallets.length) return { total: "0", rows: [] };
   const marks = wallets.map((_, i) => `?${i + 2}`).join(",");
   const { results } = await env.DB.prepare(
@@ -279,7 +279,7 @@ export async function fundedByPool(
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!pools.length) return out;
-  const wallets = await memberWallets(env, p.id);
+  const wallets = await ownerWallets(env, p.id);
   if (!wallets.length) return out;
   const a = pools.map((_, i) => `?${i + 1}`).join(",");
   const b = wallets.map((_, i) => `?${pools.length + i + 1}`).join(",");

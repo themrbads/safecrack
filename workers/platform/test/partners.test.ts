@@ -329,6 +329,24 @@ describe("branding and logo", () => {
     expect((await call(null, "GET", `/p/${slug}/logo`)).status).toBe(404);
   });
 
+  it("refuses a chunked oversize logo that has no content-length", async () => {
+    const admin = await signIn();
+    const owner = await signIn();
+    const { slug } = await approvedPartner(owner, admin);
+    const chunk = new Uint8Array(8 * 1024);
+    chunk.set(PNG());
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(ctl) {
+        if (sent >= 10) return ctl.close();
+        sent++;
+        ctl.enqueue(chunk);
+      },
+    });
+    expect((await call(owner, "PUT", `/partners/${slug}/logo`, stream)).status).toBe(400);
+    expect((await call(null, "GET", `/p/${slug}/logo`)).status).toBe(404);
+  });
+
   it("serves no logo for an unapproved or suspended partner", async () => {
     const admin = await signIn();
     const owner = await signIn();
@@ -475,6 +493,23 @@ describe("campaigns and the funding proof", () => {
     expect(a.funding.rows).toHaveLength(2);
     expect(a.funding.rows.map((r: Json) => r.url).join()).toContain(sig);
     expect(JSON.stringify(a)).not.toContain(stranger);
+  });
+
+  it("does not credit an editor's wallet: adding a wallet needs no consent", async () => {
+    const admin = await signIn();
+    const owner = await signIn();
+    const { slug, id, pool } = await activeCampaign(owner, admin);
+    const gifter = randomAddress();
+    expect(
+      (await call(owner, "POST", `/partners/${slug}/members`, { wallet: gifter })).status,
+    ).toBe(201);
+    await addFunding(pool, gifter, 9_000_000);
+    expect((await body(await call(null, "GET", `/p/${slug}`))).partner.campaigns[0].funded).toBe(
+      "0",
+    );
+    const a = await body(await call(owner, "GET", `/partners/${slug}/campaigns/${id}/analytics`));
+    expect(a.funding.total).toBe("0");
+    expect(a.funding.rows).toHaveLength(0);
   });
 
   it("stops everything for a suspended partner", async () => {
