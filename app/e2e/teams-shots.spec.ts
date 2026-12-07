@@ -4,12 +4,11 @@
 // docs/roadmap/screenshots/teams/<screen>-<state>-<1440|400>.png (they go in the PR text).
 // Run:  npx vite build && TEAMS_SHOTS=1 npx playwright test teams-shots --project=desktop
 
-import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { MockApi } from "./mock-api";
 
-const SHOTS = process.env.TEAMS_SHOTS ? path.resolve(process.cwd(), "../docs/roadmap/screenshots/teams") : "";
+const SHOTS = process.env.TEAMS_SHOTS ? `${process.cwd()}/../docs/roadmap/screenshots/teams` : "";
 const ME = "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti";
 
 // ---------- seeded data (no wallet appears anywhere in it) ----------
@@ -67,7 +66,7 @@ const roster = (viewerRole: string | null) =>
     { ref: "m_c", role: "member", joinedAt: 1_765_200_000, card: card(null), you: false },
     { ref: "m_d", role: "member", joinedAt: 1_765_300_000, card: card("sade"), you: false },
     { ref: "m_e", role: "member", joinedAt: 1_765_400_000, card: card("tobi", "Tobi"), you: false },
-  ].filter((m) => (viewerRole === "member" ? true : true));
+  ];
 
 const history = [
   { id: 4, kind: "match", text: "Beat Low Tide 41.2 to 38.6 over 10 vaults", at: 1_765_400_000 },
@@ -307,7 +306,7 @@ const SIZES: Record<Size, { width: number; height: number }> = { "1440": { width
 
 async function shoot(page: Page, name: string, size: Size, opts: { full?: boolean } = {}) {
   if (!SHOTS) return;
-  await page.screenshot({ path: path.join(SHOTS, `${name}-${size}.png`), fullPage: opts.full ?? false });
+  await page.screenshot({ path: `${SHOTS}/${name}-${size}.png`, fullPage: opts.full ?? false });
 }
 
 async function noSideways(page: Page) {
@@ -382,8 +381,8 @@ test.describe("screens", () => {
       await h1(page, "Start a team");
       await page.getByLabel("Team name").fill("Mint Condition");
       await page.getByLabel("Tag").fill("mnt");
-      await page.getByLabel("Ocean").check({ force: true });
-      await page.getByLabel("Gem").check({ force: true });
+      await page.locator('label.tm-pick[title="Ocean"]').click();
+      await page.locator('label.tm-pick[title="Gem"]').click();
       await noSideways(page);
       await axe(page);
       await shoot(page, "create-content", size);

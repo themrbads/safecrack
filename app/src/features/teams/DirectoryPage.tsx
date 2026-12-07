@@ -167,7 +167,7 @@ export function DirectoryPage() {
   );
 }
 
-function Yours({ own }: { own: UseQueryResult<TeamsMine> }) {
+function Yours({ own }: { own: UseQueryResult<TeamsMine, unknown> }) {
   const qc = useQueryClient();
   const say = useUi((u) => u.say);
   const accept = useMutation({

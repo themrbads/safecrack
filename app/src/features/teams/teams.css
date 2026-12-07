@@ -116,6 +116,11 @@
   align-items: center;
   gap: var(--s-4);
 }
+/* Row buttons in a list row's end slot (which never shrinks): wrap them on a phone instead of pushing the page wide. */
+.tm-actions {
+  justify-content: flex-end;
+  max-width: min(14rem, 52vw);
+}
 .tm-code {
   font-family: var(--mono);
   overflow-wrap: anywhere;

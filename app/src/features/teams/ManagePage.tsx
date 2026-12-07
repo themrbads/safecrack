@@ -253,7 +253,7 @@ export function ManagePage() {
                   title={<span className="tm-code">{i.code ?? "Hidden"}</span>}
                   meta={`${i.uses} of ${i.maxUses} used · expires ${dateTimeText(i.expiresAt)}`}
                   trailing={
-                    <Row gap={2}>
+                    <Row gap={2} className="tm-actions">
                       {i.code && (
                         <Button size="sm" onClick={() => void copy(i.code as string)}>
                           Copy link
@@ -399,7 +399,7 @@ function MemberActions({
 }) {
   if (m.you || m.role === "captain") return null;
   return (
-    <Row gap={2}>
+    <Row gap={2} className="tm-actions">
       {canSetRole(viewer, m.role, m.role === "officer" ? "member" : "officer") && (
         <Button size="sm" onClick={() => onRole(m.role === "officer" ? "member" : "officer")}>
           {m.role === "officer" ? "Make member" : "Make officer"}
