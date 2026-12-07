@@ -69,6 +69,8 @@ export interface Env {
   // Teams (workstream: teams)
   /** Var. Only "on" serves /api/v1/teams, team chat and runs the teams cron job. */
   FEATURE_TEAMS?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {
