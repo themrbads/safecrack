@@ -71,6 +71,8 @@ export interface Env {
   FEATURE_EMBED?: string;
   /** "on" lets the Worker serve the developer portal's app shell at /developers/*; else 404. */
   FEATURE_DEVELOPER_PORTAL?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {
