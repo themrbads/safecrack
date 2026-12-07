@@ -234,6 +234,18 @@ export async function claimCredential(deps: ClaimDeps, input: ClaimInput): Promi
       env.DB.prepare(
         "UPDATE achievements_earned SET credential_ref = ? WHERE wallet = ? AND achievement_id = ?",
       ).bind(mint.address, input.wallet, input.achievement),
+      // Ecosystem quests count this: the mint is on chain, so no client can claim it falsely. The
+      // id is deterministic, so a retry writes nothing new.
+      env.DB.prepare(
+        `INSERT INTO progression_events (id, wallet, type, occurred_at, data, created_at)
+         VALUES (?, ?, 'ecosystem.credential.claimed', ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+      ).bind(
+        `credential:${input.achievement}:${input.wallet}`,
+        input.wallet,
+        now,
+        JSON.stringify({ achievement: input.achievement, mint: mint.address, signature }),
+        now,
+      ),
     ]);
     return { state: "minted" as const, mint: mint.address, signature, already: false };
   };
