@@ -22,6 +22,71 @@ const sources = import.meta.glob("../../src/routes/*.ts", {
  */
 type Kind = "limit" | "backstop" | "admin" | "secret";
 const TABLE: Record<string, { kind: Kind; note: string }> = {
+  "DELETE /developer/keys/:id": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /communities/:slug/tournaments": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /credentials/claim": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /developer/keys": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /developer/keys/:id/rotate": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /developer/register": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /tournaments/:id/announce": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /tournaments/:id/claim": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /tournaments/:id/invite": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /tournaments/:id/register": {
+    kind: "backstop",
+    note: "signed-in write; only the write backstop is certain (the module may add its own limit)",
+  },
+  "POST /developer/admin/keys/:id/tier": { kind: "admin", note: "admin only; backstop applies" },
+  "POST /bots/discord": {
+    kind: "secret",
+    note: "bot webhook: signature or secret checked before any work (off while its flag is off)",
+  },
+  "POST /bots/telegram": {
+    kind: "secret",
+    note: "bot webhook: signature or secret checked before any work (off while its flag is off)",
+  },
+  "POST /internal/tournaments": {
+    kind: "secret",
+    note: "INDEXER_ADMIN_SECRET bearer; never reachable without it",
+  },
+  "POST /internal/tournaments/:id/chain": {
+    kind: "secret",
+    note: "INDEXER_ADMIN_SECRET bearer; never reachable without it",
+  },
+  "POST /internal/tournaments/:id/held": {
+    kind: "secret",
+    note: "INDEXER_ADMIN_SECRET bearer; never reachable without it",
+  },
+  "POST /internal/tournaments/:id/result": {
+    kind: "secret",
+    note: "INDEXER_ADMIN_SECRET bearer; never reachable without it",
+  },
   "DELETE /admin/moderation/moderators/:wallet": {
     kind: "admin",
     note: "ADMIN_WALLETS or moderator session; backstop and audit row",

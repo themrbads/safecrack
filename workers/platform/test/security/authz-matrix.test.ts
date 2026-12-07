@@ -40,6 +40,29 @@ const ALL_ON = Object.fromEntries(
  * signature on the transaction instead of a cookie), and secret-checked internal endpoints.
  */
 const PUBLIC: Record<string, string> = {
+  "GET /bots/status":
+    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
+  "GET /credentials/:file\\.(json|svg)}":
+    "public credential file by id (flag off: 404); no private data",
+  "GET /credentials/message":
+    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
+  "GET /credentials/mine":
+    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on (mine answers 404 here, session required when on)",
+  "GET /embed/vault": "the widget frame page: public by design, own locked-down policy (ADR 0029)",
+  "GET /oracle/history":
+    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
+  "GET /oracle/status":
+    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
+  "GET /public/health": "public API status (API-key platform)",
+  "GET /public/openapi.json": "public API schema",
+  "GET /tournaments": "public list of tournaments",
+  "GET /tournaments/:id": "public tournament page (404 when missing)",
+  "GET /tournaments/:id/prizes": "public prizes",
+  "GET /tournaments/:id/standings": "public standings (profile cards respect privacy)",
+  "POST /bots/discord": "bot webhook: signature checked in the handler (404 while off)",
+  "POST /bots/telegram": "bot webhook: secret checked in the handler (404 while off)",
+  "POST /credentials/claim":
+    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
   "GET /achievements": "public read of chain-derived or published content; nothing private",
   "GET /chat/rooms":
     "room reads: public rooms only, hidden rooms answer 404 (privacy rules in chat module)",
