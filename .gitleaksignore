@@ -3,3 +3,7 @@
 6066d5f9ad2c9a0f351340408e4b8970b723a2f4:workers/platform/test/webpush.test.ts:generic-api-key:24
 # workers/platform/src/routes/public.ts line 83 in 341700f: an invented example of a key's display prefix ("sk_live_" plus 8 letters), not a secret. Fixed in the next commit.
 341700f50d508d0fe4509675beb7d9388554b9e7:workers/platform/src/routes/public.ts:generic-api-key:83
+# workers/crank/test/fixtures/anchor-instructions.json lines 214, 278, 279 in 1e27c7e: Anchor instruction fixture data (public addresses and discriminators), not secrets.
+1e27c7e2218832c6502afe13fcbcb0565dde6020:workers/crank/test/fixtures/anchor-instructions.json:generic-api-key:214
+1e27c7e2218832c6502afe13fcbcb0565dde6020:workers/crank/test/fixtures/anchor-instructions.json:generic-api-key:278
+1e27c7e2218832c6502afe13fcbcb0565dde6020:workers/crank/test/fixtures/anchor-instructions.json:generic-api-key:279
