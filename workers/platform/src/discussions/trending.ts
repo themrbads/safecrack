@@ -209,11 +209,21 @@ export async function writeTrending(
   return gone.length + upsert.length;
 }
 
-export async function runTrending(env: DiscussionEnv, scheduledTime: number): Promise<void> {
+const isTrendingMinute = (minute: number) => minute % 15 === 0;
+const isPopularMinute = (minute: number) => minute % 60 === 30;
+/** One read of the posts, one of the old rows and the write, with the counts batch between. */
+const TRENDING_CALLS = 6;
+
+export async function runTrending(
+  env: DiscussionEnv,
+  scheduledTime: number,
+  ensureD1?: (calls: number) => void,
+): Promise<void> {
   const minute = Math.floor(scheduledTime / 60_000);
   const kinds: Kind[] = [];
-  if (minute % 15 === 0) kinds.push("trending");
-  if (minute % 60 === 30) kinds.push("popular");
+  if (isTrendingMinute(minute)) kinds.push("trending");
+  if (isPopularMinute(minute)) kinds.push("popular");
+  if (kinds.length) ensureD1?.(TRENDING_CALLS * kinds.length);
   for (const kind of kinds) {
     const rows = await computeTrending(env, kind, scheduledTime);
     const written = await writeTrending(env, kind, rows, Math.floor(scheduledTime / 1000));
@@ -223,9 +233,15 @@ export async function runTrending(env: DiscussionEnv, scheduledTime: number): Pr
 
 export const trendingJob: Job = {
   name: "discussions-trending",
+  due: (minute) => isTrendingMinute(minute) || isPopularMinute(minute),
+  catchUp: () => true,
   // Off with the feature: no reads, no writes.
-  run: async (env, _ctx, scheduledTime) => {
+  run: async (env, _ctx, scheduledTime, budget) => {
     if ((env as DiscussionEnv).FEATURE_DISCUSSIONS !== "on") return;
-    await runTrending(env as DiscussionEnv, scheduledTime);
+    await runTrending(
+      env as DiscussionEnv,
+      scheduledTime,
+      budget && ((calls) => budget.d1.require(calls)),
+    );
   },
 };

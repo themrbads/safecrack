@@ -75,7 +75,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture | [ADR 0003](../adr/0003-indexing-strategy.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) (events → queue → consumers, VaultRoom) |
 | L13.2.23 | Backend Engineering / Advanced Backend | Message queues | [note](../research/idempotent-event-processing.md) (Cloudflare Queues, at-least-once, free limits) · [wrangler.jsonc](../../workers/platform/wrangler.jsonc) `safecrack-events` |
 | L13.2.24 | Backend Engineering / Advanced Backend | Background jobs | [note](../research/idempotent-event-processing.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) `handleQueue` |
-| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs | [ADR 0003](../adr/0003-indexing-strategy.md) · [scheduled.ts](../../workers/platform/src/indexer/scheduled.ts) (poll every minute, reconcile every 10) |
+| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs | [ADR 0003](../adr/0003-indexing-strategy.md) · [scheduled.ts](../../workers/platform/src/indexer/scheduled.ts) (poll every minute, reconcile every 10) · [cron budget note](../research/worker-cron-budget.md) · [ADR 0019](../adr/0019-scheduled-worker-budget.md) · [job schedule](../../workers/platform/src/jobs.ts) |
 | L13.2.26 | Backend Engineering / Advanced Backend | Job scheduling |  |
 | L13.2.27 | Backend Engineering / Advanced Backend | Event processing | [note](../research/idempotent-event-processing.md) · [apply.ts](../../workers/platform/src/indexer/apply.ts) |
 | L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals | [note](../research/idempotent-event-processing.md) (the read model as a rebuildable view of the chain log) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
@@ -119,7 +119,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.25 | Database Engineering | Database partitioning |  |
 | L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
 | L13.3.27 | Database Engineering | Disaster recovery |  |
-| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log) |
+| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log); [Chat SQLite retention](../research/chat-on-durable-objects.md) and [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (author-deleted text) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
 | L13.3.31 | Database Engineering | Multi-tenant architecture |  |

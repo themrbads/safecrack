@@ -31,7 +31,7 @@ Rules for a message request:
 
 - The sender may send **one** message of at most **300 characters** until the recipient accepts. Further sends get "waiting for them to accept".
 - A sender can start at most **10 new requests a day**, and can request the **same person at most 3 times ever** (after declines). These stop "spray and pray" and repeat pestering.
-- The recipient sees the request in **Messages → Requests** with Accept, Decline, Block and Report.
+- The recipient sees the request in **Messages → Requests** with Accept, Decline, Block and Report. A failed first send leaves the composer available. Retrying uses the same attempt and keeps the first copy that the room successfully saved.
 - **Decline is silent**: the sender keeps seeing their message as sent. They are never told.
 - **Accept** opens a normal chat for both.
 - **Block** (moderation's `POST /blocks/:wallet`) removes the room from both lists and refuses connects and sends. The blocked side sees the same "not available" as for a wallet that doesn't exist, so blocking reveals nothing.
@@ -56,3 +56,5 @@ DMs are stored in the room's own SQLite (Cloudflare encrypts storage at rest). T
 - Signal support, "Message requests": https://support.signal.org/hc/en-us/articles/360007459591
 - Discord Safety Center, "Controlling who can DM you": https://discord.com/safety/360043653152-four-steps-to-a-super-safe-account
 - Pew Research Center, "The State of Online Harassment" (2021): https://www.pewresearch.org/internet/2021/01/13/the-state-of-online-harassment/
+
+The delivery follow-up was checked on 2026-12-05. [D1 batches](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch) commit membership and inbox changes together, and the [Durable Object SQLite API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) keeps the receipt with the message. An HTTP retry can finish either side of the write without putting private bodies into D1 or charging a second attempt.

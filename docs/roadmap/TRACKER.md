@@ -209,17 +209,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the challenges provider |
 | F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | review | #21 | Verified chip and evidence signatures in the profile; the achievements are written by the progression provider |
-| F4.4.01 | Player Following System | Follow players | W3 | social-graph | todo |  |  |
-| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | todo |  |  |
-| F4.4.03 | Player Following System | Followers list | W3 | social-graph | todo |  |  |
-| F4.4.04 | Player Following System | Following list | W3 | social-graph | todo |  |  |
-| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | todo |  |  |
-| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | todo |  |  |
-| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | todo |  |  |
-| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | todo |  |  |
-| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
-| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
-| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
+| F4.4.01 | Player Following System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.03 | Player Following System | Followers list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.04 | Player Following System | Following list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.02 | Community Discussion System | Community posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
@@ -256,7 +256,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | review | #37 | announce route works for any room kind with a staff check |
 | F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | review | #37 | DM rooms with opaque ids (`dm:<24 hex>`, pair in D1), /messages; flag `chat_dms`; hidden wallets never leave the server |
 | F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | review | #37 | members-only history, never indexed |
-| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests |
+| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests. The #40 follow-up retries a failed first send on the same attempt |
 | F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | review | #37 | `dm_request` and `dm` notifications carry no text |
 | F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | review | #37 | block removes the room, wipes it and closes sockets; moderation's `canReport` (participant of the room holding the message) and `roleOf` are on the dm and group policies; report is a shim until moderation's `ReportButton` (PR #31) |
 | F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | review | #37 | recipient's `dm` privacy and read-receipt setting decide |
@@ -637,7 +637,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | review | #11 | chain account decoders in packages/shared |
 | F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | review | #11 | Solana RPC (RPC_URL required), Turnstile siteverify |
 | F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  | Wave 6 developer platform |
-| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | partial | #11 | used nonces and expired sessions pruned during sign-ins; cron belongs to the indexer |
+| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | review | #11 | indexer-first cron, shared outbound budget and staggered background jobs (ADR 0019) |
 | F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | VaultRoom DO, one per pool (ADR 0005) |
 | F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot, rounds, tickets, crowd kept in DO SQLite; replay ring of 256 |
 | F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | hibernating WebSockets at /api/v1/vaults/:pool/live |
@@ -848,8 +848,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P08.05 | Competitive System | Head-to-head challenges | W4 | tournaments | todo |  |  |
 | P08.06 | Competitive System | Team competitions | W4 | tournaments | todo |  |  |
 | P08.07 | Competitive System | Achievements | W4 | tournaments | todo |  |  |
-| P09.01 | Social System | Follow players | W3 | social-graph | todo |  |  |
-| P09.02 | Social System | Activity feeds | W3 | social-graph | todo |  |  |
+| P09.01 | Social System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| P09.02 | Social System | Activity feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | P09.03 | Social System | Comments | W3 | social-graph | todo |  |  |
 | P09.04 | Social System | Reactions | W3 | social-graph | todo |  |  |
 | P09.05 | Social System | Direct messages | W3 | social-graph | review | #37 | built by chat: DMs and requests (see F5.2.17 to 22) |

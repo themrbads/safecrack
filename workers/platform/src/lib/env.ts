@@ -74,6 +74,8 @@ export interface Env {
   AI_DISABLED?: string;
   /** Overrides AI_DEFAULT_MODEL when Cloudflare retires a model. */
   AI_MODEL?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {

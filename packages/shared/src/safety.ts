@@ -6,7 +6,7 @@ import { z } from "zod";
 
 // ---------- scopes ----------
 
-export const SCOPE_KINDS = ["public", "community", "group", "tournament", "dm"] as const;
+export const SCOPE_KINDS = ["public", "community", "group", "tournament", "dm", "team"] as const;
 export type ScopeKind = (typeof SCOPE_KINDS)[number];
 /** Where something is posted. `public` has no id; every other kind names its room or group. */
 export type ScopeRef = { kind: ScopeKind; id?: string };
