@@ -13,6 +13,8 @@ import { CreateCommunity } from "../features/communities/CreateCommunity";
 import { useFlag } from "../lib/flags";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
+import { ChallengePage } from "../features/community-challenges/ChallengePage";
+import { ChallengesPage } from "../features/community-challenges/ChallengesPage";
 import { LivePage } from "../features/live/LivePage";
 import { InboxPage } from "../features/notifications/InboxPage";
 import { PrefsPage } from "../features/notifications/PrefsPage";
@@ -24,6 +26,8 @@ import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { StatusPage } from "../features/status/StatusPage";
 import { TailPage } from "../features/tail/TailPage";
+import { TournamentLive } from "../features/spectate/TournamentLive";
+import { WatchPage } from "../features/spectate/WatchPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
 import { AppShell } from "./AppShell";
@@ -99,6 +103,10 @@ export const routes: RouteObject[] = [
           </Flagged>
         ),
       },
+      { path: "watch/:target", element: <WatchPage /> },
+      { path: "t/:tournament/live", element: <TournamentLive /> },
+      { path: "challenges/c", element: <ChallengesPage /> },
+      { path: "challenges/c/:id", element: <ChallengePage /> },
       // Lazy: the tournaments screens (and the shared scoring code) load only on these routes.
       { path: "t", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentsRoute }) },
       { path: "t/:tournament", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentRoute }) },

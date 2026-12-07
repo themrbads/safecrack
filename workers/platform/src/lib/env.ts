@@ -89,6 +89,11 @@ export interface Env {
   CF_ACCOUNT_ID?: string;
   /** Var. 0 to 4: force load shedding to at least this level (src/observability/quota.ts). */
   SHED_LEVEL?: string;
+  // Spectator mode and community challenges (workstream: spectator-events). "on" | "off"; off answers 404.
+  /** "on" serves /api/v1/spectate/:target and accepts reaction frames on vault and tournament rooms. */
+  FEATURE_SPECTATOR?: string;
+  /** "on" serves /api/v1/community-challenges and runs the tracking job. */
+  FEATURE_COMMUNITY_CHALLENGES?: string;
   // Public API (workstream: public-api)
   /** Var. Only "on" serves /api/v1/public/* and /api/v1/developer/*; anything else answers 404. */
   FEATURE_PUBLIC_API?: string;
