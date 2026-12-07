@@ -113,6 +113,15 @@
 
   --control-h: 44px;
   --page-max: 1200px;
+
+  /* layers: every fixed or sticky thing takes one of these, never a bare number */
+  --z-header: 20;
+  --z-bar: 30;
+  --z-toast: 40;
+  --z-sheet: 50;
+  /* the dim behind a sheet, and the shadow of anything that floats over the page */
+  --scrim: oklch(0.18 0.01 255 / 0.5);
+  --pop: 0 8px 24px -8px oklch(0 0 0 / 0.3), 0 0 0 1px var(--line-2);
 }
 
 /* Dark: graphite. Elevation goes lighter, shadows give way to lines, weights drop a touch. */

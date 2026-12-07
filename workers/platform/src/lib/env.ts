@@ -69,6 +69,8 @@ export interface Env {
   // Head-to-head (workstream: head-to-head)
   /** "on" serves /api/v1/challenges, notifies and runs the cron job; anything else is a 404. */
   FEATURE_HEAD_TO_HEAD?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {
