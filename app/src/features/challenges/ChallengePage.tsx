@@ -6,11 +6,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
   ErrorState,
   LinkButton,
+  List,
+  ListRow,
   Notice,
   Page,
   PageHeader,
@@ -23,6 +26,7 @@ import {
   StatGrid,
 } from "../../components/ui";
 import { getState } from "../../lib/api";
+import { money } from "../../lib/format";
 import { buyTicket } from "../../lib/chain";
 import { applyPick, bit, EMPTY, FIVE, holds, pinOff, toMask } from "../../lib/game";
 import type { Draft, Leg } from "../../lib/types";
@@ -161,7 +165,7 @@ function Duel({ c }: { c: ChallengeView }) {
           </Button>
         )}
 
-        {c.you.canLink && who && <LinkPanel c={c} legs={legs} onDone={() => void refresh()} onError={setError} />}
+        {c.you.canLink && who && <LinkPanel c={c} legs={legs} price={state.data?.pool.stake ?? null} onDone={() => void refresh()} onError={setError} />}
 
         <Row>
           {c.you.canSettle && (
@@ -250,7 +254,11 @@ function Side({
     <Card tone={win ? "raised" : "flat"} className="duel-side" title={title} titleLevel={2}>
       <Stack gap={3}>
         <Who card={side?.card ?? null} open="Waiting for someone" />
-        {win && <span className="duel-win">Winner</span>}
+        {win && (
+          <div>
+            <Badge tone="hit">Winner</Badge>
+          </div>
+        )}
         {score !== null && score >= 0 && <p className="num duel-score">{score} of 5 right</p>}
         <Picks picks={side?.picks ?? null} mask={mask} labels={labels} />
         {payout !== null && payout > 0 && <p className="duel-hint">Paid {stakeText(payout)}</p>}
@@ -269,17 +277,15 @@ function Steps({ c }: { c: ChallengeView }) {
     { text: "The vault ends, then the better ticket takes both stakes", done: c.status === "settled" },
   ];
   return (
-    <ol className="duel-steps">
+    <List label="How a duel goes">
       {items.map((s, i) => (
-        <li key={s.text} data-done={s.done ? "" : undefined}>
-          <span className="duel-step-n" aria-hidden="true">
-            {s.done ? "✓" : i + 1}
-          </span>
-          <span>{s.text}</span>
-          {s.done && <span className="visually-hidden"> (done)</span>}
-        </li>
+        <ListRow
+          key={s.text}
+          leading={<Badge tone={s.done ? "hit" : "outline"}>{s.done ? "Done" : `Step ${i + 1}`}</Badge>}
+          title={s.text}
+        />
       ))}
-    </ol>
+    </List>
   );
 }
 
@@ -287,11 +293,14 @@ function Steps({ c }: { c: ChallengeView }) {
 function LinkPanel({
   c,
   legs,
+  price,
   onDone,
   onError,
 }: {
   c: ChallengeView;
   legs: Leg[];
+  /** The vault's ticket price in base units, once the vault has loaded. */
+  price: number | null;
   onDone: () => void;
   onError: (m: string | null) => void;
 }) {
@@ -328,28 +337,32 @@ function LinkPanel({
   return (
     <Card titleLevel={2} title="Make your five calls">
       <Stack gap={4}>
-        <ul className="duel-calls">
+        <List label="Your five calls">
           {FIVE.map((i) => {
             const disabled = bit(off, i) === 1;
+            const name = legs[i]?.label ?? `Call ${i + 1}`;
             return (
-              <li key={i}>
-                <span className="duel-pick-label">{legs[i]?.label ?? `Call ${i + 1}`}</span>
-                <fieldset className="duel-yn">
-                  <legend className="visually-hidden">{legs[i]?.label ?? `Call ${i + 1}`}</legend>
-                  <Button aria-pressed={draft[i] === true} disabled={disabled} onClick={() => set(i, true)}>
-                    YES
-                  </Button>
-                  <Button aria-pressed={draft[i] === false || disabled} disabled={disabled} onClick={() => set(i, false)}>
-                    NO
-                  </Button>
-                </fieldset>
-              </li>
+              <ListRow
+                key={i}
+                title={name}
+                trailing={
+                  <fieldset className="duel-yn">
+                    <legend className="visually-hidden">{name}</legend>
+                    <Button aria-pressed={draft[i] === true} disabled={disabled} onClick={() => set(i, true)}>
+                      YES
+                    </Button>
+                    <Button aria-pressed={draft[i] === false || disabled} disabled={disabled} onClick={() => set(i, false)}>
+                      NO
+                    </Button>
+                  </fieldset>
+                }
+              />
             );
           })}
-        </ul>
+        </List>
         <Notice tone="info">Linking writes your five calls on chain where anyone can read them. You can't change them after.</Notice>
         <Button variant="primary" wide loading={busy !== null} disabled={!answered} onClick={() => void link()}>
-          {busy ?? `Buy and link this ticket (${legs.length ? "5 play-USDC" : "a ticket"})`}
+          {busy ?? `Buy and link this ticket (${price === null ? "a ticket" : money(price)})`}
         </Button>
       </Stack>
     </Card>

@@ -4,7 +4,7 @@ import type { ChallengeSide, ChallengeStatus } from "@safecrack/shared/challenge
 import { cardName, type ProfileCard } from "@safecrack/shared";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Badge } from "../../components/ui";
+import { Badge, List, ListRow } from "../../components/ui";
 import { bit, FIVE } from "../../lib/game";
 import { mmss } from "../../lib/format";
 import { Avatar } from "../profiles/Avatar";
@@ -55,21 +55,24 @@ export function Who({ card, open = "Anyone", size = 40 }: { card: ProfileCard | 
 export function Picks({ picks, mask, labels }: { picks: number | null; mask?: number | null; labels?: string[] }) {
   if (picks === null) return <p className="duel-hint">Not linked yet</p>;
   return (
-    <ol className="duel-picks">
+    <List label="Five calls">
       {FIVE.map((i) => {
         const yes = bit(picks, i) === 1;
         const right = mask === null || mask === undefined ? null : bit(mask, i) === bit(picks, i);
         return (
-          <li key={i} data-yes={yes ? "" : undefined} data-right={right === null ? undefined : right ? "yes" : "no"}>
-            <span className="duel-pick-label">{labels?.[i] ?? `Call ${i + 1}`}</span>
-            <span className="duel-pick-value">
-              {yes ? "YES" : "NO"}
-              {right !== null && <span className="duel-pick-mark">{right ? " · right" : " · wrong"}</span>}
-            </span>
-          </li>
+          <ListRow
+            key={i}
+            title={labels?.[i] ?? `Call ${i + 1}`}
+            trailing={
+              <>
+                {right !== null && <Badge tone={right ? "hit" : "outline"}>{right ? "Right" : "Wrong"}</Badge>}
+                <Badge tone={yes ? "ink" : "outline"}>{yes ? "YES" : "NO"}</Badge>
+              </>
+            }
+          />
         );
       })}
-    </ol>
+    </List>
   );
 }
 

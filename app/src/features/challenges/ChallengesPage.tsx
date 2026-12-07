@@ -150,41 +150,17 @@ function Board() {
   return (
     <>
       <p className="duel-hint">Last 30 days, at least 5 settled duels. Players who hide from boards aren't listed.</p>
-      <table className="duel-table">
-        <caption className="visually-hidden">Duel leaderboard</caption>
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">Player</th>
-            <th scope="col" className="num">
-              Record
-            </th>
-            <th scope="col" className="num">
-              Win rate
-            </th>
-            <th scope="col" className="num">
-              Won
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {q.data.map((r: BoardRow) => (
-            <tr key={r.rank}>
-              <td className="num">{r.rank}</td>
-              <td>
-                <Who card={r.card} size={32} />
-              </td>
-              <td className="num">
-                {r.wins}–{r.settled - r.wins} <span className="duel-hint">{plural(r.settled, "duel")}</span>
-              </td>
-              <td className="num">{Math.round(r.winRate * 100)}%</td>
-              <td className="num">
-                <Badge tone="hit">{stakeText(r.won)}</Badge>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <List label="Duel leaderboard">
+        {q.data.map((r: BoardRow) => (
+          <ListRow
+            key={r.rank}
+            leading={<Badge tone={r.rank <= 3 ? "ink" : "outline"}>{`#${r.rank}`}</Badge>}
+            title={<Who card={r.card} size={32} />}
+            meta={`${r.wins}–${r.settled - r.wins} in ${plural(r.settled, "duel")} · ${Math.round(r.winRate * 100)}% win rate`}
+            trailing={<Badge tone="hit">{stakeText(r.won)}</Badge>}
+          />
+        ))}
+      </List>
     </>
   );
 }
