@@ -12,7 +12,7 @@ import {
 } from "@safecrack/shared/public-api";
 import { SANDBOX_COMMUNITIES, SANDBOX_TOURNAMENTS } from "@safecrack/shared/public-fixtures";
 import { Hono } from "hono";
-import { COMMUNITY_TAG_IDS, type CommunityTag } from "@safecrack/shared";
+import { COMMUNITY_TAG_IDS, type CommunityTag } from "@safecrack/shared/communities";
 import { discover } from "../communities/discovery";
 import { communityBySlug, SYSTEM_OWNER } from "../communities/store";
 import { ApiException } from "../lib/errors";
@@ -109,7 +109,7 @@ community.get("/public/communities/:slug", publicRoute(COMMUNITY), async (c) => 
     return sendJson(c, zCommunityDetail.parse(s), "warm");
   }
   const row = await communityBySlug(c.env, slug);
-  if (!row || row.visibility !== "public" || row.archived_at !== null || row.removed_at !== null) {
+  if (row?.visibility !== "public" || row.archived_at !== null || row.removed_at !== null) {
     throw notAvailable();
   }
   let owner = null;

@@ -100,7 +100,11 @@ describe("profiles and stats", () => {
   it("shows a public player with wallet", async () => {
     const { res, body } = await get("/profiles/pubpal");
     expect(res.status).toBe(200);
-    expect(body.person).toMatchObject({ handle: "pubpal", displayName: "Name pubpal", wallet: pub.wallet });
+    expect(body.person).toMatchObject({
+      handle: "pubpal",
+      displayName: "Name pubpal",
+      wallet: pub.wallet,
+    });
     expect(body.bio).toBe("bio of pubpal");
   });
 
@@ -116,7 +120,13 @@ describe("profiles and stats", () => {
   });
 
   it("answers 404 for a private profile, a missing one and an address", async () => {
-    for (const path of ["/profiles/closed_p", "/profiles/closed_p/stats", "/profiles/nobody_here", `/profiles/${pub.wallet}`, "/profiles/x"]) {
+    for (const path of [
+      "/profiles/closed_p",
+      "/profiles/closed_p/stats",
+      "/profiles/nobody_here",
+      `/profiles/${pub.wallet}`,
+      "/profiles/x",
+    ]) {
       const { res, body } = await get(path);
       expect(res.status, path).toBe(404);
       expect(body.error.code).toBe("not_found");
@@ -140,11 +150,17 @@ describe("leaderboards", () => {
     expect(text).not.toContain(closed.wallet);
     expect(text).not.toContain(optOut.wallet);
     expect(text).toContain(pub.wallet);
-    expect(body.data.map((r: Json) => r.rank)).toEqual([...body.data.map((r: Json) => r.rank)].sort((a, b) => a - b));
+    expect(body.data.map((r: Json) => r.rank)).toEqual(
+      [...body.data.map((r: Json) => r.rank)].sort((a, b) => a - b),
+    );
   });
 
   it("rejects unknown periods, metrics and boards; hides private community boards", async () => {
-    for (const [qs, status] of [["?period=nonsense", 400], ["?metric=nope", 400], ["?limit=500", 400]] as const) {
+    for (const [qs, status] of [
+      ["?period=nonsense", 400],
+      ["?metric=nope", 400],
+      ["?limit=500", 400],
+    ] as const) {
       expect((await pubGet(`/leaderboards/global${qs}`, key)).status).toBe(status);
     }
     expect((await pubGet("/leaderboards/tournament:x", key)).status).toBe(404);
@@ -153,7 +169,10 @@ describe("leaderboards", () => {
 });
 
 describe("communities and tournaments", () => {
-  async function addCommunity(id: string, v: { visibility?: string; archived?: boolean; owner?: string }) {
+  async function addCommunity(
+    id: string,
+    v: { visibility?: string; archived?: boolean; owner?: string },
+  ) {
     await env.DB.prepare(
       `INSERT INTO communities (id, slug, slug_key, name, description, visibility, join_mode, tags, kind,
          owner, rules, member_count, created_at, updated_at, last_active_at, archived_at)
@@ -193,7 +212,11 @@ describe("communities and tournaments", () => {
 
 describe("sandbox key", () => {
   it("answers every route from fixtures, ignoring the database", async () => {
-    await env.DB.batch(["profiles", "player_stats", "board_entries", "communities"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+    await env.DB.batch(
+      ["profiles", "player_stats", "board_entries", "communities"].map((t) =>
+        env.DB.prepare(`DELETE FROM ${t}`),
+      ),
+    );
     const p = await get("/profiles/sandbox_ana", testKey);
     expect(p.body.person.handle).toBe("sandbox_ana");
     expect((await get("/profiles/sandbox_ana/stats", testKey)).body.stats.totals.calls).toBe(400);
