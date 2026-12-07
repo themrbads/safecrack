@@ -7,7 +7,8 @@ import { handleEmbedRequest } from "./embed/http";
 import { withStrictFraming } from "./embed/frame";
 import { portalOn } from "./embed/flag";
 import { handleQueue, scheduled } from "./indexer";
-import { runJobs } from "./jobs";
+import { jobs, runJobs } from "./jobs";
+import { CronBudget } from "./lib/cron-budget";
 import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
@@ -57,12 +58,14 @@ export async function runCron(
   ctx: ExecutionContext,
   steps = { indexer: scheduled, jobs: runJobs },
 ): Promise<void> {
+  // One budget for the indexer and every job: they share the invocation's request limits.
+  const budget = new CronBudget();
   try {
-    await steps.indexer(controller, env, ctx);
+    await steps.indexer(controller, env, ctx, budget);
   } catch (err) {
     log("error", "cron.indexer_failed", { err: String(err) });
   }
-  await steps.jobs(env, ctx, controller.scheduledTime);
+  await steps.jobs(env, ctx, controller.scheduledTime, jobs, budget);
 }
 
 /** Everything except the widget's frame page may only be framed by Safecrack itself (ADR 0029). */
