@@ -508,6 +508,9 @@ export const EXTERNAL_EVENT_TYPES = [
   "friend.activity",
   "followed.activity",
   "notification",
+  // Partners (F9.6.07): played or won a sponsored vault; data {campaign, partner, xp, badge}
+  "partner.played",
+  "partner.won",
   // A credential was minted on chain for the wallet (solana-extras). Data: achievement, mint, signature.
   "ecosystem.credential.claimed",
 ] as const;

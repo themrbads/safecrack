@@ -15,6 +15,7 @@ import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { notificationRoutes } from "./notifications";
+import { partnerRoutes } from "./partners";
 import { discussions } from "./discussions";
 import { embed } from "./embed";
 import { modes } from "./modes";
@@ -45,6 +46,8 @@ routes.route("/", game);
 routes.route("/", profileRoutes);
 // Inbox, preferences and Web Push (workstream: notifications).
 routes.route("/", notificationRoutes);
+// Partners: apply, dashboard, public branded page, admin approval (workstream: partners).
+routes.route("/", partnerRoutes);
 // Special vaults (workstream: vault-modes).
 routes.route("/", modes);
 routes.route("/", leaderboards);

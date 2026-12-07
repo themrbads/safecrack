@@ -53,6 +53,8 @@
     // Communities: the routes and the cron job. Anything but "on" fails closed.
     "FEATURE_COMMUNITIES": "on",
     "FEATURE_MODES": "on",
+    // Partners (sponsored vaults, co-branded pages). Anything but "on" fails closed.
+    "FEATURE_PARTNERS": "on",
     // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
     "FEATURE_CHAT": "on",
     "FEATURE_CHAT_DMS": "on",
@@ -161,6 +163,7 @@
         "FEATURE_BOTS": "on",
         "FEATURE_SOLANA_PAY": "on",
         "FEATURE_TEAMS": "on",
+        "FEATURE_PARTNERS": "on",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "on",
         "FEATURE_SPECTATOR": "on",

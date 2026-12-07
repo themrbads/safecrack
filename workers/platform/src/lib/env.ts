@@ -87,6 +87,9 @@ export interface Env {
   // Head-to-head (workstream: head-to-head)
   /** "on" serves /api/v1/challenges, notifies and runs the cron job; anything else is a 404. */
   FEATURE_HEAD_TO_HEAD?: string;
+  // Partners (workstream: partners)
+  /** Only "on" serves /api/v1/partners, /api/v1/p, /api/v1/admin/partners and runs the cron job. */
+  FEATURE_PARTNERS?: string;
   // Tournaments (workstream: tournaments)
   /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
   FEATURE_TOURNAMENTS?: string;

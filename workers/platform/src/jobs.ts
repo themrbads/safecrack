@@ -20,6 +20,7 @@ import { blinkSweepJob } from "./share/actions";
 import { referralsJob } from "./share/referrals";
 import { socialNightly } from "./social/discovery";
 import { notificationsJob } from "./notifications/jobs";
+import { partnersJob } from "./partners";
 import { apiUsageJob } from "./public/job";
 import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
@@ -73,6 +74,8 @@ export const jobs: Job[] = [
   statsRollupJob,
   // Minutes 3, 13, 23, ...: team round scoring, matches and rollup (about 12 D1 calls).
   teamsJob,
+  // minute % 10 === 0 rollup, 5 rewards, odd minutes announcements (see partners/index.ts).
+  partnersJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,
