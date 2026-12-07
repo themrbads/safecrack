@@ -637,7 +637,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | review | #11 | chain account decoders in packages/shared |
 | F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | review | #11 | Solana RPC (RPC_URL required), Turnstile siteverify |
 | F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  | Wave 6 developer platform |
-| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | partial | #11 | used nonces and expired sessions pruned during sign-ins; cron belongs to the indexer |
+| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | review | #11 | indexer-first cron, shared outbound budget and staggered background jobs (ADR 0019) |
 | F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | VaultRoom DO, one per pool (ADR 0005) |
 | F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot, rounds, tickets, crowd kept in DO SQLite; replay ring of 256 |
 | F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | hibernating WebSockets at /api/v1/vaults/:pool/live |
