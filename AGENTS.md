@@ -39,7 +39,7 @@ Safecrack is a Solana devnet prediction game: every 15 minutes a vault of five Y
 - Typecheck, lint and tests pass locally and in CI. New behaviour has tests, including at least one failure path.
 - Research note and, if a choice was made, an ADR exist. CURRICULUM rows filled.
 - No secrets, no paid services, nothing over free limits by design.
-- Works on phone width (~400 px) and desktop. Uses the existing design tokens (`app/src/tokens.css`), the brand words (vault, pot, call, ticket) and IBM Plex.
+- Works on phone width (~400 px) and desktop. Uses the existing design tokens (`app/src/tokens.css`), the shared parts in `app/src/components/ui/`, the brand words (vault, pot, call, ticket) and IBM Plex, and follows `docs/design/UI-STANDARDS.md` with its UI checklist in the PR.
 
 ## Map
 

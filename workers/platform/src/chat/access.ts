@@ -132,7 +132,7 @@ export async function accessFor(env: Env, room: RoomRow, wallet: string | null):
   const member = wallet ? await memberOf(env, room.id, wallet) : null;
   const scope = scopeFor(room.kind, room.ref);
   const policy =
-    scope.kind === "community" || scope.kind === "tournament"
+    scope.kind === "community" || scope.kind === "tournament" || scope.kind === "team"
       ? safety.scopePolicy(scope.kind)
       : undefined;
   let policyRead: boolean | undefined;

@@ -60,6 +60,21 @@ describe("room rules table", () => {
       true,
       null,
     ],
+    // Team chat: the `team` scope policy (active roster) decides; closed until it registers.
+    ["team non-member", { ...base, kind: "team", policyRead: false }, false, "not_available"],
+    [
+      "team signed out",
+      { ...base, kind: "team", wallet: null, policyRead: false },
+      false,
+      "signed_out",
+    ],
+    ["team member", { ...base, kind: "team", policyRead: true, policyWrite: true }, true, null],
+    [
+      "team member removed mid-session",
+      { ...base, kind: "team", policyRead: false, policyWrite: false },
+      false,
+      "not_available",
+    ],
     ["group non-member", { ...base, kind: "group" }, false, "not_available"],
     [
       "group invited",
@@ -113,6 +128,7 @@ describe("room rules table", () => {
     expect(scopeFor("dm", "a:b")).toEqual({ kind: "dm" });
     expect(scopeFor("group", "g1")).toEqual({ kind: "group", id: "g1" });
     expect(scopeFor("community", "c1")).toEqual({ kind: "community", id: "c1" });
+    expect(scopeFor("team", "k3m9x2")).toEqual({ kind: "team", id: "k3m9x2" });
   });
 });
 
