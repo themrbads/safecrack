@@ -31,6 +31,8 @@ export interface MockOptions {
   funded?: boolean;
   /** Every /state call fails, as if the server were down. */
   down?: boolean;
+  /** The faucet refuses a call without a Turnstile token, as the Worker does in production. */
+  requireToken?: boolean;
   /** /relay answers with this error instead of landing the ticket. */
   relayError?: string;
 }
@@ -60,6 +62,8 @@ export class MockApi {
   balances = new Map<string, number>();
   tickets: Ticket[] = [];
   calls: string[] = [];
+  /** The turnstileToken of each faucet call (undefined when none was sent). */
+  faucetTokens: (string | undefined)[] = [];
   taking: ReturnType<typeof round>[];
   options: MockOptions;
 
@@ -191,6 +195,8 @@ export class MockApi {
     try {
       if (name === "state") return this.options.down ? bad(503, "down") : ok(this.state(url.searchParams.get("owner")));
       if (name === "faucet") {
+        this.faucetTokens.push(body.turnstileToken);
+        if (this.options.requireToken && !body.turnstileToken) return bad(403, "Complete the human check first");
         this.balances.set(body.owner, 50_000_000);
         return ok({ signature: "faucet-sig", amount: 50_000_000 });
       }
