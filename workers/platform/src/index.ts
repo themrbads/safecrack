@@ -13,6 +13,7 @@ import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
 import { routes } from "./routes";
+import { shareRoute } from "./share/og";
 
 export { RateLimiter } from "./lib/rate-limit";
 export { PushSender } from "./notifications/sender";
@@ -78,6 +79,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (/^\/play\/developers(\/|$)/.test(url.pathname) && !portalOn(env)) {
     return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
   }
+  // /og/*, /actions.json and Open Graph tags on share pages (off unless FEATURE_SHARE=on).
+  const shared = shareRoute(request, env, ctx);
+  if (shared) return shared;
   if (request.method === "GET" && isAppRoute(url.pathname) && url.pathname !== "/play/") {
     return env.ASSETS.fetch(new Request(new URL("/play/", url), request));
   }

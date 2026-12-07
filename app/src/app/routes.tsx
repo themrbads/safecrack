@@ -19,6 +19,7 @@ import { PrefsPage } from "../features/notifications/PrefsPage";
 import { ModesPage } from "../features/modes/ModesPage";
 import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
+import { InviteLanding, InvitesPage } from "../features/share/InvitePages";
 import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
@@ -104,6 +105,8 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import("../features/tournaments/routes")).StandingsRoute }),
       },
       { path: "t/:tournament/prizes", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).PrizesRoute }) },
+      { path: "r/:code", element: <InviteLanding /> },
+      { path: "me/invites", element: <InvitesPage /> },
       { path: "chat", element: <ChatHomePage /> },
       { path: "chat/:roomId", element: <ChatRoomPage /> },
       { path: "messages", element: <MessagesPage /> },

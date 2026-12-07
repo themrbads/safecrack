@@ -11,6 +11,8 @@ const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=exp
 /** The widget's action; the Worker checks the token was made for the action it expects. */
 const ACTION = "faucet";
 /** Registering as a developer (POST /developer/register verifies this action). */
+/** The actions a token can be made for (the Worker checks each). */
+export type HumanAction = "faucet" | "referral" | "developer_register";
 export const REGISTER_ACTION = "developer_register";
 const SLOT_WAIT_MS = 5_000;
 const CHECK_MS = 90_000;
@@ -87,13 +89,13 @@ function loadScript(): Promise<TurnstileApi> {
 }
 
 // ---------- a token ----------
-const inflight = new Map<string, Promise<string>>();
+const inflight = new Map<HumanAction, Promise<string>>();
 
 /**
  * A fresh single-use token for `action` (the faucet's by default). Two callers asking for the same
  * action at once share one check. Rejects with plain words.
  */
-export function getHumanToken(action: string = ACTION): Promise<string> {
+export function getHumanToken(action: HumanAction = ACTION): Promise<string> {
   let p = inflight.get(action);
   if (!p) {
     p = run(action).finally(() => {
@@ -105,7 +107,7 @@ export function getHumanToken(action: string = ACTION): Promise<string> {
   return p;
 }
 
-async function run(action: string): Promise<string> {
+async function run(action: HumanAction): Promise<string> {
   setPhase("checking");
   const api = await loadScript();
   const host = await waitForSlot();

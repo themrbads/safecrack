@@ -5,6 +5,8 @@
 //   sign-in          Sign In With Solana with the wallet in use (needs the Worker to serve the app)
 //   turnstile        Turnstile check before the faucet (when the Worker enforces it)
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
+//   sharing          share sheet (X, Telegram, Discord, share sheet, copy) with card previews
+//   referrals        invite links, /r/:code landing, /me/invites (needs the Worker's FEATURE_REFERRALS)
 //   notifications    the bell, the inbox (/notifications) and settings (/settings/notifications)
 //   web_push         the "Turn on alerts" switch (the Worker has its own FEATURE_PUSH too)
 //   communities      discover, community pages, create and manage (needs the Worker; FEATURE_COMMUNITIES there)
@@ -58,7 +60,9 @@ export type Flag =
   | "credentials"
   | "bots"
   | "solana_pay"
-  | "ui_gallery";
+  | "ui_gallery"
+  | "sharing"
+  | "referrals";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));
