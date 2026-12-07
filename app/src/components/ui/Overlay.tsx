@@ -23,14 +23,18 @@ export function Sheet({
   description,
   footer,
   size,
+  dismissible = true,
   children,
 }: {
   open: boolean;
+  /** Called by Escape, the close button and a tap on the dim (none of them when `dismissible` is false). */
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
+  /** false: a question that needs an answer (the age gate). Only the footer buttons close it. */
+  dismissible?: boolean;
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -38,6 +42,8 @@ export function Sheet({
   const descId = useId();
   const close = useRef(onClose);
   close.current = onClose;
+  const dismiss = useRef(dismissible);
+  dismiss.current = dismissible;
 
   useEffect(() => {
     if (!open) return;
@@ -54,7 +60,7 @@ export function Sheet({
       if (stack[stack.length - 1] !== me) return;
       if (e.key === "Escape") {
         e.stopPropagation();
-        close.current();
+        if (dismiss.current) close.current();
         return;
       }
       if (e.key !== "Tab" || !box.current) return;
@@ -86,7 +92,7 @@ export function Sheet({
       className="ui-scrim"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && dismissible) onClose();
       }}
     >
       <div
@@ -104,7 +110,7 @@ export function Sheet({
             <h2 id={titleId}>{title}</h2>
             {description && <p id={descId}>{description}</p>}
           </div>
-          <IconButton icon="Close" label="Close" size="sm" onClick={onClose} />
+          {dismissible && <IconButton icon="Close" label="Close" size="sm" onClick={onClose} />}
         </div>
         {children}
         {footer && <div className="ui-sheet-foot">{footer}</div>}

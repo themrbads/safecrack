@@ -151,6 +151,7 @@ export function EmptyState({
   tone?: "empty" | "error";
   compact?: boolean;
   /** Heading level of the title: 2 when it sits straight under the page title, 3 inside a section. */
+  /** Heading level of the title. 3 sits under a Section; use 2 when the state is the whole screen. */
   level?: 2 | 3;
   action?: ReactNode;
   children?: ReactNode;

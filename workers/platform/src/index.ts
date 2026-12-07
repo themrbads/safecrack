@@ -14,6 +14,7 @@ import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
 import { routes } from "./routes";
 import { shareRoute } from "./share/og";
+import { apiHeaders, withSecurityHeaders } from "./security/http";
 
 export { RateLimiter } from "./lib/rate-limit";
 export { PushSender } from "./notifications/sender";
@@ -22,6 +23,7 @@ export { ChatRoom, VaultRoom } from "./realtime";
 const app = new Hono<AppBindings>();
 
 app.use("*", requestLog);
+app.use("*", apiHeaders);
 const smallBodies = bodyLimit({
   maxSize: 16 * 1024,
   onError: () => {
@@ -85,9 +87,13 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   const shared = shareRoute(request, env, ctx);
   if (shared) return shared;
   if (request.method === "GET" && isAppRoute(url.pathname) && url.pathname !== "/play/") {
-    return env.ASSETS.fetch(new Request(new URL("/play/", url), request));
+    return withSecurityHeaders(
+      await env.ASSETS.fetch(new Request(new URL("/play/", url), request)),
+      env,
+      "app",
+    );
   }
-  return env.ASSETS.fetch(request);
+  return withSecurityHeaders(await env.ASSETS.fetch(request), env, "app");
 }
 
 export default {

@@ -1,6 +1,14 @@
-# Static files the assets engine serves without running the Worker. The Worker adds the same rule
-# to everything it serves itself (src/embed/frame.ts, ADR 0029). Only the widget's frame page
-# (/embed/vault, always answered by the Worker) may be framed by other sites.
+# Static security headers for files the assets binding serves directly (the landing page and
+# static files). The app shell under /play/ and every /api/ answer get theirs from the Worker
+# (workers/platform/src/security/http.ts), which also owns the Content-Security-Policy because
+# its report-only/enforce switch is the FEATURE_CSP_ENFORCE var.
 /*
-  Content-Security-Policy: frame-ancestors 'self'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
   X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+# The widget's frame page (/embed/vault) is always answered by the Worker, which lets other sites frame it
+# (src/embed/frame.ts, ADR 0029).

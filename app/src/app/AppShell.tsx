@@ -4,6 +4,11 @@ import { Brand } from "../components/Brand";
 import { HumanCheck } from "../components/HumanCheck";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
+import { AgeGateDialog, AgeGateExit } from "../features/legal/AgeGate";
+import { LegalFooter } from "../features/legal/LegalFooter";
+import { onSignedIn, syncAcceptance, useGateStatus } from "../features/legal/security";
+import { PlayLockHost } from "../features/play-limits/PlayLockHost";
+import { ReminderHost } from "../features/play-limits/ReminderHost";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { LevelChip } from "../features/progression/LevelChip";
 import { UnlockToasts } from "../features/progression/UnlockToasts";
@@ -89,9 +94,10 @@ function Toasts() {
 }
 
 /** Runs once for the whole app: the clock, wallet reconnect, Escape to undo, analytics identity. */
-function useAppEffects(owner: string) {
+function useAppEffects(owner: string, paused: boolean) {
   useEffect(() => startClock(), []);
   useEffect(() => {
+    if (paused) return;
     void useWalletStore.getState().reconnect();
     // A brand-new burner counts as a connect; reopening the app with the same one doesn't.
     if (useWalletStore.getState().burnerNew) track("wallet_connected", { kind: "burner", new: true });
@@ -103,24 +109,25 @@ function useAppEffects(owner: string) {
     };
     addEventListener("keydown", esc);
     return () => removeEventListener("keydown", esc);
-  }, []);
+  }, [paused]);
   useEffect(() => {
+    if (paused) return;
     identify(owner, { wallet_kind: useWalletStore.getState().connected ? "standard" : "burner" });
-  }, [owner]);
+  }, [owner, paused]);
 }
 
 /** First visit: fund the new burner without asking, so the first ticket is one screen away.
  *  A connected wallet is the player's own; they claim play-USDC with the button if they want it. */
-function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number } | null) {
+function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number } | null, paused: boolean) {
   const funding = useUi((u) => u.funding);
   const burner = useWalletStore((w) => !w.connected);
   useEffect(() => {
-    if (!burner || !me || me.hasTokenAccount || funding) return;
+    if (paused || !burner || !me || me.hasTokenAccount || funding) return;
     const key = `safecrack.funded.${owner}`;
     if (readJson(key, false)) return;
     writeJson(key, true);
     void claimFaucet(true);
-  }, [me, owner, funding, burner]);
+  }, [me, owner, funding, burner, paused]);
   useEffect(() => {
     if (funding === "done" && (me?.usdc ?? 0) > 0) useUi.getState().set({ funding: null });
   }, [me, funding]);
@@ -138,8 +145,15 @@ export function AppShell() {
   const { canInstall, install } = useInstall();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  useAppEffects(owner);
-  useAutoFund(owner, me);
+  const gate = useGateStatus();
+  // The 18+ question comes before any wallet is set up: no funding until it is answered.
+  useAppEffects(owner, gate !== "open");
+  useAutoFund(owner, me, gate !== "open");
+  useEffect(() => {
+    if (gate !== "open") return;
+    void syncAcceptance();
+    return onSignedIn(() => void syncAcceptance());
+  }, [gate]);
   const realtime = useFlag("realtime_vaults") && liveOrigin && s;
   const discussOn = useFlag("discussions");
   const insights = useFlag("insights");
@@ -147,8 +161,11 @@ export function AppShell() {
   const tournaments = useFlag("tournaments");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
+  if (gate === "declined") return <AgeGateExit />;
+
   return (
     <div className={`app tab-${tab}`}>
+      {gate === "ask" && <AgeGateDialog />}
       {realtime && (
         <Suspense fallback={null}>
           <LiveLink pool={s.pool.address} apiOrigin={liveOrigin} />
@@ -252,14 +269,18 @@ export function AppShell() {
             </div>
           )}
           <ScreenBoundary path={pathname}>
-            <Outlet />
+            <PlayLockHost>
+              <Outlet />
+            </PlayLockHost>
           </ScreenBoundary>
+          <LegalFooter />
         </main>
       )}
 
       {s && <RevealHost s={s} />}
       <ShareSheet />
       <Toasts />
+      <ReminderHost />
       {progression && <UnlockToasts />}
     </div>
   );

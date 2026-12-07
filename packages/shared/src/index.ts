@@ -14,6 +14,7 @@ export * from "./modes";
 export * from "./notifications";
 export * from "./social";
 export * from "./discussions";
+export * from "./security";
 export * from "./tournaments";
 export * from "./aisummaries";
 export * from "./analytics";

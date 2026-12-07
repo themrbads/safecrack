@@ -130,6 +130,23 @@ export interface Env {
   PUBLIC_APP_URL?: string;
   /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
   FEATURE_SOCIAL_GRAPH?: string;
+  // Security and compliance (workstream: security-compliance). Each flag is "on" or off.
+  /** "on": the app's CSP is enforced. Anything else: Content-Security-Policy-Report-Only. */
+  FEATURE_CSP_ENFORCE?: string;
+  /** "on": daily ticket limit, session reminder and cool-off (routes and enforcement). */
+  FEATURE_PLAY_LIMITS?: string;
+  /** "on": the 18+ gate and the legal acceptance routes. */
+  FEATURE_AGE_GATE?: string;
+  /** "on": faucet caps, abuse signals and reward holds. */
+  FEATURE_ABUSE_RULES?: string;
+  /** "on": admin writes need a sign-in under 10 minutes old and leave an admin_audit row. */
+  FEATURE_ADMIN_FRESH_SIGNIN?: string;
+  /** Secret. Rotation window: the old NONCE_SECRET, accepted next to the new one for 24 h. */
+  NONCE_SECRET_PREVIOUS?: string;
+  /** Secret. Rotation window: the old webhook secret, accepted next to the new one for 24 h. */
+  HELIUS_WEBHOOK_SECRET_PREVIOUS?: string;
+  /** Secret. Salt for the daily IP hash (abuse signals). Falls back to NONCE_SECRET. */
+  IP_HASH_SECRET?: string;
 }
 
 export type AppBindings = {

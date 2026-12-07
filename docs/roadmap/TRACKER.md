@@ -946,16 +946,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.3.04 | Idempotency | Notifications | W1 | indexer | review | #13 | chain_events ON CONFLICT DO NOTHING RETURNING: only new events published; consumers dedupe on id |
 | F17.3.05 | Idempotency | Webhooks | W1 | indexer | review | #13 | Helius retries are no-ops (indexed_txs); tested |
 | F17.3.06 | Idempotency | Settlement | W1 | indexer | review | #13 | Settle upsert + derived outcome; reconcile repairs from the Round account |
-| F17.4.01 | Security | Private keys | W7 | security-compliance | todo |  |  |
-| F17.4.02 | Security | Signing secrets | W7 | security-compliance | todo |  |  |
-| F17.4.03 | Security | API secrets | W7 | security-compliance | todo |  |  |
-| F17.4.04 | Security | Administrative credentials | W7 | security-compliance | todo |  |  |
-| F17.4.05 | Security | Secure environment variables | W7 | security-compliance | todo |  |  |
-| F17.4.06 | Security | Server-side validation | W7 | security-compliance | todo |  |  |
-| F17.4.07 | Security | Access control | W7 | security-compliance | todo |  |  |
-| F17.4.08 | Security | Signature verification | W7 | security-compliance | todo |  |  |
-| F17.4.09 | Security | Rate limiting | W7 | security-compliance | todo |  |  |
-| F17.4.10 | Security | Transaction verification | W7 | security-compliance | todo |  |  |
+| F17.4.01 | Security | Private keys | W7 | security-compliance | review | #68 | program audit + invariants/fuzz tests; secrets.md inventory; scripts/check-secrets |
+| F17.4.02 | Security | Signing secrets | W7 | security-compliance | review | #68 | rotation via *_PREVIOUS secrets (nonce, helius webhook); rotate-secrets.mjs; docs/security/secrets.md |
+| F17.4.03 | Security | API secrets | W7 | security-compliance | review | #68 | gitleaks rules, check-secrets, security.yml; IP_HASH_SECRET falls back to NONCE_SECRET |
+| F17.4.04 | Security | Administrative credentials | W7 | security-compliance | review | #68 | admin fresh sign-in + admin_audit (FEATURE_ADMIN_FRESH_SIGNIN, off) |
+| F17.4.05 | Security | Secure environment variables | W7 | security-compliance | review | #68 | env inventory + check-secrets; app/public/_headers; CSP report-only (FEATURE_CSP_ENFORCE, off) |
+| F17.4.06 | Security | Server-side validation | W7 | security-compliance | review | #68 | CSRF origin check, SSRF helper, SQL lint, XSS corpus tests; legal + 18+ gate (FEATURE_AGE_GATE, off) |
+| F17.4.07 | Security | Access control | W7 | security-compliance | review | #68 | authz matrix test over every route; abuse holds admin routes (FEATURE_ABUSE_RULES, off) |
+| F17.4.08 | Security | Signature verification | W7 | security-compliance | review | #68 | relay tamper tests; rotation helper tests |
+| F17.4.09 | Security | Rate limiting | W7 | security-compliance | review | #68 | rate-limit table test, write backstop, faucet/referral abuse rules, play limits + cool-off (FEATURE_PLAY_LIMITS, off) |
+| F17.4.10 | Security | Transaction verification | W7 | security-compliance | review | #68 | relay tamper tests; ADR 0036; research notes |
 | F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | todo |  |  |
 | F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | todo |  |  |
 | F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | todo |  |  |

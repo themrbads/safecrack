@@ -10,4 +10,5 @@ export { Avatar, Badge, EmptyState, ErrorState, List, ListRow, Skeleton, Skeleto
 export { Checkbox, Field, type FieldControlProps, Input, Select, Switch, Textarea } from "./Form";
 export { Card, Grid, Page, PageHeader, Row, Section, Stack } from "./Layout";
 export { Modal, Notice, Sheet, Toast } from "./Overlay";
+export { Prose } from "./Prose";
 export { TabPanel, Tabs, type TabItem } from "./Tabs";

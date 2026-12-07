@@ -29,6 +29,9 @@ import { safety } from "./safety";
 import { communityChallenges } from "./community-challenges";
 import { spectate } from "./spectate";
 import { teams } from "./teams";
+import { adminFreshGuard } from "../security/admin-guard";
+import { sameOriginWrites, writeBackstop } from "../security/http";
+import { security } from "./security";
 import { tournaments } from "./tournaments";
 
 export const VERSION = "0.1.0";
@@ -40,6 +43,12 @@ routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", aiSummaries);
+// Security and compliance (workstream: security-compliance): CSRF origin check on every write,
+// then the admin sign-in freshness and audit guard (flag), then the routes below.
+routes.use("*", sameOriginWrites);
+routes.use("*", writeBackstop);
+routes.use("/admin/*", adminFreshGuard);
+routes.route("/", security);
 routes.route("/", auth);
 routes.route("/", challengeRoutes);
 routes.route("/", chatRoutes);
