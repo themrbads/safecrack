@@ -3,6 +3,7 @@
 // and no risk. Fixed values only: the same call always returns the same body. Nothing here is a
 // real wallet, round or signature: the addresses are hashes of a label, valid in shape only.
 import type { z } from "zod";
+import { picksPattern, recompute, VERIFY_HOW, type PublicVerify } from "./public-verify";
 import type {
   PublicPerson,
   PublicVault,
@@ -112,6 +113,95 @@ export const SANDBOX_UPCOMING: PublicVault = {
 export const toListItem = (v: PublicVaultDetail): PublicVault => {
   const { prices, closedAt, result, pot, winners, ...item } = v;
   return item;
+};
+
+/** Tickets per pick pattern of the settled sandbox round: 20 tickets, one perfect (YNYYN = 13). */
+const SANDBOX_PICK_COUNTS: number[] = Array.from({ length: 32 }, () => 0);
+for (const [mask, n] of [
+  [0, 5],
+  [31, 4],
+  [13, 1],
+  [3, 6],
+  [26, 4],
+] as const) {
+  SANDBOX_PICK_COUNTS[mask] = n;
+}
+const SANDBOX_LEGS = [
+  { kind: 0, a: 0, b: 0, bps: 0 },
+  { kind: 0, a: 1, b: 0, bps: 0 },
+  { kind: 1, a: 0, b: 1, bps: 0 },
+  { kind: 2, a: 0, b: 0, bps: 17 },
+  { kind: 2, a: 1, b: 0, bps: 13 },
+];
+
+/** The settlement proof of a sandbox vault, worked out with the same `recompute` a caller runs. */
+export const sandboxVerify = (v: PublicVaultDetail): PublicVerify => {
+  const settled = v.status === "settled";
+  const prices = settled
+    ? v.prices.flatMap((p, feed) =>
+        (["start", "end"] as const).flatMap((phase) => {
+          const pt = p[phase];
+          return pt
+            ? [
+                {
+                  feed,
+                  asset: p.asset,
+                  phase,
+                  price: pt.price,
+                  expo: pt.expo,
+                  publishTs: pt.publishTs,
+                  confidenceBps: null,
+                  signature: `sandbox-price-${v.roundId}-${feed}-${phase}`,
+                  slot: 1_000_000 + feed * 2 + (phase === "end" ? 1 : 0),
+                },
+              ]
+            : [];
+        }),
+      )
+    : [];
+  const pot = v.pot === null ? null : BigInt(v.pot);
+  const re = settled
+    ? recompute({ legs: SANDBOX_LEGS, prices, pickCounts: SANDBOX_PICK_COUNTS, pot })
+    : null;
+  const onChain = {
+    result: v.result,
+    winners: v.winners,
+    paidScore: settled ? 5 : null,
+    share: settled && v.winners ? "100000000" : null,
+    pot: v.pot,
+  };
+  return {
+    address: v.address as string,
+    roundId: v.roundId,
+    status: v.status,
+    program: "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    pool: v.pool,
+    settleSignature: settled ? `sandbox-settle-${v.roundId}` : null,
+    settleSlot: settled ? 1_000_010 : null,
+    closedAt: v.closedAt,
+    legs: v.questions.map((q, i) => ({
+      n: q.n,
+      label: q.label,
+      kind: (SANDBOX_LEGS[i] as (typeof SANDBOX_LEGS)[number]).kind,
+      feedA: (SANDBOX_LEGS[i] as (typeof SANDBOX_LEGS)[number]).a,
+      feedB: (SANDBOX_LEGS[i] as (typeof SANDBOX_LEGS)[number]).b,
+      bps: (SANDBOX_LEGS[i] as (typeof SANDBOX_LEGS)[number]).bps,
+    })),
+    prices,
+    picks: SANDBOX_PICK_COUNTS.flatMap((count, mask) =>
+      count ? [{ picks: picksPattern(mask), count }] : [],
+    ),
+    onChain: { result: onChain.result, winners: onChain.winners, paidScore: onChain.paidScore, share: onChain.share, pot: onChain.pot },
+    recomputed: re && {
+      result: re.result,
+      winners: re.winners,
+      paidScore: re.paidScore,
+      share: re.share,
+    },
+    verified: re ? re.result === v.result && re.winners === v.winners : null,
+    mismatches: [],
+    how: VERIFY_HOW,
+  };
 };
 
 const LEGS_YES = [14, 6, 11, 9, 3];
