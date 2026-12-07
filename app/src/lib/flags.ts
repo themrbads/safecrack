@@ -19,6 +19,7 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
 //   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
 //   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
@@ -50,6 +51,7 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "tournaments"
   | "developer_portal"
   | "embed_widget"
   | "oracle_panel"

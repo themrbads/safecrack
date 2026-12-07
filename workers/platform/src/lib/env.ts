@@ -69,6 +69,9 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Tournaments (workstream: tournaments)
+  /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
+  FEATURE_TOURNAMENTS?: string;
   // Embed and developer portal (workstream: embed-portal)
   /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
   FEATURE_EMBED?: string;

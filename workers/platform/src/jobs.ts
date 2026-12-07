@@ -19,6 +19,7 @@ import { apiUsageJob } from "./public/job";
 import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
+import { tournamentsJob } from "./tournaments/job";
 import { statsRollupJob } from "./profiles/job";
 
 export interface Job {
@@ -52,6 +53,7 @@ export const jobs: Job[] = [
   notificationsJob,
   vaultRoomsJob,
   retentionJob,
+  tournamentsJob,
   apiUsageJob,
   // Minute % 5 === 2 only; 2 subrequests (1 RPC read, 1 D1 batch), see oracle/job.ts.
   oracleJob,

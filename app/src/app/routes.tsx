@@ -96,7 +96,14 @@ export const routes: RouteObject[] = [
           </Flagged>
         ),
       },
-      { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
+      // Lazy: the tournaments screens (and the shared scoring code) load only on these routes.
+      { path: "t", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentsRoute }) },
+      { path: "t/:tournament", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentRoute }) },
+      {
+        path: "t/:tournament/standings",
+        lazy: async () => ({ Component: (await import("../features/tournaments/routes")).StandingsRoute }),
+      },
+      { path: "t/:tournament/prizes", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).PrizesRoute }) },
       { path: "chat", element: <ChatHomePage /> },
       { path: "chat/:roomId", element: <ChatRoomPage /> },
       { path: "messages", element: <MessagesPage /> },
