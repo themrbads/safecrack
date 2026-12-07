@@ -165,7 +165,9 @@ function Duel({ c }: { c: ChallengeView }) {
           </Button>
         )}
 
-        {c.you.canLink && who && <LinkPanel c={c} legs={legs} price={state.data?.pool.stake ?? null} onDone={() => void refresh()} onError={setError} />}
+        {c.you.canLink && who && (
+          <LinkPanel c={c} legs={legs} price={state.data?.pool.stake ?? null} onDone={() => void refresh()} onError={setError} />
+        )}
 
         <Row>
           {c.you.canSettle && (
