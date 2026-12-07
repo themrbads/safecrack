@@ -86,6 +86,9 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Head-to-head (workstream: head-to-head)
+  /** "on" serves /api/v1/challenges, notifies and runs the cron job; anything else is a 404. */
+  FEATURE_HEAD_TO_HEAD?: string;
   // Tournaments (workstream: tournaments)
   /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
   FEATURE_TOURNAMENTS?: string;

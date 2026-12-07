@@ -152,16 +152,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.5.11 | Team Vaults | Team achievements | W4 | teams | todo |  |  |
 | F3.5.12 | Team Vaults | Team history | W4 | teams | todo |  |  |
 | F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | todo |  |  |
-| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | todo |  |  |
-| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | todo |  |  |
-| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | todo |  |  |
-| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | todo |  |  |
-| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | todo |  |  |
-| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | todo |  |  |
-| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | todo |  |  |
-| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | todo |  |  |
-| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | todo |  |  |
-| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | todo |  |  |
+| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
 | F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | todo |  |  |
 | F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | todo |  |  |
 | F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | todo |  |  |

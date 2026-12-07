@@ -8,15 +8,16 @@
 // applied yet, or a bad statement, is logged and skipped and can never roll back the read model or
 // leave a transaction unindexed. The price: a failed handler batch is not retried by the indexer;
 // it comes back with a force reindex. Apply a feature's migration BEFORE deploying its module
-// (docs/runbooks/deploy.md). A replay is a no-op as long as the handler's SQL is idempotent.
+// (docs/roadmap/WAVES.md, "Migrate before deploy"). A replay is a no-op as long as the handler's SQL is idempotent.
 // Rules for handlers:
 // - no awaits and no reads: everything a handler needs comes from `tx` and `ix`;
 // - every statement must be safe to run twice and in any order (upserts that own their columns);
 // - never write the core tables (pools, rounds, tickets, chain_events).
 // A handler that throws while queueing is logged and skipped (none of its statements are queued).
 // The missed rows come back with a force reindex (scripts/reindex.mjs).
-import type { DecodedTx, ProgramIx } from "./decode";
+import { duelHandlers } from "../challenges/handlers";
 import { log } from "../lib/log";
+import type { DecodedTx, ProgramIx } from "./decode";
 
 /** The only write surface a handler gets: queue a statement for the feature batch. */
 export interface HandlerWriter {
@@ -35,7 +36,9 @@ export type ChainHandler = (ctx: ChainHandlerCtx) => void;
 export type ChainHandlerModule = Record<string, ChainHandler>;
 
 /** One entry per workstream, sorted by name. */
-export const MODULES: ChainHandlerModule[] = [];
+export const MODULES: ChainHandlerModule[] = [
+  duelHandlers, // head-to-head
+];
 
 export function runChainHandlers(
   ctx: ChainHandlerCtx,
