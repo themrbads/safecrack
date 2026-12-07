@@ -4,9 +4,11 @@
 // `UI_SHOTS=dir npx playwright test analytics` also saves screenshots to dir for the PR.
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect as baseExpect, type Page, type Route, test } from "@playwright/test";
 import { MockApi } from "./mock-api";
 
+// Pages here lazy-load their code; allow for a busy machine.
+const expect = baseExpect.configure({ timeout: 15_000 });
 const shots = process.env.UI_SHOTS;
 // axe reads the whole page; give it room on a busy machine.
 test.setTimeout(120_000);
