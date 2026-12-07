@@ -53,7 +53,7 @@ function Headline({ p }: { p: Profile }) {
       </div>
       <div>
         <dt>Best ticket</dt>
-        <dd className="num">{h.bestRound ? `${h.bestRound.score} of 5` : "–"}</dd>
+        <dd className="num">{h.bestRound ? `${h.bestRound.score} right` : "–"}</dd>
       </div>
     </dl>
   );
@@ -243,7 +243,11 @@ export function ProfilePage() {
       <SectionList title="Challenges" items={sections.challenges} empty="No challenges yet." />
 
       <h3 className="sub-head">Tickets</h3>
-      <TicketHistory who={who} />
+      {p.walletHidden && !p.isOwner ? (
+        <p className="empty">This player keeps their ticket history private.</p>
+      ) : (
+        <TicketHistory who={who} />
+      )}
       <p className="fine">
         Every ticket is public on Solana whatever this profile shows.{" "}
         {p.walletHidden ? "Hiding the wallet keeps it off this page, not off the chain." : ""}
