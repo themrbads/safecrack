@@ -10,12 +10,21 @@ const PATHS = {
   Sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2.5v2 M12 19.5v2 M4.6 4.6l1.4 1.4 M18 18l1.4 1.4 M2.5 12h2 M19.5 12h2 M4.6 19.4L6 18 M18 6l1.4-1.4",
   Bell: "M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z M10 20a2 2 0 0 0 4 0",
   Moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",
+  Close: "M6 6l12 12 M18 6L6 18",
+  Back: "M15 5l-7 7 7 7",
+  Chevron: "M6 9l6 6 6-6",
+  Next: "M9 5l7 7-7 7",
+  Check: "M5 12.5l4.5 4.5L19 7.5",
+  Search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M16 16l4.5 4.5",
+  Alert: "M12 4l9 16H3z M12 10v4 M12 17v.01",
+  Info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 11v5 M12 8v.01",
+  Inbox: "M4 13l2-8h12l2 8v6H4z M4 13h5a3 3 0 0 0 6 0h5",
 };
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
+export function Icon({ name, className = "", size = 20 }: { name: IconName; className?: string; size?: number }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={`icon ${className}`}>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={`icon ${className}`}>
       <path d={PATHS[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

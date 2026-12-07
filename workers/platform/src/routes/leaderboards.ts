@@ -99,9 +99,11 @@ async function assertBoardReadable(
   wallet: string | null,
 ): Promise<void> {
   if (!scope.startsWith("community:")) return;
-  const access = await communityAccess(c.env, scope.slice("community:".length), wallet);
+  const access = await communityAccess(c.env, scope.slice("community:".length), wallet, {
+    fresh: true,
+  });
   if (!canReadAccess(access)) throw new ApiException("not_found", "Not available");
-  if (access.visibility !== "public") c.header("cache-control", "private, no-store");
+  c.header("cache-control", "private, no-store");
 }
 
 const META_SQL = `SELECT computed_at, row_count, players, eligible, tickets, calls, correct,
@@ -222,11 +224,14 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   if (!c.res.headers.has("cache-control")) {
     c.header("cache-control", `public, max-age=${PRIVACY_LAG_MS / 1000}`);
   }
-  let got = cache.get(key);
+  const communityBoard = scope.startsWith("community:");
+  let got = communityBoard ? undefined : cache.get(key);
   if (!got || Date.now() - got.at >= got.ttl) {
     got = await readBoard(c.env.DB, scope, period, metric, limit, after, now);
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-    cache.set(key, got);
+    if (!communityBoard) {
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+      cache.set(key, got);
+    }
   }
   const cards = await getProfileCards(
     c.env,

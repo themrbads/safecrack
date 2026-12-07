@@ -10,6 +10,7 @@ import { claimFaucet, sendFeedback } from "../../state/actions";
 import { useGame } from "../../state/game";
 import { useHistory } from "../../state/history";
 import { useUi } from "../../state/ui";
+import { ProfileSection } from "../profiles/ProfileSection";
 import { Settings } from "../settings/Settings";
 import { InvitesEntry } from "../share/InvitePages";
 import { WalletSection } from "./WalletSection";
@@ -59,6 +60,7 @@ export function YouPage() {
   const labels = s.pool.legs.map((l) => l.label);
   const settledRounds = new Set(outs.filter(({ o }) => ["won", "lost", "refund"].includes(o.kind)).map(({ h }) => h.roundId)).size;
   const feedback = !asked && settledRounds >= 3;
+  const profilesOn = useFlag("profiles");
 
   return (
     <section className="page you">
@@ -139,6 +141,7 @@ export function YouPage() {
         </div>
       )}
 
+      {profilesOn && <ProfileSection />}
       <Settings />
       <WalletSection />
       <InvitesEntry />

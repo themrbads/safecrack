@@ -17,6 +17,7 @@ import { log } from "../lib/log";
 import { notificationsConsumer } from "../notifications/events";
 import { isLivePool } from "../realtime";
 import { referralConsumer } from "../share/referrals";
+import { socialConsumer } from "../social/consumer";
 
 const QUEUE_CHUNK = 100;
 
@@ -108,7 +109,7 @@ export async function lockDueRounds(db: D1Database, now: number): Promise<Safecr
  * gets every valid event and MUST be idempotent on `event.id`: Queues deliver at least once.
  */
 export type EventConsumer = (events: SafecrackEvent[], env: Env) => Promise<void>;
-export const consumers: EventConsumer[] = [notificationsConsumer, referralConsumer];
+export const consumers: EventConsumer[] = [notificationsConsumer, socialConsumer, referralConsumer];
 
 export async function handleQueue(
   batch: MessageBatch<{ events: unknown[] }>,

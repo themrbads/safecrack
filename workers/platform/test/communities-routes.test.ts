@@ -12,6 +12,7 @@ import {
   NOTIFY_PER_TICK,
   runAnnouncementFanout,
   runEventReminders,
+  setRsvp,
 } from "../src/communities/events";
 import { resetAccessCache } from "../src/communities/policy";
 import { BOARD_DAILY_CAP, runBoardFeeder, runStatsRollup } from "../src/communities/stats";
@@ -246,7 +247,8 @@ describe("join and leave", () => {
     const list = await res(await call(owner, "GET", `/communities/${c.slug}/requests`));
     expect(list.requests).toHaveLength(1);
     const ref = list.requests[0].ref as string;
-    expect(JSON.stringify(list)).not.toContain(p.wallet.slice(0, 12) + "x");
+    expect(ref).toMatch(/^m_[A-Za-z0-9_-]+$/);
+    expect(list.requests[0].card.wallet).toBe(p.wallet);
     const done = await call(owner, "POST", `/communities/${c.slug}/requests`, {
       wallets: [ref],
       action: "accept",
@@ -1084,6 +1086,67 @@ describe("review fixes, round 2", () => {
     expect(members.members.some((m: Json) => typeof m.ref === "string")).toBe(true);
   });
 
+  it("rejects an RSVP write even if the caller was authorized before membership changed", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const member = await signIn();
+    await env.DB.batch([addMember(c.id, member.wallet)]);
+    const ev = await newEvent(owner, c.slug, "Concurrent departure");
+    // Mimic a departure on another isolate, after the request's earlier membership check.
+    await env.DB.prepare("DELETE FROM community_members WHERE community_id = ? AND wallet = ?")
+      .bind(c.id, member.wallet)
+      .run();
+    await expect(setRsvp(env, c.id, ev.id, member.wallet, true, nowSecs())).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const recorded = await env.DB.prepare(
+      "SELECT 1 FROM event_rsvps WHERE event_id = ? AND wallet = ?",
+    )
+      .bind(ev.id, member.wallet)
+      .first();
+    expect(recorded).toBeNull();
+  });
+
+  it("requires a scoped ref to select an event host or transfer recipient who hides their wallet", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const target = await signIn();
+    await env.DB.batch([addMember(c.id, target.wallet)]);
+    await hide(target.wallet);
+    const listing = await res(await call(owner, "GET", `/communities/${c.slug}/members`));
+    const ref = listing.members.find((m: Json) => m.card.wallet === null)?.ref;
+    expect(typeof ref).toBe("string");
+    const foreign = await memberRef(env, `other-${c.id}`, target.wallet);
+    const startsAt = nowSecs() + 600;
+    const hostEvent = (host: string) =>
+      call(owner, "POST", `/communities/${c.slug}/events`, {
+        kind: "special_prediction",
+        title: "SOL call night",
+        startsAt,
+        endsAt: startsAt + 3600,
+        host,
+      });
+    const transfer = (wallet: string) =>
+      call(owner, "POST", `/communities/${c.slug}/transfer`, { wallet });
+    for (const invalid of [target.wallet, foreign]) {
+      const rejected = await hostEvent(invalid);
+      expect(rejected.status).toBe(400);
+      expect((await errorOf(rejected)).message).toBe(
+        "The host has to be a member of this community.",
+      );
+    }
+    const event = await hostEvent(ref);
+    expect(event.status, await event.clone().text()).toBe(201);
+    expect(await event.text()).not.toContain(target.wallet);
+
+    expect((await transfer(target.wallet)).status).toBe(404);
+    expect((await transfer(foreign)).status).toBe(404);
+    expect((await transfer(ref)).status).toBe(200);
+    const shown = await call(owner, "GET", `/communities/${c.slug}`);
+    expect(shown.status).toBe(200);
+    expect(await shown.text()).not.toContain(target.wallet);
+  });
+
   it("the daily notify budget stops sends at 2,000 and counts what was spent", async () => {
     await setBudget(2_000);
     const owner = await creator();
@@ -1145,6 +1208,57 @@ describe("review fixes, round 2", () => {
     // One reminder (its only RSVP) leaves one slot of the two for the announcement.
     expect(await count("system")).toBe(1);
     expect(await count("community_announcement")).toBe(1);
+  });
+
+  it("spends a failed reminder attempt and retries that wallet on the next invocation", async () => {
+    await env.DB.exec("DELETE FROM community_job_state WHERE name LIKE 'notify:%'");
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const ev = await newEvent(owner, c.slug, "Retry night");
+    const wallets = [randomAddress(), randomAddress()].sort();
+    await env.DB.batch(wallets.map((wallet) => addMember(c.id, wallet)));
+    await env.DB.batch(
+      wallets.map((wallet) =>
+        env.DB.prepare(
+          "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?, ?, 1)",
+        ).bind(ev.id, wallet),
+      ),
+    );
+    await call(owner, "PATCH", `/communities/${c.slug}/me`, { notifyPref: "none" });
+    await call(owner, "POST", `/communities/${c.slug}/announcements`, {
+      text: "Shared attempt budget",
+    });
+    await env.DB.batch([
+      env.DB.prepare("UPDATE community_events SET reminded_at = 1 WHERE id != ?").bind(ev.id),
+      env.DB.prepare(
+        "UPDATE community_announcements SET notified_at = 1 WHERE community_id != ?",
+      ).bind(c.id),
+    ]);
+
+    let attempts = 0;
+    const failingDb = new Proxy(env.DB, {
+      get(db, key) {
+        if (key === "prepare")
+          return (sql: string) => {
+            if (sql.includes("FROM notification_keys") && ++attempts === 2) {
+              throw new Error("D1_ERROR: database busy");
+            }
+            return db.prepare(sql);
+          };
+        const value = Reflect.get(db, key);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    await communitiesJob.run({ ...env, DB: failingDb }, ctx, Date.now());
+    expect(attempts).toBe(2);
+    const pending = await env.DB.prepare(
+      "SELECT reminder_cursor, reminded_at FROM community_events WHERE id = ?",
+    )
+      .bind(ev.id)
+      .first();
+    expect(pending).toEqual({ reminder_cursor: wallets[0], reminded_at: null });
+    expect(await runEventReminders(env, nowSecs())).toBe(1);
   });
 
   it("announcements go out a page at a time, once per member, then stop", async () => {
@@ -1212,7 +1326,9 @@ describe("review fixes, round 2", () => {
     ]);
     const board = (u: User | null, sc = scope) =>
       lb(`/api/v1/leaderboards/${sc}/all`, { cookie: u?.cookie });
-    expect((await board(null)).status).toBe(200);
+    const publicBoard = await board(null);
+    expect(publicBoard.status).toBe(200);
+    expect(publicBoard.headers.get("cache-control")).toBe("private, no-store");
     // A community nobody knows answers the same 404 as one that is hidden.
     expect((await board(null, "community:nope")).status).toBe(404);
 
@@ -1421,5 +1537,305 @@ describe("review fixes, round 2", () => {
     const wallets = seen.members.map((m: Json) => m.card.wallet);
     expect(wallets).toContain(owner.wallet);
     expect(wallets).not.toContain(b.wallet);
+  });
+});
+
+describe("review fixes, round 3", () => {
+  const addMember = (communityId: string, wallet: string, status = "active") =>
+    env.DB.prepare(
+      `INSERT INTO community_members (community_id, wallet, role, status, joined_at, updated_at)
+       VALUES (?1, ?2, 'member', ?3, 1, 1)`,
+    ).bind(communityId, wallet, status);
+  const profile = (wallet: string, walletVis: string, profileVis: string) =>
+    env.DB.prepare(
+      `INSERT OR REPLACE INTO profiles (wallet, wallet_visibility, profile_visibility, created_at, updated_at)
+       VALUES (?1, ?2, ?3, 1, 1)`,
+    )
+      .bind(wallet, walletVis, profileVis)
+      .run();
+  /** Every notification insert for this wallet fails, for good. */
+  const breakWallet = (wallet: string) =>
+    env.DB.exec(
+      `CREATE TRIGGER IF NOT EXISTS break_${wallet.slice(0, 8)} BEFORE INSERT ON notifications WHEN NEW.wallet = '${wallet}' BEGIN SELECT RAISE(ABORT, 'broken wallet'); END`,
+    );
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+  const newEvent = async (owner: User, slug: string, title: string, startsAt: number) =>
+    (
+      await res(
+        await call(owner, "POST", `/communities/${slug}/events`, {
+          kind: "special_prediction",
+          title,
+          startsAt,
+          endsAt: startsAt + 3600,
+        }),
+      )
+    ).event;
+  /** Wallets in the order the fan-out pages them. */
+  const sortedWallets = (n: number) => Array.from({ length: n }, () => randomAddress()).sort();
+  const notified = async (kind: string, wallets: string[]) =>
+    new Set(
+      (
+        await env.DB.prepare(
+          `SELECT wallet FROM notifications WHERE kind = ?1 AND wallet IN (${wallets.map(() => "?").join(",")})`,
+        )
+          .bind(kind, ...wallets)
+          .all<{ wallet: string }>()
+      ).results.map((r) => r.wallet),
+    );
+
+  it("a reminder skips a wallet that keeps failing, and the rest still get theirs", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const ev = await newEvent(owner, c.slug, "Broken night", nowSecs() + 600);
+    const [bad, ...good] = sortedWallets(4) as [string, ...string[]];
+    await env.DB.batch([
+      ...[bad, ...good].map((w) => addMember(c.id, w)),
+      ...[bad, ...good].map((w) =>
+        env.DB.prepare(
+          "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?1, ?2, 1)",
+        ).bind(ev.id, w),
+      ),
+      env.DB.prepare("UPDATE community_events SET reminded_at = 1 WHERE id != ?1").bind(ev.id),
+    ]);
+    await breakWallet(bad);
+    const t = nowSecs();
+    const row = () =>
+      env.DB.prepare("SELECT reminder_cursor, reminded_at FROM community_events WHERE id = ?1")
+        .bind(ev.id)
+        .first<Json>();
+    // First failure: nothing moves, so the wallet is tried again.
+    expect(await runEventReminders(env, t)).toBe(0);
+    expect(await row()).toEqual({ reminder_cursor: null, reminded_at: null });
+    // Second failure: skipped, and the page carries on past it.
+    expect(await runEventReminders(env, t + 60)).toBe(1);
+    for (let i = 2; i < 8 && !(await row()).reminded_at; i++) {
+      await runEventReminders(env, t + 60 * i);
+    }
+    expect((await row()).reminded_at).not.toBeNull();
+    expect(await notified("system", [bad, ...good])).toEqual(new Set(good));
+    const left = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM community_job_state WHERE name = ?1",
+    )
+      .bind(`fail:reminder:${ev.id}`)
+      .first<{ n: number }>();
+    expect(left?.n).toBe(0);
+  });
+
+  it("an announcement skips a wallet that keeps failing and ends up done", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const [bad, ...good] = sortedWallets(4) as [string, ...string[]];
+    await env.DB.batch([
+      ...[bad, ...good].map((w) => addMember(c.id, w)),
+      // The owner is a member too and could sort ahead of the broken wallet.
+      env.DB.prepare(
+        "UPDATE community_members SET notify_pref = 'none' WHERE community_id = ?1 AND wallet = ?2",
+      ).bind(c.id, owner.wallet),
+    ]);
+    await call(owner, "POST", `/communities/${c.slug}/announcements`, { text: "Stuck?" });
+    await env.DB.prepare(
+      "UPDATE community_announcements SET notified_at = 1 WHERE community_id != ?1",
+    )
+      .bind(c.id)
+      .run();
+    await breakWallet(bad);
+    const t = nowSecs();
+    const row = () =>
+      env.DB.prepare("SELECT notified_at FROM community_announcements WHERE community_id = ?1")
+        .bind(c.id)
+        .first<{ notified_at: number | null }>();
+    expect(await runAnnouncementFanout(env, t)).toBe(0);
+    expect((await row())?.notified_at).toBeNull();
+    for (let i = 1; i < 8 && !(await row())?.notified_at; i++) {
+      await runAnnouncementFanout(env, t + 60 * i);
+    }
+    expect((await row())?.notified_at).not.toBeNull();
+    expect(await notified("community_announcement", [bad, ...good])).toEqual(new Set(good));
+  });
+
+  it("a failing wallet never starves the stats pass or the leaderboard feeder", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    // A minute that is not a multiple of 15, so only the failure rule is under test.
+    const at = Math.ceil(Date.now() / 900_000) * 900_000 + 7 * 60_000;
+    const now = Math.floor(at / 1000);
+    const ev = await newEvent(owner, c.slug, "Starved night", now + 600);
+    const bad = randomAddress();
+    await env.DB.batch([
+      addMember(c.id, bad),
+      env.DB.prepare(
+        "INSERT INTO event_rsvps (event_id, wallet, created_at) VALUES (?1, ?2, 1)",
+      ).bind(ev.id, bad),
+      env.DB.prepare("UPDATE community_events SET reminded_at = 1 WHERE id != ?1").bind(ev.id),
+      env.DB.prepare("UPDATE community_announcements SET notified_at = 1"),
+      env.DB.prepare("DELETE FROM community_job_state WHERE name LIKE 'stats:%'"),
+    ]);
+    await breakWallet(bad);
+    const passAt = () =>
+      env.DB.prepare(
+        "SELECT value FROM community_job_state WHERE name IN ('stats:pass_at', 'stats:cursor')",
+      ).first();
+    const asked: string[] = [];
+    const real = boardEngine.ready;
+    boardEngine.ready = () => {
+      asked.push("ready");
+      return false;
+    };
+    try {
+      await communitiesJob.run(env, ctx, at);
+      expect(await passAt()).not.toBeNull();
+      expect(asked).toEqual([]); // minute 7: the feeder is not due
+      await env.DB.prepare("DELETE FROM community_job_state WHERE name LIKE 'stats:%'").run();
+      await communitiesJob.run(env, ctx, at + 60_000 * 3); // minute 10: feeder due, the send fails again
+      expect(await passAt()).not.toBeNull();
+      expect(asked).toEqual(["ready"]);
+    } finally {
+      boardEngine.ready = real;
+    }
+    // The second failure skipped the wallet, so the reminder is finished too.
+    const done = await env.DB.prepare("SELECT reminded_at FROM community_events WHERE id = ?1")
+      .bind(ev.id)
+      .first<Json>();
+    expect(done.reminded_at).not.toBeNull();
+  });
+
+  it("a hidden or private raw wallet answers a direct invite like an unknown one", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const hidden = randomAddress();
+    const priv = randomAddress();
+    const unknown = randomAddress();
+    await profile(hidden, "hidden", "public");
+    await profile(priv, "public", "private");
+    const invite = async (wallet: string) => {
+      const r = await call(owner, "POST", `/communities/${c.slug}/invites/direct`, { wallet });
+      return { status: r.status, body: await r.text() };
+    };
+    const seen = await invite(unknown);
+    expect(seen.status).toBe(200);
+    expect(await invite(hidden)).toEqual(seen);
+    expect(await invite(priv)).toEqual(seen);
+    const rows = await env.DB.prepare(
+      "SELECT wallet FROM community_members WHERE community_id = ?1 AND wallet IN (?2, ?3, ?4)",
+    )
+      .bind(c.id, hidden, priv, unknown)
+      .all<{ wallet: string }>();
+    expect(rows.results.map((r) => r.wallet)).toEqual([unknown]);
+  });
+
+  it("direct invites count against the daily limit before anyone is looked up", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const { COMMUNITY_LIMITS } = await import("@safecrack/shared/communities");
+    const hidden = randomAddress();
+    await profile(hidden, "hidden", "public");
+    let last = 200;
+    for (let i = 0; i <= COMMUNITY_LIMITS.invitesPerAdminPerDay && last === 200; i++) {
+      last = (
+        await call(owner, "POST", `/communities/${c.slug}/invites/direct`, { wallet: hidden })
+      ).status;
+    }
+    expect(last).toBe(429);
+  });
+
+  it("a hidden or private wallet can't be picked by raw address in requests", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { joinMode: "request" });
+    const askers = [await signIn({ ticket: true }), await signIn({ ticket: true })] as [User, User];
+    for (const a of askers) {
+      expect((await call(a, "POST", `/communities/${c.slug}/join`, {})).status).toBe(200);
+    }
+    await profile(askers[0].wallet, "hidden", "public");
+    await profile(askers[1].wallet, "public", "private");
+    const decide = async (wallet: string) =>
+      (
+        await res(
+          await call(owner, "POST", `/communities/${c.slug}/requests`, {
+            wallets: [wallet],
+            action: "accept",
+          }),
+        )
+      ).changed;
+    expect(await decide(askers[0].wallet)).toBe(0);
+    expect(await decide(askers[1].wallet)).toBe(0);
+    // The refs the team is given still work.
+    const list = await res(await call(owner, "GET", `/communities/${c.slug}/requests`));
+    expect(await decide(list.requests[0].ref)).toBe(1);
+  });
+
+  it("a kicked member and an archived community lose board access at once, with no cache wait", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { visibility: "private", joinMode: "invite" });
+    const m = await signIn();
+    await env.DB.batch([addMember(c.id, m.wallet)]);
+    const scope = `community:${c.id}`;
+    await env.DB.prepare(
+      "INSERT INTO board_meta (scope, period_key, computed_at, row_count) VALUES (?1, 'all', 1, 0)",
+    )
+      .bind(scope)
+      .run();
+    const board = (u: User) => lb(`/api/v1/leaderboards/${scope}/all`, { cookie: u.cookie });
+    expect((await board(m)).status).toBe(200);
+    // Straight to the database: nothing clears an isolate cache.
+    await env.DB.prepare(
+      "UPDATE community_members SET status = 'banned' WHERE community_id = ?1 AND wallet = ?2",
+    )
+      .bind(c.id, m.wallet)
+      .run();
+    expect((await board(m)).status).toBe(404);
+
+    const d = await makeCommunity(await creator());
+    const dScope = `community:${d.id}`;
+    const reader = await signIn();
+    await env.DB.prepare(
+      "INSERT INTO board_meta (scope, period_key, computed_at, row_count) VALUES (?1, 'all', 1, 0)",
+    )
+      .bind(dScope)
+      .run();
+    const dBoard = () => lb(`/api/v1/leaderboards/${dScope}/all`, { cookie: reader.cookie });
+    expect((await dBoard()).status).toBe(200);
+    await env.DB.prepare("UPDATE communities SET archived_at = 1 WHERE id = ?1").bind(d.id).run();
+    expect((await dBoard()).status).toBe(404);
+  });
+
+  it("the scope policy sees a kick straight away", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner, { visibility: "private", joinMode: "invite" });
+    const m = await signIn();
+    await env.DB.batch([addMember(c.id, m.wallet)]);
+    const { communityPolicy } = await import("../src/communities/policy");
+    expect(await communityPolicy.canRead(env, m.wallet, c.id)).toBe(true);
+    expect((await communityPolicy.canPost(env, m.wallet, c.id, "post")).ok).toBe(true);
+    expect(await communityPolicy.roleOf(env, m.wallet, c.id)).toBe("member");
+    await env.DB.prepare(
+      "UPDATE community_members SET status = 'banned' WHERE community_id = ?1 AND wallet = ?2",
+    )
+      .bind(c.id, m.wallet)
+      .run();
+    expect(await communityPolicy.canRead(env, m.wallet, c.id)).toBe(false);
+    expect((await communityPolicy.canPost(env, m.wallet, c.id, "post")).ok).toBe(false);
+    expect(await communityPolicy.roleOf(env, m.wallet, c.id)).toBeNull();
+  });
+
+  it("RSVP delete takes the count down once, and a second delete changes nothing", async () => {
+    const owner = await creator();
+    const c = await makeCommunity(owner);
+    const m = await signIn();
+    await call(m, "POST", `/communities/${c.slug}/join`, {});
+    const ev = await newEvent(owner, c.slug, "Delete night", nowSecs() + 3600);
+    const path = `/communities/${c.slug}/events/${ev.id}/rsvp`;
+    const count = async () =>
+      (
+        await env.DB.prepare("SELECT rsvp_count FROM community_events WHERE id = ?1")
+          .bind(ev.id)
+          .first<{ rsvp_count: number }>()
+      )?.rsvp_count;
+    expect((await call(m, "PUT", path)).status).toBe(200);
+    expect((await call(m, "PUT", path)).status).toBe(200);
+    expect(await count()).toBe(1);
+    expect((await call(m, "DELETE", path)).status).toBe(200);
+    expect(await count()).toBe(0);
+    expect((await call(m, "DELETE", path)).status).toBe(200);
+    expect(await count()).toBe(0);
   });
 });
