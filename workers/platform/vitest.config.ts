@@ -50,6 +50,7 @@ export default defineConfig(async () => ({
           FEATURE_NOTIFICATIONS: "on",
           FEATURE_COMMUNITIES: "on",
           FEATURE_PROGRESSION: "on",
+          FEATURE_PUBLIC_API: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({
             VAPID_PUBLIC_KEY: k.publicKey,

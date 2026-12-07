@@ -65,7 +65,8 @@
     "FEATURE_BOTS": "off",
     "FEATURE_SOLANA_PAY": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
-    "FEATURE_SOCIAL_GRAPH": "off"
+    "FEATURE_SOCIAL_GRAPH": "off",
+    "FEATURE_PUBLIC_API": "off"
   },
   // Workers AI (free: 10,000 neurons a day, reset 00:00 UTC). Only src/ai/gateway.ts touches it.
   "ai": { "binding": "AI" },
@@ -140,7 +141,8 @@
         "FEATURE_BOTS": "off",
         "FEATURE_SOLANA_PAY": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
-        "FEATURE_SOCIAL_GRAPH": "off"
+        "FEATURE_SOCIAL_GRAPH": "off",
+        "FEATURE_PUBLIC_API": "off"
       },
       "ai": { "binding": "AI" },
       "queues": {
