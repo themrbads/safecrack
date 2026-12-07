@@ -194,6 +194,19 @@ describe("duel indexer handlers", () => {
     expect(d).toEqual({ invited: null, accepted_by: BOB });
   });
 
+  it("fills the columns a settle without its event left empty when the settle is replayed", async () => {
+    const full = settle("D2", 4, 1, ALICE);
+    const bare = tx("settle_duel", { duel: "D2", round: ROUND }, {}); // settle seen without its event
+    await applyTransactions(env.DB, [create("D2", 2, BOB), accept("D2"), bare], "poll");
+    const [before] = await rows("SELECT challenger_score FROM duels WHERE address = 'D2'");
+    expect(before).toMatchObject({ challenger_score: null });
+    await applyTransactions(env.DB, [{ ...full, slot: bare.slot + 1 }], "backfill", {
+      force: true,
+    });
+    const [after] = await rows("SELECT challenger_score, winner FROM duels WHERE address = 'D2'");
+    expect(after).toMatchObject({ challenger_score: 4, winner: ALICE });
+  });
+
   it("records a cancel, and leaves a settle without its event unscored (no record)", async () => {
     await applyTransactions(
       env.DB,

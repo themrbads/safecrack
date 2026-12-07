@@ -38,6 +38,10 @@ Duel handlers key off **instruction args and accounts** and use the event only f
 
 The challenge leaderboard ranks by wins, shows win rate, and gives a rank only to players with **at least 5 settled duels** (same idea as `docs/research/ranking-small-samples.md`: a 2-0 player is not "the best"). Players under 5 are listed unranked on their own record page, never on the board. `hideFromBoards` profiles are skipped. A pair with more than 10 settled duels between them counts **once per day** toward the board (wash-duel farming), but the record on both profiles still shows every duel. A "settled duel" for records and the board is one where both sides linked and the round was not voided; a tie counts toward the 5 but not as a win, and a refund because of a void or an unlinked side is stored but is not a record (nobody played it).
 
+## D. Deploy order
+
+**Apply migration `0030_head_to_head.sql` before deploying the Worker.** The duel handlers write `duels`, `duel_links` and `duel_pairs` in the indexer's second batch; without 0030 every duel write is skipped and logged as `indexer.handler_batch_failed`, and the rows only come back with a force reindex (`scripts/reindex.mjs`). See also the "Migrate before deploy" note in `docs/roadmap/WAVES.md`.
+
 ## Consequences
 
 - Tournaments add their module line to `MODULES` and rebase on the registry PR.
