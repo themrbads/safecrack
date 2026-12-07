@@ -175,6 +175,21 @@ describe("groups", () => {
     expect(g.group.member_count).toBe(3);
   });
 
+  it("a transfer to someone who already owns the most groups is refused and changes nothing", async () => {
+    const owner = await user();
+    const full = await user();
+    const { id } = await group(owner);
+    await join(owner, id, full);
+    for (let i = 0; i < CHAT_LIMITS.groupsOwnedMax; i++) await group(full, `own${i}`);
+    expect(
+      (await post(owner, `/groups/${id}/transfer/${await memberKey(env, id, full.wallet)}`)).status,
+    ).toBe(409);
+    const row = await env.DB.prepare("SELECT owner FROM chat_groups WHERE id = ?")
+      .bind(id)
+      .first<{ owner: string }>();
+    expect(row?.owner).toBe(owner.wallet);
+  });
+
   it("leave: the owner must transfer first; ownership transfer works; the last one out closes the group", async () => {
     const owner = await user();
     const next = await user();
