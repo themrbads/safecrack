@@ -252,8 +252,7 @@ webhooks.post("/developer/webhooks/deliveries/:id/replay", requireSession, async
   if (row.status !== "dead")
     throw new ApiException("conflict", "Only a dead delivery can be replayed");
   const endpoint = await getEndpoint(c.env, wallet, row.endpoint_id);
-  if (endpoint?.active !== 1)
-    throw new ApiException("conflict", "Switch the endpoint on first");
+  if (endpoint?.active !== 1) throw new ApiException("conflict", "Switch the endpoint on first");
   await rateLimit(
     c.env,
     `webhooks:replay:${wallet}`,

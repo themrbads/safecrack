@@ -12,7 +12,7 @@ const evt = (id: string) => ({
   data: { pool: "p", roundId: "1" },
 });
 
-function setup(ctl: AbortController, ...replies: Parameters<typeof mockFetch>) {
+function setup(_ctl: AbortController, ...replies: Parameters<typeof mockFetch>) {
   const m = mockFetch(...replies);
   const sleeps: number[] = [];
   const sc = new Safecrack({
