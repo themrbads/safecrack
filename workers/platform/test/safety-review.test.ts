@@ -23,7 +23,7 @@ import { registerScopePolicy, scopePolicy, unregister } from "../src/safety/regi
 import { clearSanctionCaches } from "../src/safety/sanctions";
 import { clearGraphCache } from "../src/social/graph";
 import { api, randomAddress } from "./helpers";
-import { player } from "./safety-helpers";
+import { addPlayer, player } from "./safety-helpers";
 
 const PUBLIC = { kind: "public" } as const;
 
@@ -80,6 +80,7 @@ describe("block hooks", () => {
   it("re-blocking at the cap answers ok, a new block at the cap is refused", async () => {
     const a = await player();
     const first = randomAddress();
+    await addPlayer(first);
     await api(`/api/v1/blocks/${first}`, { method: "POST", cookie: a.cookie });
     // Fill the rest of the cap directly.
     const stmts = [];
@@ -94,7 +95,9 @@ describe("block hooks", () => {
     await env.DB.batch(stmts);
     const again = await api(`/api/v1/blocks/${first}`, { method: "POST", cookie: a.cookie });
     expect(again.status).toBe(200);
-    const over = await api(`/api/v1/blocks/${randomAddress()}`, {
+    const next = randomAddress();
+    await addPlayer(next);
+    const over = await api(`/api/v1/blocks/${next}`, {
       method: "POST",
       cookie: a.cookie,
     });
