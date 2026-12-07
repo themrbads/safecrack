@@ -58,7 +58,10 @@
     "FEATURE_CHAT_DMS": "off",
     "FEATURE_CHAT_GROUPS": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
-    "FEATURE_SOCIAL_GRAPH": "off"
+    "FEATURE_SOCIAL_GRAPH": "off",
+    // Observability: deep health, /status, the minute sampler; error reporting. Fail closed.
+    "FEATURE_STATUS": "off",
+    "FEATURE_ERROR_REPORTING": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -127,7 +130,9 @@
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
-        "FEATURE_SOCIAL_GRAPH": "off"
+        "FEATURE_SOCIAL_GRAPH": "off",
+        "FEATURE_STATUS": "off",
+        "FEATURE_ERROR_REPORTING": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {

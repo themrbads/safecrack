@@ -79,7 +79,11 @@ const CODES: Status[] = ["ok", "degraded", "down", "unknown"];
 /** Rebuild the public view of a component from the code stored in a sample (0 ok .. 3 unknown). */
 export function fromCode(id: ComponentId, code: number | undefined): Component {
   const status = CODES[code ?? 3] ?? "unknown";
-  return { id, status, ...(status === "degraded" || status === "down" ? { detail: DETAILS[id] } : {}) };
+  return {
+    id,
+    status,
+    ...(status === "degraded" || status === "down" ? { detail: DETAILS[id] } : {}),
+  };
 }
 
 const rank: Record<Status, number> = { unknown: 0, ok: 0, degraded: 1, down: 2 };
@@ -107,7 +111,8 @@ export function byAge(age: number | null, degraded: number, down: number): Statu
 }
 
 export function rpcStatus(ms: number | null, failed: boolean): Component {
-  if (failed) return { id: "rpc", status: "down", detail: "The Solana connection is not answering" };
+  if (failed)
+    return { id: "rpc", status: "down", detail: "The Solana connection is not answering" };
   if (ms === null) return { id: "rpc", status: "unknown" };
   const slow = ms >= THRESHOLDS.rpcSlowMs;
   return {
@@ -168,7 +173,12 @@ export function settlementStatus(overdue: number, oldestOverdueSecs: number | nu
 
 export function queueStatus(unresolved: number): Component {
   return unresolved > 0
-    ? { id: "queue", status: "degraded", value: unresolved, detail: "Some events were not delivered" }
+    ? {
+        id: "queue",
+        status: "degraded",
+        value: unresolved,
+        detail: "Some events were not delivered",
+      }
     : { id: "queue", status: "ok", value: 0 };
 }
 

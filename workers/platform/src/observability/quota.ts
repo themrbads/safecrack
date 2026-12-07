@@ -5,7 +5,13 @@
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 
-export const QUOTA_METRICS = ["requests", "d1_reads", "d1_writes", "do_requests", "queue_ops"] as const;
+export const QUOTA_METRICS = [
+  "requests",
+  "d1_reads",
+  "d1_writes",
+  "do_requests",
+  "queue_ops",
+] as const;
 export type QuotaMetric = (typeof QUOTA_METRICS)[number];
 
 /** Daily free limits (Workers Free, D1 Free, Queues Free). AGENTS.md lists the same numbers. */
@@ -92,9 +98,7 @@ export function forgetLevel(): void {
 export async function currentLevel(env: Env, now = Date.now()): Promise<ShedLevel> {
   if (cache && now - cache.at < CACHE_MS) return effectiveLevel(env, cache.level);
   try {
-    const { results } = await env.DB.prepare(
-      "SELECT metric, used FROM quota_usage WHERE day = ?1",
-    )
+    const { results } = await env.DB.prepare("SELECT metric, used FROM quota_usage WHERE day = ?1")
       .bind(utcDay(now))
       .all<{ metric: QuotaMetric; used: number }>();
     const usage: Partial<Record<QuotaMetric, number>> = {};

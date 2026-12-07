@@ -9,7 +9,7 @@ import { UnlockToasts } from "../features/progression/UnlockToasts";
 import { RevealHost } from "../features/reveal/RevealHost";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
-import { API, apiOverridden, clearApiOverride } from "../lib/api";
+import { API, apiOverridden, clearApiOverride, requestIdOf } from "../lib/api";
 import { reportError } from "../lib/errors";
 import { useFlag } from "../lib/flags";
 import { usdc } from "../lib/format";
@@ -19,6 +19,7 @@ import { useInstall } from "../lib/useInstall";
 import { claimFaucet, undoBuy } from "../state/actions";
 import { startClock } from "../state/clock";
 import { useVaultPool } from "../features/modes/store";
+import { DegradedBanner } from "../features/status/DegradedBanner";
 import { useGameState, usePlayer } from "../state/game";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
@@ -30,16 +31,16 @@ const LiveLink = lazy(() => import("./LiveLink"));
 const liveOrigin = API.endsWith("/api/v1/game") ? new URL(API, location.href).origin : null;
 
 /** A screen that throws shows this instead of a blank page, and the error is reported. */
-class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean; requestId?: string }> {
+  state: { failed: boolean; requestId?: string } = { failed: false };
+  static getDerivedStateFromError(err: unknown) {
+    return { failed: true, requestId: requestIdOf(err) };
   }
   componentDidCatch(err: unknown) {
     reportError(err, "screen");
   }
   componentDidUpdate(prev: { path: string }) {
-    if (prev.path !== this.props.path && this.state.failed) this.setState({ failed: false });
+    if (prev.path !== this.props.path && this.state.failed) this.setState({ failed: false, requestId: undefined });
   }
   render() {
     if (!this.state.failed) return this.props.children;
@@ -47,6 +48,7 @@ class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { 
       <div className="offline" role="alert">
         <Vault />
         <p>Something went wrong on this screen. Your tickets and wallet are safe.</p>
+        {this.state.requestId && <p className="fine">Quote this code if you report it: {this.state.requestId}</p>}
         <button type="button" className="btn btn-ghost" onClick={() => location.reload()}>
           Reload
         </button>
@@ -241,6 +243,7 @@ export function AppShell() {
               </button>
             </div>
           )}
+          <DegradedBanner />
           <ScreenBoundary path={pathname}>
             <Outlet />
           </ScreenBoundary>

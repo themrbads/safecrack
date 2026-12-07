@@ -48,7 +48,7 @@ beforeEach(async () => {
   );
   // The newest chain transaction is indexed by default.
   await env.DB.prepare(
-    "INSERT INTO indexed_txs (signature, slot, source, applied_at) VALUES ('sigNEWEST', 1, 'poll', ?)",
+    "INSERT INTO indexed_txs (signature, slot, block_time, ok, source) VALUES ('sigNEWEST', 1, ?, 1, 'poll')",
   )
     .bind(secs)
     .run();
@@ -81,7 +81,9 @@ describe("deep health", () => {
   });
 
   it("stale oracle is degraded, then down", async () => {
-    expect((await statusOf(healthy({ oracle: async () => ({ age: 200, missing: false }) }))).by.oracle).toBe("degraded");
+    expect(
+      (await statusOf(healthy({ oracle: async () => ({ age: 200, missing: false }) }))).by.oracle,
+    ).toBe("degraded");
     const down = await statusOf(healthy({ oracle: async () => ({ age: 900, missing: false }) }));
     expect(down.by.oracle).toBe("down");
     expect(down.overall).toBe("degraded"); // players can still look; the rounds void and refund
@@ -97,18 +99,24 @@ describe("deep health", () => {
   it("indexer behind: the newest chain transaction is not in indexed_txs", async () => {
     await env.DB.prepare("DELETE FROM indexed_txs").run();
     const behind = await statusOf(
-      healthy({ rpc: async () => ({ ms: 50, newest: { signature: "sigNEW2", blockTime: secs - 120 } }) }),
+      healthy({
+        rpc: async () => ({ ms: 50, newest: { signature: "sigNEW2", blockTime: secs - 120 } }),
+      }),
     );
     expect(behind.by.indexer).toBe("degraded");
     const way = await statusOf(
-      healthy({ rpc: async () => ({ ms: 50, newest: { signature: "sigNEW2", blockTime: secs - 900 } }) }),
+      healthy({
+        rpc: async () => ({ ms: 50, newest: { signature: "sigNEW2", blockTime: secs - 900 } }),
+      }),
     );
     expect(way.by.indexer).toBe("down");
   });
 
   it("crank: stale is degraded, unreachable is down, unset is unknown", async () => {
     expect((await statusOf(healthy({ crank: async () => 400 }))).by.crank).toBe("degraded");
-    expect((await statusOf(healthy({ crank: async () => Promise.reject(new Error("x")) }))).by.crank).toBe("down");
+    expect(
+      (await statusOf(healthy({ crank: async () => Promise.reject(new Error("x")) }))).by.crank,
+    ).toBe("down");
     const unset = await statusOf(healthy({ crank: async () => null }), { ...env } as Env);
     expect(unset.by.crank).toBe("unknown");
   });
@@ -129,7 +137,10 @@ describe("deep health", () => {
     const broken = {
       ...env,
       CRANK_STATUS_URL: "https://crank.test/status",
-      DB: { batch: () => Promise.reject(new Error("D1_ERROR")), prepare: env.DB.prepare.bind(env.DB) },
+      DB: {
+        batch: () => Promise.reject(new Error("D1_ERROR")),
+        prepare: env.DB.prepare.bind(env.DB),
+      },
     } as unknown as Env;
     const r = await statusOf(healthy(), broken);
     expect(r.by.database).toBe("down");
@@ -158,7 +169,9 @@ describe("deep health", () => {
       .bind(secs - 200)
       .run();
     expect((await statusOf(healthy())).by.settlement).toBe("degraded");
-    await env.DB.prepare("UPDATE rounds SET end_ts = ?").bind(secs - 700).run();
+    await env.DB.prepare("UPDATE rounds SET end_ts = ?")
+      .bind(secs - 700)
+      .run();
     const r = await statusOf(healthy());
     expect(r.by.settlement).toBe("down");
     expect(r.overall).toBe("down");
@@ -188,7 +201,7 @@ async function call(path: string, e: Partial<Env> = {}, init: RequestInit = {}) 
   const ctx = createExecutionContext();
   const res = await worker.fetch(
     new Request(`${BASE}${path}`, init) as Parameters<typeof worker.fetch>[0],
-    { ...env, ...e },
+    { ...env, FEATURE_STATUS: "on", ...e },
     ctx,
   );
   await waitOnExecutionContext(ctx);
@@ -216,7 +229,10 @@ describe("routes", () => {
     const text = await res.text();
     expect(text).not.toContain("SECRET");
     expect(text).not.toContain("rpc.test");
-    const body = JSON.parse(text) as { status: string; components: { id: string; label: string }[] };
+    const body = JSON.parse(text) as {
+      status: string;
+      components: { id: string; label: string }[];
+    };
     expect(body.components.map((c) => c.id)).toContain("database");
     expect(body.components.every((c) => c.label)).toBe(true);
   });
@@ -235,9 +251,13 @@ describe("routes", () => {
     const minute = now - (now % 60);
     const comps = JSON.stringify({ database: 0, rpc: 0, oracle: 1, crank: 3 });
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO health_samples (ts, state, live, components) VALUES (?, 1, 1, ?)").bind(minute, comps),
+      env.DB.prepare(
+        "INSERT INTO health_samples (ts, state, live, components) VALUES (?, 1, 1, ?)",
+      ).bind(minute, comps),
       env.DB.prepare("INSERT INTO health_samples (ts, state) VALUES (?, 0)").bind(minute - 700),
-      env.DB.prepare("INSERT INTO health_daily (day, minutes, down) VALUES (?, 1000, 5)").bind(new Date().toISOString().slice(0, 10)),
+      env.DB.prepare("INSERT INTO health_daily (day, minutes, down) VALUES (?, 1000, 5)").bind(
+        new Date().toISOString().slice(0, 10),
+      ),
     ]);
     const body = (await (await call("/api/v1/status")).json()) as {
       status: string;
@@ -248,7 +268,10 @@ describe("routes", () => {
     };
     expect(body.stale).toBe(false);
     expect(body.status).toBe("degraded");
-    expect(body.components.find((c) => c.id === "oracle")).toMatchObject({ status: "degraded", label: "Price feeds" });
+    expect(body.components.find((c) => c.id === "oracle")).toMatchObject({
+      status: "degraded",
+      label: "Price feeds",
+    });
     expect(body.components.find((c) => c.id === "crank")?.status).toBe("unknown");
     expect(body.strip.length).toBe(2);
     expect(body.slo.availability30d).toBeCloseTo(0.995);
@@ -277,11 +300,20 @@ describe("routes", () => {
       "INSERT INTO dead_letters (id, queue, attempts, event_ids, error, created_at) VALUES (7, 'events', 4, '[\"e1\"]', 'x', 1)",
     ).run();
     const e = { ADMIN_WALLETS: admin };
-    const first = await call("/api/v1/admin/ops/dead-letters/7/resolve", e, { method: "POST", headers: { cookie } });
+    const first = await call("/api/v1/admin/ops/dead-letters/7/resolve", e, {
+      method: "POST",
+      headers: { cookie },
+    });
     expect(await first.json()).toEqual({ ok: true, changed: 1 });
-    const again = await call("/api/v1/admin/ops/dead-letters/7/resolve", e, { method: "POST", headers: { cookie } });
+    const again = await call("/api/v1/admin/ops/dead-letters/7/resolve", e, {
+      method: "POST",
+      headers: { cookie },
+    });
     expect(await again.json()).toEqual({ ok: true, changed: 0 });
-    const bad = await call("/api/v1/admin/ops/dead-letters/abc/resolve", e, { method: "POST", headers: { cookie } });
+    const bad = await call("/api/v1/admin/ops/dead-letters/abc/resolve", e, {
+      method: "POST",
+      headers: { cookie },
+    });
     expect(bad.status).toBe(400);
   });
 });

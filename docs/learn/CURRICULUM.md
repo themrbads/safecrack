@@ -117,8 +117,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.23 | Database Engineering | Database replication |  |
 | L13.3.24 | Database Engineering | Read replicas |  |
 | L13.3.25 | Database Engineering | Database partitioning |  |
-| L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
-| L13.3.27 | Database Engineering | Disaster recovery |  |
+| L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel); [backups-without-r2](../research/backups-without-r2.md); [ADR 0035](../adr/0035-observability-and-reliability.md) d4; `scripts/backup-d1.mjs` |
+| L13.3.27 | Database Engineering | Disaster recovery | [restore runbook](../ops/runbooks/restore.md); [drills](../ops/drills/); `scripts/restore-drill.mjs` |
 | L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log); [Chat SQLite retention](../research/chat-on-durable-objects.md) and [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (author-deleted text) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
@@ -535,15 +535,15 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts` |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse | `workers/platform/src/safety/index.ts` (`canPostIn` rate and new-account limits), report and appeal caps in `reports.ts` / `appeals.ts` |
 | L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
-| L13.14.35 | Security And Reliability Engineering / Reliability | Observability |  |
-| L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging |  |
-| L13.14.37 | Security And Reliability Engineering / Reliability | Metrics |  |
-| L13.14.38 | Security And Reliability Engineering / Reliability | Distributed tracing |  |
-| L13.14.39 | Security And Reliability Engineering / Reliability | Health checks |  |
-| L13.14.40 | Security And Reliability Engineering / Reliability | Uptime monitoring |  |
-| L13.14.41 | Security And Reliability Engineering / Reliability | Incident response |  |
-| L13.14.42 | Security And Reliability Engineering / Reliability | Disaster recovery |  |
-| L13.14.43 | Security And Reliability Engineering / Reliability | Backups |  |
+| L13.14.35 | Security And Reliability Engineering / Reliability | Observability | [ADR 0035](../adr/0035-observability-and-reliability.md); [slos](../ops/slos.md); [observability/](../../workers/platform/src/observability/) |
+| L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging | [log.ts](../../workers/platform/src/lib/log.ts) (one JSON shape, requestId); [error-tracking-free](../research/error-tracking-free.md) |
+| L13.14.37 | Security And Reliability Engineering / Reliability | Metrics | [sampler.ts](../../workers/platform/src/observability/sampler.ts) (one `health_samples` row a minute); [quota.ts](../../workers/platform/src/observability/quota.ts) |
+| L13.14.38 | Security And Reliability Engineering / Reliability | Distributed tracing | [otel-grafana](../research/otel-grafana.md) (not wired: needs Grafana secrets) |
+| L13.14.39 | Security And Reliability Engineering / Reliability | Health checks | [health.ts](../../workers/platform/src/observability/health.ts) (`/health/deep`); [probes.ts](../../workers/platform/src/observability/probes.ts) |
+| L13.14.40 | Security And Reliability Engineering / Reliability | Uptime monitoring | [uptime-and-status](../research/uptime-and-status.md); `.github/workflows/uptime.yml` |
+| L13.14.41 | Security And Reliability Engineering / Reliability | Incident response | [runbooks](../ops/runbooks/README.md); [incident template](../ops/runbooks/incident-template.md); [postmortem template](../ops/runbooks/postmortem-template.md) |
+| L13.14.42 | Security And Reliability Engineering / Reliability | Disaster recovery | [restore runbook](../ops/runbooks/restore.md); [drills](../ops/drills/) |
+| L13.14.43 | Security And Reliability Engineering / Reliability | Backups | [backups-without-r2](../research/backups-without-r2.md); `.github/workflows/backup.yml` |
 | L13.14.44 | Security And Reliability Engineering / Reliability | Fault tolerance |  |
 | L13.14.45 | Security And Reliability Engineering / Reliability | Load testing |  |
 | L13.14.46 | Security And Reliability Engineering / Reliability | Stress testing |  |
@@ -572,13 +572,13 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.15.20 | Devops And Production Engineering | Load balancing |  |
 | L13.15.21 | Devops And Production Engineering | Horizontal scaling |  |
 | L13.15.22 | Devops And Production Engineering | Infrastructure as Code |  |
-| L13.15.23 | Devops And Production Engineering | Terraform |  |
+| L13.15.23 | Devops And Production Engineering | Terraform | [terraform-free-state](../research/terraform-free-state.md); `infra/terraform/` |
 | L13.15.24 | Devops And Production Engineering | Automated testing |  |
 | L13.15.25 | Devops And Production Engineering | Security testing |  |
 | L13.15.26 | Devops And Production Engineering | Performance monitoring |  |
 | L13.15.27 | Devops And Production Engineering / Technologies | GitHub Actions |  |
 | L13.15.28 | Devops And Production Engineering / Technologies | Docker |  |
-| L13.15.29 | Devops And Production Engineering / Technologies | Terraform |  |
+| L13.15.29 | Devops And Production Engineering / Technologies | Terraform | [ADR 0035](../adr/0035-observability-and-reliability.md) d5; `infra/terraform/` |
 | L13.15.30 | Devops And Production Engineering / Technologies | Cloudflare |  |
 | L13.15.31 | Devops And Production Engineering / Technologies | Sentry |  |
 | L13.15.32 | Devops And Production Engineering / Technologies | Grafana |  |

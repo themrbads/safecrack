@@ -20,6 +20,7 @@ import { ModeVaultPage } from "../features/modes/ModeVaultPage";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
+import { StatusPage } from "../features/status/StatusPage";
 import { TailPage } from "../features/tail/TailPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
         element: <VaultPage />,
       },
       { path: "tail", element: <TailPage /> },
+      { path: "status", element: <StatusPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
       { path: "notifications", element: <InboxPage /> },

@@ -1,0 +1,28 @@
+/* Status page (workstream: observability-reliability). The 24 hour strip is the only thing here
+   the shared parts don't draw: one thin cell per ten minutes, coloured by the same tokens as Badge. */
+.status-strip {
+  display: grid;
+  grid-template-columns: repeat(144, minmax(0, 1fr));
+  gap: 1px;
+  height: var(--s-6);
+}
+.status-cell {
+  border-radius: 1px;
+  background: var(--bg-4);
+}
+.status-cell[data-state="0"] {
+  background: var(--hit);
+}
+.status-cell[data-state="1"] {
+  background: var(--signal);
+}
+.status-cell[data-state="2"] {
+  background: var(--danger);
+}
+.status-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--s-2);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}

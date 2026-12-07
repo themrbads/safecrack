@@ -67,7 +67,13 @@ describe("fingerprint, cap and dedupe", () => {
 describe("sinks", () => {
   it("off flag: nothing is sent", async () => {
     const fetcher = vi.fn();
-    await reportError({ ...env, SENTRY_DSN: "https://k@s.test/1" } as Env, undefined, new Error("x"), {}, { fetcher });
+    await reportError(
+      { ...env, SENTRY_DSN: "https://k@s.test/1" } as Env,
+      undefined,
+      new Error("x"),
+      {},
+      { fetcher },
+    );
     expect(fetcher).not.toHaveBeenCalled();
     expect(sinkFor(env as Env)).toBe("log");
   });
@@ -75,7 +81,13 @@ describe("sinks", () => {
   it("Sentry wins when a DSN is set", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response("ok"));
     const e = on({ SENTRY_DSN: "https://pubkey@o1.ingest.test/42", POSTHOG_KEY: "phc_x" });
-    await reportError(e, undefined, new Error(`bad ${wallet}`), { route: "/api/v1/x" }, { fetcher });
+    await reportError(
+      e,
+      undefined,
+      new Error(`bad ${wallet}`),
+      { route: "/api/v1/x" },
+      { fetcher },
+    );
     expect(fetcher).toHaveBeenCalledTimes(1);
     const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://o1.ingest.test/api/42/envelope/?sentry_key=pubkey&sentry_version=7");
@@ -85,7 +97,13 @@ describe("sinks", () => {
 
   it("PostHog gets an $exception when there is no DSN", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response("ok"));
-    await reportError(on({ POSTHOG_KEY: "phc_x" }), undefined, new Error("boom"), { job: "j" }, { fetcher });
+    await reportError(
+      on({ POSTHOG_KEY: "phc_x" }),
+      undefined,
+      new Error("boom"),
+      { job: "j" },
+      { fetcher },
+    );
     const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://us.i.posthog.com/capture/");
     const body = JSON.parse(String(init.body));

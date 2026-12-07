@@ -6,7 +6,7 @@
 // Plain GET /health lives in routes/index.ts and never depends on anything. All of these answer
 // 404 while FEATURE_STATUS is not "on". Reads D1 only (the minute sampler does the probing), so
 // a crowd on the status page costs one cached batch per isolate a minute, never RPC calls.
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { requireSession } from "../auth/session";
 import type { AppBindings, Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
@@ -22,13 +22,27 @@ import {
   shedAt,
   utcDay,
 } from "../observability/quota";
-import { AVAILABILITY_TARGET, COMPONENT_IDS, type Component, fromCode, LABELS, overall, stateName } from "../observability/status";
+import {
+  AVAILABILITY_TARGET,
+  COMPONENT_IDS,
+  type Component,
+  fromCode,
+  LABELS,
+  overall,
+  stateName,
+} from "../observability/status";
 import { adminWallets } from "../safety/sanctions";
 
 export const healthRoutes = new Hono<AppBindings>();
 
 const requireStatus = (env: Env) => {
   if (env.FEATURE_STATUS !== "on") throw new ApiException("not_found", "Route not found");
+};
+
+/** 404 before anything else (even before the session check) while the flag is off. */
+const gate: MiddlewareHandler<AppBindings> = async (c, next) => {
+  requireStatus(c.env);
+  await next();
 };
 
 const label = (c: Component) => ({ ...c, label: LABELS[c.id] });
@@ -100,7 +114,9 @@ export async function readStatus(env: Env, now = Date.now()): Promise<StatusBody
          WHERE ts > ?1 GROUP BY ts / ?2 ORDER BY ts`,
       )
       .bind(nowSecs - 86_400, STRIP_BUCKET_SECS),
-    db.prepare("SELECT minutes, down FROM health_daily WHERE day > ?1").bind(utcDay(now - 31 * 86_400_000)),
+    db
+      .prepare("SELECT minutes, down FROM health_daily WHERE day > ?1")
+      .bind(utcDay(now - 31 * 86_400_000)),
     db.prepare("SELECT metric, used FROM quota_usage WHERE day = ?1").bind(day),
     db
       .prepare(
@@ -109,10 +125,14 @@ export async function readStatus(env: Env, now = Date.now()): Promise<StatusBody
       )
       .bind(nowSecs - 30 * 86_400),
     db
-      .prepare("SELECT indexer_lag AS lag FROM health_samples WHERE live = 1 AND ts > ?1 AND indexer_lag IS NOT NULL")
+      .prepare(
+        "SELECT indexer_lag AS lag FROM health_samples WHERE live = 1 AND ts > ?1 AND indexer_lag IS NOT NULL",
+      )
       .bind(nowSecs - 86_400),
   ]);
-  const latest = out[0]?.results[0] as { ts: number; state: number; components: string | null } | undefined;
+  const latest = out[0]?.results[0] as
+    | { ts: number; state: number; components: string | null }
+    | undefined;
   const map: Record<string, number> = latest?.components ? JSON.parse(latest.components) : {};
   const stale = !latest || nowSecs - latest.ts > STALE_SECS;
   const comps = COMPONENT_IDS.map((id) => fromCode(id, latest ? map[id] : 3));
@@ -121,7 +141,8 @@ export async function readStatus(env: Env, now = Date.now()): Promise<StatusBody
   const downMin = daily.reduce((a, r) => a + r.down, 0);
   const availability = minutes > 0 ? 1 - downMin / minutes : null;
   const usage: Partial<Record<QuotaMetric, number>> = {};
-  for (const r of (out[3]?.results ?? []) as { metric: QuotaMetric; used: number }[]) usage[r.metric] = r.used;
+  for (const r of (out[3]?.results ?? []) as { metric: QuotaMetric; used: number }[])
+    usage[r.metric] = r.used;
   const level = levelFor(usage);
   const rounds = out[4]?.results[0] as { total: number; ok: number } | undefined;
   const body: StatusBody = {
@@ -129,11 +150,15 @@ export async function readStatus(env: Env, now = Date.now()): Promise<StatusBody
     updatedAt: latest?.ts ?? null,
     stale,
     components: comps.map(label),
-    strip: ((out[1]?.results ?? []) as { ts: number; state: number }[]).map((r) => ({ ts: r.ts, state: r.state })),
+    strip: ((out[1]?.results ?? []) as { ts: number; state: number }[]).map((r) => ({
+      ts: r.ts,
+      state: r.state,
+    })),
     slo: {
       availabilityTarget: AVAILABILITY_TARGET,
       availability30d: availability,
-      budgetUsedPct: availability === null ? null : ((1 - availability) / (1 - AVAILABILITY_TARGET)) * 100,
+      budgetUsedPct:
+        availability === null ? null : ((1 - availability) / (1 - AVAILABILITY_TARGET)) * 100,
       roundsOnTime30d: {
         pct: rounds?.total ? (rounds.ok / rounds.total) * 100 : null,
         total: rounds?.total ?? 0,
@@ -150,7 +175,8 @@ export async function readStatus(env: Env, now = Date.now()): Promise<StatusBody
 describeRoute({
   method: "get",
   path: "/api/v1/status",
-  summary: "State of every part of Safecrack, the last 24 hours and the SLO numbers (flag FEATURE_STATUS).",
+  summary:
+    "State of every part of Safecrack, the last 24 hours and the SLO numbers (flag FEATURE_STATUS).",
   tags: ["meta"],
 });
 healthRoutes.get("/status", async (c) => {
@@ -174,7 +200,7 @@ describeRoute({
   tags: ["meta", "admin"],
   auth: true,
 });
-healthRoutes.get("/admin/ops", requireSession, async (c) => {
+healthRoutes.get("/admin/ops", gate, requireSession, async (c) => {
   requireStatus(c.env);
   requireAdmin(c.env, c.get("wallet"));
   const db = c.env.DB;
@@ -191,7 +217,9 @@ healthRoutes.get("/admin/ops", requireSession, async (c) => {
     db.prepare("SELECT key, state, since FROM health_alerts"),
     db.prepare("SELECT metric, used FROM quota_usage WHERE day = ?1").bind(utcDay(Date.now())),
   ]);
-  const used = new Map(((out[3]?.results ?? []) as { metric: string; used: number }[]).map((r) => [r.metric, r.used]));
+  const used = new Map(
+    ((out[3]?.results ?? []) as { metric: string; used: number }[]).map((r) => [r.metric, r.used]),
+  );
   return c.json({
     jobs: out[0]?.results ?? [],
     deadLetters: ((out[1]?.results ?? []) as { eventIds: string }[]).map((r) => ({
@@ -216,7 +244,7 @@ describeRoute({
   tags: ["meta", "admin"],
   auth: true,
 });
-healthRoutes.post("/admin/ops/dead-letters/:id/resolve", requireSession, async (c) => {
+healthRoutes.post("/admin/ops/dead-letters/:id/resolve", gate, requireSession, async (c) => {
   requireStatus(c.env);
   requireAdmin(c.env, c.get("wallet"));
   const id = Number(c.req.param("id"));

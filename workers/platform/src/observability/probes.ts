@@ -54,7 +54,8 @@ const b64bytes = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.ch
  * (docs/ops/runbooks/crank-stalled.md pins the shape with crank-cloudflare).
  */
 export function crankAge(body: unknown, now: number): number | null {
-  const raw = (body as { lastTickAt?: unknown; lastTick?: unknown } | null)?.lastTickAt ??
+  const raw =
+    (body as { lastTickAt?: unknown; lastTick?: unknown } | null)?.lastTickAt ??
     (body as { lastTick?: unknown } | null)?.lastTick;
   const n = typeof raw === "string" ? Date.parse(raw) / 1000 : Number(raw);
   if (!Number.isFinite(n) || n <= 0) return null;
@@ -85,9 +86,7 @@ export const defaultProbes: Probes = {
     const rpc = httpRpc(env.RPC_URL, { minIntervalMs: 0 });
     const { values } = await withTimeout(rpc.getMultipleAccounts([PYTH.SOL, PYTH.BTC]));
     if (values.some((v) => v === null)) return { age: null, missing: true };
-    const oldest = Math.min(
-      ...values.map((v) => readPyth(b64bytes(v as string)).publishTs),
-    );
+    const oldest = Math.min(...values.map((v) => readPyth(b64bytes(v as string)).publishTs));
     return { age: Math.max(0, Math.floor(now / 1000) - oldest), missing: false };
   },
 
@@ -212,7 +211,10 @@ export async function takeReading(
   let extra: { results: Record<string, unknown>[] }[] = [];
   try {
     const out = await withTimeout(
-      env.DB.batch([...dbStatements(env, nowSecs, newest?.signature ?? null), ...(opts.extra ?? [])]),
+      env.DB.batch([
+        ...dbStatements(env, nowSecs, newest?.signature ?? null),
+        ...(opts.extra ?? []),
+      ]),
     );
     db = parseDb(out as never, nowSecs, !!newest);
     extra = out.slice(DB_STATEMENTS) as never;
@@ -230,7 +232,9 @@ export async function takeReading(
     live,
     rpc: { ms: rpc.ok ? rpc.v.ms : null, failed: live && !rpc.ok },
     indexerLag,
-    oracle: oracle.ok ? { ...oracle.v, failed: false } : { age: null, missing: false, failed: live },
+    oracle: oracle.ok
+      ? { ...oracle.v, failed: false }
+      : { age: null, missing: false, failed: live },
     crankAge: crank.ok ? crank.v : null,
     crankFailed: live && !crank.ok,
     kvOk: !live || kv.ok,
@@ -254,11 +258,7 @@ export function components(r: Reading, crankConfigured: boolean): Component[] {
       : { id: "cache", status: "degraded", detail: "The cache is not answering" },
   );
   out.push(rpcStatus(r.rpc.ms, r.rpc.failed));
-  out.push(
-    r.rpc.failed
-      ? { id: "indexer", status: "unknown" }
-      : indexerStatus(r.indexerLag),
-  );
+  out.push(r.rpc.failed ? { id: "indexer", status: "unknown" } : indexerStatus(r.indexerLag));
   out.push(
     r.oracle.failed
       ? { id: "oracle", status: "unknown" }

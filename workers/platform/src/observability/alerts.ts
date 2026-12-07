@@ -84,9 +84,10 @@ export function changes(i: Inputs): Change[] {
     const before = i.current[key] ?? "ok";
     if (state === before) continue;
     const base = TEXT[key][state] ?? `${key}: ${state}`;
-    const who = key === "overall" && state !== "ok" && i.badComponents.length
-      ? `: ${i.badComponents.join(", ")}`
-      : "";
+    const who =
+      key === "overall" && state !== "ok" && i.badComponents.length
+        ? `: ${i.badComponents.join(", ")}`
+        : "";
     out.push({ key, state, message: `${base}${who}` });
   }
   return out;
@@ -121,7 +122,10 @@ export async function sendAlert(
         method: "POST",
         headers: { "content-type": "application/json" },
         // `content` is Discord's field, `text` is Slack's; the extra one is ignored.
-        body: JSON.stringify({ content: `Safecrack: ${change.message}`, text: `Safecrack: ${change.message}` }),
+        body: JSON.stringify({
+          content: `Safecrack: ${change.message}`,
+          text: `Safecrack: ${change.message}`,
+        }),
       }).catch((err) => log("warn", "alert.webhook_failed", { err: String(err) })),
     );
   }

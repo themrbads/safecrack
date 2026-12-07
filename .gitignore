@@ -34,3 +34,9 @@ workers/**/node_modules
 # app tests
 app/test-results/
 app/playwright-report/
+
+# Terraform: no state or real variables in git (infra/terraform/README.md)
+infra/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+infra/terraform/terraform.tfvars

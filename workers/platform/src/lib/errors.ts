@@ -44,7 +44,7 @@ export function handleError(err: Error, c: Context<AppBindings>): Response {
     return errorResponse(c, code, err.message || "Bad request");
   }
   log("error", "unhandled", { requestId: c.get("requestId"), err: String(err), stack: err.stack });
-  let ctx: ExecutionContext | undefined;
+  let ctx: { waitUntil(p: Promise<unknown>): void } | undefined;
   try {
     ctx = c.executionCtx; // throws when there is none (some tests)
   } catch {

@@ -23,6 +23,7 @@ import {
   fromCode,
   type Component,
   type ComponentId,
+  type Status,
   LABELS,
   overall,
   stateCode,
@@ -53,9 +54,7 @@ export function carried(samples: SampleRow[], now: number): Component[] {
   if (!last?.components) return [];
   try {
     const map = JSON.parse(last.components) as Record<string, number>;
-    return LIVE_IDS.flatMap((id) =>
-      map[id] === undefined ? [] : [fromCode(id, map[id])],
-    );
+    return LIVE_IDS.flatMap((id) => (map[id] === undefined ? [] : [fromCode(id, map[id])]));
   } catch {
     return [];
   }
@@ -100,7 +99,9 @@ export async function runSampler(
     now: scheduledTime,
     live,
     extra: [
-      db.prepare("SELECT ts, state, live, components FROM health_samples ORDER BY ts DESC LIMIT ?1").bind(live ? 360 : 5),
+      db
+        .prepare("SELECT ts, state, live, components FROM health_samples ORDER BY ts DESC LIMIT ?1")
+        .bind(live ? 360 : 5),
       db.prepare("SELECT key, state, since, last_sent FROM health_alerts"),
       db.prepare("SELECT metric, used FROM quota_usage WHERE day = ?1").bind(day),
     ],
@@ -192,7 +193,9 @@ export async function runSampler(
         });
       })()
     : null;
-  const bad = comps.filter((c) => c.status === "degraded" || c.status === "down").map((c) => LABELS[c.id]);
+  const bad = comps
+    .filter((c) => c.status === "degraded" || c.status === "down")
+    .map((c) => LABELS[c.id]);
   const due = changes({ current, samples: withNew, burn, level, badComponents: bad });
   for (const c of due) {
     writes.push(
@@ -205,12 +208,16 @@ export async function runSampler(
     );
   }
   // The shed level on the sample itself (the first statement bound a 0 placeholder).
-  writes.push(db.prepare("UPDATE health_samples SET shed_level = ?2 WHERE ts = ?1").bind(ts, level));
+  writes.push(
+    db.prepare("UPDATE health_samples SET shed_level = ?2 WHERE ts = ?1").bind(ts, level),
+  );
   if (minute === 30) {
     const cutoff = ts - KEEP_DAYS * 86_400;
     writes.push(
       db.prepare("DELETE FROM health_samples WHERE ts < ?1").bind(cutoff),
-      db.prepare("DELETE FROM health_daily WHERE day < ?1").bind(utcDay((ts - 400 * 86_400) * 1000)),
+      db
+        .prepare("DELETE FROM health_daily WHERE day < ?1")
+        .bind(utcDay((ts - 400 * 86_400) * 1000)),
       db.prepare("DELETE FROM quota_usage WHERE day < ?1").bind(utcDay((ts - 7 * 86_400) * 1000)),
       db
         .prepare("DELETE FROM dead_letters WHERE resolved_at IS NOT NULL AND resolved_at < ?1")

@@ -166,6 +166,9 @@ describe("quota levels and shedding order", () => {
       do_requests: 0,
       queue_ops: 0,
     });
-    expect(usageQuery("acc", "2026-12-06").variables).toMatchObject({ acc: "acc", d: "2026-12-06" });
+    expect(usageQuery("acc", "2026-12-06").variables).toMatchObject({
+      acc: "acc",
+      d: "2026-12-06",
+    });
   });
 });
