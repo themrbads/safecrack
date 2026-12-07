@@ -71,8 +71,8 @@ async function readMetrics(
         .bind(...metrics);
   const [a, b] = await db.batch([rows, updatedAt(db, state)]);
   return {
-    rows: (a.results ?? []) as unknown as DailyRow[],
-    updated: ((b.results?.[0] as { t: number | null } | undefined)?.t ?? null) as number | null,
+    rows: (a?.results ?? []) as unknown as DailyRow[],
+    updated: ((b?.results?.[0] as { t: number | null } | undefined)?.t ?? null) as number | null,
   };
 }
 
@@ -362,19 +362,19 @@ export function aiPanel(db: D1Database, now: number): Promise<AnalyticsAiPanel> 
           )
           .bind(day),
       ]);
-      budget = (b.results ?? []) as unknown as { bucket: string; used: number; calls: number }[];
-      usage = (u.results?.[0] ?? null) as { askers: number; questions: number } | null;
+      budget = (b?.results ?? []) as unknown as { bucket: string; used: number; calls: number }[];
+      usage = (u?.results?.[0] ?? null) as { askers: number; questions: number } | null;
     } catch {
       /* the assistant's tables are not in this database yet: the panel says so */
     }
     const [c, e] = await db.batch([counters, evals]);
     const n = new Map(
-      ((c.results ?? []) as unknown as { metric: string; value: number }[]).map((r) => [
+      ((c?.results ?? []) as unknown as { metric: string; value: number }[]).map((r) => [
         r.metric,
         r.value,
       ]),
     );
-    const last = (e.results?.[0] ?? null) as {
+    const last = (e?.results?.[0] ?? null) as {
       ran_at: number;
       cases: number;
       passed: number;

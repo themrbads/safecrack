@@ -52,7 +52,7 @@ Safecrack needs numbers the team can act on (who plays, who comes back, where si
   - **refuses to start** when the day's neuron budget is over **70%**, and stops mid-run if it passes 70%;
   - the questions count against the same ledger as everyone's;
   - cases in the groups **hidden-wallet, injection and prediction-refusal must pass 100%**; any failure in them fails the run;
-  - the **regression rule**: a model or prompt change must not lower the grounded-number or tool-choice rate against the last run in `docs/analytics/ai-eval-results.md`;
+  - the **regression rule**: a model or prompt change must not lower the grounded-number or tool-choice rate against the last good run (`--baseline docs/analytics/ai-eval-baseline.json`, written with `--write-baseline` after a run Heris accepts, and described in `docs/analytics/ai-eval-results.md`);
   - results go into that file by hand (date, model, pass rate per group, failures); `POST /api/v1/admin/analytics/eval-runs` stores counts only (no questions or answers) for the panel.
 - LLM-as-judge is not used: every check is a rule on the structured answer and the tool calls, so a run is repeatable.
 

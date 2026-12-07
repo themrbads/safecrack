@@ -77,7 +77,7 @@ export interface StepOptions {
 }
 
 type Stmt = D1PreparedStatement;
-type Results = D1Result<Record<string, unknown>>[];
+type Rows = Record<string, unknown>[];
 const num = (v: unknown): number => (typeof v === "number" ? v : Number(v ?? 0)) || 0;
 const str = (v: unknown): string => (v == null ? "" : String(v));
 
@@ -92,9 +92,11 @@ class Calls {
     this.spend();
     return stmt.all<Record<string, unknown>>().then((r) => r.results ?? []);
   }
-  batch(stmts: Stmt[]): Promise<Results> {
+  /** One result set per statement; a missing set reads as no rows. */
+  async batch(stmts: Stmt[]): Promise<Rows[]> {
     this.spend();
-    return this.db.batch<Record<string, unknown>>(stmts);
+    const sets = await this.db.batch<Record<string, unknown>>(stmts);
+    return sets.map((r) => r.results ?? []);
   }
 }
 
@@ -573,17 +575,17 @@ export async function analyticsStep(db: D1Database, opts: StepOptions): Promise<
         .bind(lo, hi, ...PASS_DAILY),
     ]);
     const inputs: DailyInputs = {
-      dau: resultSets[0].results,
-      fresh: resultSets[1].results,
-      wau: resultSets[2].results,
-      mau: resultSets[3].results,
-      modes: resultSets[4].results,
-      vaults: resultSets[5].results,
-      crowd: resultSets[6].results,
-      joins: resultSets[7].results,
-      posts: resultSets[8].results,
+      dau: resultSets[0] ?? [],
+      fresh: resultSets[1] ?? [],
+      wau: resultSets[2] ?? [],
+      mau: resultSets[3] ?? [],
+      modes: resultSets[4] ?? [],
+      vaults: resultSets[5] ?? [],
+      crowd: resultSets[6] ?? [],
+      joins: resultSets[7] ?? [],
+      posts: resultSets[8] ?? [],
     };
-    const existing = resultSets[9].results.map((x) => ({
+    const existing = (resultSets[9] ?? []).map((x) => ({
       day: str(x.day),
       metric: str(x.metric),
       dim: str(x.dim),
@@ -612,14 +614,14 @@ export async function analyticsStep(db: D1Database, opts: StepOptions): Promise<
         )
         .bind(...SLOW_METRICS),
     ]);
-    const existing = sets[3].results.map((x) => ({
+    const existing = (sets[3] ?? []).map((x) => ({
       day: str(x.day),
       metric: str(x.metric),
       dim: str(x.dim),
       value: num(x.value),
     }));
     const nextRows = buildSlowRows(
-      { retention: sets[0].results, funnel: sets[1].results, churn: sets[2].results },
+      { retention: sets[0] ?? [], funnel: sets[1] ?? [], churn: sets[2] ?? [] },
       today,
     );
     const { upserts, deletes } = diffRows(existing, nextRows);
