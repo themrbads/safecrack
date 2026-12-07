@@ -6,6 +6,7 @@ import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { chatRoutes } from "./chat";
 import { communities } from "./communities";
+import { extras } from "./extras";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
@@ -47,3 +48,5 @@ routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
 routes.route("/", discussions);
+// Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
+routes.route("/", extras);
