@@ -1,6 +1,8 @@
 // The minute cron runs the indexer first. Jobs share its external and D1 request budgets and
 // stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
 import { challengesJob } from "./challenges/job";
+import { aiCommunityJob } from "./aicommunity";
+import { aiMarketJob } from "./aimarket";
 import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
@@ -76,6 +78,10 @@ export const jobs: Job[] = [
   teamsJob,
   // minute % 10 === 0 rollup, 5 rewards, odd minutes announcements (see partners/index.ts).
   partnersJob,
+  // ai-market: at most 1 external fetch (CoinGecko, daily) and 4 D1 calls a tick (aimarket/job.ts).
+  aiMarketJob,
+  // ai-community: at most 5 subrequests and 8 D1 calls a tick, one thing per tick (aicommunity/job.ts).
+  aiCommunityJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,

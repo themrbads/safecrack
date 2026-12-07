@@ -15,3 +15,4 @@ export * from "./notifications";
 export * from "./social";
 export * from "./discussions";
 export * from "./tournaments";
+export * from "./aisummaries";

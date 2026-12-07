@@ -17,3 +17,12 @@ export const money = (n: number) => `${usdc(n)} play-USDC`;
 export const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 export const two = (i: number) => String(i + 1).padStart(2, "0");
 export const dollars = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** "just now", "3 min ago", "3 h ago", then a date: for stored summaries (unix seconds). */
+export function ago(unixSecs: number, now = Date.now()): string {
+  const secs = Math.max(0, Math.floor(now / 1000 - unixSecs));
+  if (secs < 60) return "just now";
+  if (secs < 3600) return `${Math.floor(secs / 60)} min ago`;
+  if (secs < 86_400) return `${Math.floor(secs / 3600)} h ago`;
+  return new Date(unixSecs * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}

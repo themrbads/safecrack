@@ -449,11 +449,11 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.04 | Ai Engineering | Structured outputs |  |
 | L13.12.05 | Ai Engineering | Function calling |  |
 | L13.12.06 | Ai Engineering | Tool calling |  |
-| L13.12.07 | Ai Engineering | Embeddings |  |
-| L13.12.08 | Ai Engineering | Vector databases |  |
-| L13.12.09 | Ai Engineering | RAG |  |
-| L13.12.10 | Ai Engineering | AI evaluation |  |
-| L13.12.11 | Ai Engineering | Hallucination prevention |  |
+| L13.12.07 | Ai Engineering | Embeddings || [vectorize-free-tier](../research/vectorize-free-tier.md) (bge-small, 384 dimensions); `workers/platform/src/aicommunity/embed.ts` |
+| L13.12.08 | Ai Engineering | Vector databases || [vectorize-free-tier](../research/vectorize-free-tier.md) (limits, what fits); [ADR 0026](../adr/0026-ai-market-community.md) decision 7; `aicommunity/search.ts` |
+| L13.12.09 | Ai Engineering | RAG || [llm-summaries-cached](../research/llm-summaries-cached.md); digests read stored posts and write a summary: `aicommunity/digest.ts`, `search.ts` (retrieve from D1, never from the index) |
+| L13.12.10 | Ai Engineering | AI evaluation || [ADR 0026](../adr/0026-ai-market-community.md) (results); `evals/market.json`, `evals/community.json`; `workers/platform/test/ai-evals.test.ts` |
+| L13.12.11 | Ai Engineering | Hallucination prevention || [llm-summaries-cached](../research/llm-summaries-cached.md); `aimarket/validate.ts` (every number must come from the facts); `aicommunity/classifier.ts` (untrusted text) |
 | L13.12.12 | Ai Engineering | Context management |  |
 | L13.12.13 | Ai Engineering | Model selection |  |
 | L13.12.14 | Ai Engineering | AI security |  |

@@ -27,6 +27,9 @@
 //   partners         partner apply form, dashboard (/partners), public page (/p/:slug), admin queue (the Worker also needs FEATURE_PARTNERS=on)
 //   head_to_head     duels: /challenges, /challenges/:id, /vs/:a/:b and the /ch/:id share page (Worker: FEATURE_HEAD_TO_HEAD)
 //   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
+//   ai_market        the cached SOL and BTC price brief on /insights and the vault page (Worker: FEATURE_AI_MARKET=on)
+//   ai_community     community digests, trending topics and "ask the board" search (Worker: FEATURE_AI_COMMUNITY=on)
+//   ai_moderation    the AI "why held" row for moderators on /mod (Worker: MODERATION_CLASSIFIER=ai)
 //   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
 //   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
@@ -64,6 +67,9 @@ export type Flag =
   | "partners"
   | "head_to_head"
   | "tournaments"
+  | "ai_market"
+  | "ai_community"
+  | "ai_moderation"
   | "developer_portal"
   | "embed_widget"
   | "oracle_panel"

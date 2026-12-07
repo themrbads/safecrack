@@ -93,6 +93,15 @@ export interface Env {
   // Tournaments (workstream: tournaments)
   /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
   FEATURE_TOURNAMENTS?: string;
+  // AI summaries (workstream: ai-market-community). Flags are "on" | "off"; only "on" serves or runs.
+  /** "on" serves /api/v1/market/brief and runs the market brief job. */
+  FEATURE_AI_MARKET?: string;
+  /** "on" serves community digests, trending topics and discussion search and runs their job. */
+  FEATURE_AI_COMMUNITY?: string;
+  /** Optional secret. A free CoinGecko demo key (no card); the public API works without one. */
+  COINGECKO_API_KEY?: string;
+  /** Vectorize index `safecrack-posts` (384 dimensions, cosine). Unbound: search stays keyword. */
+  VECTORIZE?: VectorizeIndex;
   // Embed and developer portal (workstream: embed-portal)
   /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
   FEATURE_EMBED?: string;

@@ -11,6 +11,7 @@ import { FIVE, yesShare } from "../../lib/game";
 import { useGame } from "../../state/game";
 import { useAccount } from "./useAccount";
 import { exportUrl, getCompare, getCrowd, getHistory, type HistoryFilters, type HistoryItem, insightsBase, pctText } from "./api";
+import { MarketPanel } from "../market/MarketPanel";
 import { SplitBar, Sparkline } from "./charts";
 import "./insights.css";
 
@@ -37,6 +38,7 @@ export function InsightsPage() {
           <CompareCard />
         </div>
       </div>
+      <MarketPanel />
       <History />
     </section>
   );
