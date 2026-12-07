@@ -253,8 +253,7 @@ export async function recordActivity(env: GraphEnv, input: ActivityInput): Promi
       return;
     }
     const a = parsed.data;
-    if (!(await getPrivacy(env, a.actor)).showActivity) return;
-    await env.DB.batch([activityInsert(env.DB, a)]);
+    await activityInsert(env.DB, a).run();
   } catch (err) {
     log("error", "social.activity_failed", { key: input?.dedupeKey, err: String(err) });
   }
@@ -270,7 +269,9 @@ export function activityInsert(db: D1Database, a: ActivityInput, now = nowSecs()
   return db
     .prepare(
       `INSERT INTO activities (actor, kind, ref_type, ref_id, payload, occurred_at, created_at, dedupe_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dedupe_key) DO NOTHING`,
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+       WHERE NOT EXISTS (SELECT 1 FROM privacy_settings WHERE wallet = ?1 AND show_activity = 0)
+       ON CONFLICT(dedupe_key) DO NOTHING`,
     )
     .bind(
       a.actor,

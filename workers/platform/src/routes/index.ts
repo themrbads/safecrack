@@ -16,6 +16,7 @@ import { discussions } from "./discussions";
 import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { social } from "./social";
 import { safety } from "./safety";
 import { communityChallenges } from "./community-challenges";
 import { spectate } from "./spectate";
@@ -45,6 +46,7 @@ routes.route("/", safety);
 // Public vault snapshot for spectators (workstream: spectator-events).
 routes.route("/", spectate);
 routes.route("/", communityChallenges);
+routes.route("/", social);
 // XP, levels, streaks, quests, achievements (workstream: progression).
 routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
