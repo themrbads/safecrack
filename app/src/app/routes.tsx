@@ -10,6 +10,9 @@ import { CommunitiesPage } from "../features/communities/CommunitiesPage";
 import { CommunityPage } from "../features/communities/CommunityPage";
 import { CreateCommunity } from "../features/communities/CreateCommunity";
 import { useFlag } from "../lib/flags";
+import { LegalLayout } from "../features/legal/LegalLayout";
+import { LegalPage } from "../features/legal/LegalPage";
+import { PlayLimitsPage } from "../features/play-limits/PlayLimitsPage";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { LivePage } from "../features/live/LivePage";
@@ -37,6 +40,15 @@ const ReportDemo = lazy(() => import("../features/safety/ReportDemo").then((m) =
 const later = (el: React.ReactNode) => <Suspense fallback={null}>{el}</Suspense>;
 
 export const routes: RouteObject[] = [
+  // Terms, privacy, cookies and responsible play: static, always on, and they don't wait for the game server.
+  {
+    path: "legal",
+    element: <LegalLayout />,
+    children: [
+      { index: true, loader: () => redirect("/legal/terms") },
+      { path: ":doc", element: <LegalPage /> },
+    ],
+  },
   {
     element: <AppShell />,
     // The index loader (the ?tail= redirect) runs before the first render; nothing to show meanwhile.
@@ -100,6 +112,7 @@ export const routes: RouteObject[] = [
       { path: "mod", element: later(<ModPage />) },
       { path: "mod/try", element: later(<ReportDemo />) },
       { path: "settings/safety", element: later(<SafetySettings />) },
+      { path: "settings/play-limits", element: <PlayLimitsPage /> },
       { path: "guidelines", element: later(<GuidelinesPage />) },
       // Dev only: shows every shared UI part. Redirects home unless the ui_gallery flag is on (?flags=ui_gallery).
       { path: "ui", lazy: async () => ({ Component: (await import("../features/ui-gallery/UiGallery")).UiGallery }) },

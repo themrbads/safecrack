@@ -1,6 +1,6 @@
 # How we audit the Safecrack program (method, tools, free options)
 
-Written 2026-12-06 by workstream security-compliance. Result of the audit: `docs/security/program-audit.md`. Decision: `docs/adr/0036-security-and-compliance.md`.
+Written 2026-12-06 by workstream security-compliance. Result of the audit: `docs/security/program-audit.md`. Decision: `docs/adr/0036-security-abuse-limits-legal.md`.
 
 ## The problem
 

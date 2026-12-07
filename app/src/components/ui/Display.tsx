@@ -142,6 +142,7 @@ export function EmptyState({
   title,
   tone = "empty",
   compact,
+  level = 3,
   action,
   children,
 }: {
@@ -149,6 +150,8 @@ export function EmptyState({
   title: ReactNode;
   tone?: "empty" | "error";
   compact?: boolean;
+  /** Heading level of the title. 3 sits under a Section; use 2 when the state is the whole screen. */
+  level?: 2 | 3;
   action?: ReactNode;
   children?: ReactNode;
 }) {
@@ -164,7 +167,7 @@ export function EmptyState({
           <Icon name={icon ?? "Alert"} />
         </span>
       )}
-      <h3>{title}</h3>
+      {level === 2 ? <h2>{title}</h2> : <h3>{title}</h3>}
       {children && <p>{children}</p>}
       {action}
     </div>

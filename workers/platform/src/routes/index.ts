@@ -18,6 +18,9 @@ import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
 import { social } from "./social";
 import { safety } from "./safety";
+import { adminFreshGuard } from "../security/admin-guard";
+import { sameOriginWrites, writeBackstop } from "../security/http";
+import { security } from "./security";
 
 export const VERSION = "0.1.0";
 
@@ -27,6 +30,12 @@ describeRoute({ method: "get", path: "/api/v1/health", summary: "Liveness", tags
 routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
+// Security and compliance (workstream: security-compliance): CSRF origin check on every write,
+// then the admin sign-in freshness and audit guard (flag), then the routes below.
+routes.use("*", sameOriginWrites);
+routes.use("*", writeBackstop);
+routes.use("/admin/*", adminFreshGuard);
+routes.route("/", security);
 routes.route("/", auth);
 routes.route("/", chatRoutes);
 routes.route("/", communities);

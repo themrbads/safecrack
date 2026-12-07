@@ -10,6 +10,7 @@ import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
 import { routes } from "./routes";
+import { apiHeaders, withSecurityHeaders } from "./security/http";
 
 export { RateLimiter } from "./lib/rate-limit";
 export { PushSender } from "./notifications/sender";
@@ -18,6 +19,7 @@ export { ChatRoom, VaultRoom } from "./realtime";
 const app = new Hono<AppBindings>();
 
 app.use("*", requestLog);
+app.use("*", apiHeaders);
 const smallBodies = bodyLimit({
   maxSize: 16 * 1024,
   onError: () => {
@@ -70,9 +72,11 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return app.fetch(request, env, ctx);
     if (request.method === "GET" && isAppRoute(url.pathname) && url.pathname !== "/play/") {
-      return env.ASSETS.fetch(new Request(new URL("/play/", url), request));
+      return env.ASSETS.fetch(new Request(new URL("/play/", url), request)).then((res) =>
+        withSecurityHeaders(res, env, "app"),
+      );
     }
-    return env.ASSETS.fetch(request);
+    return env.ASSETS.fetch(request).then((res) => withSecurityHeaders(res, env, "app"));
   },
   scheduled: (controller, env, ctx) => runCron(controller, env, ctx),
   // Events queue consumer. Owned by indexer; consumers register in src/indexer/publish.ts.

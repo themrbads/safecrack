@@ -501,40 +501,40 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.26 | Api And Developer Platform Engineering | API playgrounds |  |
 | L13.13.27 | Api And Developer Platform Engineering | Sandbox environments |  |
 | L13.13.28 | Api And Developer Platform Engineering | Developer onboarding |  |
-| L13.14.01 | Security And Reliability Engineering / Web Security | OWASP Top 10 |  |
-| L13.14.02 | Security And Reliability Engineering / Web Security | XSS |  |
-| L13.14.03 | Security And Reliability Engineering / Web Security | CSRF |  |
-| L13.14.04 | Security And Reliability Engineering / Web Security | SQL injection |  |
-| L13.14.05 | Security And Reliability Engineering / Web Security | SSRF |  |
-| L13.14.06 | Security And Reliability Engineering / Web Security | Broken access control |  |
-| L13.14.07 | Security And Reliability Engineering / Web Security | Session hijacking |  |
-| L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies |  |
-| L13.14.09 | Security And Reliability Engineering / Web Security | CSP |  |
-| L13.14.10 | Security And Reliability Engineering / Web Security | CORS |  |
+| L13.14.01 | Security And Reliability Engineering / Web Security | OWASP Top 10 | [owasp-review](../research/owasp-review.md); [threat-notes](../security/threat-notes.md); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) |
+| L13.14.02 | Security And Reliability Engineering / Web Security | XSS | [owasp-review](../research/owasp-review.md) (A05); [xss-corpus.test.ts](../../workers/platform/test/security/xss-corpus.test.ts); [csp-for-the-app](../research/csp-for-the-app.md) |
+| L13.14.03 | Security And Reliability Engineering / Web Security | CSRF | [owasp-review](../research/owasp-review.md) (A07); [http.ts](../../workers/platform/src/security/http.ts) (`sameOriginWrites`); [csrf-origin.test.ts](../../workers/platform/test/security/csrf-origin.test.ts) |
+| L13.14.04 | Security And Reliability Engineering / Web Security | SQL injection | [owasp-review](../research/owasp-review.md) (A05); [sql-lint.test.ts](../../workers/platform/test/security/sql-lint.test.ts) |
+| L13.14.05 | Security And Reliability Engineering / Web Security | SSRF | [owasp-review](../research/owasp-review.md) (A01); [ssrf.ts](../../workers/platform/src/security/ssrf.ts); [ssrf.test.ts](../../workers/platform/test/security/ssrf.test.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) F |
+| L13.14.06 | Security And Reliability Engineering / Web Security | Broken access control | [owasp-review](../research/owasp-review.md) (A01); [authz-matrix.test.ts](../../workers/platform/test/security/authz-matrix.test.ts); [admin-guard.ts](../../workers/platform/src/security/admin-guard.ts) |
+| L13.14.07 | Security And Reliability Engineering / Web Security | Session hijacking | [owasp-review](../research/owasp-review.md) (A07); [admin-guard.ts](../../workers/platform/src/security/admin-guard.ts) (sign-in under 10 minutes for admin writes); [siws-sessions](../research/siws-sessions.md) |
+| L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies | [owasp-review](../research/owasp-review.md) (A07); `__Host-sc_session` in [session.ts](../../workers/platform/src/auth/session.ts); [siws-sessions](../research/siws-sessions.md) |
+| L13.14.09 | Security And Reliability Engineering / Web Security | CSP | [csp-for-the-app](../research/csp-for-the-app.md); [http.ts](../../workers/platform/src/security/http.ts); [headers.test.ts](../../workers/platform/test/security/headers.test.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) D |
+| L13.14.10 | Security And Reliability Engineering / Web Security | CORS | [owasp-review](../research/owasp-review.md) (A02: CORS open only on the cookie-free `/game/*` routes); [http.ts](../../workers/platform/src/security/http.ts) |
 | L13.14.11 | Security And Reliability Engineering / Web Security | Input validation | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) (limits, link rules) · [discussions.ts](../../packages/shared/src/discussions.ts) `checkBody`, zod schemas · [r2-media-safety](../research/r2-media-safety.md) (magic bytes) |
 | L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [Body.tsx](../../app/src/features/discussions/Body.tsx) (escaped text, `rel="noopener noreferrer nofollow ugc"`) · [r2-media-safety](../research/r2-media-safety.md) (nosniff, sandbox CSP) |
-| L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities |  |
-| L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security |  |
-| L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security |  |
-| L13.14.16 | Security And Reliability Engineering / Blockchain Security | Smart contract vulnerabilities |  |
+| L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities | [owasp-review](../research/owasp-review.md) (A03); [security.yml](../../.github/workflows/security.yml); [waivers](../security/waivers.md); [deny.toml](../../deny.toml) |
+| L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security | [secrets](../security/secrets.md); [.gitleaks.toml](../../.gitleaks.toml); [program-security-checklist](../research/program-security-checklist.md) row 9 |
+| L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security | [siws-sessions](../research/siws-sessions.md); [wallet-standard](../research/wallet-standard.md); [owasp-review](../research/owasp-review.md) (A04, A08) |
+| L13.14.16 | Security And Reliability Engineering / Blockchain Security | Smart contract vulnerabilities | [program-audit](../security/program-audit.md); [invariants.rs](../../programs/safecrack/tests/invariants.rs); [fuzz.rs](../../programs/safecrack/tests/fuzz.rs) |
 | L13.14.17 | Security And Reliability Engineering / Blockchain Security | Oracle manipulation |  |
-| L13.14.18 | Security And Reliability Engineering / Blockchain Security | Replay attacks |  |
-| L13.14.19 | Security And Reliability Engineering / Blockchain Security | Treasury security |  |
-| L13.14.20 | Security And Reliability Engineering / Blockchain Security | Access control |  |
-| L13.14.21 | Security And Reliability Engineering / Blockchain Security | Economic exploits |  |
-| L13.14.22 | Security And Reliability Engineering / Blockchain Security | Sybil attacks |  |
+| L13.14.18 | Security And Reliability Engineering / Blockchain Security | Replay attacks | [relay-tamper.test.ts](../../workers/platform/test/security/relay-tamper.test.ts) (replayed signature); nonces in [nonce.ts](../../workers/platform/src/auth/nonce.ts) |
+| L13.14.19 | Security And Reliability Engineering / Blockchain Security | Treasury security | [program-audit](../security/program-audit.md); [secrets](../security/secrets.md) (`HOT_KEY` blast radius) |
+| L13.14.20 | Security And Reliability Engineering / Blockchain Security | Access control | [authz-matrix.test.ts](../../workers/platform/test/security/authz-matrix.test.ts); [program-audit](../security/program-audit.md) row 5; [admin-guard.ts](../../workers/platform/src/security/admin-guard.ts) |
+| L13.14.21 | Security And Reliability Engineering / Blockchain Security | Economic exploits | [abuse-economics](../research/abuse-economics.md); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) A; [invariants.rs](../../programs/safecrack/tests/invariants.rs) |
+| L13.14.22 | Security And Reliability Engineering / Blockchain Security | Sybil attacks | [abuse-economics](../research/abuse-economics.md); [abuse.ts](../../workers/platform/src/security/abuse.ts); [abuse-sim.test.ts](../../workers/platform/test/security/abuse-sim.test.ts) |
 | L13.14.23 | Security And Reliability Engineering / Blockchain Security | Front-running |  |
 | L13.14.24 | Security And Reliability Engineering / Blockchain Security | MEV fundamentals |  |
-| L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
+| L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits | [program-audit](../security/program-audit.md); [program-audit-method](../research/program-audit-method.md) |
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md) (new-account limits); `workers/platform/src/safety/accounts.ts` |
-| L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
+| L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting | [rate-limit-table.test.ts](../../workers/platform/test/security/rate-limit-table.test.ts); [rate-limit.ts](../../workers/platform/src/lib/rate-limit.ts); [turnstile-rate-limits](../research/turnstile-rate-limits.md) |
 | L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (signals and their false positives); `workers/platform/src/leaderboards/flags.ts` |
 | L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
-| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
+| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse | [abuse-economics](../research/abuse-economics.md); `judgeReferral` in [abuse.ts](../../workers/platform/src/security/abuse.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) A |
 | L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts` |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse | `workers/platform/src/safety/index.ts` (`canPostIn` rate and new-account limits), report and appeal caps in `reports.ts` / `appeals.ts` |
-| L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
+| L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection | [abuse-economics](../research/abuse-economics.md) (hold, never silent ban); `riskOf` in [abuse.ts](../../workers/platform/src/security/abuse.ts) |
 | L13.14.35 | Security And Reliability Engineering / Reliability | Observability |  |
 | L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging |  |
 | L13.14.37 | Security And Reliability Engineering / Reliability | Metrics |  |
@@ -614,14 +614,14 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.16.27 | Product Management And Game Economics / Game Economics | Expected value || [game-mode-design](../research/game-mode-design.md) (best-ticket win chance per mode) |
 | L13.16.28 | Product Management And Game Economics / Game Economics | Risk management |  |
 | L13.16.29 | Product Management And Game Economics / Game Economics | Token economics fundamentals |  |
-| L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation |  |
-| L13.16.31 | Product Management And Game Economics / Legal And Compliance | Prediction market regulation |  |
-| L13.16.32 | Product Management And Game Economics / Legal And Compliance | Jurisdictional restrictions |  |
-| L13.16.33 | Product Management And Game Economics / Legal And Compliance | Consumer protection |  |
-| L13.16.34 | Product Management And Game Economics / Legal And Compliance | AML/KYC considerations |  |
-| L13.16.35 | Product Management And Game Economics / Legal And Compliance | Privacy regulations |  |
-| L13.16.36 | Product Management And Game Economics / Legal And Compliance | Data protection |  |
-| L13.16.37 | Product Management And Game Economics / Legal And Compliance | Digital asset regulation |  |
+| L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation | [legal-notes](../research/legal-notes.md) (DRAFT, not legal advice); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) C |
+| L13.16.31 | Product Management And Game Economics / Legal And Compliance | Prediction market regulation | [legal-notes](../research/legal-notes.md) (prediction markets) |
+| L13.16.32 | Product Management And Game Economics / Legal And Compliance | Jurisdictional restrictions | [legal-notes](../research/legal-notes.md) (questions for a lawyer, item 9) |
+| L13.16.33 | Product Management And Game Economics / Legal And Compliance | Consumer protection | [legal-notes](../research/legal-notes.md); Terms in `app/src/features/legal/content/` |
+| L13.16.34 | Product Management And Game Economics / Legal And Compliance | AML/KYC considerations | [legal-notes](../research/legal-notes.md): no KYC by design; 18+ is self-declared ([ADR 0036](../adr/0036-security-abuse-limits-legal.md) C) |
+| L13.16.35 | Product Management And Game Economics / Legal And Compliance | Privacy regulations | [legal-notes](../research/legal-notes.md) (NDPA 2023, GDPR, CCPA); privacy page in `app/src/features/legal/` |
+| L13.16.36 | Product Management And Game Economics / Legal And Compliance | Data protection | [legal-notes](../research/legal-notes.md); [retention.ts](../../workers/platform/src/safety/retention.ts); [export.ts](../../workers/platform/src/safety/export.ts) |
+| L13.16.37 | Product Management And Game Economics / Legal And Compliance | Digital asset regulation | [legal-notes](../research/legal-notes.md) (play-USDC has no value, devnet only) |
 | L13.16.38 | Product Management And Game Economics / Legal And Compliance | Advertising restrictions |  |
-| L13.16.39 | Product Management And Game Economics / Legal And Compliance | Terms of service |  |
-| L13.16.40 | Product Management And Game Economics / Legal And Compliance | Responsible gaming |  |
+| L13.16.39 | Product Management And Game Economics / Legal And Compliance | Terms of service | [legal-notes](../research/legal-notes.md); `app/src/features/legal/`; `LEGAL_VERSION` in [security.ts](../../packages/shared/src/security.ts) |
+| L13.16.40 | Product Management And Game Economics / Legal And Compliance | Responsible gaming | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); [play-limits.ts](../../workers/platform/src/security/play-limits.ts); `app/src/features/play-limits/`; [play-limits.test.ts](../../workers/platform/test/security/play-limits.test.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) B |

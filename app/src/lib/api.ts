@@ -1,6 +1,7 @@
 // Server address and JSON calls, shared by the landing page and the app.
 // Kept free of Solana code so the landing page stays tiny.
 
+import { reportPlayRefusal } from "./play-refusal";
 import type { GameState } from "./types";
 
 const API_KEY = "safecrack.api.v1";
@@ -71,7 +72,10 @@ export async function call<T = Record<string, unknown>>(path: string, body?: unk
     body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {},
   );
   const j: unknown = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(errorText(j, r.status));
+  if (!r.ok) {
+    if (r.status === 403) reportPlayRefusal(j);
+    throw new Error(errorText(j, r.status));
+  }
   return j as T;
 }
 
