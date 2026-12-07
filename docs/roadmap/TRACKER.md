@@ -96,22 +96,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
 | F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
-| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
-| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
-| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
-| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | todo |  |  |
-| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | todo |  |  |
-| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | todo |  |  |
-| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | todo |  |  |
-| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | todo |  |  |
-| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | todo |  |  |
-| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | todo |  |  |
-| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | todo |  |  |
-| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | todo |  |  |
-| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | todo |  |  |
-| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | todo |  |  |
-| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | todo |  |  |
-| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | todo |  |  |
+| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | review | #51 | daily-YYYY-MM-DD created by the job (ADR 0020) |
+| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | review | #51 | weekly, Monday start |
+| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | review | #51 | monthly, calendar month |
+| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | review | #51 | 8-week seasons |
+| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | review | #51 | idempotent sign-up, capacity enforced in the insert |
+| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | review | #51 | level, tickets, community, invite, cap; rules shown before trying |
+| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | #51 | ranked with RANK(), bestRounds via shared standingsFrom, late tickets rescored, hidden players anonymous |
+| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | review | #51 | GET /tournaments (finished list) and /tournaments/mine |
+| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | review | #51 | live standings, your row pinned, friends marked |
+| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | review | #51 | one scoring file shared by Worker and ops script, rules_hash |
+| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | #51 | Merkle prize list bound to (tournament, wallet, amount), frozen after root; hidden players redacted; relayer submit is HUMAN-NEEDED H-TOUR |
+| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | review | #51 | stats written once at close |
+| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | review | #51 | organizer announcements, notify entrants once |
+| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | partial | #51 | completion events feed progression; badge definitions not added |
+| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | review | #51 | series qualifiers seed the final |
+| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | partial | #51 | public standings and prize pages are readable signed out; no live commentary |
 | F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | review | #19 |  |
 | F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | review | #19 |  |
 | F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | review | #19 |  |
@@ -359,19 +359,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.9.08 | Community Notifications | Friend activity | W3 | notifications | review | #33 | 
 | F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | review | #33 | 
 | F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
-| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | todo |  |  |
-| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | todo |  |  |
-| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | todo |  |  |
-| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | todo |  |  |
-| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | todo |  |  |
-| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | todo |  |  |
-| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | todo |  |  |
-| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | todo |  |  |
-| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | todo |  |  |
-| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | todo |  |  |
-| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | todo |  |  |
-| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | todo |  |  |
-| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | todo |  |  |
+| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | ticket card + OG tags, share sheet on the receipt (flag `sharing`) |
+| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | win card (ticket card with result), `/play/vault/N?t=` |
+| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | vault card + tags on `/play/vault/N`, Share this vault |
+| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | profile card on `/play/u/:handle`; hides private profiles and hidden wallets; reads `profiles` when profiles ships |
+| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | card kind and tags ready with sample data; wired when the tournaments workstream ships its tables |
+| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | achievement card `/play/u/:handle/:id`; wired to real badges when progression ships |
+| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | card kind and tags ready with sample data; wired when the communities workstream ships |
+| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | own rasterizer + PNG, rendered once into D1, capped, static fallback (ADR 0007) |
+| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | HTMLRewriter tags on `/play/*` share paths, escaped |
+| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `sharePath()` in shared; `/play/vault`, `/u`, `/t`, `/c`, `/r`; Blinks `actions.json` |
+| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | X intent from the share sheet |
+| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | Telegram share URL from the share sheet |
+| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | copy text + link for Discord (no Discord intent exists); bot is Wave 6 |
 | F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | review | #22 | split per call: `/api/v1/rounds/:id` crowd, `/insights` open vault |
 | F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | review | #22 | yes/no % per call; hidden under 3 tickets in the app |
 | F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | review | #22 | 2-minute buckets before lock, curve on `/vault/:roundId` |
@@ -545,27 +545,27 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | partial | #62 | mapping and fixtures built; wired when tournaments ships |
 | F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | partial | #62 | mapping and fixtures built; wired when tournaments ships |
 | F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | review | #62 | AchievementUnlocked webhook; a private profile sends none |
-| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | todo |  |  |
-| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | todo |  |  |
-| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | todo |  |  |
-| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | todo |  |  |
-| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | todo |  |  |
-| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | todo |  |  |
-| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | todo |  |  |
-| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | todo |  |  |
-| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | todo |  |  |
-| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | todo |  |  |
-| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | todo |  |  |
-| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | todo |  |  |
-| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | todo |  |  |
-| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | todo |  |  |
-| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | todo |  |  |
-| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | todo |  |  |
-| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | todo |  |  |
-| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | todo |  |  |
-| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | todo |  |  |
-| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | todo |  |  |
+| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | review | #55 |  |
+| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | review | #55 |  |
+| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | review | #55 |  |
+| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | review | #55 |  |
+| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | review | #55 |  |
+| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | building |  | Seam in place (`runningTournament`); card shows when tournaments ship |
+| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | review | #55 |  |
+| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | review | #55 |  |
+| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | review | #55 |  |
+| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | review | #55 |  |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Sends a Turnstile token (action developer_register, via lib/turnstile) when the build has VITE_TURNSTILE_SITE_KEY; needs public-api (#50) on main to work end to end |
+| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | review | #55 | Needs public-api (#50) on main to work end to end |
+| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | review | #55 | Reads the server OpenAPI; shows a not-live state until #50 is on main |
+| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | planned |  |  |
+| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | building |  | Start page only; per-language guides still to write |
+| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | planned |  |  |
+| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | planned |  |  |
+| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | review | #55 | Limits page |
+| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | planned |  |  |
+| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | review | #55 | examples/node-vault-watcher, examples/static-embed |
+| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | review | #55 | Help page |
 | F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
 | F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | todo |  |  |
 | F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | todo |  |  |
@@ -585,14 +585,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.1.10 | Retention Features | Followed-player activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
 | F10.1.11 | Retention Features | Relevant notifications | W2 | progression | review | #19 | engine done, events from W3/W4 |
 | F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | review | #19 |  |
-| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | todo |  |  |
-| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | todo |  |  |
-| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | todo |  |  |
-| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | todo |  |  |
-| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | todo |  |  |
-| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | todo |  |  |
-| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | todo |  |  |
-| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | todo |  |  |
+| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/play/r/:code`, cookie + localStorage 30 days, first touch |
+| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | 8-char codes, one per wallet per campaign |
+| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/me/invites`: pending, played, didn't count (totals only; reasons stay private) |
+| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | once at first sign-in, never overwritten; qualifies on an indexed ticket |
+| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/referrals/me` counts + `share_clicked` in PostHog |
+| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | campaign table, caps and dates; `scripts/referral-campaign.mjs` |
+| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | self/linked/existing/IP-bucket rejects, per-referrer caps, Turnstile, admin flags. Prod needs the Turnstile widget (HUMAN-NEEDED) |
+| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `ReferralQualified` event; the queue consumer pays the referrer 50 XP once per referred wallet (max 20), keyed in progression's ledger. No badge yet (progression derives badges from play) |
 | F10.3.01 | Notification System | Browser notifications | W3 | notifications | review | #33 | 
 | F10.3.02 | Notification System | PWA push notifications | W3 | notifications | review | #33 | 
 | F10.3.03 | Notification System | New vault notifications | W3 | notifications | review | #33 | 
@@ -900,14 +900,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | review | #62 | built by sdk-webhooks: /developer/webhooks/*, signing, retries, dead letters (ADR 0028) |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
 | P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |
-| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
-| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | todo |  |  |
-| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | todo |  |  |
-| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | todo |  |  |
-| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | todo |  |  |
-| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | todo |  |  |
-| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | todo |  |  |
+| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | review | #55 |  |
+| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | review | #55 |  |
+| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | review | #55 |  |
+| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | review | #55 |  |
+| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | review | #55 |  |
+| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | review | #55 |  |
+| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | review | #55 |  |
+| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | review | #55 |  |
 | P16.01 | Partner Ecosystem | Partner registration | W6 | partners | todo |  |  |
 | P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | todo |  |  |
 | P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | todo |  |  |

@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFlagOverrides } from "./analytics";
-import { HUMAN_CHECK_FAILED, getHumanToken, humanCheckOn, needsFreshCheck, setHumanSlot, useHumanCheck } from "./turnstile";
+import {
+  HUMAN_CHECK_FAILED,
+  REGISTER_ACTION,
+  getHumanToken,
+  humanCheckOn,
+  needsFreshCheck,
+  setHumanSlot,
+  useHumanCheck,
+} from "./turnstile";
 
 type Opts = Record<string, (...a: unknown[]) => unknown> & { sitekey: string; action: string; appearance: string };
 
@@ -54,6 +62,26 @@ describe("getHumanToken", () => {
     await tick();
     expect(removed).toEqual(["w1"]);
     expect(useHumanCheck.getState().phase).toBe("idle");
+  });
+
+  it("makes a token for the developer_register action when asked, which is what registration verifies", async () => {
+    const { renders } = fakeTurnstile();
+    const p = getHumanToken(REGISTER_ACTION);
+    await tick();
+    expect(REGISTER_ACTION).toBe("developer_register");
+    expect(renders[0]).toMatchObject({ sitekey: "site-key", action: "developer_register" });
+    renders[0]?.callback?.("tok-reg");
+    await expect(p).resolves.toBe("tok-reg");
+  });
+
+  it("keeps a faucet check and a registration check apart", async () => {
+    const { renders } = fakeTurnstile();
+    const a = getHumanToken();
+    const b = getHumanToken(REGISTER_ACTION);
+    await tick();
+    expect(renders.map((r) => r.action).sort()).toEqual(["developer_register", "faucet"]);
+    for (const r of renders) r.callback?.(`tok-${r.action}`);
+    await expect(Promise.all([a, b])).resolves.toEqual(["tok-faucet", "tok-developer_register"]);
   });
 
   it("shows the widget when Cloudflare needs a tap, and hides it again after", async () => {
