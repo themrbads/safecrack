@@ -14,6 +14,8 @@ import {
   ACTION_HEADERS,
   ACTION_POSTS_PER_MINUTE_ALL,
   assertSafeActionTx,
+  RESERVATION_SETTLE_SECS,
+  sweepBlinkReservations,
 } from "../src/share/actions";
 import {
   CARD_MAX_BYTES,
@@ -240,6 +242,17 @@ describe("/og cards", () => {
     }
   });
 
+  it("draws a card for an address only once it holds a ticket", async () => {
+    const stranger = randomAddress();
+    const none = await call(`/og/u/${stranger}.png`);
+    expect(new Uint8Array(await none.arrayBuffer())).toEqual(DEFAULT_PNG);
+    expect(await env.DB.prepare("SELECT COUNT(*) n FROM share_cards").first("n")).toBe(0);
+    const { address: round } = await seedRound();
+    await seedTicket(round, stranger);
+    const some = await call(`/og/u/${stranger}.png`);
+    expect(new Uint8Array(await some.arrayBuffer())).not.toEqual(DEFAULT_PNG);
+  });
+
   it("draws every kind of card as a valid PNG under the size cap", async () => {
     const calls = LEGS.map((label, i) => ({ label, yes: i % 2 === 0, hit: i !== 3 }));
     const models: CardModel[] = [
@@ -329,23 +342,6 @@ describe("/og cards", () => {
     await env.DB.prepare("UPDATE rounds SET tickets = 99 WHERE round_id = ?").bind(roundId).run();
     const limited = await call(`/og/vault/${roundId}.png`, { ip });
     expect(new Uint8Array(await limited.arrayBuffer())).toEqual(DEFAULT_PNG);
-  });
-
-  // Last in this file: it uses up the shared per-minute cap for a minute.
-  it("caps all Blink buys together before any RPC call", async () => {
-    const { roundId } = await seedRound();
-    for (let i = 0; i < ACTION_POSTS_PER_MINUTE_ALL + 1; i++) {
-      await rateLimit(env, "blink:all", ACTION_POSTS_PER_MINUTE_ALL, 60).catch(() => undefined);
-    }
-    // No RPC mock: reaching the RPC would fail this test.
-    const res = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
-      body: { account: randomAddress() },
-      env: { FEATURE_BLINK_BUY: "on" },
-    });
-    expect(res.status).toBe(429);
-    expect(res.headers.get("access-control-allow-origin")).toBe("*");
-    const body = (await res.json()) as Json;
-    expect(body.message).toMatch(/Too many tickets/);
   });
 });
 
@@ -540,6 +536,59 @@ describe("Solana Actions (Blinks)", () => {
     expect(before - after).toBe(2);
   });
 
+  it("gives the daily Blink count back for a ticket never signed, keeps it for one that landed", async () => {
+    const buyer = await newWallet();
+    const ghost = await newWallet();
+    const { address: round } = await seedRound();
+    const old = Math.floor(Date.now() / 1000) - RESERVATION_SETTLE_SECS - 5;
+    const fresh = Math.floor(Date.now() / 1000);
+    const reserve = (account: string, at: number) =>
+      env.DB.prepare("INSERT INTO blink_reservations (round, account, created_at) VALUES (?, ?, ?)")
+        .bind(round, account, at)
+        .run();
+    // Three charged: one landed, one never signed, one too fresh to judge.
+    await reserve(buyer.address, old);
+    await reserve(ghost.address, old);
+    const waiting = randomAddress();
+    await reserve(waiting, fresh);
+    await seedTicket(round, buyer.address);
+    for (let i = 0; i < 3; i++) await rateLimit(env, "budget:blink", 1_000_000, 86_400);
+    const left = async () => (await rateLimit(env, "budget:blink", 1_000_000, 86_400)).remaining;
+    const before = await left();
+    expect(await sweepBlinkReservations(env)).toBe(1);
+    const after = await left();
+    // One refund, minus the probe's own hit.
+    expect(after - before).toBe(0);
+    const rows = await env.DB.prepare("SELECT account FROM blink_reservations WHERE round = ?")
+      .bind(round)
+      .all<{ account: string }>();
+    expect(rows.results.map((r) => r.account)).toEqual([waiting]);
+    // A repeat run has nothing left to settle, so nothing is refunded twice.
+    expect(await sweepBlinkReservations(env)).toBe(0);
+  });
+
+  it("frees the reservation when the daily budget refuses it", async () => {
+    const { roundId, address: round } = await seedRound();
+    const owner = await newWallet();
+    const amount = new Uint8Array(165);
+    new DataView(amount.buffer).setBigUint64(64, 50_000_000n, true);
+    resetBudgetCache();
+    mockRpc({
+      getAccountInfo: () => ({ ...ctxSlot, value: account(amount) }),
+      getBalance: () => ({ ...ctxSlot, value: 1 }),
+    });
+    const res = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: owner.address },
+      env: { FEATURE_BLINK_BUY: "on" },
+    });
+    expect(res.status).toBe(503);
+    const row = await env.DB.prepare("SELECT 1 AS n FROM blink_reservations WHERE round = ?")
+      .bind(round)
+      .first();
+    expect(row).toBeNull();
+    resetBudgetCache();
+  });
+
   it("refuses a tampered transaction with the relay checks", async () => {
     const hot = await getHotKey(env);
     const { roundId } = await seedRound();
@@ -566,5 +615,24 @@ describe("Solana Actions (Blinks)", () => {
     swapped.set(getAddressEncoder().encode(address(randomAddress())), firstKey);
     expect(() => assertSafeActionTx(b64(swapped), hot.address, owner.address)).toThrow(/fee payer/);
     expect(() => assertSafeActionTx("bm90IGEgdHg=", hot.address, owner.address)).toThrow();
+  });
+});
+
+// Last in this file: it uses up the shared per-minute cap for a minute.
+describe("Blink global cap", () => {
+  it("caps all Blink buys together before any RPC call", async () => {
+    const { roundId } = await seedRound();
+    for (let i = 0; i < ACTION_POSTS_PER_MINUTE_ALL + 1; i++) {
+      await rateLimit(env, "blink:all", ACTION_POSTS_PER_MINUTE_ALL, 60).catch(() => undefined);
+    }
+    // No RPC mock: reaching the RPC would fail this test.
+    const res = await call(`/api/v1/actions/vault/${roundId}?l0=1&l1=0&l2=1&l3=0&l4=1`, {
+      body: { account: randomAddress() },
+      env: { FEATURE_BLINK_BUY: "on" },
+    });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    const body = (await res.json()) as Json;
+    expect(body.message).toMatch(/Too many tickets/);
   });
 });

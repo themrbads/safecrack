@@ -53,7 +53,7 @@ export async function referralsApi<T>(path: string, init?: RequestInit): Promise
  * answer (attributed, rejected, unknown code, ended campaign) forgets it. A busy one (429, retried a few times), a failed
  * human check (403) or a check that couldn't run keeps it for the next sign-in.
  */
-/** The referrer's one-a-minute limit clears in 60 s: wait a little longer and ask again. */
+/** The referrer's per-minute burst limit clears in 60 s: wait a little longer and ask again. */
 const BUSY_RETRY_MS = 65_000;
 const BUSY_RETRIES = 3;
 

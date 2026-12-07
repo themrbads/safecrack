@@ -587,12 +587,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | review | #19 |  |
 | F10.2.01 | Referral System | Referral links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/play/r/:code`, cookie + localStorage 30 days, first touch |
 | F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | 8-char codes, one per wallet per campaign |
-| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/me/invites`: pending, played, didn't count with reasons |
+| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/me/invites`: pending, played, didn't count (totals only; reasons stay private) |
 | F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | once at first sign-in, never overwritten; qualifies on an indexed ticket |
 | F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/referrals/me` counts + `share_clicked` in PostHog |
 | F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | campaign table, caps and dates; `scripts/referral-campaign.mjs` |
 | F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | self/linked/existing/IP-bucket rejects, per-referrer caps, Turnstile, admin flags. Prod needs the Turnstile widget (HUMAN-NEEDED) |
-| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `ReferralQualified` event (XP/badges); progression turns it into badges |
+| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `ReferralQualified` event; the queue consumer pays the referrer 50 XP once per referred wallet (max 20), keyed in progression's ledger. No badge yet (progression derives badges from play) |
 | F10.3.01 | Notification System | Browser notifications | W3 | notifications | review | #33 | 
 | F10.3.02 | Notification System | PWA push notifications | W3 | notifications | review | #33 | 
 | F10.3.03 | Notification System | New vault notifications | W3 | notifications | review | #33 | 

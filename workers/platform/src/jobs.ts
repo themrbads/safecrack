@@ -15,6 +15,7 @@ import { leaderboardsJob } from "./leaderboards/job";
 import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
+import { blinkSweepJob } from "./share/actions";
 import { referralsJob } from "./share/referrals";
 import { socialNightly } from "./social/discovery";
 import { notificationsJob } from "./notifications/jobs";
@@ -31,6 +32,7 @@ export interface Job {
 
 export const jobs: Job[] = [
   referralsJob, // sharing-growth: qualify referrals, resend rewards (every 10 min)
+  blinkSweepJob, // sharing-growth: give back the Blink budget for tickets never signed (every 10 min)
   mediaCleanupJob,
   trendingJob,
   leaderboardsJob,

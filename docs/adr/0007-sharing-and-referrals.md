@@ -16,7 +16,8 @@ Growth comes from players sharing tickets, wins and vaults, and from invites. Ev
 - **Render once.** A card is stored in D1 `share_cards` under `<card id>:<hash of version, host and model>`:
   - at most 60 KB each and 2,000 rows, oldest pruned;
   - vault and other non-player previews use immutable `?v=<hash>` URLs and five-minute caching otherwise. Ticket and profile previews use `private, no-store` in HTML, JSON and PNG responses so the Worker rechecks visibility on each request;
-  - new renders are capped at 20 per IP a minute and 3,000 a day.
+  - new renders are capped at 20 per IP a minute and 200 per IP a day, 4 per card an hour, and 1,000 a day per kind of card;
+  - a wallet with no profile only gets a player or achievement card once it holds a ticket, so nobody can have the server draw cards for invented addresses.
 - **Fallback.** The static `/og.png` is used whenever a card can't be made (over a cap, an unknown card, an error). A share never fails because of its picture.
 - **Sharing UI.** Share intents only: X intent, Telegram share URL, "copy text + link" for Discord, Web Share on phones, copy link. Each tap tracks `share_clicked {kind, channel}`. Posting through the X API isn't free.
 
@@ -28,11 +29,13 @@ Growth comes from players sharing tickets, wins and vaults, and from invites. Ev
   - Attribution happens **once, at the first SIWS sign-in**, and is never overwritten.
 - **Rejected at claim, and recorded with a reason:** self-referral, linked wallet, existing player (first sign-in over an hour ago, or a ticket before it), or the same IP bucket (HMAC of the /24 or /48; raw IPs are never stored).
 - **Caps** (429 or 409, nothing stored):
-  - per referrer: 1 a minute and 20 a day;
+  - per referrer: a burst of 5 a minute (a second friend right behind the first still counts; the app retries a 429 after a minute) and 20 a day;
   - per campaign: daily and total caps, plus start and end dates.
 - **Bot check.** `POST /referrals/claim` runs the shared Turnstile check (action `referral`, same hostname) before it writes anything. The app (`features/share/turnstile.ts`) shows the widget only when Cloudflare asks for interaction and sends the token. Without `TURNSTILE_SECRET` staging stays open and production refuses (fails closed). A wallet that already has a referral skips the check, so a retry after a lost reply can't fail. A failed or blocked check keeps the stored code for the next sign-in.
 - **Qualification.** A referral counts only when the indexer holds a ticket owned by the referred wallet (chain-derived). It's checked by the `TicketConfirmed` queue consumer, by a lazy check on `/referrals/me`, and by a cron every 10 minutes.
 - **Reward.** It's XP and badges only, never money. There's one reward row per referred wallet (`referral:<wallet>`), written in the same D1 batch (one transaction) as the `pending` → `qualified` change, so neither can exist without the other (the cron repairs any older qualified row that has none). It's sent as the `ReferralQualified` event for progression to apply. Unsent rewards are retried by the cron, and consumers must be idempotent.
+  The `ReferralQualified` consumer (same `referralConsumer`) pays the referrer 50 XP, for at most 20 referrals, as a `quest` row in progression's XP ledger keyed `referral.<referred wallet>`, so a second delivery changes nothing and a progression refold keeps it. Badges are not granted here (progression derives them from play and would drop an outside one).
+- **What the inviter sees.** Totals of pending, qualified and not-counted invites only. The reason an invite was rejected is never returned, so nobody can tune around the checks.
 - **Abuse review.** A referrer with 3 or more qualified players who share one IP bucket or one funding wallet gets a flag. Admins (`ADMIN_WALLETS`) review it and mark it `ok` or `abuse`. There are no automatic bans.
 - **Campaigns** are created and ended with `workers/platform/scripts/referral-campaign.mjs`. It prints SQL and runs it only with `--local`. The orchestrator runs it against staging.
 
@@ -43,7 +46,9 @@ Growth comes from players sharing tickets, wins and vaults, and from invites. Ev
 - **`FEATURE_BLINK_BUY=on`:**
   - It adds "Tail this ticket" and a five-call form.
   - POST builds the same ticket buy as the app and runs it through the relay's `checkRelayTx`, also requiring that the ticket owner is the requesting account. Only then is it co-signed by the relayer.
-  - Before that, the request must pass the Blink's own spend guard (`blink` budget, not the game's `relay` one), rate limits (10 a minute per IP, 6 per account under `blink:<account>`) and a play-USDC balance check. A vault that is closed or locks within 30 s is refused.
+  - Before that, the request must pass the Blink's own spend guard (`blink` budget, not the game's `relay` one), rate limits (10 a minute per IP, 6 per account under `blink:<account>`, 60 a minute for all Blinks together, all before any RPC call) and a play-USDC balance check.
+  - The daily `blink` count is charged once per account per vault when the ticket is built (a row in `blink_reservations`). A cron every 10 minutes settles rows older than 10 minutes: if the account holds a ticket in that vault the charge stays, if not (never signed) the count is given back.
+  - Errors thrown inside `/actions/*` (429 and 503 included) are turned into the Actions `{message}` shape with CORS headers by the router's `onError`. A vault that is closed or locks within 30 s is refused.
 - X unfurling of Blinks needs Dialect's registry, which is a human step. Until then Blinks work on dial.to and the deep link works everywhere.
 
 ## Flags

@@ -147,6 +147,15 @@ async function ticketModel(env: Env, ticket: string): Promise<CardModel | null> 
   };
 }
 
+async function holdsTicket(env: Env, wallet: string): Promise<boolean> {
+  const row = await privateRead<{ n: number }>(
+    env,
+    "SELECT 1 AS n FROM tickets WHERE owner = ?1 AND entry_slot IS NOT NULL LIMIT 1",
+    wallet,
+  );
+  return row !== null;
+}
+
 async function profileModel(env: Env, id: string): Promise<CardModel | null> {
   const player = publicPlayerQuery(id);
   const row = await privateRead<
@@ -166,6 +175,9 @@ async function profileModel(env: Env, id: string): Promise<CardModel | null> {
     player.value,
   );
   if (!row) return null;
+  // A wallet with no profile only gets a card once it holds a ticket, so nobody can make the
+  // server draw (and store) a card for every address they can invent.
+  if (!row.handle && row.tickets === 0) return null;
   return {
     kind: "profile",
     who: playerName(row),
@@ -207,6 +219,7 @@ export async function modelFor(env: Env, cardId: string): Promise<CardModel | nu
       const player = publicPlayerQuery(id);
       const p = await privateRead<PublicPlayerRow>(env, player.sql, player.value);
       if (!p) return null;
+      if (!p.handle && !(await holdsTicket(env, p.wallet))) return null;
       return {
         kind: "achievement",
         who: playerName(p),

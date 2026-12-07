@@ -80,3 +80,13 @@ CREATE TABLE referral_flags (
   reviewed_by TEXT,
   verdict TEXT                      -- ok / abuse, set by the reviewer
 );
+
+-- Blink buys: the daily budget is charged when a ticket is built and given back by a sweep if no
+-- ticket landed (nothing tells us whether a wallet signed). One row per account per vault.
+CREATE TABLE blink_reservations (
+  round TEXT NOT NULL,              -- rounds.address
+  account TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (round, account)
+);
+CREATE INDEX idx_blink_reservations_created_at ON blink_reservations (created_at);

@@ -23,8 +23,9 @@ import { log } from "../lib/log";
 import { rateLimit } from "../lib/rate-limit";
 import { getHotKey } from "../lib/solana/hot-key";
 
-/** A referrer gets at most one new attribution a minute, and 20 a day, whatever the campaign. */
-export const REFERRER_COOLDOWN_SECS = 60;
+/** A referrer gets at most a short burst of new attributions a minute, and 20 a day, whatever the campaign. */
+/** A burst of new invites one referrer can take in a minute; a second friend right behind the first still counts. */
+export const REFERRER_BURST_PER_MINUTE = 5;
 export const REFERRALS_PER_REFERRER_PER_DAY = 20;
 /** A wallet counts as new if its first sign-in was this recent and it had no earlier ticket. */
 export const NEW_PLAYER_SECS = 3600;
@@ -262,9 +263,9 @@ export async function claimReferral(env: Env, input: ClaimInput): Promise<Referr
   }
   await rateLimit(
     env,
-    `ref:cooldown:${code.wallet}`,
-    1,
-    REFERRER_COOLDOWN_SECS,
+    `ref:burst:${code.wallet}`,
+    REFERRER_BURST_PER_MINUTE,
+    60,
     "This invite link is busy, try again in a minute",
   );
   await rateLimit(

@@ -6,7 +6,7 @@
 // View-and-tail is always on with FEATURE_SHARE. Buying from a Blink also needs
 // FEATURE_BLINK_BUY=on (docs/adr/0007): the relayer pays the fee, so it goes through the same
 // checks, limits and daily budget as /game/relay. Errors use the spec's shape: {message} + 4xx/5xx.
-import { address, getBase64EncodedWireTransaction, isAddress } from "@solana/kit";
+import { type Address, address, getBase64EncodedWireTransaction, isAddress } from "@solana/kit";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppBindings, Env } from "../lib/env";
@@ -16,9 +16,9 @@ import { guardSpend } from "../lib/game/budget";
 import { CRYPTO_POOL } from "../lib/game/deployment";
 import { ownerTokenAccount, tokenAmount } from "../lib/game/reads";
 import { checkRelayTx, cosign, decodeWireTransaction, prepareTicketTx } from "../lib/game/tickets";
-import { rateLimit } from "../lib/rate-limit";
+import { rateLimit, refundLimit } from "../lib/rate-limit";
 import { getHotKey } from "../lib/solana/hot-key";
-import { getRpc, latestBlockhash } from "../lib/solana/rpc";
+import { getRpc, latestBlockhash, type Rpc } from "../lib/solana/rpc";
 import { cardRef } from "./og";
 import { modelFor } from "./targets";
 
@@ -62,6 +62,7 @@ const blinkBuyOn = (env: Pick<Env, "FEATURE_BLINK_BUY">) => env.FEATURE_BLINK_BU
 const ip = (c: Context<AppBindings>) => c.req.header("cf-connecting-ip") ?? "local";
 
 interface OpenRound {
+  address: string;
   round_id: number;
   state: number;
   lock_ts: number | null;
@@ -72,7 +73,7 @@ interface OpenRound {
 async function roundFor(env: Env, roundId: string): Promise<OpenRound | null> {
   if (!/^\d{1,12}$/.test(roundId)) return null;
   return env.DB.prepare(
-    `SELECT r.round_id, r.state, r.lock_ts, p.legs, p.stake FROM rounds r JOIN pools p ON p.address = r.pool
+    `SELECT r.address, r.round_id, r.state, r.lock_ts, p.legs, p.stake FROM rounds r JOIN pools p ON p.address = r.pool
      WHERE r.pool = ? AND r.round_id = ?`,
   )
     .bind(CRYPTO_POOL, Number(roundId))
@@ -116,16 +117,70 @@ export function assertSafeActionTx(b64: string, relayer: string, account: string
   return tx;
 }
 
-/** True the first time this account asks to buy in this vault. */
-async function firstBuild(env: Env, account: string, roundId: number): Promise<boolean> {
+/** Blink reservations older than this are settled by the sweep (a transaction lives about 90 s). */
+export const RESERVATION_SETTLE_SECS = 600;
+const SWEEP_BATCH = 10;
+
+/**
+ * Charge the daily Blink count for this account in this vault, once. It is charged when the ticket
+ * is built (the relayer pays only if it lands, but nothing tells us a wallet signed), so
+ * `sweepBlinkReservations` gives it back later if no ticket landed. Asking again for the same
+ * vault is free; the per-minute limits still apply.
+ */
+async function reserveBuy(env: Env, rpc: Rpc, hot: Address, round: OpenRound, account: string) {
+  const row = await env.DB.prepare(
+    "INSERT INTO blink_reservations (round, account, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING round",
+  )
+    .bind(round.address, account, Math.floor(Date.now() / 1000))
+    .first();
+  if (!row) return;
   try {
-    await rateLimit(env, `blink:built:${roundId}:${account}`, 1, 3600);
-    return true;
+    await guardSpend(env, rpc, hot, "blink");
   } catch (err) {
-    if (err instanceof ApiException && err.code === "rate_limited") return false;
+    await env.DB.prepare("DELETE FROM blink_reservations WHERE round = ? AND account = ?")
+      .bind(round.address, account)
+      .run();
     throw err;
   }
 }
+
+/**
+ * Cron: settle reservations old enough that the transaction can no longer land. A ticket in the
+ * read model means the buy happened and the charge stays; none means it was never signed, so the
+ * budget gets its count back. The row is deleted first, so a repeat run refunds at most once.
+ */
+export async function sweepBlinkReservations(env: Env): Promise<number> {
+  const cutoff = Math.floor(Date.now() / 1000) - RESERVATION_SETTLE_SECS;
+  const due = await env.DB.prepare(
+    `SELECT b.round, b.account, EXISTS (SELECT 1 FROM tickets t WHERE t.round = b.round AND t.owner = b.account) AS landed
+     FROM blink_reservations b WHERE b.created_at < ? ORDER BY b.created_at LIMIT ?`,
+  )
+    .bind(cutoff, SWEEP_BATCH)
+    .all<{ round: string; account: string; landed: number }>();
+  let refunded = 0;
+  for (const r of due.results ?? []) {
+    const gone = await env.DB.prepare(
+      "DELETE FROM blink_reservations WHERE round = ? AND account = ? RETURNING round",
+    )
+      .bind(r.round, r.account)
+      .first();
+    if (gone && !r.landed) {
+      await refundLimit(env, "budget:blink");
+      refunded++;
+    }
+  }
+  return refunded;
+}
+
+/** Cron job (flag-gated): every 10 minutes, off the tick the referrals job uses. */
+export const blinkSweepJob = {
+  name: "blink-sweep",
+  async run(env: Env, _ctx: ExecutionContext, scheduledTime: number): Promise<void> {
+    if (env.FEATURE_BLINK_BUY !== "on") return;
+    if (Math.floor(scheduledTime / 60_000) % 10 !== 5) return;
+    await sweepBlinkReservations(env);
+  },
+};
 
 export const actionRoutes = new Hono<AppBindings>();
 
@@ -259,12 +314,7 @@ actionRoutes.post("/actions/vault/:roundId", async (c) => {
   if (balance === null || balance < BigInt(round.stake)) {
     return fail(400, "Not enough play-USDC; get some free in Safecrack first");
   }
-  // The daily count is charged when the ticket is built, not when it lands (nothing tells us if
-  // it is signed). So an account is charged once per vault: asking again for the same vault (a
-  // new pick, a missed signature) is free, and only the per-minute limits above apply.
-  if (await firstBuild(c.env, account, round.round_id)) {
-    await guardSpend(c.env, rpc, hot.address, "blink");
-  }
+  await reserveBuy(c.env, rpc, hot.address, round, account);
   const b64 = await prepareTicketTx(
     {
       owner: address(account),

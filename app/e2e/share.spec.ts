@@ -133,7 +133,7 @@ test("/me/invites shows the link, counts and rules", async ({ page }) => {
   await mockAccount(page, { signedIn: true });
   await page.goto("/play/me/invites?flags=referrals,sharing");
   await expect(page.getByRole("textbox", { name: "Your invite link" })).toHaveValue(new RegExp(`/play/r/${CODE}$`));
-  await expect(page.getByText("1 same network as you")).toBeVisible();
+  await expect(page.getByText("Didn't count")).toBeVisible();
   await axe(page);
   await page.getByRole("button", { name: "Share your link" }).click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Join me on Safecrack" })).toBeVisible();
@@ -162,3 +162,27 @@ test("with the flags off, no share or invite control shows", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Share this vault" })).toHaveCount(0);
   expect(claims).toHaveLength(0);
 });
+
+// `UI_SHOTS=dir npx playwright test share` also saves the UI-checklist screenshots to dir.
+const shots = process.env.UI_SHOTS;
+for (const scheme of ["light", "dark"] as const) {
+  test(`screenshots in ${scheme}`, async ({ page }, info) => {
+    test.skip(!shots, "set UI_SHOTS to save screenshots");
+    const wide = info.project.name === "desktop";
+    await page.setViewportSize({ width: wide ? 1440 : 400, height: wide ? 900 : 860 });
+    await setup(page, new MockApi({ funded: true }));
+    await mockAccount(page, { signedIn: true });
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
+    const out = (n: string) => `${shots}/${n}-${scheme}-${wide ? 1440 : 400}.png`;
+    await page.goto(`/play/r/${CODE.toLowerCase()}?flags=referrals,sign-in`);
+    await expect(page.getByRole("heading", { name: "You're invited to Safecrack" })).toBeVisible();
+    await page.screenshot({ path: out("invite-landing"), fullPage: true });
+    await page.goto("/play/me/invites?flags=referrals,sharing");
+    await expect(page.getByRole("textbox", { name: "Your invite link" })).toBeVisible();
+    await page.screenshot({ path: out("invites"), fullPage: true });
+    await page.getByRole("button", { name: "Share your link" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: out("share-sheet") });
+  });
+}

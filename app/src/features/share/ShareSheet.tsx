@@ -1,6 +1,7 @@
 import "./share.css";
-import { useEffect, useRef, useState } from "react";
 import type { ShareChannel } from "@safecrack/shared/share";
+import { useEffect, useState } from "react";
+import { Button, Field, Input, Row, Sheet, Stack } from "../../components/ui";
 import { useFlag } from "../../lib/flags";
 import { cardUrl, channels, shareTo, useShareSheet } from "./useShare";
 
@@ -17,46 +18,27 @@ export function ShareSheet() {
   const on = useFlag("sharing");
   const target = useShareSheet((s) => s.target);
   const close = useShareSheet((s) => s.close);
-  const box = useRef<HTMLDivElement>(null);
   const [cardOk, setCardOk] = useState(true);
-  useEffect(() => {
-    if (target) {
-      setCardOk(true);
-      box.current?.focus();
-    }
-  }, [target]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new target gets a fresh try at its card
+  useEffect(() => setCardOk(true), [target]);
   if (!on || !target) return null;
   const card = cardUrl(target);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop closes on click; Escape and the Close button do the same
-    <div className="sheet-wrap" onKeyDown={(e) => e.key === "Escape" && close()} onClick={(e) => e.target === e.currentTarget && close()}>
-      <div ref={box} tabIndex={-1} className="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="share-h">
-        <div className="sheet-top">
-          <h2 id="share-h">{target.title}</h2>
-          <button type="button" className="btn-link" onClick={close}>
-            Close
-          </button>
-        </div>
+    <Sheet open onClose={close} title={target.title} size="md">
+      <Stack gap={4}>
         {card && cardOk && <img className="share-card" src={card} alt="" width={1200} height={630} onError={() => setCardOk(false)} />}
         <p className="share-text">{target.text}</p>
-        <div className="share-channels">
+        <Row gap={2}>
           {channels().map((ch) => (
-            <button
-              key={ch}
-              type="button"
-              className={`btn ${ch === "copy" ? "btn-primary" : "btn-ghost"}`}
-              data-channel={ch}
-              onClick={() => void shareTo(ch, target)}
-            >
+            <Button key={ch} variant={ch === "copy" ? "primary" : "secondary"} data-channel={ch} onClick={() => void shareTo(ch, target)}>
               {LABEL[ch]}
-            </button>
+            </Button>
           ))}
-        </div>
-        <label className="share-link">
-          <span className="visually-hidden">Link</span>
-          <input readOnly value={target.url} onFocus={(e) => e.currentTarget.select()} className="mono" />
-        </label>
-      </div>
-    </div>
+        </Row>
+        <Field label="Link">
+          {(p) => <Input {...p} readOnly value={target.url} className="mono" onFocus={(e) => e.currentTarget.select()} />}
+        </Field>
+      </Stack>
+    </Sheet>
   );
 }

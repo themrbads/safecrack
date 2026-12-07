@@ -1,11 +1,31 @@
 import "./share.css";
 import { normalizeReferralCode } from "@safecrack/shared/share";
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import { Vault } from "../../components/Vault";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LinkButton,
+  List,
+  ListRow,
+  Notice,
+  Page,
+  PageHeader,
+  Section,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  Stat,
+  StatGrid,
+} from "../../components/ui";
 import { useFlag } from "../../lib/flags";
-import { useShare } from "./useShare";
 import { referralsApi, rememberCode } from "./referral";
+import { useShare } from "./useShare";
 
 /** /r/:code: keep the code, say what Safecrack is, send them to the vault. */
 export function InviteLanding() {
@@ -23,23 +43,25 @@ export function InviteLanding() {
   // Flag off, or a code that can't be one of ours: the normal app.
   if (!code) return <Navigate to="/" replace />;
   return (
-    <section className="page invite" aria-labelledby="inv-h">
-      <Vault />
-      <header className="page-head">
-        <h2 id="inv-h">You're invited to Safecrack</h2>
-        <p>Five yes-or-no calls on SOL and BTC every 15 minutes. Get all five right and you split the pot.</p>
-        {campaign && <p className="fine">Part of {campaign}.</p>}
-      </header>
-      <p className="fine">Devnet play money: your wallet gets 50.00 play-USDC free. Sign in on the You tab so your friend gets credit.</p>
-      <div className="row-actions">
-        <Link to="/" className="btn btn-primary">
-          Make your calls
-        </Link>
-        <Link to="/you" className="btn btn-ghost">
-          Sign in
-        </Link>
-      </div>
-    </section>
+    <Page width="narrow">
+      <Stack gap={5}>
+        <div className="invite-vault">
+          <Vault />
+        </div>
+        <PageHeader
+          title="You're invited to Safecrack"
+          description="Five yes-or-no calls on SOL and BTC every 15 minutes. Get all five right and you split the pot."
+        />
+        {campaign && <Notice>Part of {campaign}.</Notice>}
+        <Notice>Devnet play money: your wallet gets 50.00 play-USDC free. Sign in on the You tab so your friend gets credit.</Notice>
+        <div className="ui-row">
+          <LinkButton variant="primary" to="/">
+            Make your calls
+          </LinkButton>
+          <LinkButton to="/you">Sign in</LinkButton>
+        </div>
+      </Stack>
+    </Page>
   );
 }
 
@@ -54,93 +76,112 @@ export function InvitesPage() {
   const on = useFlag("referrals");
   const share = useShare();
   const [stats, setStats] = useState<Stats | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ signedOut: boolean } | null>(null);
+  const [tries, setTries] = useState(0);
+  const [copied, setCopied] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` re-runs the load for Try again
   useEffect(() => {
     if (!on) return;
+    setError(null);
     referralsApi<Stats>("/referrals/me")
       .then(setStats)
-      .catch((e: Error & { status?: number }) =>
-        setError(e.status === 401 ? "Sign in on the You tab to get your invite link." : e.message),
-      );
-  }, [on]);
+      .catch((e: { status?: number }) => setError({ signedOut: e.status === 401 }));
+  }, [on, tries]);
   if (!on) return <Navigate to="/" replace />;
   const link = stats ? `${location.origin}${import.meta.env.BASE_URL}play/r/${stats.code}` : null;
+  const copy = () => {
+    if (!link) return;
+    void navigator.clipboard
+      ?.writeText(link)
+      .then(() => setCopied(true))
+      .catch(() => undefined);
+  };
   return (
-    <section className="page invites" aria-labelledby="invites-h">
-      <header className="page-head">
-        <h2 id="invites-h">Invite friends</h2>
-        <p>When a friend you invite plays their first ticket, you both get XP. Play money only: invites never pay out play-USDC.</p>
-      </header>
-      {error && (
-        <p className="note" role="status">
-          {error} {error.startsWith("Sign in") && <Link to="/you">Go to You</Link>}
-        </p>
-      )}
-      {!stats && !error && <p className="empty">Loading your invites…</p>}
-      {stats && link && (
-        <>
-          <div className="invite-link">
-            <span className="label">Your link</span>
-            <input readOnly className="mono" value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Your invite link" />
-            <span className="fine">
-              Code <span className="mono">{stats.code}</span>
-            </span>
-          </div>
-          <div className="row-actions">
-            {share.enabled ? (
-              <button type="button" className="btn btn-primary" onClick={() => share.open({ kind: "invite", code: stats.code })}>
-                Share your link
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => void navigator.clipboard?.writeText(link).catch(() => undefined)}
-              >
-                Copy your link
-              </button>
+    <Page width="narrow">
+      <Stack gap={5}>
+        <PageHeader
+          back={{ to: "/you", label: "You" }}
+          title="Invite friends"
+          description="When a friend you invite plays their first ticket, you both get XP. Play money only: invites never pay out play-USDC."
+        />
+        {error?.signedOut && (
+          <EmptyState
+            icon="You"
+            title="Sign in to get your invite link"
+            action={
+              <LinkButton variant="primary" to="/you">
+                Go to You
+              </LinkButton>
+            }
+          >
+            Sign in on the You tab to get your invite link.
+          </EmptyState>
+        )}
+        {error && !error.signedOut && <ErrorState title="Couldn't load your invites" onRetry={() => setTries((n) => n + 1)} />}
+        {!stats && !error && (
+          <SkeletonGroup label="Loading your invites">
+            <Skeleton h={44} block />
+            <Skeleton h={88} block />
+          </SkeletonGroup>
+        )}
+        {stats && link && (
+          <>
+            <Card tone="raised" title="Your link">
+              <Stack gap={3}>
+                <Field
+                  label="Your invite link"
+                  hint={
+                    <>
+                      Code <span className="mono">{stats.code}</span>
+                    </>
+                  }
+                >
+                  {(p) => <Input {...p} readOnly className="mono" value={link} onFocus={(e) => e.currentTarget.select()} />}
+                </Field>
+                <div className="ui-row">
+                  {share.enabled ? (
+                    <Button variant="primary" onClick={() => share.open({ kind: "invite", code: stats.code })}>
+                      Share your link
+                    </Button>
+                  ) : (
+                    <Button variant="primary" onClick={copy}>
+                      {copied ? "Link copied" : "Copy your link"}
+                    </Button>
+                  )}
+                </div>
+              </Stack>
+            </Card>
+            <StatGrid>
+              <Stat label="Played" value={stats.counts.qualified} tone="hit" />
+              <Stat label="Signed up" value={stats.counts.pending} />
+              <Stat label="Didn't count" value={stats.counts.rejected} />
+            </StatGrid>
+            {stats.campaigns.length > 0 && (
+              <Section title="Campaigns">
+                <List label="Campaigns">
+                  {stats.campaigns.map((c) => (
+                    <ListRow
+                      key={c.id}
+                      title={c.name}
+                      meta={<span className="mono">{c.code}</span>}
+                      trailing={`${c.qualified} played${c.live ? "" : " · ended"}`}
+                    />
+                  ))}
+                </List>
+              </Section>
             )}
-          </div>
-          <dl className="ledger">
-            <div>
-              <dt>Played</dt>
-              <dd className="num">{stats.counts.qualified}</dd>
-            </div>
-            <div>
-              <dt>Signed up</dt>
-              <dd className="num">{stats.counts.pending}</dd>
-            </div>
-            <div>
-              <dt>Didn't count</dt>
-              <dd className="num">{stats.counts.rejected}</dd>
-            </div>
-          </dl>
-          {stats.campaigns.length > 0 && (
-            <>
-              <h3 className="sub-head">Campaigns</h3>
-              <ul className="campaigns">
-                {stats.campaigns.map((c) => (
-                  <li key={c.id}>
-                    {c.name} · <span className="mono">{c.code}</span> · {c.qualified} played
-                    {c.live ? "" : " · ended"}
-                  </li>
-                ))}
+            <Section title="How invites count">
+              <ul className="invite-rules">
+                <li>Your friend opens your link, then signs in. The first link they opened is the one that counts.</li>
+                <li>It counts once their first ticket is on chain.</li>
+                <li>Your own wallets, wallets linked to yours, people already playing and people on your network don't count.</li>
+                <li>Up to 20 new invites a day. Rewards are XP and badges, never play-USDC.</li>
               </ul>
-            </>
-          )}
-          <h3 className="sub-head">How invites count</h3>
-          <ul className="rules">
-            <li>Your friend opens your link, then signs in. The first link they opened is the one that counts.</li>
-            <li>It counts once their first ticket is on chain.</li>
-            <li>Your own wallets, wallets linked to yours, people already playing and people on your network don't count.</li>
-            <li>Up to 20 new invites a day. Rewards are XP and badges, never play-USDC.</li>
-          </ul>
-        </>
-      )}
-      <p>
-        <Link to="/you">Back to You</Link>
-      </p>
-    </section>
+            </Section>
+          </>
+        )}
+      </Stack>
+    </Page>
   );
 }
 
@@ -150,9 +191,7 @@ export function InvitesEntry() {
   if (!on) return null;
   return (
     <p>
-      <Link to="/me/invites" className="btn btn-ghost">
-        Invite friends
-      </Link>
+      <LinkButton to="/me/invites">Invite friends</LinkButton>
     </p>
   );
 }

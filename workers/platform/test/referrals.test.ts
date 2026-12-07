@@ -10,6 +10,7 @@ import {
   ipPrefix,
   qualifyReferrals,
   REFERRAL_XP,
+  REFERRER_BURST_PER_MINUTE,
   referralConsumer,
   sendRewards,
 } from "../src/share/referrals";
@@ -231,14 +232,19 @@ describe("attribution at sign-in", () => {
     ).toBe(409);
   });
 
-  it("limits a referrer to one new invite a minute (429)", async () => {
+  it("counts a second friend right behind the first, and limits a burst (429)", async () => {
     const a = await referrer();
-    const one = await signIn();
-    const two = await signIn();
-    expect((await claim(one.cookie, { code: a.code })).status).toBe(200);
-    const res = await claim(two.cookie, { code: a.code });
+    const friends = [];
+    for (let i = 0; i <= REFERRER_BURST_PER_MINUTE; i++) friends.push(await signIn());
+    for (const f of friends.slice(0, REFERRER_BURST_PER_MINUTE)) {
+      expect((await claim(f.cookie, { code: a.code })).status).toBe(200);
+      expect((await status(f.address))?.status).toBe("pending");
+    }
+    const last = friends[REFERRER_BURST_PER_MINUTE] as (typeof friends)[number];
+    const res = await claim(last.cookie, { code: a.code });
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBeTruthy();
+    expect(await status(last.address)).toBeNull();
   });
 });
 

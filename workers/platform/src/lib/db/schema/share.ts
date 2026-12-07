@@ -85,3 +85,16 @@ export const referralFlags = sqliteTable("referral_flags", {
   reviewedBy: text("reviewed_by"),
   verdict: text("verdict"),
 });
+
+export const blinkReservations = sqliteTable(
+  "blink_reservations",
+  {
+    round: text("round").notNull(),
+    account: text("account").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.round, t.account] }),
+    index("idx_blink_reservations_created_at").on(t.createdAt),
+  ],
+);
