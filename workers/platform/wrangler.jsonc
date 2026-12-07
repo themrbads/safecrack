@@ -9,7 +9,7 @@
     "directory": "../../app/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/play/*"]
+    "run_worker_first": ["/api/*", "/play/*", "/embed.js", "/embed/vault", "/og/*", "/actions.json"]
   },
   "d1_databases": [
     {
@@ -59,6 +59,10 @@
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
     "FEATURE_CHAT_GROUPS": "off",
+    "FEATURE_TOURNAMENTS": "off",
+    // Vault widget (/embed.js, /embed/vault, /api/v1/embed/vault) and the developer portal screens.
+    "FEATURE_EMBED": "off",
+    "FEATURE_DEVELOPER_PORTAL": "off",
     // Solana extras: oracle panel, Token-2022 credentials, Discord and Telegram bots, Solana Pay QR.
     "FEATURE_ORACLE_PANEL": "off",
     "FEATURE_CREDENTIALS": "off",
@@ -66,6 +70,10 @@
     "FEATURE_SOLANA_PAY": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "off",
+    // sharing-growth (docs/adr/0007): "on" turns each on.
+    "FEATURE_SHARE": "off",
+    "FEATURE_REFERRALS": "off",
+    "FEATURE_BLINK_BUY": "off",
     "FEATURE_PUBLIC_API": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -92,7 +100,14 @@
         "directory": "../../app/dist",
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*", "/play/*"]
+        "run_worker_first": [
+          "/api/*",
+          "/play/*",
+          "/embed.js",
+          "/embed/vault",
+          "/og/*",
+          "/actions.json"
+        ]
       },
       "d1_databases": [
         {
@@ -135,12 +150,18 @@
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
+        "FEATURE_TOURNAMENTS": "off",
+        "FEATURE_EMBED": "off",
+        "FEATURE_DEVELOPER_PORTAL": "off",
         "FEATURE_ORACLE_PANEL": "off",
         "FEATURE_CREDENTIALS": "off",
         "FEATURE_BOTS": "off",
         "FEATURE_SOLANA_PAY": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "off",
+        "FEATURE_SHARE": "off",
+        "FEATURE_REFERRALS": "off",
+        "FEATURE_BLINK_BUY": "off",
         "FEATURE_PUBLIC_API": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

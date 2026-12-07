@@ -774,3 +774,77 @@ button.ui-listrow-in:hover {
     animation-duration: 2s;
   }
 }
+
+/* ---------- code block and reference table ---------- */
+.ui-codewrap {
+  min-width: 0;
+  max-width: 100%;
+}
+.ui-code {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+}
+.ui-code pre {
+  margin: 0;
+  padding: var(--s-4);
+  padding-right: var(--s-8);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  color: var(--ink-1);
+  tab-size: 2;
+}
+.ui-code-copy {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+}
+.ui-code-label {
+  display: block;
+  margin-bottom: var(--s-2);
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ui-tablewrap {
+  overflow-x: auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+}
+.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-meta);
+}
+.ui-table th,
+.ui-table td {
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line-1);
+  text-align: left;
+  vertical-align: top;
+}
+.ui-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.ui-table thead th {
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ui-table td {
+  color: var(--ink-2);
+}
+.ui-table tbody th {
+  color: var(--ink-1);
+  font-weight: var(--w-medium);
+}
