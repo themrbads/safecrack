@@ -631,9 +631,6 @@ h3 {
 .tour-art .pins {
   gap: var(--s-1);
 }
-.tour-art .pins.small {
-  gap: 5px;
-}
 .tour-stack {
   display: flex;
   flex-direction: column;
