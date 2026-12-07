@@ -56,9 +56,14 @@
     // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
-    "FEATURE_CHAT_GROUPS": "off"
+    "FEATURE_CHAT_GROUPS": "off",
+    // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
+    "FEATURE_AI_MARKET": "off",
+    "FEATURE_AI_COMMUNITY": "off",
+    "MODERATION_CLASSIFIER": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+  // "vectorize": [{ "binding": "VECTORIZE", "index_name": "safecrack-posts" }],  // ai-market-community: see HUMAN-NEEDED.md
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
   "queues": {
     "producers": [{ "binding": "EVENTS", "queue": "safecrack-events" }],
@@ -123,7 +128,11 @@
         "FEATURE_MODES": "off",
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
-        "FEATURE_CHAT_GROUPS": "off"
+        "FEATURE_CHAT_GROUPS": "off",
+        // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
+        "FEATURE_AI_MARKET": "off",
+        "FEATURE_AI_COMMUNITY": "off",
+        "MODERATION_CLASSIFIER": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {

@@ -66,6 +66,15 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // AI summaries (workstream: ai-market-community). Flags are "on" | "off"; only "on" serves or runs.
+  /** "on" serves /api/v1/market/brief and runs the market brief job. */
+  FEATURE_AI_MARKET?: string;
+  /** "on" serves community digests, trending topics and discussion search and runs their job. */
+  FEATURE_AI_COMMUNITY?: string;
+  /** Optional secret. A free CoinGecko demo key (no card); the public API works without one. */
+  COINGECKO_API_KEY?: string;
+  /** Vectorize index `safecrack-posts` (384 dimensions, cosine). Unbound: search stays keyword. */
+  VECTORIZE?: VectorizeIndex;
 }
 
 export type AppBindings = {
