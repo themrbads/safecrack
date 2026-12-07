@@ -489,10 +489,10 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | review | #13 | Cursor backfill in the cron + scripts/reindex.mjs (full rebuild + verify) |
 | F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | review | #13 | POST /api/v1/internal/helius, constant-time secret check, dedupe by signature |
 | F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
-| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | todo |  |  |
-| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | todo |  |  |
+| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | building |  | Non-transferable Token-2022 mint, metadata in the mint. Backend done, devnet smoke pending ([HUMAN-NEEDED](HUMAN-NEEDED.md)). [ADR 0034](../adr/0034-solana-extras.md) D4; FEATURE_CREDENTIALS |
+| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | building |  | Claim needs the player's signed message; hidden wallets must confirm the public link. Gallery UI next. FEATURE_CREDENTIALS |
 | F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | todo |  |  |
-| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | todo |  |  |
+| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | building |  | Seasonal achievements use the same claim flow (`id@season`). Gallery UI next. FEATURE_CREDENTIALS |
 | F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | todo |  |  |
 | F8.5.07 | Additional Ecosystem Opportunities | DeFi partnerships | W6 | solana-extras | todo |  |  |
 | F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | todo |  |  |
