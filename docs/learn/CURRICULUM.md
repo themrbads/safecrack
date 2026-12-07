@@ -474,16 +474,16 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.28 | Ai Engineering / Technologies | Python |  |
 | L13.12.29 | Ai Engineering / Technologies | Scikit-learn |  |
 | L13.13.01 | Api And Developer Platform Engineering | API-first architecture |  |
-| L13.13.02 | Api And Developer Platform Engineering | REST API design |  |
-| L13.13.03 | Api And Developer Platform Engineering | OpenAPI |  |
-| L13.13.04 | Api And Developer Platform Engineering | API documentation || [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
-| L13.13.05 | Api And Developer Platform Engineering | API versioning |  |
-| L13.13.06 | Api And Developer Platform Engineering | API authentication |  |
-| L13.13.07 | Api And Developer Platform Engineering | API keys |  |
+| L13.13.02 | Api And Developer Platform Engineering | REST API design | [public-api-design.md](../research/public-api-design.md); [routes/public.ts](../../workers/platform/src/routes/public.ts) |
+| L13.13.03 | Api And Developer Platform Engineering | OpenAPI | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); `GET /api/v1/public/openapi.json` ([lib/openapi.ts](../../workers/platform/src/lib/openapi.ts)) |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
+| L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
+| L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
+| L13.13.07 | Api And Developer Platform Engineering | API keys | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/keys.ts](../../workers/platform/src/public/keys.ts), [shared/public-api.ts](../../packages/shared/src/public-api.ts) |
 | L13.13.08 | Api And Developer Platform Engineering | OAuth |  |
-| L13.13.09 | Api And Developer Platform Engineering | Rate limiting |  |
-| L13.13.10 | Api And Developer Platform Engineering | API metering |  |
-| L13.13.11 | Api And Developer Platform Engineering | Usage tracking |  |
+| L13.13.09 | Api And Developer Platform Engineering | Rate limiting | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
+| L13.13.10 | Api And Developer Platform Engineering | API metering | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
+| L13.13.11 | Api And Developer Platform Engineering | Usage tracking | [public/meter.ts](../../workers/platform/src/public/meter.ts); `api_usage_daily` in migration 0027 |
 | L13.13.12 | Api And Developer Platform Engineering | SDK development |  |
 | L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs |  |
 | L13.13.14 | Api And Developer Platform Engineering | npm publishing |  |

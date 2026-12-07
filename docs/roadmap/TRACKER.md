@@ -891,15 +891,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
 | P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
-| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
-| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
+| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | building |  | foundation: publicRoute(), health, CORS; data routes follow |
+| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | building |  | GET /api/v1/public/openapi.json filtered by tag; examples per route as routes land |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
-| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | todo |  |  |
-| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | todo |  |  |
-| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | todo |  |  |
+| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
+| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
+| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
-| P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | building |  |  |
-| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | todo |  |  |
+| P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
+| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |
 | P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | review | #55 |  |
 | P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | review | #55 |  |
 | P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | review | #55 |  |
