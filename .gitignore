@@ -9,6 +9,7 @@ test-ledger/
 !package.json
 !tsconfig*.json
 !idl/*.json
+!evals/*.json
 .env
 .env.*
 !deployments/*.json
