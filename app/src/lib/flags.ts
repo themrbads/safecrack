@@ -20,6 +20,7 @@
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
 //   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
+//   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
@@ -44,7 +45,8 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
-  | "tournaments";
+  | "tournaments"
+  | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

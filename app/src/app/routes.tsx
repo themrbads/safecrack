@@ -108,6 +108,8 @@ export const routes: RouteObject[] = [
       { path: "mod/try", element: later(<ReportDemo />) },
       { path: "settings/safety", element: later(<SafetySettings />) },
       { path: "guidelines", element: later(<GuidelinesPage />) },
+      // Dev only: shows every shared UI part. Redirects home unless the ui_gallery flag is on (?flags=ui_gallery).
+      { path: "ui", lazy: async () => ({ Component: (await import("../features/ui-gallery/UiGallery")).UiGallery }) },
       { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
       { path: "*", loader: () => redirect("/") },
     ],

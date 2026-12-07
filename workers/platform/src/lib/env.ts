@@ -69,6 +69,8 @@ export interface Env {
   // Tournaments (workstream: tournaments)
   /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
   FEATURE_TOURNAMENTS?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {
