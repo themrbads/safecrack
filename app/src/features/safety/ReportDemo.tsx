@@ -23,7 +23,7 @@ export function ReportDemo() {
         <p>Free SOL for the first 100 wallets, send yours to sol-drop.xyz</p>
         <div className="mod-actions">
           <ReportButton targetKind="post" targetId="demo-post-1" />
-          <BlockButton wallet="DemoWa11et1111111111111111111111111111111111" />
+          <BlockButton target="DemoWa11et1111111111111111111111111111111111" />
         </div>
       </article>
       <p>

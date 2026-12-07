@@ -72,13 +72,14 @@ export async function getProfileCards(
   wallets: readonly string[],
   viewer?: string,
   nowMs = Date.now(),
+  { fresh = false } = {},
 ): Promise<Map<string, ProfileCard>> {
   const unique = [...new Set(wallets)];
   const rows = new Map<string, CardRow | null>();
   const missing: string[] = [];
   for (const w of unique) {
     const hit = cache.get(w);
-    if (hit && nowMs - hit.at <= TTL_MS) rows.set(w, hit.row);
+    if (!fresh && hit && nowMs - hit.at <= TTL_MS) rows.set(w, hit.row);
     else missing.push(w);
   }
   if (missing.length) {

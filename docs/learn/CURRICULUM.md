@@ -75,7 +75,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.2.22 | Backend Engineering / Advanced Backend | Event-driven architecture | [ADR 0003](../adr/0003-indexing-strategy.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) (events → queue → consumers, VaultRoom) |
 | L13.2.23 | Backend Engineering / Advanced Backend | Message queues | [note](../research/idempotent-event-processing.md) (Cloudflare Queues, at-least-once, free limits) · [wrangler.jsonc](../../workers/platform/wrangler.jsonc) `safecrack-events` |
 | L13.2.24 | Backend Engineering / Advanced Backend | Background jobs | [note](../research/idempotent-event-processing.md) · [publish.ts](../../workers/platform/src/indexer/publish.ts) `handleQueue` |
-| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs | [ADR 0003](../adr/0003-indexing-strategy.md) · [scheduled.ts](../../workers/platform/src/indexer/scheduled.ts) (poll every minute, reconcile every 10) |
+| L13.2.25 | Backend Engineering / Advanced Backend | Cron jobs | [ADR 0003](../adr/0003-indexing-strategy.md) · [scheduled.ts](../../workers/platform/src/indexer/scheduled.ts) (poll every minute, reconcile every 10) · [cron budget note](../research/worker-cron-budget.md) · [ADR 0019](../adr/0019-scheduled-worker-budget.md) · [job schedule](../../workers/platform/src/jobs.ts) |
 | L13.2.26 | Backend Engineering / Advanced Backend | Job scheduling |  |
 | L13.2.27 | Backend Engineering / Advanced Backend | Event processing | [note](../research/idempotent-event-processing.md) · [apply.ts](../../workers/platform/src/indexer/apply.ts) |
 | L13.2.28 | Backend Engineering / Advanced Backend | Event sourcing fundamentals | [note](../research/idempotent-event-processing.md) (the read model as a rebuildable view of the chain log) · [scripts/reindex.mjs](../../scripts/reindex.mjs) |
@@ -119,7 +119,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.25 | Database Engineering | Database partitioning |  |
 | L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
 | L13.3.27 | Database Engineering | Disaster recovery |  |
-| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log) |
+| L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log); [Chat SQLite retention](../research/chat-on-durable-objects.md) and [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (author-deleted text) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
 | L13.3.31 | Database Engineering | Multi-tenant architecture |  |
@@ -343,7 +343,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.8.23 | Authentication And Wallet Engineering / Technologies | Solana Wallet Standard | `docs/research/siws-sessions.md` (`solana:signIn`) |
 | L13.8.24 | Authentication And Wallet Engineering / Technologies | Solana Wallet Adapter |  |
 | L13.9.01 | Social And Community Engineering | Social graph architecture |  |
-| L13.9.02 | Social And Community Engineering | User profiles |  |
+| L13.9.02 | Social And Community Engineering | User profiles |[profile-privacy-public-chains](../research/profile-privacy-public-chains.md); [ADR 0010](../adr/0010-avatar-storage-and-handle-rules.md); `packages/shared/src/handles.ts`, `workers/platform/src/profiles/`, `app/src/features/profiles/ProfilePage.tsx` |
 | L13.9.03 | Social And Community Engineering | Follow systems |  |
 | L13.9.04 | Social And Community Engineering | Followers and following |  |
 | L13.9.05 | Social And Community Engineering | Activity feeds |  |
@@ -390,7 +390,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
-| L13.10.16 | Gamification And Competitive Systems | Player statistics |  |
+| L13.10.16 | Gamification And Competitive Systems | Player statistics | [player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance || [game-mode-design](../research/game-mode-design.md) (difficulty from leg thresholds, live yes-rates); [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) |
 | L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
@@ -426,15 +426,15 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.26 | Analytics And Data Engineering / Data Engineering | Stream processing |  |
 | L13.11.27 | Analytics And Data Engineering / Data Engineering | Historical datasets || [d1-dataset-exports](../research/d1-dataset-exports.md); [ADR 0008](../adr/0008-insights-exports.md) (export format, CC0); `GET /api/v1/exports/schema` |
 | L13.11.28 | Analytics And Data Engineering / Data Engineering | Analytical queries || [d1-dataset-exports](../research/d1-dataset-exports.md) (keyset paging, rows read); `workers/platform/src/insights/history.ts`, `src/insights/summary.ts` |
-| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (what we count: shares, majority, ties); `workers/platform/src/insights/summary.ts` |
-| L13.11.30 | Analytics And Data Engineering / Statistics | Probability || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (the idea: Condorcet jury theorem) |
-| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (correlation and expected value: calls in one vault move together) |
-| L13.11.32 | Analytics And Data Engineering / Statistics | Regression || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (alternatives: logistic regression on the crowd export) |
-| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (split per call, buckets before lock); `splitOf()` in `workers/platform/src/insights/crowd.ts` |
-| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (expected value of the crowd ticket) |
-| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (Wilson lower bound; why we don't claim significance); `wilsonLowerBound` in `packages/shared/src/stats.ts` |
-| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (sampling and the 10-vault check); `workers/platform/test/insights.test.ts` |
-| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (over time, before the lock); `curveOf()`, `shiftOf()` in `workers/platform/src/insights/crowd.ts`; `app/src/features/insights/charts.tsx` |
+| L13.11.29 | Analytics And Data Engineering / Statistics | Descriptive statistics || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (what we count: shares, majority, ties); `workers/platform/src/insights/summary.ts`; also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.30 | Analytics And Data Engineering / Statistics | Probability || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (the idea: Condorcet jury theorem); also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.31 | Analytics And Data Engineering / Statistics | Correlation || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (correlation and expected value: calls in one vault move together); also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.32 | Analytics And Data Engineering / Statistics | Regression || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (alternatives: logistic regression on the crowd export); also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.33 | Analytics And Data Engineering / Statistics | Distribution || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (split per call, buckets before lock); `splitOf()` in `workers/platform/src/insights/crowd.ts`; also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.34 | Analytics And Data Engineering / Statistics | Expected value || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (expected value of the crowd ticket); also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.35 | Analytics And Data Engineering / Statistics | Statistical significance || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (Wilson lower bound; why we don't claim significance); `wilsonLowerBound` in `packages/shared/src/stats.ts`; also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.36 | Analytics And Data Engineering / Statistics | Sampling || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (sampling and the 10-vault check); `workers/platform/test/insights.test.ts`; also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
+| L13.11.37 | Analytics And Data Engineering / Statistics | Time-series analysis || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (over time, before the lock); `curveOf()`, `shiftOf()` in `workers/platform/src/insights/crowd.ts`; `app/src/features/insights/charts.tsx`; also [player-statistics](../research/player-statistics.md) (per-player stats in `packages/shared/src/stats.ts`) |
 | L13.11.38 | Analytics And Data Engineering / Statistics | Model evaluation |  |
 | L13.11.39 | Analytics And Data Engineering / Technologies | PostHog |  |
 | L13.11.40 | Analytics And Data Engineering / Technologies | PostgreSQL |  |

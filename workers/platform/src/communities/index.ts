@@ -33,7 +33,9 @@ const minute = (ms: number) => Math.floor(ms / 60_000);
  * Cron work, every minute, only with FEATURE_COMMUNITIES=on: reminders and announcement pages
  * (at most NOTIFY_PER_TICK notifications between them: a free-plan invocation gets 50
  * subrequests for every job, and this job runs last), the stats pass (starts every 15 minutes), and the leaderboard feeder every 5
- * minutes. The stats and feeder passes sit out a tick that sent notifications.
+ * minutes. The stats and feeder passes sit out a tick that delivered notifications, except on
+ * every 15th minute; a failed send never makes them wait (a wallet is skipped after
+ * NOTIFY_MAX_ATTEMPTS failures).
  */
 export const communitiesJob: Job = {
   name: "communities",
@@ -42,9 +44,13 @@ export const communitiesJob: Job = {
     const now = Math.floor(scheduledTime / 1000);
     // One budget read per tick, shared by both fan-outs.
     const room = Math.min(NOTIFY_PER_TICK, await notifyBudget(env, now));
-    let sent = room > 0 ? await runEventReminders(env, now, room) : 0;
-    if (room - sent > 0) sent += await runAnnouncementFanout(env, now, room - sent);
-    if (sent > 0) return;
+    const attempts = { left: room };
+    let sent = 0;
+    if (attempts.left > 0) sent += await runEventReminders(env, now, attempts);
+    if (attempts.left > 0) sent += await runAnnouncementFanout(env, now, attempts);
+    // Only a tick that delivered something sits the passes out, and not every 15th minute, so a
+    // wallet that keeps failing (or a long fan-out) can never starve the stats or the boards.
+    if (sent > 0 && minute(scheduledTime) % 15 !== 0) return;
     await runStatsRollup(env, now);
     if (minute(scheduledTime) % 5 === 0) await runBoardFeeder(env, now);
   },
