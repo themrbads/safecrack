@@ -5,7 +5,7 @@ import { z } from "zod";
  * class, named by its room id. This file is shared by the Worker and the app.
  *
  * Room ids (contract 4 in docs/roadmap/briefs/wave3-contracts.md):
- *   global · vault:<pool> · asset:<SYMBOL> · tournament:<id> · community:<id> · group:<id>
+ *   global · vault:<pool> · asset:<SYMBOL> · tournament:<id> · community:<id> · group:<id> · team:<id>
  *   dm:<24 hex>              (opaque: random, kept with the two wallets in D1 `chat_dm_pairs`, so a
  *                             room id, URL or log line never names a wallet)
  */
@@ -17,6 +17,7 @@ export const ROOM_KINDS = [
   "community",
   "group",
   "dm",
+  "team",
 ] as const;
 export const roomKind = z.enum(ROOM_KINDS);
 export type RoomKind = z.infer<typeof roomKind>;
@@ -56,6 +57,7 @@ export function roomIdFor(kind: RoomKind, ref?: string): string {
     case "tournament":
     case "community":
     case "group":
+    case "team":
       if (ref && SLUG.test(ref)) return `${kind}:${ref}`;
       break;
     case "dm":
