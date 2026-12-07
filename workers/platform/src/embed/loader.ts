@@ -51,7 +51,10 @@ export const LOADER_JS = String.raw`(function () {
       q.push(k + "=" + encodeURIComponent(v));
     }
     q.push("host=" + encodeURIComponent(location.hostname));
-    q.push("parent=" + encodeURIComponent(location.origin));
+    // A page with no usable origin (file://, or sandboxed without allow-same-origin) has nothing the
+    // frame could post its height to. The widget still works there at its default height.
+    var opaque = location.origin === "null" || !/^https?:$/.test(location.protocol);
+    if (!opaque) q.push("parent=" + encodeURIComponent(location.origin));
     var f = document.createElement("iframe");
     f.src = ORIGIN + "/embed/vault?" + q.join("&");
     f.title = "Safecrack vault";
@@ -64,8 +67,9 @@ export const LOADER_JS = String.raw`(function () {
     frames.push(rec);
     el.textContent = "";
     el.appendChild(f);
-    // No message in 10 s: the frame is blocked (ad blocker, CSP) or the service is down.
-    setTimeout(function () { if (!rec.ok && f.parentNode === el) plainLink(el); }, 10000);
+    // No message in 10 s: the frame is blocked (ad blocker, CSP) or the service is down. Not for an
+    // opaque page: it never gets a message, so silence proves nothing and the frame stays.
+    if (!opaque) setTimeout(function () { if (!rec.ok && f.parentNode === el) plainLink(el); }, 10000);
   }
 
   function scan() {

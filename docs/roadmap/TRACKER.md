@@ -555,7 +555,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | review | #55 |  |
 | F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | review | #55 |  |
 | F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | review | #55 |  |
-| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Needs public-api (#50) on main to work end to end |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Sends a Turnstile token (action developer_register) when the build has VITE_TURNSTILE_SITE_KEY; needs public-api (#50) on main to work end to end |
 | F9.5.02 | Developer Portal | API key management | W6 | embed-portal | review | #55 | Needs public-api (#50) on main to work end to end |
 | F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | review | #55 | Reads the server OpenAPI; shows a not-live state until #50 is on main |
 | F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | building |  |  |

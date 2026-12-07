@@ -1,6 +1,6 @@
-import { Section } from "../../components/ui";
+import { Section, Table } from "../../components/ui";
 
-const ROWS: [string, string, string][] = [
+const ROWS: string[][] = [
   [
     "401",
     "The key is missing, mistyped, or revoked.",
@@ -29,26 +29,7 @@ const ROWS: [string, string, string][] = [
 export function Help() {
   return (
     <Section title="Help" description="Find your symptom, then the usual fix.">
-      <div className="dev-scroll">
-        <table className="dev-table">
-          <thead>
-            <tr>
-              <th scope="col">You see</th>
-              <th scope="col">Usually</th>
-              <th scope="col">Do this</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map(([a, b, c]) => (
-              <tr key={a}>
-                <td>{a}</td>
-                <td>{b}</td>
-                <td>{c}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table label="Problems and fixes" head={["You see", "Usually", "Do this"]} rows={ROWS} />
     </Section>
   );
 }

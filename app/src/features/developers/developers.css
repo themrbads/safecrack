@@ -1,80 +1,10 @@
 /* Developer portal. Layout and colour come from the shared parts and tokens; this file only has
-   what no shared part covers: a code block with a copy button, and the widget preview frame. */
-
-.dev-codewrap {
-  min-width: 0;
-  max-width: 100%;
-}
-.dev-code {
-  position: relative;
-  min-width: 0;
-  max-width: 100%;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-2);
-  background: var(--bg-3);
-}
-.dev-code pre {
-  margin: 0;
-  padding: var(--s-4);
-  padding-right: var(--s-8);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-  color: var(--ink-1);
-  tab-size: 2;
-}
-.dev-code-copy {
-  position: absolute;
-  top: var(--s-2);
-  right: var(--s-2);
-}
-.dev-code-label {
-  display: block;
-  margin-bottom: var(--s-2);
-  color: var(--ink-3);
-  font-size: var(--fs-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
+   what no shared part covers: the widget preview frame and the builder's two-column layout. */
 
 .dev-key {
   overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: var(--fs-meta);
-}
-
-.dev-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-meta);
-}
-.dev-table th,
-.dev-table td {
-  padding: var(--s-3) var(--s-4);
-  border-bottom: 1px solid var(--line-1);
-  text-align: left;
-  vertical-align: top;
-}
-.dev-table th {
-  color: var(--ink-3);
-  font-size: var(--fs-label);
-  font-weight: var(--w-medium);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.dev-table td {
-  color: var(--ink-2);
-}
-.dev-table td:first-child {
-  color: var(--ink-1);
-}
-.dev-scroll {
-  overflow-x: auto;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-2);
-  background: var(--bg-2);
 }
 
 .dev-preview {

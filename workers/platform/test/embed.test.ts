@@ -118,6 +118,13 @@ describe("loader", () => {
     expect(LOADER_JS).toContain("e.origin !== ORIGIN");
     expect(LOADER_JS).toContain("contentWindow === e.source");
   });
+
+  it("does not swap a working frame for a link on a page with no usable origin", () => {
+    // file:// and sandboxed pages have no origin to post a height to, so silence proves nothing there.
+    expect(LOADER_JS).toContain('location.origin === "null"');
+    expect(LOADER_JS).toMatch(/if \(!opaque\) q\.push\("parent="/);
+    expect(LOADER_JS).toMatch(/if \(!opaque\) setTimeout\(/);
+  });
 });
 
 describe("frame page and frame rules", () => {

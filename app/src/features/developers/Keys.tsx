@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   Badge,
   Button,
   Card,
+  CodeBlock,
   Checkbox,
   EmptyState,
   ErrorState,
   Field,
+  Grid,
   Input,
   List,
   ListRow,
@@ -19,8 +21,9 @@ import {
   Skeleton,
   SkeletonGroup,
   Stack,
+  StatGrid,
+  Stat,
 } from "../../components/ui";
-import { CodeBlock } from "./CodeBlock";
 import {
   type ApiKey,
   type CreatedKey,
@@ -34,9 +37,19 @@ import {
   useRevokeKey,
   useRotateKey,
 } from "./api";
+import { getRegisterToken, humanCheckOn } from "./humanCheck";
+import { getTheme } from "../../lib/theme";
 
 const when = (secs: number | null) =>
   secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never";
+
+const MAX_KEYS = 3;
+const TIERS = ["sandbox", "free", "partner"] as const;
+const inUse = (keys: ApiKey[], kind: KeyKind) => keys.filter((k) => k.kind === kind && !k.revokedAt).length;
+const tierOf = (keys: ApiKey[]) => {
+  const live = keys.filter((k) => !k.revokedAt).map((k) => TIERS.indexOf(k.tier));
+  return live.length ? TIERS[Math.max(...live)] : "none";
+};
 
 /** Keys: register once, make test and live keys, rotate, revoke. A key is shown once, in a dialog. */
 export function Keys({ wallet }: { wallet: string | null }) {
@@ -65,7 +78,7 @@ export function Keys({ wallet }: { wallet: string | null }) {
       <Section
         title="API keys"
         description={`Signed in as ${me.data.name}. Test keys answer from sample data. Live keys read the real thing.`}
-        actions={<MakeKey onMade={setShown} />}
+        actions={me.data.status === "active" ? <MakeKey onMade={setShown} /> : undefined}
       >
         {me.data.status === "suspended" && (
           <Notice tone="danger" title="This account is paused.">
@@ -84,11 +97,18 @@ export function Keys({ wallet }: { wallet: string | null }) {
             Make a test key first. It costs nothing and cannot read live data.
           </EmptyState>
         ) : (
-          <List label="Your keys">
-            {keys.data.map((k) => (
-              <KeyRow key={k.id} k={k} onNew={setShown} />
-            ))}
-          </List>
+          <Stack gap={5}>
+            <StatGrid>
+              <Stat label="Test keys" value={`${inUse(keys.data, "test")} of ${MAX_KEYS}`} />
+              <Stat label="Live keys" value={`${inUse(keys.data, "live")} of ${MAX_KEYS}`} />
+              <Stat label="Tier" value={tierOf(keys.data)} hint="The highest tier among your keys" />
+            </StatGrid>
+            <List label="Your keys">
+              {keys.data.map((k) => (
+                <KeyRow key={k.id} k={k} onNew={setShown} />
+              ))}
+            </List>
+          </Stack>
         )}
       </Section>
       <Reveal made={shown} onClose={() => setShown(null)} />
@@ -120,39 +140,73 @@ function Problem({ error, retry }: { error: unknown; retry: () => void }) {
 function Register() {
   const [name, setName] = useState("");
   const [agree, setAgree] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const slot = useRef<HTMLDivElement>(null);
   const reg = useRegister();
   const bad = name.trim().length > 0 && name.trim().length < 2;
+  const busy = checking || reg.isPending;
+
+  const submit = async () => {
+    setCheckError(null);
+    let turnstileToken: string | undefined;
+    if (humanCheckOn() && slot.current) {
+      setChecking(true);
+      try {
+        turnstileToken = await getRegisterToken(slot.current, getTheme());
+      } catch (e) {
+        setCheckError(e instanceof Error ? e.message : failure(e));
+        return;
+      } finally {
+        setChecking(false);
+      }
+    }
+    reg.mutate({ name: name.trim(), turnstileToken });
+  };
+
   return (
-    <Card title="Become a developer" titleLevel={2}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!bad && name.trim() && agree) reg.mutate({ name: name.trim() });
-        }}
-      >
-        <Stack gap={4}>
-          <p>Registering is free. Tell us what to call you, and you can make keys right away.</p>
-          <Field label="Name or project" required error={bad ? "At least 2 characters." : undefined}>
-            {(p) => <Input {...p} value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
-          </Field>
-          <Checkbox
-            checked={agree}
-            onChange={(e) => setAgree(e.target.checked)}
-            label="I will use the data as the limits page describes, and keep my keys on a server."
-          />
-          {reg.isError && (
-            <Notice tone="danger">
-              {reg.error instanceof DevError && reg.error.status === 404 ? "Registration is not open yet." : failure(reg.error)}
-            </Notice>
-          )}
-          <Row>
-            <Button type="submit" variant="primary" loading={reg.isPending} disabled={!name.trim() || bad || !agree}>
-              Register
-            </Button>
-          </Row>
+    <Grid min={320} gap={5}>
+      <Card title="Become a developer" titleLevel={2}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!bad && name.trim() && agree && !busy) void submit();
+          }}
+        >
+          <Stack gap={4}>
+            <p>Registering is free. Tell us what to call you, and you can make keys right away.</p>
+            <Field label="Name or project" required error={bad ? "At least 2 characters." : undefined}>
+              {(p) => <Input {...p} value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
+            </Field>
+            <Checkbox
+              checked={agree}
+              onChange={(e) => setAgree(e.target.checked)}
+              label="I will use the data as the limits page describes, and keep my keys on a server."
+            />
+            {/* Cloudflare draws here only if it needs a tap to be sure you are a person. */}
+            <div ref={slot} />
+            {(checkError || reg.isError) && (
+              <Notice tone="danger">
+                {checkError ??
+                  (reg.error instanceof DevError && reg.error.status === 404 ? "Registration is not open yet." : failure(reg.error))}
+              </Notice>
+            )}
+            <Row>
+              <Button type="submit" variant="primary" loading={busy} disabled={!name.trim() || bad || !agree}>
+                Register
+              </Button>
+            </Row>
+          </Stack>
+        </form>
+      </Card>
+      <Card title="What you get" titleLevel={2} tone="sunken">
+        <Stack gap={3}>
+          <p>A test key right away. It answers from sample data, so you can build without using any of your quota.</p>
+          <p>Up to 3 test keys and 3 live keys. A key is shown once, so copy it when you make it.</p>
+          <p>Safecrack checks that a person is registering, so there may be a quick tap to confirm.</p>
         </Stack>
-      </form>
-    </Card>
+      </Card>
+    </Grid>
   );
 }
 

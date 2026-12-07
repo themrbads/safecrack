@@ -48,7 +48,7 @@ export function DevelopersPage() {
   const at = (id: Section) => ({ idBase: "dev", id, value: section });
 
   return (
-    <Page>
+    <Page width="wide">
       <PageHeader title="Developers" description="Read Safecrack's vaults from your own app, or put the live vault on your site." />
       <Tabs items={items} value={section} onChange={(id) => navigate(`/developers/${id}`)} label="Developer sections" idBase="dev" />
       <TabPanel {...at("start")}>

@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { cleanAccent, cleanBrand, cleanLogo, cleanRef, type EmbedConfig, embedQuery, embedSnippet } from "@safecrack/shared/embed";
-import { Field, Input, Notice, Section, Select, Stack } from "../../components/ui";
-import { CodeBlock } from "./CodeBlock";
+import { CodeBlock, Field, Input, Notice, Section, Select, Stack } from "../../components/ui";
 import { siteOrigin } from "./origin";
 
 interface Draft {

@@ -70,7 +70,10 @@ export const developerKey = {
   keys: ["developer", "keys"] as const,
 };
 
-/** The account, or null when this wallet has not registered yet (the Worker answers 403 or 404). */
+/**
+ * The account, or null when this wallet has not registered yet (the Worker answers 403). A 404 is
+ * different: the developer API is not switched on, and the page says so instead of offering a form.
+ */
 export function useDeveloper(enabled = true) {
   return useQuery({
     queryKey: developerKey.me,
@@ -80,7 +83,7 @@ export function useDeveloper(enabled = true) {
       try {
         return (await send<{ developer: Developer }>("/me")).developer;
       } catch (e) {
-        if (e instanceof DevError && (e.status === 403 || e.status === 404)) return null;
+        if (e instanceof DevError && e.status === 403) return null;
         throw e;
       }
     },
@@ -98,10 +101,16 @@ export function useKeys(enabled: boolean) {
 
 const refresh = () => queryClient.invalidateQueries({ queryKey: developerKey.keys });
 
+/** The register request's body. The token is left out when the build has no human check. */
+export function registerBody(b: { name: string; contact?: string; turnstileToken?: string }) {
+  const { turnstileToken, ...rest } = b;
+  return { ...rest, acceptTerms: true, ...(turnstileToken ? { turnstileToken } : {}) };
+}
+
 export function useRegister() {
   return useMutation({
-    mutationFn: (b: { name: string; contact?: string }) =>
-      send<{ developer: Developer }>("/register", { method: "POST", body: { ...b, acceptTerms: true } }),
+    mutationFn: (b: { name: string; contact?: string; turnstileToken?: string }) =>
+      send<{ developer: Developer }>("/register", { method: "POST", body: registerBody(b) }),
     onSuccess: (r) => queryClient.setQueryData(developerKey.me, r.developer),
   });
 }

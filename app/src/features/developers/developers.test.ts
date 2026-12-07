@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { DevError, failure } from "./api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DevError, failure, registerBody } from "./api";
 import { operationsOf } from "./Docs";
 import { readDraft } from "./EmbedBuilder";
+import { getRegisterToken, HUMAN_CHECK_FAILED, humanCheckOn, REGISTER_ACTION } from "./humanCheck";
 
 const draft = { layout: "full", theme: "auto", lang: "en", accent: "", brand: "", logo: "", ref: "" } as const;
 
@@ -59,5 +60,54 @@ describe("failure text", () => {
   it("says when it could not reach the server, and passes a 4xx message through", () => {
     expect(failure(new DevError("x", 0))).toContain("Can't reach Safecrack");
     expect(failure(new DevError("You already have 3 live keys", 409))).toBe("You already have 3 live keys");
+  });
+});
+
+describe("register request", () => {
+  it("carries the human check token and the terms, and leaves the token out when there is none", () => {
+    expect(registerBody({ name: "Acme", turnstileToken: "tok" })).toEqual({ name: "Acme", acceptTerms: true, turnstileToken: "tok" });
+    expect(registerBody({ name: "Acme", turnstileToken: "" })).toEqual({ name: "Acme", acceptTerms: true });
+    expect(registerBody({ name: "Acme" })).toEqual({ name: "Acme", acceptTerms: true });
+  });
+});
+
+describe("human check for registering", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    window.turnstile = undefined;
+  });
+  const host = () => document.createElement("div");
+
+  it("is off, and asks Cloudflare for nothing, in a build without a site key", async () => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "");
+    const render = vi.fn();
+    window.turnstile = { render, remove: vi.fn() };
+    expect(humanCheckOn()).toBe(false);
+    expect(await getRegisterToken(host())).toBe("");
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("makes a token for the developer_register action, which is what the Worker verifies", async () => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "site-key");
+    const render = vi.fn((_el: HTMLElement, o: Record<string, unknown>) => {
+      (o.callback as (t: string) => void)("tok-123");
+      return "w1";
+    });
+    window.turnstile = { render, remove: vi.fn() };
+    expect(await getRegisterToken(host(), "dark")).toBe("tok-123");
+    expect(REGISTER_ACTION).toBe("developer_register");
+    expect(render.mock.calls[0]?.[1]).toMatchObject({ sitekey: "site-key", action: "developer_register", theme: "dark" });
+  });
+
+  it("says so in plain words when Cloudflare cannot finish the check", async () => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "site-key");
+    window.turnstile = {
+      render: (_el, o) => {
+        (o["error-callback"] as () => void)();
+        return "w1";
+      },
+      remove: vi.fn(),
+    };
+    await expect(getRegisterToken(host())).rejects.toThrow(HUMAN_CHECK_FAILED);
   });
 });

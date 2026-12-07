@@ -1,5 +1,4 @@
-import { Card, Grid, LinkButton, Section, Stack } from "../../components/ui";
-import { CodeBlock } from "./CodeBlock";
+import { Card, CodeBlock, Grid, LinkButton, Section, Stack } from "../../components/ui";
 import { siteOrigin } from "./origin";
 
 /** The first screen: three steps to a working call, and the widget as the no-code route. */
@@ -33,11 +32,13 @@ export function Start() {
       </Section>
       <Section title="Your first call" level={2}>
         <Stack gap={4}>
-          <CodeBlock label="Terminal" code={`curl ${o}/api/v1/public/health \\\n  -H "Authorization: Bearer $SAFECRACK_KEY"`} />
-          <CodeBlock
-            label="Node 20 or newer, no packages"
-            code={`const res = await fetch("${o}/api/v1/public/health", {\n  headers: { Authorization: \`Bearer \${process.env.SAFECRACK_KEY}\` },\n});\nconsole.log(res.status, await res.json());`}
-          />
+          <Grid min={440}>
+            <CodeBlock label="Terminal" code={`curl ${o}/api/v1/public/health \\\n  -H "Authorization: Bearer $SAFECRACK_KEY"`} />
+            <CodeBlock
+              label="Node 20 or newer, no packages"
+              code={`const res = await fetch("${o}/api/v1/public/health", {\n  headers: { Authorization: \`Bearer \${process.env.SAFECRACK_KEY}\` },\n});\nconsole.log(res.status, await res.json());`}
+            />
+          </Grid>
           <p className="fine">Keep the key on your server. Never put a live key in a web page or an app a visitor can open.</p>
         </Stack>
       </Section>
