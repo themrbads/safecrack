@@ -10,6 +10,7 @@ import { communities } from "./communities";
 import { extras } from "./extras";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
+import { publicApi } from "./public";
 import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
@@ -50,5 +51,7 @@ routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
 routes.route("/", discussions);
+// Public REST API, API keys and developer account (workstream: public-api).
+routes.route("/", publicApi);
 // Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
 routes.route("/", extras);

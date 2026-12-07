@@ -42,17 +42,11 @@ export const CHALLENGE_STATUSES = [
   "cancelled",
   "expired",
   "declined",
-  "blocked",
 ] as const;
 export type ChallengeStatus = (typeof CHALLENGE_STATUSES)[number];
 
 /** Statuses that need nothing more from anyone. */
-export const FINAL_STATUSES: readonly ChallengeStatus[] = [
-  "settled",
-  "cancelled",
-  "declined",
-  "blocked",
-];
+export const FINAL_STATUSES: readonly ChallengeStatus[] = ["settled", "cancelled", "declined"];
 
 /** Calls right (0..5), or -1 for a side that never linked. Mirror of `math::duel_score`. */
 export function duelScore(picks: number, mask: number): number {

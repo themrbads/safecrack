@@ -76,9 +76,16 @@ function offMaskOf(legs: string | null): number {
 }
 
 /** A private profile's card without its name, for someone who is not in the duel. */
-function anonymous(card: ProfileCard | null, strip: boolean): ProfileCard | null {
+export function anonymous(card: ProfileCard | null, strip: boolean): ProfileCard | null {
   if (!card || !strip || !card.private) return card;
-  return { ...card, handle: null, displayName: null, avatar: DEFAULT_AVATAR, href: null };
+  return {
+    ...card,
+    wallet: null,
+    handle: null,
+    displayName: null,
+    avatar: DEFAULT_AVATAR,
+    href: null,
+  };
 }
 
 /** Links of many duels in one query. */
@@ -215,10 +222,7 @@ export async function buildViews(
         canDecline: status === "invited" && !locked && !!viewer && viewer === r.opponent,
         canCancel:
           sideOfViewer === "challenger" &&
-          (status === "invited" ||
-            status === "expired" ||
-            status === "blocked" ||
-            status === "declined"),
+          (status === "invited" || status === "expired" || status === "declined"),
         canLink: status === "accepted" && !locked && !!sideOfViewer && !linkedByViewer,
         canSettle: (status === "accepted" || status === "linked") && roundDone && !!sideOfViewer,
         canRematch: status === "settled" && !!sideOfViewer,

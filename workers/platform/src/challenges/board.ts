@@ -2,6 +2,7 @@
 import { type BoardRow, STAKE_DECIMALS } from "@safecrack/shared/challenges";
 import type { Env } from "../lib/env";
 import { getProfileCards } from "../profiles/cards";
+import { anonymous } from "./views";
 
 export async function boardRows(env: Pick<Env, "DB">, limit: number): Promise<BoardRow[]> {
   const { results } = await env.DB.prepare(
@@ -21,7 +22,8 @@ export async function boardRows(env: Pick<Env, "DB">, limit: number): Promise<Bo
     if (!card || card.hideFromBoards) continue;
     rows.push({
       rank: rows.length + 1,
-      card,
+      // A private profile shows its numbers and nothing else (same rule as the vault leaderboard).
+      card: anonymous(card, true) as BoardRow["card"],
       wins: r.wins,
       settled: r.settled,
       winRate: r.settled ? r.wins / r.settled : 0,

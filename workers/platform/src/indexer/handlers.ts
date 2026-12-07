@@ -8,7 +8,7 @@
 // applied yet, or a bad statement, is logged and skipped and can never roll back the read model or
 // leave a transaction unindexed. The price: a failed handler batch is not retried by the indexer;
 // it comes back with a force reindex. Apply a feature's migration BEFORE deploying its module
-// (docs/runbooks/deploy.md). A replay is a no-op as long as the handler's SQL is idempotent.
+// (docs/roadmap/WAVES.md, "Migrate before deploy"). A replay is a no-op as long as the handler's SQL is idempotent.
 // Rules for handlers:
 // - no awaits and no reads: everything a handler needs comes from `tx` and `ix`;
 // - every statement must be safe to run twice and in any order (upserts that own their columns);

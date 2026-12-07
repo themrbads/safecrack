@@ -323,12 +323,13 @@ challengeRoutes.get("/challenges", requireSession, queryParams(listQuery), async
     .all<ChallengeRow>();
   const page = results.slice(0, limit);
   const views = await buildViews(c.env, page, me);
-  // A blocked pair stays out of the list; their rows were already marked blocked.
+  // A blocked pair stays out of the list while nothing is committed. Once the opponent has
+  // accepted, stake is in escrow and both players must still see the duel to link and settle it.
   const blocked = await blockedSet(c.env, me);
   const items = views.filter((v, i) => {
     const row = page[i] as ChallengeRow;
     const other = row.challenger === me ? (row.d_accepted_by ?? row.opponent) : row.challenger;
-    return !(other && blocked.has(other)) || v.you.canCancel;
+    return !(other && blocked.has(other) && NOT_COMMITTED.has(v.status)) || v.you.canCancel;
   });
   c.header("cache-control", "private, no-store");
   return c.json({
@@ -337,6 +338,9 @@ challengeRoutes.get("/challenges", requireSession, queryParams(listQuery), async
     statuses: CHALLENGE_STATUSES,
   });
 });
+
+/** Statuses where nothing is on chain yet, so a block can hide the challenge. */
+const NOT_COMMITTED: ReadonlySet<string> = new Set(["invited", "declined", "expired"]);
 
 let boardCache: { at: number; value: unknown } | null = null;
 export const clearChallengeBoardCache = () => {
@@ -439,12 +443,13 @@ challengeRoutes.get("/challenges/:id", async (c) => {
   if (!challengeId.safeParse(id).success) throw notAvailable();
   const viewer = await viewerOf(c);
   const row = await mustLoad(c.env, id);
-  if (viewer) {
+  const [view] = await buildViews(c.env, [row], viewer);
+  if (viewer && view && NOT_COMMITTED.has(view.status)) {
     const blocked = await blockedSet(c.env, viewer);
     const other = row.challenger === viewer ? opponentOfRow(row) : row.challenger;
+    // Accepted, linked and settled duels have stake in escrow: both players keep seeing them.
     if (other && blocked.has(other) && row.challenger !== viewer) throw notAvailable();
   }
-  const [view] = await buildViews(c.env, [row], viewer);
   c.header("cache-control", "private, no-store");
   return c.json({ challenge: view });
 });
