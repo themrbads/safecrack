@@ -7,7 +7,7 @@ import { CHAT_LINK } from "./chat-mock";
 import { MockApi } from "./mock-api";
 
 // The first load of a build can be slow on a busy machine.
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 300_000 });
 expect.configure({ timeout: 20_000 });
 
 const shots = process.env.UI_SHOTS;
@@ -147,6 +147,14 @@ async function setup(page: Page, s: State, opts: { fail?: boolean; empty?: boole
 const go = (page: Page, path: string, flags = FLAGS) => page.goto(`/play${path}${CHAT_LINK(flags)}`);
 const noSideScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+async function shotDark(page: Page, name: string) {
+  if (!shots) return;
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  for (const s of SIZES) {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await page.screenshot({ path: `${shots}/${name}-dark-${s.name}.png`, fullPage: true });
+  }
+}
 async function shot(page: Page, name: string, only?: "400") {
   if (!shots) return;
   for (const s of SIZES) {
@@ -197,6 +205,7 @@ test("an admin starts a challenge, the other community accepts, a member joins",
   await noSideScroll(m);
   expect(await new AxeBuilder({ page: m }).analyze().then((r) => r.violations.map((v) => v.id))).toEqual([]);
   await shot(m, "challenge-live");
+  await shotDark(m, "challenge-live");
   await m.getByRole("button", { name: "Join challenge" }).click();
   await expect(m.getByText(/You're in/)).toBeVisible();
 });

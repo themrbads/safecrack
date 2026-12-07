@@ -54,6 +54,7 @@ function Side({ v, s }: { v: ChallengeView; s: ChallengeSideView }) {
   const won = v.status === "final" && v.winner === s.side;
   return (
     <Card
+      titleLevel={2}
       title={
         <>
           {s.label || "Players"} {won && <Badge tone="hit">Won</Badge>}

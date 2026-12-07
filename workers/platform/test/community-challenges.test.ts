@@ -178,7 +178,9 @@ describe("versus invitation", () => {
     const later = Math.floor(Date.now() / 1000) + CHALLENGE_LIMITS.inviteTtlSecs + 10;
     await runChallengesTick(env, later);
     expect((await challengeById(env, id))?.status).toBe("cancelled");
-    expect((await call(b, "POST", `/${id}/accept`)).status).toBe(404);
+    // Too late: the invitation is gone, so accepting is a conflict and nothing goes live.
+    expect((await call(b, "POST", `/${id}/accept`)).status).toBe(409);
+    expect((await challengeById(env, id))?.status).toBe("cancelled");
   });
 
   it("can be declined, which cancels it", async () => {

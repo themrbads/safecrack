@@ -252,7 +252,16 @@ describe("reactions", () => {
     );
     for (const f of fans) await f.resume();
     for (const [i, f] of fans.entries()) f.send({ t: "react", emoji: i < 3 ? "🔥" : "😱" });
-    await new Promise((r) => setTimeout(r, 40));
+    // Wait for the room to have counted all four (a loaded machine delivers frames slowly).
+    const counted = async () =>
+      runInDurableObject(chatRoom(env, id), async (o: ChatRoom) =>
+        [...(o as unknown as { reactions: Map<string, number> }).reactions.values()].reduce(
+          (a, n) => a + n,
+          0,
+        ),
+      );
+    for (let i = 0; i < 100 && (await counted()) < 4; i++)
+      await new Promise((r) => setTimeout(r, 50));
     await fire(id);
     await until(() => (fans[0] as { of: (t: string) => unknown[] }).of("reactions").length === 1);
     expect(
