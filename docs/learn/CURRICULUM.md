@@ -504,7 +504,6 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
 >>=======
 | L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
->>>>>>> origin/sdk-webhooks
 | L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
 | L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
 | L13.13.07 | Api And Developer Platform Engineering | API keys | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/keys.ts](../../workers/platform/src/public/keys.ts), [shared/public-api.ts](../../packages/shared/src/public-api.ts) |

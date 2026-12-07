@@ -87,7 +87,6 @@ routes.route("/", shareRoutes);
 routes.route("/", discussions);
 // Teams: rosters, invites, team accuracy, matches (workstream: teams).
 routes.route("/", teams);
-=======
 // Tournaments: schedule, sign-up, standings, prizes (workstream: tournaments; 404 unless FEATURE_TOURNAMENTS=on).
 routes.route("/", tournaments);
 // The vault widget's public data (workstream: embed-portal).

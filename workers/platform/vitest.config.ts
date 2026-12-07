@@ -79,7 +79,6 @@ export default defineConfig(async () => ({
           FEATURE_PROGRESSION: "on",
           FEATURE_SPECTATOR: "on",
           FEATURE_COMMUNITY_CHALLENGES: "on",
-=======
           FEATURE_EMBED: "on",
           FEATURE_DEVELOPER_PORTAL: "on",
           FEATURE_PUBLIC_API: "on",
