@@ -3,7 +3,22 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { Avatar, Button, EmptyState, ErrorState, Field, IconButton, Input, ListRow, Sheet, Switch, TabPanel, Tabs } from "./index";
+import {
+  Avatar,
+  Button,
+  CodeBlock,
+  Table,
+  EmptyState,
+  ErrorState,
+  Field,
+  IconButton,
+  Input,
+  ListRow,
+  Sheet,
+  Switch,
+  TabPanel,
+  Tabs,
+} from "./index";
 
 const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
@@ -195,5 +210,30 @@ describe("Switch, ListRow, EmptyState, Avatar", () => {
   it("Avatar falls back to initials", () => {
     wrap(<Avatar name="Ada Lovelace" />);
     expect(screen.getByRole("img", { name: "Ada Lovelace" }).textContent).toBe("AL");
+  });
+});
+
+describe("CodeBlock", () => {
+  it("copies what it shows and says so, and says when the browser refused", async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
+    Object.assign(navigator, { clipboard: { writeText } });
+    wrap(<CodeBlock label="Terminal" code="npm test" />);
+    const b = screen.getByRole("button", { name: "Copy Terminal" });
+    fireEvent.click(b);
+    expect(await screen.findByText("Copied")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith("npm test");
+    fireEvent.click(b);
+    expect(await screen.findByText("Select and copy")).toBeTruthy();
+  });
+});
+
+describe("Table", () => {
+  it("is a named, keyboard-reachable region with column and row headers", () => {
+    wrap(<Table label="Limits" head={["Who", "Per minute"]} rows={[["No key", "20"]]} />);
+    const region = screen.getByRole("region", { name: "Limits" });
+    expect(region.getAttribute("tabindex")).toBe("0");
+    expect(screen.getByRole("columnheader", { name: "Per minute" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "No key" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "20" })).toBeTruthy();
   });
 });

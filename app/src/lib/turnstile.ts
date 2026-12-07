@@ -8,8 +8,10 @@ import { isFlagOn } from "./analytics";
 import { getTheme } from "./theme";
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-/** The widget's action; the Worker checks the token was made for "faucet". */
+/** The widget's action; the Worker checks the token was made for the action it expects. */
 const ACTION = "faucet";
+/** Registering as a developer (POST /developer/register verifies this action). */
+export const REGISTER_ACTION = "developer_register";
 const SLOT_WAIT_MS = 5_000;
 const CHECK_MS = 90_000;
 
@@ -85,18 +87,25 @@ function loadScript(): Promise<TurnstileApi> {
 }
 
 // ---------- a token ----------
-let inflight: Promise<string> | null = null;
+const inflight = new Map<string, Promise<string>>();
 
-/** A fresh single-use token. Two callers at once share one check. Rejects with plain words. */
-export function getHumanToken(): Promise<string> {
-  inflight ??= run().finally(() => {
-    inflight = null;
-    setPhase("idle");
-  });
-  return inflight;
+/**
+ * A fresh single-use token for `action` (the faucet's by default). Two callers asking for the same
+ * action at once share one check. Rejects with plain words.
+ */
+export function getHumanToken(action: string = ACTION): Promise<string> {
+  let p = inflight.get(action);
+  if (!p) {
+    p = run(action).finally(() => {
+      inflight.delete(action);
+      if (inflight.size === 0) setPhase("idle");
+    });
+    inflight.set(action, p);
+  }
+  return p;
 }
 
-async function run(): Promise<string> {
+async function run(action: string): Promise<string> {
   setPhase("checking");
   const api = await loadScript();
   const host = await waitForSlot();
@@ -119,7 +128,7 @@ async function run(): Promise<string> {
     try {
       id = api.render(host, {
         sitekey: siteKey(),
-        action: ACTION,
+        action,
         theme: getTheme(),
         appearance: "interaction-only",
         size: "flexible",
