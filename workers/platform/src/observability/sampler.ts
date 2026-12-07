@@ -4,6 +4,7 @@
 //   live minute (every 5th, :03 :08 ...): the 6 probes of takeReading plus 1 more D1 batch
 //   every 15th minute (:07 :22 ...): 1 more call to Cloudflare's analytics, if a token is set
 // It also decides when to alert (alerts.ts) and keeps today's quota level for load shedding.
+import type { CronBudget } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { changes, type AlertKey, type AlertRow, sendAlert } from "./alerts";
@@ -96,6 +97,7 @@ export async function runSampler(
 
   const { reading, extra } = await takeReading(env, {
     probes: deps.probes ?? defaultProbes,
+    fetcher: deps.fetcher,
     now: scheduledTime,
     live,
     extra: [
@@ -123,37 +125,8 @@ export async function runSampler(
   const status = overall(comps);
   const state = stateCode(status);
 
-  const writes: D1PreparedStatement[] = [
-    db
-      .prepare(
-        `INSERT OR REPLACE INTO health_samples
-           (ts, state, overdue_rounds, failing_jobs, dead_letters, shed_level, rpc_ms, indexer_lag,
-            oracle_age, crank_age, live, components)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
-      )
-      .bind(
-        ts,
-        state,
-        reading.db?.overdueRounds ?? 0,
-        reading.db?.failingJobs ?? 0,
-        reading.db?.deadLetters ?? 0,
-        0, // set below once the level is known
-        reading.rpc.ms,
-        reading.indexerLag,
-        reading.oracle.age,
-        reading.crankAge,
-        live ? 1 : 0,
-        JSON.stringify(Object.fromEntries(comps.map((c) => [c.id, codeOf(c.status)]))),
-      ),
-    db
-      .prepare(
-        `INSERT INTO health_daily (day, minutes, degraded, down) VALUES (?1, 1, ?2, ?3)
-         ON CONFLICT(day) DO UPDATE SET minutes = minutes + 1, degraded = degraded + ?2, down = down + ?3`,
-      )
-      .bind(day, state === 1 ? 1 : 0, state >= 2 ? 1 : 0),
-  ];
-
   // Quota: ask Cloudflare every 15 minutes, keep the answer, work out the shed level.
+  const writes: D1PreparedStatement[] = [];
   let level = effectiveLevel(env, levelFor(usage));
   if (isQuotaMinute(minute)) {
     const fresh = await fetchUsage(env, day, deps.fetcher);
@@ -172,6 +145,36 @@ export async function runSampler(
       level = effectiveLevel(env, levelFor(usage));
     }
   }
+  writes.unshift(
+    db
+      .prepare(
+        `INSERT OR REPLACE INTO health_samples
+           (ts, state, overdue_rounds, failing_jobs, dead_letters, shed_level, rpc_ms, indexer_lag,
+            oracle_age, crank_age, live, components)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
+      )
+      .bind(
+        ts,
+        state,
+        reading.db?.overdueRounds ?? 0,
+        reading.db?.failingJobs ?? 0,
+        reading.db?.deadLetters ?? 0,
+        level,
+        reading.rpc.ms,
+        reading.indexerLag,
+        reading.oracle.age,
+        reading.crankAge,
+        live ? 1 : 0,
+        JSON.stringify(Object.fromEntries(comps.map((c) => [c.id, codeOf(c.status)]))),
+      ),
+    db
+      .prepare(
+        `INSERT INTO health_daily (day, minutes, degraded, down) VALUES (?1, 1, ?2, ?3)
+         ON CONFLICT(day) DO UPDATE SET minutes = minutes + 1, degraded = degraded + ?2, down = down + ?3`,
+      )
+      .bind(day, state === 1 ? 1 : 0, state >= 2 ? 1 : 0),
+  );
+
   rememberLevel(levelFor(usage), scheduledTime);
 
   // Alerts: only changes of state are sent.
@@ -207,10 +210,6 @@ export async function runSampler(
         .bind(c.key, c.state, ts),
     );
   }
-  // The shed level on the sample itself (the first statement bound a 0 placeholder).
-  writes.push(
-    db.prepare("UPDATE health_samples SET shed_level = ?2 WHERE ts = ?1").bind(ts, level),
-  );
   if (minute === 30) {
     const cutoff = ts - KEEP_DAYS * 86_400;
     writes.push(
@@ -234,7 +233,13 @@ export async function runSampler(
 
 export const healthSamplerJob = {
   name: "health-sampler",
-  run: async (env: Env, ctx: ExecutionContext, scheduledTime: number): Promise<void> => {
-    await runSampler(env, ctx, scheduledTime);
+  run: async (
+    env: Env,
+    ctx: ExecutionContext,
+    scheduledTime: number,
+    budget?: CronBudget,
+  ): Promise<void> => {
+    // budget.fetch counts the probes, the usage query and the webhook against the tick's 50.
+    await runSampler(env, ctx, scheduledTime, { fetcher: budget?.fetch });
   },
 };

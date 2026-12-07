@@ -40,10 +40,11 @@ export interface OracleReading {
 
 export interface Probes {
   kv(env: Env): Promise<void>;
-  rpc(env: Env): Promise<RpcReading>;
-  oracle(env: Env, now: number): Promise<OracleReading>;
+  /** `fetcher`: the cron tick passes budget.fetch so these subrequests are counted. */
+  rpc(env: Env, fetcher?: typeof fetch): Promise<RpcReading>;
+  oracle(env: Env, now: number, fetcher?: typeof fetch): Promise<OracleReading>;
   /** Seconds since the crank's last tick, or null when CRANK_STATUS_URL is not set. */
-  crank(env: Env, now: number): Promise<number | null>;
+  crank(env: Env, now: number, fetcher?: typeof fetch): Promise<number | null>;
   realtime(env: Env): Promise<void>;
 }
 
@@ -68,9 +69,9 @@ export const defaultProbes: Probes = {
     await withTimeout(env.CACHE.get("health:probe"));
   },
 
-  async rpc(env) {
+  async rpc(env, fetcher) {
     if (!env.RPC_URL) throw new Error("RPC_URL not set");
-    const rpc = httpRpc(env.RPC_URL, { minIntervalMs: 0 });
+    const rpc = httpRpc(env.RPC_URL, { minIntervalMs: 0, fetch: fetcher });
     const started = Date.now();
     const [newest] = await withTimeout(
       rpc.getSignatures(env.PROGRAM_ID, { limit: 1, commitment: "confirmed" }),
@@ -81,19 +82,19 @@ export const defaultProbes: Probes = {
     };
   },
 
-  async oracle(env, now) {
+  async oracle(env, now, fetcher) {
     if (!env.RPC_URL) throw new Error("RPC_URL not set");
-    const rpc = httpRpc(env.RPC_URL, { minIntervalMs: 0 });
+    const rpc = httpRpc(env.RPC_URL, { minIntervalMs: 0, fetch: fetcher });
     const { values } = await withTimeout(rpc.getMultipleAccounts([PYTH.SOL, PYTH.BTC]));
     if (values.some((v) => v === null)) return { age: null, missing: true };
     const oldest = Math.min(...values.map((v) => readPyth(b64bytes(v as string)).publishTs));
     return { age: Math.max(0, Math.floor(now / 1000) - oldest), missing: false };
   },
 
-  async crank(env, now) {
+  async crank(env, now, fetcher = fetch) {
     const url = env.CRANK_STATUS_URL;
     if (!url?.startsWith("https://")) return null;
-    const res = await withTimeout(fetch(url, { headers: { accept: "application/json" } }));
+    const res = await withTimeout(fetcher(url, { headers: { accept: "application/json" } }));
     if (!res.ok) throw new Error(`crank status ${res.status}`);
     return crankAge(await res.json().catch(() => null), now);
   },
@@ -182,6 +183,8 @@ export interface TakeOptions {
   live?: boolean;
   /** More statements for the same D1 batch (the sampler reads its own tables with them). */
   extra?: D1PreparedStatement[];
+  /** The cron budget's fetch: every probe subrequest goes through it so it is counted. */
+  fetcher?: typeof fetch;
 }
 
 /**
@@ -199,9 +202,9 @@ export async function takeReading(
   const [kv, rpc, oracle, crank, realtime] = live
     ? await Promise.all([
         settle(probes.kv(env)),
-        settle(probes.rpc(env)),
-        settle(probes.oracle(env, now)),
-        settle(probes.crank(env, now)),
+        settle(probes.rpc(env, opts.fetcher)),
+        settle(probes.oracle(env, now, opts.fetcher)),
+        settle(probes.crank(env, now, opts.fetcher)),
         settle(probes.realtime(env)),
       ])
     : await Promise.all([never, never, never, never, never]);

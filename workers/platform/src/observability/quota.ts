@@ -33,15 +33,20 @@ export const QUOTA_LABELS: Record<QuotaMetric, string> = {
 
 /** Percent of the free limit at which things happen. */
 export const ALERT_AT = 70;
-/** Work that stops, in this order. The first step is the cheapest to lose. */
+/**
+ * Work that stops, in this order. Only work that something really checks with isShed() is listed:
+ * the two cron jobs in cron.ts. The 90% and 95% steps are kept as levels 3 and 4 (the status
+ * page and alerts report them) but pause nothing yet: presence and app polling do not read
+ * isShed(), so listing them here would be a claim nothing keeps.
+ */
 export const SHED_STEPS = [
   { at: 85, work: ["trending", "leaderboards"] },
-  { at: 90, work: ["presence"] },
-  { at: 95, work: ["polling"] },
+  { at: 90, work: [] },
+  { at: 95, work: [] },
 ] as const;
-export type Shed = "trending" | "leaderboards" | "presence" | "polling";
+export type Shed = "trending" | "leaderboards";
 
-/** 0 fine, 1 alert only (70%+), 2 trending and leaderboards off, 3 + presence, 4 + polling slowed. */
+/** 0 fine, 1 alert only (70%+), 2 and up: trending and leaderboards off. Levels 3 and 4 pause nothing more yet. */
 export type ShedLevel = 0 | 1 | 2 | 3 | 4;
 
 export const percent = (used: number, limit: number): number =>

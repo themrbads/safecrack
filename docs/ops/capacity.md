@@ -12,7 +12,7 @@
 | Durable Object requests (a WebSocket message counts 1 in 20) | 100,000 | 70,000 | 85,000 |
 | Queue operations | 10,000 | 7,000 | 8,500 |
 
-Shedding order, from `workers/platform/src/observability/quota.ts`: 85% trending and leaderboard jobs, 90% presence, 95% longer polling intervals. The highest of the five percentages decides.
+Shedding order, from `workers/platform/src/observability/quota.ts`: 85% trending and leaderboard jobs. 90% and 95% are reported as levels 3 and 4, but presence and polling are not wired to the meter yet, so nothing more is paused. The highest of the five percentages decides.
 
 ## What one active player costs (estimate)
 

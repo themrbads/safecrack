@@ -123,12 +123,12 @@ describe("quota levels and shedding order", () => {
     expect(levelFor({ requests: 10, d1_writes: QUOTA_LIMITS.d1_writes * 0.9 })).toBe(3);
   });
 
-  it("sheds trending and leaderboards first, then presence, then polling", () => {
+  it("sheds only the two cron jobs (presence and polling are not wired to isShed)", () => {
     expect(shedAt(0)).toEqual([]);
     expect(shedAt(1)).toEqual([]); // 70% only alerts
     expect(shedAt(2)).toEqual(["trending", "leaderboards"]);
-    expect(shedAt(3)).toEqual(["trending", "leaderboards", "presence"]);
-    expect(shedAt(4)).toEqual(["trending", "leaderboards", "presence", "polling"]);
+    expect(shedAt(3)).toEqual(["trending", "leaderboards"]);
+    expect(shedAt(4)).toEqual(["trending", "leaderboards"]);
   });
 
   it("a manual SHED_LEVEL can only raise the level", () => {

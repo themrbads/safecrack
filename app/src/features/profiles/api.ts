@@ -163,11 +163,12 @@ export function profilePath(who: string): string {
 
 const retry = (n: number, e: Error) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500);
 
-export function useProfile(who: string) {
+export function useProfile(who: string, enabled = true) {
   return useQuery({
     queryKey: ["profile", who],
     queryFn: () => call<{ profile: Profile; sections: Sections }>(profilePath(who)),
     retry,
+    enabled,
     staleTime: 30_000,
   });
 }

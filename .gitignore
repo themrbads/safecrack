@@ -40,3 +40,4 @@ infra/terraform/.terraform/
 *.tfstate
 *.tfstate.*
 infra/terraform/terraform.tfvars
+*.tsbuildinfo

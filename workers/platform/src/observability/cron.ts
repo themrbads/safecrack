@@ -34,6 +34,9 @@ export async function runObservedJobs(
   try {
     await runJobs(env, ctx, scheduledTime, [healthSamplerJob as Job, ...wrapped], budget);
   } finally {
-    if (env.FEATURE_STATUS === "on") await flushJobRuns(env, results, scheduledTime);
+    // The metered DB, so this batch is counted in the tick's D1 budget like every job's.
+    if (env.FEATURE_STATUS === "on") {
+      await flushJobRuns({ ...env, DB: budget.d1.bind(env.DB) }, results, scheduledTime);
+    }
   }
 }

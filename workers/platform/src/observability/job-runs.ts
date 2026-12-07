@@ -5,6 +5,7 @@
 //
 // Write budget: a row is written when a job fails, when it recovers, and every 15 minutes for
 // the rest (about 1,200 rows a day for 12 jobs), all in ONE D1 batch at the end of the tick.
+import { isSubrequestLimit } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { redact, reportError } from "./report";
@@ -21,6 +22,7 @@ export interface JobResult {
 
 /** The one error that is not a failure: the job ran out of its share of the cron budget. */
 export const isBudgetError = (err: unknown): boolean =>
+  isSubrequestLimit(err) ||
   /too many subrequests|subrequest limit|D1 budget|cron budget/i.test(String(err));
 
 /** Remember, per isolate, which jobs failed on their last run (to write the recovery row). */

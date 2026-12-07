@@ -55,14 +55,21 @@ describeRoute({
 });
 healthRoutes.get("/health/deep", async (c) => {
   requireStatus(c.env);
+  // Edge cache for 15 s, so a crowd on this URL costs one set of probes per data centre, not
+  // one per isolate (the per-isolate cache in deepHealth stays as the second layer).
+  const edge = (globalThis as { caches?: { default?: Cache } }).caches?.default;
+  const hit = await edge?.match(c.req.raw).catch(() => undefined);
+  if (hit) return hit;
   const h = await deepHealth(c.env);
   c.header("cache-control", "public, max-age=15");
-  return c.json({
+  const res = c.json({
     status: h.status,
     checkedAt: h.checkedAt,
     cached: h.cached,
     components: h.components.map(label),
   });
+  if (edge) c.executionCtx.waitUntil(edge.put(c.req.raw, res.clone()).catch(() => undefined));
+  return res;
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import { NotificationBell } from "../features/notifications/NotificationBell";
 import { LevelChip } from "../features/progression/LevelChip";
 import { UnlockToasts } from "../features/progression/UnlockToasts";
 import { RevealHost } from "../features/reveal/RevealHost";
+import { ShareSheet } from "../features/share/ShareSheet";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
 import { API, apiOverridden, clearApiOverride, requestIdOf } from "../lib/api";
@@ -145,6 +146,7 @@ export function AppShell() {
   const discussOn = useFlag("discussions");
   const insights = useFlag("insights");
   const progression = useFlag("progression");
+  const tournaments = useFlag("tournaments");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
   return (
@@ -174,6 +176,12 @@ export function AppShell() {
               <NavLink to="/insights" className="tab">
                 <Icon name="Insights" />
                 <span>Insights</span>
+              </NavLink>
+            )}
+            {tournaments && (
+              <NavLink to="/t" className="tab">
+                <Icon name="Trophy" />
+                <span>Compete</span>
               </NavLink>
             )}
           </nav>
@@ -253,6 +261,7 @@ export function AppShell() {
       )}
 
       {s && <RevealHost s={s} />}
+      <ShareSheet />
       <Toasts />
       {progression && <UnlockToasts />}
     </div>

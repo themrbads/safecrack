@@ -55,7 +55,6 @@ Daily limits (resets 00:00 UTC): Worker requests 100,000; D1 rows read 5,000,000
 |---|---|
 | 70% | Alert to admins. |
 | 85% | Pause trending and leaderboard jobs. |
-| 90% | Pause presence (who is online). |
-| 95% | Lengthen app polling intervals. |
+| 90% and 95% | Levels 3 and 4 are reported on the status page and in alerts. Nothing more is paused yet: presence and app polling do not check the meter (a later change). |
 
 Playing, buying tickets and settling are never paused. Without a token the meter reads "unknown" and nothing is shed on its own: set the Worker var `SHED_LEVEL` (0 to 4) by hand. See [quota runbook](runbooks/quota-exhausted.md).

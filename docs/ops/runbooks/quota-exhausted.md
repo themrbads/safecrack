@@ -4,7 +4,7 @@ Limits reset at 00:00 UTC. What happens at 100%: Worker requests give error 1027
 
 **How you know:** an alert "Free-tier usage passed 70%"; the status page says "limited" load; `GET /api/v1/admin/ops` (admin session) lists the five meters with a percent.
 
-**Automatic response** (flag `FEATURE_STATUS`, token `CF_ANALYTICS_TOKEN`): 85% pauses trending and leaderboard jobs, 90% presence, 95% longer polling. Playing and settling are never paused.
+**Automatic response** (flag `FEATURE_STATUS`, token `CF_ANALYTICS_TOKEN`): 85% pauses the trending and leaderboard jobs. Presence and app polling are not wired to the meter yet, so 90% and 95% only change the reported level. Playing and settling are never paused.
 
 **First, in order**
 1. Which meter is high? `GET /api/v1/admin/ops`. Compare with Cloudflare's dashboard (Workers & Pages, D1) to confirm.

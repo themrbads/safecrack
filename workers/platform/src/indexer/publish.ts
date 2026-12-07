@@ -18,6 +18,7 @@ import { notificationsConsumer } from "../notifications/events";
 import { deadLetterIfSpent } from "../observability/job-runs";
 import { reportError } from "../observability/report";
 import { isLivePool } from "../realtime";
+import { referralConsumer } from "../share/referrals";
 import { socialConsumer } from "../social/consumer";
 
 const QUEUE_CHUNK = 100;
@@ -110,7 +111,7 @@ export async function lockDueRounds(db: D1Database, now: number): Promise<Safecr
  * gets every valid event and MUST be idempotent on `event.id`: Queues deliver at least once.
  */
 export type EventConsumer = (events: SafecrackEvent[], env: Env) => Promise<void>;
-export const consumers: EventConsumer[] = [notificationsConsumer, socialConsumer];
+export const consumers: EventConsumer[] = [notificationsConsumer, socialConsumer, referralConsumer];
 
 export async function handleQueue(
   batch: MessageBatch<{ events: unknown[] }>,
@@ -128,11 +129,19 @@ export async function handleQueue(
       msg.ack();
     } catch (err) {
       log("error", "indexer.consumer_failed", { err: String(err), attempts: msg.attempts });
-      void reportError(env, undefined, err, { job: "queue" });
-      // After the last retry, write a dead letter and ack: the events stay in chain_events.
+      if (env.FEATURE_ERROR_REPORTING === "on")
+        void reportError(env, undefined, err, { job: "queue" });
+      // With FEATURE_STATUS on, after the last retry write a dead letter and ack: the events
+      // stay in chain_events. With it off this is the old behaviour: always retry.
       const ids = (msg.body?.events ?? []).map((e) => String((e as { id?: unknown })?.id ?? ""));
-      if (await deadLetterIfSpent(env, "events", msg.attempts, ids, err)) msg.ack();
-      else msg.retry();
+      if (
+        env.FEATURE_STATUS === "on" &&
+        (await deadLetterIfSpent(env, "events", msg.attempts, ids, err))
+      ) {
+        msg.ack();
+      } else {
+        msg.retry();
+      }
     }
   }
 }
