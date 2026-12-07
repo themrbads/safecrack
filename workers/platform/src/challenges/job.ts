@@ -1,6 +1,6 @@
 // Owned by workstream: head-to-head. The cron job (jobs.ts): expire unaccepted challenges every
 // 5 minutes, roll up the leaderboard once an hour, and send the accept and result notifications.
-// Budget per tick: runs on minute % 5 === 2, bounds itself by `budget.d1.remaining` (see challengesJob),
+// Budget per tick: runs on minute % 5 === 1, bounds itself by `budget.d1.remaining` (see challengesJob),
 // and makes no RPC call. Notifications are capped at NOTIFY_PER_TICK. Self-healing:
 // "is it due" comes from challenge_state timestamps, not from the minute the tick landed on, so a
 // skipped tick is simply caught up by the next one.
@@ -186,8 +186,8 @@ const NOTIFY_CALLS = 8; // the pending read, then about 7 per notification (bloc
 
 export const challengesJob: Job = {
   name: "challenges",
-  // Every 5th minute, offset away from the other 5-minute jobs (stats rollup runs at 4, progression at 1).
-  due: (minute) => minute % 5 === 2,
+  // Every 5th minute, sharing the 1 slot with progression (every other slot has two jobs), so it takes only what is left.
+  due: (minute) => minute % 5 === 1,
   async run(env, _ctx, scheduledTime, budget) {
     if (!challengesOn(env)) return;
     let room = budget?.d1.remaining ?? 50;
