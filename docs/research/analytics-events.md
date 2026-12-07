@@ -39,7 +39,7 @@ All names are `object_verb` in snake case, matching the roadmap. Properties are 
 | `ticket_failed` | the buy failed, or the ticket wasn't seen within a minute | `reason`: `round_locked`, `wallet_rejected`, `wallet_changed_tx`, `not_seen`, `error`; plus `round`, `tail`, `wallet` |
 | `ticket_tailed` | a tail was submitted | `round`, `wallet` |
 | `reveal_viewed` | a reveal finished | `round`, `won`, `best`, `voided` |
-| `share_clicked` | Share on a receipt or ticket | `method` (`sheet`/`copy`), `round` |
+| `share_clicked` | Share on a receipt or ticket; with the `sharing` flag, a channel in the share sheet | `method` (`sheet`/`copy`), `round`; share sheet: `kind` (ticket, vault_result, profile, invite…), `channel` (`x`/`telegram`/`discord`/`native`/`copy`) |
 | `install_prompted` | the player tapped Install | |
 | `installed` | the browser reports the app installed | |
 | `insights_viewed` | `/insights` opens (flag `insights`) | |

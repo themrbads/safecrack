@@ -24,6 +24,7 @@ export const EVENT_TYPES = [
   "TournamentStarted",
   "TournamentCompleted",
   "AchievementUnlocked",
+  "ReferralQualified",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -85,6 +86,15 @@ export const eventData = {
   TournamentStarted: z.object({ tournamentId: z.string() }),
   TournamentCompleted: z.object({ tournamentId: z.string() }),
   AchievementUnlocked: z.object({ user: pubkey, achievementId: z.string() }),
+  // sharing-growth: a referred wallet's first indexed ticket passed the abuse checks. Source
+  // "app", id `referral:<referred>` (one per referred wallet, ever). Progression grants XP/badges.
+  ReferralQualified: z.object({
+    referrer: pubkey,
+    referred: pubkey,
+    code: z.string(),
+    campaign: z.string().nullable(),
+    ticket: pubkey,
+  }),
 } satisfies Record<EventType, z.ZodType>;
 
 function envelope<T extends EventType>(type: T) {

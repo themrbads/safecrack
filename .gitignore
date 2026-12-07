@@ -36,3 +36,4 @@ app/test-results/
 app/playwright-report/
 # Eval sets are checked in (not secrets).
 !evals/*.json
+*.tsbuildinfo

@@ -151,7 +151,7 @@ const u64 = (d: ReadonlyUint8Array, at: number) =>
   new DataView(d.buffer, d.byteOffset, d.byteLength).getBigUint64(at, true);
 
 /** Only SetComputeUnitLimit (2) and SetComputeUnitPrice (3), within the caps. */
-function computeBudgetProblem(data: ReadonlyUint8Array | undefined): string | null {
+export function computeBudgetProblem(data: ReadonlyUint8Array | undefined): string | null {
   if (!data || data.length === 0) return "bad compute-budget instruction";
   if (data[0] === 2 && data.length === 5) {
     return u32(data, 1) <= MAX_CU_LIMIT ? null : "compute limit too high";

@@ -248,10 +248,15 @@ export interface RoomViewProps {
   compact?: boolean;
   /** Called with a refusal note when the room can't be read. */
   onRefused?: () => void;
+  /** Spectator view: receives each 5 s window of reaction counts, and the handle that sends one. */
+  spectator?: { onReactions: (counts: Record<string, number>) => void; sender: { current: ((emoji: string) => boolean) | null } };
+  /** Replaces "Sign in to join the chat." for signed-out viewers. */
+  signInText?: string;
 }
 
-export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
-  const room = useChatRoom(roomId);
+export function RoomView({ roomId, title, header, compact, spectator, signInText }: RoomViewProps) {
+  const room = useChatRoom(roomId, { onReactions: spectator?.onReactions });
+  if (spectator) spectator.sender.current = room.react;
   const session = useSession();
   const viewer = session.data ?? null;
   const me = room.you ?? viewer;
@@ -327,7 +332,7 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
   if (!me)
     note = (
       <>
-        Sign in to join the chat. <Link to="/you">Open You</Link>
+        {signInText ?? "Sign in to join the chat."} <Link to="/you">Open You</Link>
       </>
     );
   else if (closed) note = "This room is closed.";

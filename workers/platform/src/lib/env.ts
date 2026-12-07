@@ -31,6 +31,13 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Sharing and referrals (workstream: sharing-growth). "on" turns a feature on; anything else is off.
+  /** Open Graph tags, /og cards, share API and Blinks. */
+  FEATURE_SHARE?: string;
+  /** Referral links, attribution and /api/v1/referrals. */
+  FEATURE_REFERRALS?: string;
+  /** Blinks may return a relayer-signed ticket to buy (docs/adr/0007). Off: view-and-tail only. */
+  FEATURE_BLINK_BUY?: string;
   /** Var. Comma-separated wallets with full admin rights (moderation, review lists). */
   ADMIN_WALLETS?: string;
   /** Var. "heuristic" (default) or "ai" (Wave 5 Workers AI classifier, capped, heuristic fallback). */
@@ -64,6 +71,11 @@ export interface Env {
   FEATURE_CHAT?: string;
   FEATURE_CHAT_DMS?: string;
   FEATURE_CHAT_GROUPS?: string;
+  // Spectator mode and community challenges (workstream: spectator-events). "on" | "off"; off answers 404.
+  /** "on" serves /api/v1/spectate/:target and accepts reaction frames on vault and tournament rooms. */
+  FEATURE_SPECTATOR?: string;
+  /** "on" serves /api/v1/community-challenges and runs the tracking job. */
+  FEATURE_COMMUNITY_CHALLENGES?: string;
   // Public API (workstream: public-api)
   /** Var. Only "on" serves /api/v1/public/* and /api/v1/developer/*; anything else answers 404. */
   FEATURE_PUBLIC_API?: string;
@@ -77,6 +89,17 @@ export interface Env {
   AI_DISABLED?: string;
   /** Overrides AI_DEFAULT_MODEL when Cloudflare retires a model. */
   AI_MODEL?: string;
+  // Head-to-head (workstream: head-to-head)
+  /** "on" serves /api/v1/challenges, notifies and runs the cron job; anything else is a 404. */
+  FEATURE_HEAD_TO_HEAD?: string;
+  // Tournaments (workstream: tournaments)
+  /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
+  FEATURE_TOURNAMENTS?: string;
+  // Embed and developer portal (workstream: embed-portal)
+  /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
+  FEATURE_EMBED?: string;
+  /** "on" lets the Worker serve the developer portal screens (/play/developers/*); else 404. */
+  FEATURE_DEVELOPER_PORTAL?: string;
   // Solana extras (workstream: solana-extras). Flags are "on" | "off"; anything else is off.
   /** "on": /api/v1/oracle/* and the oracle cron job. */
   FEATURE_ORACLE_PANEL?: string;
