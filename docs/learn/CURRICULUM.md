@@ -206,18 +206,18 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.72 | Solana Blockchain Development / Blockchain Security | Invariant testing | [security checklist](../research/program-security-checklist.md); `money_is_conserved_over_random_rounds` in `tests/features.rs` |
 | L13.5.01 | Oracles And Market Data | Oracle fundamentals |  |
 | L13.5.02 | Oracles And Market Data | On-chain versus off-chain data |  |
-| L13.5.03 | Oracles And Market Data | Price feeds |  |
+| L13.5.03 | Oracles And Market Data | Price feeds | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `workers/platform/src/oracle/feeds.ts` |
 | L13.5.04 | Oracles And Market Data | Oracle updates |  |
-| L13.5.05 | Oracles And Market Data | Price confidence intervals |  |
-| L13.5.06 | Oracles And Market Data | Price freshness |  |
-| L13.5.07 | Oracles And Market Data | Stale price detection |  |
-| L13.5.08 | Oracles And Market Data | Timestamps |  |
+| L13.5.05 | Oracles And Market Data | Price confidence intervals | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `confBps()` in `oracle/feeds.ts`; `oracle.rs` |
+| L13.5.06 | Oracles And Market Data | Price freshness | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `verdictOf()` in `oracle/feeds.ts` |
+| L13.5.07 | Oracles And Market Data | Stale price detection | [ADR 0034](../adr/0034-solana-extras.md) D1; `test/oracle.test.ts` |
+| L13.5.08 | Oracles And Market Data | Timestamps | `publish_time` vs check time in `oracle/status.ts` |
 | L13.5.09 | Oracles And Market Data | Oracle manipulation |  |
-| L13.5.10 | Oracles And Market Data | Data availability |  |
-| L13.5.11 | Oracles And Market Data | Multiple data sources |  |
+| L13.5.10 | Oracles And Market Data | Data availability | Hermes now needs a key: [ADR 0034](../adr/0034-solana-extras.md) D1 |
+| L13.5.11 | Oracles And Market Data | Multiple data sources | Switchboard decision: [ADR 0034](../adr/0034-solana-extras.md) D2 |
 | L13.5.12 | Oracles And Market Data | Historical market data || [d1-dataset-exports](../research/d1-dataset-exports.md); prices export `GET /api/v1/exports/prices.csv`; `workers/platform/src/insights/exports.ts` |
-| L13.5.13 | Oracles And Market Data | SOL/USD |  |
-| L13.5.14 | Oracles And Market Data | BTC/USD |  |
+| L13.5.13 | Oracles And Market Data | SOL/USD | `ORACLE_FEEDS[0]` in `oracle/feeds.ts` |
+| L13.5.14 | Oracles And Market Data | BTC/USD | `ORACLE_FEEDS[1]` in `oracle/feeds.ts` |
 | L13.5.15 | Oracles And Market Data | OHLCV |  |
 | L13.5.16 | Oracles And Market Data | Market volatility || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (market: calm, normal, wild); `marketCondition()` in `packages/shared/src/stats.ts` |
 | L13.5.17 | Oracles And Market Data | Price snapshots || `price_snapshots` (indexer, ADR 0003) read by `roundDetail()` in `workers/platform/src/insights/history.ts`; `app/src/features/insights/RoundPage.tsx` |
