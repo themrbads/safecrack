@@ -17,6 +17,7 @@ import { discussions } from "./discussions";
 import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { social } from "./social";
 import { safety } from "./safety";
 
 export const VERSION = "0.1.0";
@@ -43,6 +44,7 @@ routes.route("/", leaderboards);
 routes.route("/", insights);
 routes.route("/", realtimeRoutes);
 routes.route("/", safety);
+routes.route("/", social);
 // XP, levels, streaks, quests, achievements (workstream: progression).
 routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).

@@ -40,3 +40,10 @@ The program stays the source of truth. Profiles are off-chain app data that can 
 - Cloudflare R2 pricing and the payment-method requirement: https://developers.cloudflare.com/r2/pricing/
 - Cloudflare D1 limits (bound parameters per query): https://developers.cloudflare.com/d1/platform/limits/
 - OWASP, Insecure Direct Object Reference (lookups by id that skip an access check): https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html
+
+
+## Blocking an author without learning their wallet
+
+The settings list and data export use the current wallet visibility directly in a D1 join, so the five-second profile card cache cannot reveal a wallet that has just been hidden. Hidden blocks show a neutral label. Each block row gets a random 16-byte reference. Unblocking matches that reference and the session wallet. The same index scopes and pages exports without disclosing wallet addresses in cursors. This adds one field and an index to the existing blocks table and uses the existing request and D1 limits. References cost no per-row cryptographic work in the Worker. Public rooms still hide blocked authors in the client. A block created from chat stores the room’s existing alias beside its reference so the saved filter stops when that block is removed.
+
+Sources checked 2026-12-05. [SQLite random identifiers](https://sqlite.org/lang_corefunc.html#randomblob) · [SQLite ALTER TABLE](https://sqlite.org/lang_altertable.html) · [D1 SQL statements](https://developers.cloudflare.com/d1/sql-api/sql-statements/).

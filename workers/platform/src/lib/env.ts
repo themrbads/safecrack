@@ -69,6 +69,8 @@ export interface Env {
   // Partners (workstream: partners)
   /** Only "on" serves /api/v1/partners, /api/v1/p, /api/v1/admin/partners and runs the cron job. */
   FEATURE_PARTNERS?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {

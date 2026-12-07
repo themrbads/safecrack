@@ -39,6 +39,7 @@ export const NOTIFY_KINDS = [
   "tournament_invite",
   "tournament_announcement",
   "challenge_invite",
+  "team_invite",
   // Social graph (F5.9.08, 09, F10.3.05, 06)
   "friend_activity",
   "followed_activity",
@@ -212,6 +213,13 @@ export const KIND_SPECS: Record<NotifyKind, KindSpec> = {
     title: (v) => `${v.actor} challenged you`,
     body: (v) => s(v.data.text, "Head to head on the next vault"),
     link: (v) => s(v.data.url, "/"),
+  },
+  team_invite: {
+    section: "competition",
+    defaults: on,
+    title: (v) => `${v.actor} invited you to ${s(v.data.team, "a team")}`,
+    body: () => "Tap to join or decline",
+    link: (v) => s(v.data.url, s(v.data.slug) ? `/team/${s(v.data.slug)}` : "/teams"),
   },
   friend_activity: {
     section: "social",
