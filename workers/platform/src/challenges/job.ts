@@ -20,7 +20,7 @@ export const NOTIFY_PER_TICK = 2;
 /** Duels settled within this window feed the board. */
 export const BOARD_WINDOW_SECS = 30 * 86_400;
 const BOARD_KEEP = 200;
-const BOARD_READ_CAP = 3_000;
+const BOARD_READ_CAP = 1_000;
 
 async function state(env: Env): Promise<Map<string, number>> {
   const { results } = await env.DB.prepare("SELECT k, v FROM challenge_state").all<{

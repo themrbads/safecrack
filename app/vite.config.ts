@@ -37,6 +37,13 @@ export default defineConfig({
       input: {
         main: here("index.html"),
         play: here("play/index.html"),
+        // The vault widget's script (and the style it imports): a separate small entry, served
+        // at fixed paths because the Worker's frame page (/embed/vault) names them.
+        embed: here("src/features/embed/widget.ts"),
+      },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === "embed" ? "embed/widget.js" : "assets/[name]-[hash].js"),
+        assetFileNames: (asset) => ((asset.names ?? []).includes("embed.css") ? "embed/widget.css" : "assets/[name]-[hash][extname]"),
       },
     },
   },
