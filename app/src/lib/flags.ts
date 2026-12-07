@@ -21,6 +21,10 @@
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
 //   spectator        /watch/:target and /t/:tournament/live: watch a vault without an account (Worker needs FEATURE_SPECTATOR=on)
 //   community_challenges  /challenges/c: community vs community challenges (Worker needs FEATURE_COMMUNITY_CHALLENGES=on)
+//   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
+//   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
+//   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
+//   solana_pay       /connect: the phone QR code (Worker: FEATURE_SOLANA_PAY)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -48,6 +52,10 @@ export type Flag =
   | "profiles"
   | "spectator"
   | "community_challenges"
+  | "oracle_panel"
+  | "credentials"
+  | "bots"
+  | "solana_pay"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {
