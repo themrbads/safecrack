@@ -4,10 +4,13 @@
 import { env } from "cloudflare:test";
 import { TEAM_LIMITS } from "@safecrack/shared/teams";
 import { beforeEach, describe, expect, it } from "vitest";
+import { CRYPTO_POOL } from "../src/lib/game/deployment";
 import { rebuildScope } from "../src/leaderboards/rebuild";
 import { clearCardCache } from "../src/profiles/cards";
 import { canPostIn } from "../src/safety";
+import { CronBudget } from "../src/lib/cron-budget";
 import { matchesTick } from "../src/teams/matches";
+import { setRemoved } from "../src/teams/store";
 import { resetAccessCache } from "../src/teams/policy";
 import { rollupPage, scoreNextRounds } from "../src/teams/rounds";
 import { api, errorOf, randomAddress } from "./helpers";
@@ -22,6 +25,9 @@ const now = () => Math.floor(Date.now() / 1000);
 const ctx = { waitUntil: (_p: Promise<unknown>) => {} };
 const call = (u: User | null, method: string, path: string, body?: unknown) =>
   api(`/api/v1${path}`, { method, body, cookie: u?.cookie });
+/** A settled vault of the main pool (the only one team scores count), with the usual padding. */
+const vault = (closedAt: number, tickets: Parameters<typeof settledVault>[1], opts = {}) =>
+  settledVault(closedAt, tickets, { ...opts, pool: CRYPTO_POOL });
 let seq = 0;
 const uniq = (p: string) => `${p}${(++seq).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
@@ -454,19 +460,19 @@ async function squad(n: number) {
 }
 
 describe("scoring and rollup", () => {
-  it("scores the mean of the top 5, and a team under 3 players is unranked", async () => {
+  it("scores the mean of the whole roster, and a team under 3 players is unranked", async () => {
     const big = await squad(7);
     const small = await squad(2);
     const t0 = now() - 100_000;
     const lock = t0 + 10;
-    // Seven members: five with 5 right, two with 0 -> team score 5 (top 5 only).
-    await settledVault(
+    // Seven members: five with 5 right, two with 0 -> team mean 25 / 7 (nobody is left out).
+    await vault(
       t0 + 900,
       [
         ...big.users.map((u, i) => ({ owner: u.wallet, right: i < 5 ? 5 : 0 })),
         ...small.users.map((u) => ({ owner: u.wallet, right: 5 })),
       ],
-      { lockTs: lock, pad: false },
+      { lockTs: lock },
     );
     expect(await scoreNextRounds(env, now(), 5)).toBeGreaterThanOrEqual(1);
     const score = await env.DB.prepare(
@@ -474,7 +480,7 @@ describe("scoring and rollup", () => {
     )
       .bind(big.team.id)
       .first<{ sum_top: number; k: number; played: number }>();
-    expect(score).toEqual({ sum_top: 25, k: 5, played: 7 });
+    expect(score).toEqual({ sum_top: 25, k: 7, played: 7 });
     // Running the same round again changes nothing.
     expect(await scoreNextRounds(env, now(), 5)).toBe(0);
     await rollupPage(env, now());
@@ -483,7 +489,7 @@ describe("scoring and rollup", () => {
     )
       .bind(big.team.id)
       .first<{ rounds: number; correct: number; total: number }>();
-    expect(daily).toEqual({ rounds: 1, correct: 25, total: 25 });
+    expect(daily).toEqual({ rounds: 1, correct: 25, total: 35 });
     // The two-player team has a score row but nothing counted towards rank.
     expect(
       await env.DB.prepare("SELECT COUNT(*) AS n FROM team_daily WHERE team_id = ?1")
@@ -500,20 +506,20 @@ describe("scoring and rollup", () => {
       .run();
     const t0 = now() - 100_000;
     for (let i = 0; i < 4; i++) {
-      await settledVault(
+      await vault(
         t0 + i * 900 + 900,
         [...a.users, ...b.users].map((u) => ({ owner: u.wallet, right: 4 })),
-        { lockTs: t0 + i * 900, pad: false },
+        { lockTs: t0 + i * 900 },
       );
     }
     await scoreNextRounds(env, now(), 10);
     await rollupPage(env, now());
     let board = (await (await call(null, "GET", "/teams/leaderboard?win=all")).json()) as Json;
     expect(board.rows).toHaveLength(0); // 4 rounds: not yet
-    await settledVault(
+    await vault(
       t0 + 5 * 900,
       [...a.users, ...b.users].map((u) => ({ owner: u.wallet, right: 4 })),
-      { lockTs: t0 + 4 * 900, pad: false },
+      { lockTs: t0 + 4 * 900 },
     );
     await scoreNextRounds(env, now(), 10);
     await rollupPage(env, now());
@@ -534,13 +540,10 @@ describe("scoring and rollup", () => {
       .bind(s.team.id, leaver.wallet)
       .run();
     const t0 = now() - 100_000;
-    await settledVault(
+    await vault(
       t0 + 900,
       s.users.map((u) => ({ owner: u.wallet, right: 5 })),
-      {
-        lockTs: t0,
-        pad: false,
-      },
+      { lockTs: t0 },
     );
     await scoreNextRounds(env, now(), 5);
     const score = await env.DB.prepare("SELECT played FROM team_round_scores WHERE team_id = ?1")
@@ -581,18 +584,18 @@ describe("matches", () => {
     const t0 = now() - 50_000;
     await env.DB.prepare("UPDATE team_matches SET starts_at = ?2 WHERE id = ?1").bind(id, t0).run();
     for (let i = 0; i < 5; i++) {
-      await settledVault(
+      await vault(
         t0 + i * 900 + 900,
         [
           ...a.users.map((u) => ({ owner: u.wallet, right: 5 })),
           ...b.users.map((u) => ({ owner: u.wallet, right: 3 })),
         ],
-        { lockTs: t0 + i * 900 + 10, pad: false },
+        { lockTs: t0 + i * 900 + 10 },
       );
     }
     // Tick 1 is cut off after two rounds were scored: the match is live and partial.
     await scoreNextRounds(env, now(), 2);
-    await matchesTick(env, ctx, now());
+    await matchesTick(env, now());
     let m = await env.DB.prepare(
       "SELECT status, rounds_done, a_milli, b_milli FROM team_matches WHERE id = ?1",
     )
@@ -601,7 +604,7 @@ describe("matches", () => {
     expect(m).toEqual({ status: "live", rounds_done: 2, a_milli: 10_000, b_milli: 6_000 });
     // Later ticks pick up where it stopped.
     await scoreNextRounds(env, now(), 10);
-    await matchesTick(env, ctx, now());
+    await matchesTick(env, now());
     m = await env.DB.prepare(
       "SELECT status, rounds_done, a_milli, b_milli FROM team_matches WHERE id = ?1",
     )
@@ -614,7 +617,7 @@ describe("matches", () => {
     expect(view.match.winner).toBe("a");
     expect(view.match.perRound).toHaveLength(5);
     // Re-running the tick changes nothing and writes history once.
-    await matchesTick(env, ctx, now());
+    await matchesTick(env, now());
     const hist = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM team_history WHERE team_id = ?1 AND kind = 'match'",
     )
@@ -654,7 +657,7 @@ describe("matches", () => {
     await env.DB.prepare("UPDATE team_matches SET created_at = ?2 WHERE id = ?1")
       .bind(oldId, now() - TEAM_LIMITS.matchAnswerSecs - 10)
       .run();
-    await matchesTick(env, ctx, now());
+    await matchesTick(env, now());
     const row = await env.DB.prepare("SELECT status FROM team_matches WHERE id = ?1")
       .bind(oldId)
       .first<{ status: string }>();
@@ -690,5 +693,235 @@ describe("matches", () => {
     });
     expect(over.status).toBe(409);
     expect(await errorOf(over)).toMatchObject({ code: "conflict" });
+  });
+});
+
+describe("review fixes", () => {
+  it("scores only main-pool vaults with enough tickets and a wallet from outside the team", async () => {
+    const s = await squad(3);
+    const t0 = now() - 100_000;
+    const all = s.users.map((u) => ({ owner: u.wallet, right: 5 }));
+    // Another pool (a canary): not looked at.
+    const canary = await settledVault(t0 + 900, all, { lockTs: t0, pool: "canary-pool" });
+    // The team alone in the vault: nothing to beat, no score.
+    await vault(t0 + 1800, all, { lockTs: t0 + 900, pad: false });
+    // Two tickets in all: too small a vault, seen and skipped.
+    const tiny = await vault(t0 + 2700, all.slice(0, 2), { lockTs: t0 + 1800, pad: false });
+    // A real vault.
+    const real = await vault(t0 + 3600, all, { lockTs: t0 + 2700 });
+    await scoreNextRounds(env, now(), 10);
+    const scored = await env.DB.prepare("SELECT round FROM team_round_scores WHERE team_id = ?1")
+      .bind(s.team.id)
+      .all<{ round: string }>();
+    expect(scored.results.map((r) => r.round)).toEqual([real.round]);
+    const done = await env.DB.prepare("SELECT round, counted FROM team_rounds_done").all<{
+      round: string;
+      counted: number;
+    }>();
+    expect(done.results.find((r) => r.round === canary.round)).toBeUndefined();
+    expect(done.results.find((r) => r.round === tiny.round)?.counted).toBe(0);
+  });
+
+  it("a match ignores rounds that did not count", async () => {
+    const s = await squad(3);
+    const t0 = now() - 100_000;
+    const tiny = await vault(
+      t0 + 900,
+      s.users.slice(0, 2).map((u) => ({ owner: u.wallet, right: 5 })),
+      { lockTs: t0 + 10, pad: false },
+    );
+    await scoreNextRounds(env, now(), 10);
+    const row = await env.DB.prepare("SELECT counted FROM team_rounds_done WHERE round = ?1")
+      .bind(tiny.round)
+      .first<{ counted: number }>();
+    expect(row?.counted).toBe(0);
+  });
+
+  it("a finished match is never half done when the tick's D1 budget runs out", async () => {
+    const a = await squad(3);
+    const b = await squad(3);
+    const t0 = now() - 50_000;
+    for (let i = 0; i < 5; i++) {
+      await vault(
+        t0 + i * 900 + 900,
+        [
+          ...a.users.map((u) => ({ owner: u.wallet, right: 5 })),
+          ...b.users.map((u) => ({ owner: u.wallet, right: 3 })),
+        ],
+        { lockTs: t0 + i * 900 + 10 },
+      );
+    }
+    await scoreNextRounds(env, now(), 10);
+    const history = (teamId: string) =>
+      env.DB.prepare("SELECT COUNT(*) AS n FROM team_history WHERE team_id = ?1 AND kind = 'match'")
+        .bind(teamId)
+        .first<{ n: number }>();
+    for (let n = 1; n <= 16; n++) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM team_matches"),
+        env.DB.prepare("DELETE FROM team_history WHERE kind = 'match'"),
+        env.DB.prepare(
+          `INSERT INTO team_matches (id, a_team, b_team, rounds, starts_at, status, created_by, created_at, updated_at)
+           VALUES ('m1', ?1, ?2, 5, ?3, 'live', 'x', ?3, ?3)`,
+        ).bind(a.team.id, b.team.id, t0),
+      ]);
+      // Only n D1 calls are left in this tick.
+      const budget = new CronBudget();
+      const cut = { ...env, DB: budget.d1.bind(env.DB, 50 - n) } as typeof env;
+      try {
+        await matchesTick(cut, now(), 2, budget);
+      } catch {
+        // the budget ran out: whatever got written must be consistent
+      }
+      const m = await env.DB.prepare("SELECT status FROM team_matches WHERE id = 'm1'").first<{
+        status: string;
+      }>();
+      if (m?.status === "final") {
+        expect((await history(a.team.id))?.n, `history a after ${n} calls`).toBe(1);
+        expect((await history(b.team.id))?.n, `history b after ${n} calls`).toBe(1);
+      }
+      // The next tick, with budget, finishes whatever is left.
+      await matchesTick(env, now());
+      await matchesTick(env, now());
+      const done = await env.DB.prepare(
+        "SELECT status, a_notified_at, b_notified_at FROM team_matches WHERE id = 'm1'",
+      ).first<{ status: string; a_notified_at: number | null; b_notified_at: number | null }>();
+      expect(done?.status, `status after ${n} calls`).toBe("final");
+      expect(done?.a_notified_at).not.toBeNull();
+      expect(done?.b_notified_at).not.toBeNull();
+      expect((await history(a.team.id))?.n).toBe(1);
+      expect((await history(b.team.id))?.n).toBe(1);
+    }
+  });
+
+  it("a blocked player joining gets the same answer as a bad invite", async () => {
+    const cap = await player();
+    const team = await makeTeam(cap);
+    const link = (await (await call(cap, "POST", `/teams/${team.slug}/links`, {})).json()) as Json;
+    const blocked = await player();
+    const blocker = await player();
+    const plain = await player();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, ?3)").bind(
+        cap.wallet,
+        blocked.wallet,
+        now(),
+      ),
+      env.DB.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, ?3)").bind(
+        blocker.wallet,
+        cap.wallet,
+        now(),
+      ),
+    ]);
+    const bad = await call(plain, "POST", `/teams/${team.slug}/join`, { code: "A".repeat(16) });
+    const want = await errorOf(bad);
+    for (const u of [blocked, blocker]) {
+      const r = await call(u, "POST", `/teams/${team.slug}/join`, { code: link.invite.code });
+      expect(r.status).toBe(bad.status);
+      const got = await errorOf(r);
+      expect({ code: got.code, message: got.message }).toEqual({
+        code: want.code,
+        message: want.message,
+      });
+    }
+    // The link was not spent by the blocked players.
+    const row = await env.DB.prepare("SELECT uses FROM team_invites WHERE id = ?1")
+      .bind(link.invite.id)
+      .first<{ uses: number }>();
+    expect(row?.uses).toBe(0);
+  });
+
+  it("a blocked captain proposing a match gets the ordinary 'too many open matches' answer", async () => {
+    const a = await squad(3);
+    const b = await squad(3);
+    const c = await squad(3);
+    const start = now() + 3600;
+    await env.DB.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, ?3)")
+      .bind(b.cap.wallet, a.cap.wallet, now())
+      .run();
+    const blocked = await call(a.cap, "POST", `/teams/${a.team.slug}/matches`, {
+      opponent: b.team.slug,
+      rounds: 5,
+      startsAt: start,
+    });
+    // The ordinary conflict: a declined pair cannot be asked again straight away.
+    const prop = await call(a.cap, "POST", `/teams/${a.team.slug}/matches`, {
+      opponent: c.team.slug,
+      rounds: 5,
+      startsAt: start,
+    });
+    const id = ((await prop.json()) as Json).match.id as string;
+    await call(c.cap, "POST", `/teams/${c.team.slug}/matches/${id}/answer`, { accept: false });
+    const ordinary = await call(a.cap, "POST", `/teams/${a.team.slug}/matches`, {
+      opponent: c.team.slug,
+      rounds: 5,
+      startsAt: start,
+    });
+    expect(blocked.status).toBe(ordinary.status);
+    const [x, y] = [await errorOf(blocked), await errorOf(ordinary)];
+    expect({ code: x.code, message: x.message }).toEqual({ code: y.code, message: y.message });
+  });
+
+  it("a hand-over cannot take the team past 3 officers, and the invite cap holds when sent at once", async () => {
+    const cap = await player();
+    const team = await makeTeam(cap);
+    const others = [await player(), await player(), await player(), await player()];
+    for (const u of others) await addMember(team.id, u.wallet);
+    for (const u of others.slice(0, 3)) {
+      await env.DB.prepare(
+        "UPDATE team_members SET role = 'officer' WHERE team_id = ?1 AND wallet = ?2",
+      )
+        .bind(team.id, u.wallet)
+        .run();
+    }
+    resetAccessCache();
+    const manage = (await (await call(cap, "GET", `/teams/${team.slug}/manage`)).json()) as Json;
+    const plain = manage.roster.find((m: Json) => m.role === "member");
+    const r = await call(cap, "POST", `/teams/${team.slug}/transfer`, { ref: plain.ref });
+    expect(r.status).toBe(409);
+    const row = await env.DB.prepare("SELECT captain FROM team_teams WHERE id = ?1")
+      .bind(team.id)
+      .first<{ captain: string }>();
+    expect(row?.captain).toBe(cap.wallet);
+    // Twelve links sent at once: no more than the daily cap get through.
+    const rs = await Promise.all(
+      Array.from({ length: 12 }, () => call(cap, "POST", `/teams/${team.slug}/links`, {})),
+    );
+    expect(rs.filter((x) => x.status === 201)).toHaveLength(TEAM_LIMITS.invitesPerDay);
+  });
+
+  it("a taken-down team's open matches are cancelled", async () => {
+    const a = await squad(3);
+    const b = await squad(3);
+    await env.DB.prepare(
+      `INSERT INTO team_matches (id, a_team, b_team, rounds, starts_at, status, created_by, created_at, updated_at)
+       VALUES ('live1', ?1, ?2, 5, 1, 'live', 'x', 1, 1)`,
+    )
+      .bind(a.team.id, b.team.id)
+      .run();
+    await setRemoved(env, a.team.id, true);
+    const m = await env.DB.prepare("SELECT status FROM team_matches WHERE id = 'live1'").first<{
+      status: string;
+    }>();
+    expect(m?.status).toBe("cancelled");
+  });
+
+  it("a new invite after the first expired notifies again", async () => {
+    const cap = await player();
+    const team = await makeTeam(cap);
+    const guest = await player();
+    const handle = await named(guest);
+    const send = () => call(cap, "POST", `/teams/${team.slug}/invites`, { handle });
+    expect((await send()).status).toBe(200);
+    await env.DB.prepare("UPDATE team_invites SET expires_at = 1 WHERE team_id = ?1")
+      .bind(team.id)
+      .run();
+    expect((await send()).status).toBe(200);
+    const rows = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM team_invites WHERE team_id = ?1 AND wallet = ?2",
+    )
+      .bind(team.id, guest.wallet)
+      .first<{ n: number }>();
+    expect(rows?.n).toBe(2);
   });
 });

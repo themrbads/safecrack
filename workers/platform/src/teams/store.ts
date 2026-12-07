@@ -99,6 +99,21 @@ export const isPublicLive = (row: TeamRow) =>
 // ---------- history ----------
 
 /** `ref` makes an entry once-only (a badge, a match result). */
+/** The history INSERT as a statement, so a caller can put it in a batch with other writes. */
+export function historyStatement(
+  env: Pick<Env, "DB">,
+  teamId: string,
+  kind: "created" | "match" | "milestone" | "badge" | "disbanded",
+  text: string,
+  at: number,
+  ref?: string,
+): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT OR IGNORE INTO team_history (team_id, kind, text, ref, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5)`,
+  ).bind(teamId, kind, text.slice(0, 200), ref ?? null, at);
+}
+
 export async function addHistory(
   env: Pick<Env, "DB">,
   teamId: string,
@@ -107,12 +122,7 @@ export async function addHistory(
   at: number,
   ref?: string,
 ): Promise<void> {
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO team_history (team_id, kind, text, ref, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5)`,
-  )
-    .bind(teamId, kind, text.slice(0, 200), ref ?? null, at)
-    .run();
+  await historyStatement(env, teamId, kind, text, at, ref).run();
 }
 
 // ---------- text checks ----------
@@ -344,11 +354,17 @@ export async function updateTeam(
 
 /** The `team` content adapter's removal: hides the team and its board until restored. */
 export async function setRemoved(env: Pick<Env, "DB">, id: string, removed: boolean) {
-  await env.DB.prepare(
-    `UPDATE team_teams SET removed_at = ?2, status = CASE WHEN ?3 = 0 AND status = 'held' THEN 'active' ELSE status END,
-       updated_at = ?4 WHERE id = ?1`,
-  )
-    .bind(id, removed ? nowSecs() : null, removed ? 1 : 0, nowSecs())
-    .run();
+  const now = nowSecs();
+  // A taken-down team can't play on: its open matches are cancelled, like a disband does.
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE team_teams SET removed_at = ?2, status = CASE WHEN ?3 = 0 AND status = 'held' THEN 'active' ELSE status END,
+         updated_at = ?4 WHERE id = ?1`,
+    ).bind(id, removed ? now : null, removed ? 1 : 0, now),
+    env.DB.prepare(
+      `UPDATE team_matches SET status = 'cancelled', updated_at = ?2
+        WHERE ?3 = 1 AND (a_team = ?1 OR b_team = ?1) AND status IN ('proposed', 'accepted', 'live')`,
+    ).bind(id, now, removed ? 1 : 0),
+  ]);
   forgetAccess(id);
 }

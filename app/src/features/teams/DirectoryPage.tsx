@@ -54,7 +54,7 @@ export function DirectoryPage() {
     <Page width="wide">
       <PageHeader
         title="Teams"
-        description="Play the vault together. A team's score each round is the average of its best five members, so a bigger team has no edge."
+        description="Play the vault together. A team's score each round is the average of everyone on it, so a bigger team has no edge."
         actions={
           <LinkButton to="/teams/new" variant="primary">
             Start a team

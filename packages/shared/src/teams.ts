@@ -78,8 +78,6 @@ export const TEAM_LIMITS = {
   officersMax: 3,
   /** A team needs this many active members to be ranked or to play a match. */
   minRanked: 3,
-  /** Member scores averaged per round. */
-  topN: 5,
   ownedMax: 1,
   joinedMax: 3,
   createPerDay: 1,
@@ -91,7 +89,10 @@ export const TEAM_LIMITS = {
   roundsToRank: 5,
   /** After leaving a team a wallet cannot be re-invited by it for this long. */
   rejoinCooldownSecs: 86_400,
+  /** Open matches a team can be in (any side) before it must finish or cancel one. */
   pendingMatchesMax: 3,
+  /** Unanswered proposals one team can have waiting (more than it can send, so sybil teams can't fill its inbox). */
+  incomingMatchesMax: 10,
   matchRounds: [5, 10] as const,
   /** A proposal may start from 15 minutes to 7 days ahead. */
   matchStartMinSecs: 15 * 60,
@@ -400,7 +401,7 @@ export interface TeamRound {
   score: number;
   /** Sum of the counted member scores. */
   sumTop: number;
-  /** Counted slots: min(5, roster size). */
+  /** Counted slots: the roster size at the lock. */
   k: number;
   /** Members with at least one counting ticket. */
   played: number;
@@ -422,8 +423,10 @@ export const ticketScore = (picks: number, resultMask: number): number => {
 
 /**
  * One round of one team (ADR 0033). Each member's score is calls right on their best ticket
- * (a member who did not play scores 0). The team's score is the mean of the best
- * k = min(5, roster size) member scores, so 25 members count no more than 5. A ticket that tails
+ * (a member who did not play scores 0). The team's score is the mean over the whole roster as it
+ * stood at the lock (k = roster size). The roster is fixed before the result is known and nobody
+ * is picked afterwards, so a big roster of random players averages out to the same score as a
+ * small one: size gives no edge (picking the best five of N after the result would). A ticket that tails
  * a teammate counts for nothing, and when several members tail the same outside poster only the
  * earliest entry counts. A roster under 3 is not ranked.
  */
@@ -434,7 +437,7 @@ export function scoreTeam(
 ): TeamRound {
   const members = [...new Set(roster)].sort();
   const set = new Set(members);
-  const k = Math.min(TEAM_LIMITS.topN, members.length);
+  const k = members.length;
   const own = tickets.filter(
     (t) => set.has(t.wallet) && !(t.poster && t.poster !== t.wallet && set.has(t.poster)),
   );
@@ -454,7 +457,7 @@ export function scoreTeam(
   const all = members
     .map((wallet) => ({ wallet, score: best.get(wallet) ?? 0 }))
     .sort((x, y) => y.score - x.score || (x.wallet < y.wallet ? -1 : 1));
-  const counted = all.slice(0, k);
+  const counted = all;
   const sumTop = counted.reduce((n, m) => n + m.score, 0);
   return {
     score: k > 0 ? sumTop / k : 0,

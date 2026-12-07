@@ -40,36 +40,6 @@ export function checkDraft(d: TeamDraft): FieldErrors {
   return e;
 }
 
-function Picker<T extends string>({
-  legend,
-  name,
-  options,
-  value,
-  onChange,
-  labels,
-  render,
-}: {
-  legend: string;
-  name: string;
-  options: readonly T[];
-  value: T;
-  onChange: (v: T) => void;
-  labels: Record<T, string>;
-  render: (v: T) => React.ReactNode;
-}) {
-  return (
-    <fieldset className="tm-picks">
-      <legend className="ui-field-label">{legend}</legend>
-      {options.map((o) => (
-        <label key={o} className="tm-pick" title={labels[o]}>
-          <input type="radio" name={name} value={o} checked={value === o} onChange={() => onChange(o)} aria-label={labels[o]} />
-          {render(o)}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
 export function TeamForm({
   draft,
   onChange,
@@ -105,24 +75,28 @@ export function TeamForm({
           />
         )}
       </Field>
-      <Picker
-        legend="Colour"
-        name="tm-colour"
-        options={TEAM_COLOURS}
-        value={draft.colour}
-        onChange={(v) => set("colour", v)}
-        labels={COLOUR_LABELS}
-        render={(c) => <Crest colour={c} emblem={draft.emblem} size="sm" />}
-      />
-      <Picker
-        legend="Emblem"
-        name="tm-emblem"
-        options={TEAM_EMBLEMS}
-        value={draft.emblem}
-        onChange={(v) => set("emblem", v)}
-        labels={EMBLEM_LABELS}
-        render={(e) => <Crest colour={draft.colour} emblem={e} size="sm" />}
-      />
+      <Field label="Colour">
+        {(p) => (
+          <Select {...p} value={draft.colour} onChange={(e) => set("colour", e.target.value as TeamColour)}>
+            {TEAM_COLOURS.map((c) => (
+              <option key={c} value={c}>
+                {COLOUR_LABELS[c]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label="Emblem" hint="The preview above shows how the crest looks.">
+        {(p) => (
+          <Select {...p} value={draft.emblem} onChange={(e) => set("emblem", e.target.value as TeamEmblem)}>
+            {TEAM_EMBLEMS.map((m) => (
+              <option key={m} value={m}>
+                {EMBLEM_LABELS[m]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
       <Field label="About" hint={`Up to ${TEAM_LIMITS.bioMax} characters. Plain text.`} error={errors.bio} optional>
         {(p) => <Textarea {...p} value={draft.bio} maxLength={TEAM_LIMITS.bioMax} onChange={(e) => set("bio", e.target.value)} />}
       </Field>

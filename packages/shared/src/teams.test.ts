@@ -167,22 +167,39 @@ describe("scoreTeam: golden vectors", () => {
     expect(many.sumTop).toBe(one.sumTop);
   });
 
-  it("size fairness: 25 members count the same as 5 when the best five match", () => {
+  it("size fairness: the whole roster is averaged, so extra members add nothing by being many", () => {
     const big = Array.from({ length: 25 }, (_, i) => `m${String(i).padStart(2, "0")}`);
-    const tickets = [
-      t("m00", 0b10110),
-      t("m01", 0b10110),
-      t("m02", 0b10110),
-      t("m03", 0b10110),
-      t("m04", 0b10110),
-    ];
-    // every other member plays and scores 3
-    for (const w of big.slice(5)) tickets.push(t(w, 0b10001));
+    // Five members get all 5 right, twenty get none: the team mean is 1, not 5.
+    const tickets = big.map((w, i) => t(w, i < 5 ? 0b10110 : 0b01001));
     const r = scoreTeam(big, tickets, MASK);
-    expect(r.k).toBe(5);
-    expect(r.score).toBe(5);
-    const small = scoreTeam(["m00", "m01", "m02", "m03", "m04"], tickets, MASK);
-    expect(small.score).toBe(r.score);
+    expect(r.k).toBe(25);
+    expect(r.score).toBe(1);
+    // Everyone scoring 4 gives the same team score at 3 members and at 25.
+    const four = (w: string) => t(w, 0b10100);
+    expect(ticketScore(0b10100, MASK)).toBe(4);
+    const small = scoreTeam(["a", "b", "c"], ["a", "b", "c"].map(four), MASK);
+    expect(scoreTeam(big, big.map(four), MASK).score).toBe(small.score);
+  });
+
+  it("no best-of-N selection: random picks average the same for 3 and 25 members", () => {
+    let seed = 12345;
+    const rnd = () => {
+      seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+      return seed / 4_294_967_296;
+    };
+    const mean = (n: number) => {
+      const roster = Array.from({ length: n }, (_, i) => `w${i}`);
+      let sum = 0;
+      for (let trial = 0; trial < 3000; trial++) {
+        sum += scoreTeam(
+          roster,
+          roster.map((w) => t(w, Math.floor(rnd() * 32))),
+          MASK,
+        ).score;
+      }
+      return sum / 3000;
+    };
+    expect(Math.abs(mean(3) - mean(25))).toBeLessThan(0.1);
   });
 
   it("an absent member costs the team points in a five-member roster", () => {
@@ -285,7 +302,6 @@ describe("match and ranking numbers", () => {
 
   it("limits stay what the ADR says", () => {
     expect(TEAM_LIMITS.membersMax).toBe(25);
-    expect(TEAM_LIMITS.topN).toBe(5);
     expect(TEAM_LIMITS.minRanked).toBe(3);
   });
 });

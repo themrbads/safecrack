@@ -59,12 +59,13 @@ CREATE TABLE team_rounds_done (
   round TEXT PRIMARY KEY,
   lock_ts INTEGER NOT NULL,
   closed_at INTEGER NOT NULL,
-  processed_at INTEGER NOT NULL
+  processed_at INTEGER NOT NULL,
+  counted INTEGER NOT NULL DEFAULT 1        -- 0 = seen but not scored (not the main pool, or too small a vault)
 );
 CREATE INDEX idx_team_rounds_done_lock ON team_rounds_done (lock_ts);
 
 -- One row per team per scored round in which a member played: the team's round score as
--- sum_top / k (k = min(5, roster size at the round)). played = members with a counting ticket.
+-- sum_top / k (k = roster size at the lock). played = members with a counting ticket.
 CREATE TABLE team_round_scores (
   team_id TEXT NOT NULL,
   round TEXT NOT NULL,
@@ -113,7 +114,9 @@ CREATE TABLE team_matches (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   decided_at INTEGER,
-  finished_at INTEGER
+  finished_at INTEGER,
+  a_notified_at INTEGER,                     -- when the result was posted in each team's chat (null = still to do)
+  b_notified_at INTEGER
 );
 CREATE INDEX idx_team_matches_a ON team_matches (a_team, status);
 CREATE INDEX idx_team_matches_b ON team_matches (b_team, status);

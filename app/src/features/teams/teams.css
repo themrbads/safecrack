@@ -51,56 +51,6 @@
   --tm-h: 185;
 }
 
-/* Pickers: a row of crest-sized radio buttons. */
-.tm-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.tm-pick {
-  position: relative;
-  display: inline-flex;
-  min-width: var(--control-h);
-  min-height: var(--control-h);
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-2);
-  background: var(--bg-2);
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--t-instant) var(--ease-std);
-}
-.tm-pick:hover {
-  background: var(--bg-4);
-}
-.tm-pick input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.tm-pick:has(input:checked) {
-  border-color: var(--ink-1);
-  box-shadow: 0 0 0 1px var(--ink-1);
-}
-.tm-pick:has(input:focus-visible) {
-  outline: 2px solid var(--ink-1);
-  outline-offset: 2px;
-}
-.tm-pick .tm-crest,
-.tm-pick svg {
-  pointer-events: none;
-}
-.tm-pick svg {
-  width: var(--s-5);
-  height: var(--s-5);
-}
-
 .tm-hero {
   display: flex;
   align-items: center;

@@ -12,6 +12,8 @@ import {
   type TeamStatsView,
 } from "@safecrack/shared/teams";
 import type { Env } from "../lib/env";
+import { CRYPTO_POOL } from "../lib/game/deployment";
+import { MIN_VAULT_OWNERS, MIN_VAULT_TICKETS } from "../leaderboards/ranking";
 
 export const DAY = 86_400;
 const IN_CHUNK = 80;
@@ -25,23 +27,28 @@ interface TicketRow {
 }
 
 /**
- * Score up to `max` settled rounds that no team has scored yet, oldest first. About 3 D1 calls a
- * round. Returns how many it finished.
+ * Score up to `max` settled rounds of the main pool that no team has scored yet, oldest first.
+ * About 4 D1 calls a round. Returns how many it finished.
  */
-export async function scoreNextRounds(env: Env, now: number, max = 2): Promise<number> {
+export async function scoreNextRounds(
+  env: Env,
+  now: number,
+  max = 2,
+  mainPool: string = CRYPTO_POOL,
+): Promise<number> {
   const rounds = await env.DB.prepare(
     `SELECT r.address AS addr, r.lock_ts AS lock_ts, r.result_mask AS mask
        FROM rounds r
-      WHERE r.state = 1 AND r.has_result = 1 AND r.result_mask IS NOT NULL AND r.lock_ts IS NOT NULL
+      WHERE r.pool = ?2 AND r.state = 1 AND r.has_result = 1 AND r.result_mask IS NOT NULL AND r.lock_ts IS NOT NULL
         AND r.lock_ts >= COALESCE((SELECT MIN(created_at) FROM team_teams), 9999999999)
         AND NOT EXISTS (SELECT 1 FROM team_rounds_done d WHERE d.round = r.address)
       ORDER BY r.lock_ts LIMIT ?1`,
   )
-    .bind(max)
+    .bind(max, mainPool)
     .all<{ addr: string; lock_ts: number; mask: number }>();
   let done = 0;
   for (const r of rounds.results) {
-    if (await scoreRound(env, r.addr, r.lock_ts, r.mask, now)) done++;
+    if (await scoreRound(env, r.addr, r.lock_ts, r.mask, now, mainPool)) done++;
   }
   return done;
 }
@@ -52,7 +59,38 @@ export async function scoreRound(
   lockTs: number,
   mask: number,
   now: number,
+  mainPool: string = CRYPTO_POOL,
 ): Promise<boolean> {
+  // Same bar as the global boards (leaderboards/aggregate.ts): a vault with too few tickets or
+  // wallets proves nothing, and only the main pool counts (not canary or special-mode pools).
+  // A round that fails it is marked done without scores so it is never looked at again.
+  const vault = await env.DB.prepare(
+    `SELECT r.pool AS pool,
+            (SELECT COUNT(*) FROM tickets x WHERE x.round = r.address) AS tickets,
+            (SELECT COUNT(DISTINCT x.owner) FROM tickets x
+              WHERE x.round = r.address AND x.owner IS NOT NULL) AS owners
+       FROM rounds r WHERE r.address = ?1`,
+  )
+    .bind(round)
+    .first<{ pool: string; tickets: number; owners: number }>();
+  if (
+    !vault ||
+    vault.pool !== mainPool ||
+    vault.tickets < MIN_VAULT_TICKETS ||
+    vault.owners < MIN_VAULT_OWNERS
+  ) {
+    try {
+      await env.DB.prepare(
+        "INSERT INTO team_rounds_done (round, lock_ts, closed_at, processed_at, counted) VALUES (?1, ?2, ?2, ?3, 0)",
+      )
+        .bind(round, lockTs, now)
+        .run();
+    } catch (err) {
+      if (String(err).includes("UNIQUE") || String(err).includes("PRIMARY")) return false;
+      throw err;
+    }
+    return true;
+  }
   // Tickets of team members who were on the team at the lock. A tail that the wash rules flagged
   // (board_flags, ADR 0011) counts for nothing here either.
   const tix = await env.DB.prepare(
@@ -98,6 +136,9 @@ export async function scoreRound(
     ).bind(round, lockTs, now),
   ];
   for (const [teamId, tickets] of byTeam) {
+    // A vault the team filled alone proves nothing: at least one wallet from outside the team.
+    const inside = new Set(tickets.map((t) => t.wallet)).size;
+    if (vault.owners - inside < 1) continue;
     const s = scoreTeam(rosters.get(teamId) ?? [], tickets, mask);
     if (s.played === 0) continue;
     writes.push(

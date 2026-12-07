@@ -178,7 +178,7 @@ export function MatchesPage() {
       <PageHeader
         title="Matches"
         back={{ to: `/team/${slug}`, label: team.name }}
-        description="Two teams play the same vaults. Each vault, a team scores the average of its best five members. The higher total wins."
+        description="Two teams play the same vaults. Each vault, a team scores the average of all its members. The higher total wins."
         actions={
           captain && (
             <Button

@@ -133,37 +133,50 @@ export async function inviteHandle(
     .bind(team.id, target, now)
     .first();
   if (open) return { ok: true };
-  await env.DB.prepare(
+  // The daily cap is part of the INSERT, so two invites sent at once can't both slip under it.
+  const made = await env.DB.prepare(
     `INSERT INTO team_invites (team_id, wallet, created_by, max_uses, expires_at, created_at)
-     VALUES (?1, ?2, ?3, 1, ?4, ?5)`,
+     SELECT ?1, ?2, ?3, 1, ?4, ?5
+      WHERE (SELECT COUNT(*) FROM team_invites WHERE team_id = ?1 AND created_at > ?6) < ?7`,
   )
-    .bind(team.id, target, actor, now + TEAM_LIMITS.inviteTtlSecs, now)
+    .bind(
+      team.id,
+      target,
+      actor,
+      now + TEAM_LIMITS.inviteTtlSecs,
+      now,
+      now - 86_400,
+      TEAM_LIMITS.invitesPerDay,
+    )
     .run();
+  if (!made.meta.changes) throw invitesFull();
+  const inviteId = made.meta.last_row_id;
   ctx.waitUntil(
     notify(env, {
       kind: "team_invite",
       to: target,
       actor,
       ref: { type: "team", id: team.id },
-      dedupeKey: `team:${team.id}:invite:${target}`,
+      // One per invite, so a new invite after the first one expired still notifies.
+      dedupeKey: `team:${team.id}:invite:${target}:${inviteId}`,
       data: { team: team.name, slug: team.slug, teamId: team.id },
     }).catch(() => {}),
   );
   return { ok: true };
 }
 
-/** Ten new invites a day per team, links and handles together. */
+const invitesFull = () =>
+  new ApiException(
+    "rate_limited",
+    "This team has sent its invites for today. Try again tomorrow.",
+    {
+      problem: "invites_daily",
+    },
+  );
+
+/** Ten new invites a day per team, links and handles together (the INSERTs enforce it too). */
 async function assertInviteBudget(env: Env, teamId: string, now: number): Promise<void> {
-  const n = await invitesToday(env, teamId, now);
-  if (n >= TEAM_LIMITS.invitesPerDay) {
-    throw new ApiException(
-      "rate_limited",
-      "This team has sent its invites for today. Try again tomorrow.",
-      {
-        problem: "invites_daily",
-      },
-    );
-  }
+  if ((await invitesToday(env, teamId, now)) >= TEAM_LIMITS.invitesPerDay) throw invitesFull();
 }
 
 export async function invitesToday(env: Pick<Env, "DB">, teamId: string, now: number) {
@@ -185,9 +198,10 @@ export async function createLink(
   if (!isOpen(team)) notAvailable();
   await assertInviteBudget(env, team.id, now);
   const code = newCode();
-  await env.DB.prepare(
+  const made = await env.DB.prepare(
     `INSERT INTO team_invites (team_id, code, created_by, max_uses, expires_at, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6
+      WHERE (SELECT COUNT(*) FROM team_invites WHERE team_id = ?1 AND created_at > ?7) < ?8`,
   )
     .bind(
       team.id,
@@ -196,8 +210,11 @@ export async function createLink(
       Math.min(maxUses, TEAM_LIMITS.linkMaxUses),
       now + TEAM_LIMITS.inviteTtlSecs,
       now,
+      now - 86_400,
+      TEAM_LIMITS.invitesPerDay,
     )
     .run();
+  if (!made.meta.changes) throw invitesFull();
   return (await env.DB.prepare("SELECT * FROM team_invites WHERE code = ?1")
     .bind(code)
     .first<InviteRow>()) as InviteRow;
@@ -247,21 +264,24 @@ export async function joinTeam(
   if (!isOpen(team)) notAvailable();
   const mine = await membershipOf(env, team.id, wallet);
   if (mine?.status === "active") return { role: mine.role };
-  if (!isAdminWallet(env, wallet)) {
-    if (!(await canInteract(env, wallet, team.captain, "invite")).ok) notAvailable();
-    if ((await blockedSet(env, team.captain)).has(wallet)) notAvailable();
-  }
-  const invite = code
-    ? await env.DB.prepare("SELECT * FROM team_invites WHERE team_id = ?1 AND code = ?2")
-        .bind(team.id, code)
-        .first<InviteRow>()
-    : await env.DB.prepare(
-        `SELECT * FROM team_invites WHERE team_id = ?1 AND wallet = ?2 AND code IS NULL
+  // A block gets the same answer as an invite that doesn't work: nobody learns they are blocked.
+  const blocked =
+    !isAdminWallet(env, wallet) &&
+    (!(await canInteract(env, wallet, team.captain, "invite")).ok ||
+      (await blockedSet(env, team.captain)).has(wallet));
+  const invite = blocked
+    ? null
+    : code
+      ? await env.DB.prepare("SELECT * FROM team_invites WHERE team_id = ?1 AND code = ?2")
+          .bind(team.id, code)
+          .first<InviteRow>()
+      : await env.DB.prepare(
+          `SELECT * FROM team_invites WHERE team_id = ?1 AND wallet = ?2 AND code IS NULL
            AND revoked_at IS NULL AND expires_at > ?3 AND uses < max_uses
          ORDER BY id DESC LIMIT 1`,
-      )
-        .bind(team.id, wallet, now)
-        .first<InviteRow>();
+        )
+          .bind(team.id, wallet, now)
+          .first<InviteRow>();
   // A removed player gets back in only by a new invite to their own handle.
   if (!invite || (mine?.status === "removed" && code)) {
     throw new ApiException("forbidden", "That invite doesn't work. Ask for a new one.", {
@@ -433,17 +453,26 @@ export async function transferCaptain(
       throw new ApiException("conflict", "That player already leads a team.", { problem: "owned" });
     }
   }
+  // The old captain becomes an officer: the officer cap is checked in the same statement.
   const res = await env.DB.batch([
     env.DB.prepare(
-      `UPDATE team_teams SET captain = ?3, updated_at = ?4 WHERE id = ?1 AND captain = ?2`,
-    ).bind(team.id, actor, target, now),
+      `UPDATE team_teams SET captain = ?3, updated_at = ?4 WHERE id = ?1 AND captain = ?2
+          AND (SELECT COUNT(*) FROM team_members WHERE team_id = ?1 AND status = 'active'
+                AND role = 'officer' AND wallet <> ?3) < ?5`,
+    ).bind(team.id, actor, target, now, TEAM_LIMITS.officersMax),
     env.DB.prepare(
       `UPDATE team_members SET role = CASE wallet WHEN ?3 THEN 'captain' ELSE 'officer' END
         WHERE team_id = ?1 AND wallet IN (?2, ?3) AND status = 'active'
           AND EXISTS (SELECT 1 FROM team_teams WHERE id = ?1 AND captain = ?3)`,
     ).bind(team.id, actor, target),
   ]);
-  if (!res[0]?.meta.changes) throw new ApiException("conflict", "Something changed. Try again.");
+  if (!res[0]?.meta.changes) {
+    throw new ApiException(
+      "conflict",
+      `A team can have ${TEAM_LIMITS.officersMax} officers, and you become one. Remove an officer first, or try again.`,
+      { problem: "officers_full" },
+    );
+  }
   forgetAccess(team.id);
   say(env, ctx, team, "The team has a new captain.");
 }

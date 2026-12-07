@@ -9,6 +9,7 @@ import {
   TEAM_LIMITS,
   type TeamMatchView,
 } from "@safecrack/shared/teams";
+import { type CronBudget, isSubrequestLimit } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import {
@@ -21,7 +22,7 @@ import {
 } from "./deps";
 import { activeRoster } from "./members";
 import {
-  addHistory,
+  historyStatement,
   isAdminWallet,
   isPublicLive,
   notAvailable,
@@ -48,10 +49,12 @@ export interface MatchRow {
   updated_at: number;
   decided_at: number | null;
   finished_at: number | null;
+  a_notified_at: number | null;
+  b_notified_at: number | null;
 }
 
 const COLS = `id, a_team, b_team, rounds, starts_at, status, a_milli, b_milli, rounds_done,
-  created_by, created_at, updated_at, decided_at, finished_at`;
+  created_by, created_at, updated_at, decided_at, finished_at, a_notified_at, b_notified_at`;
 const PENDING = "('proposed', 'accepted', 'live')";
 
 const newId = () =>
@@ -74,6 +77,11 @@ export async function matchesOf(env: Pick<Env, "DB">, teamId: string, limit = 30
 
 // ---------- propose and answer ----------
 
+const pendingFull = () =>
+  new ApiException("conflict", "Too many open matches, or that team said no recently.", {
+    problem: "pending",
+  });
+
 export async function proposeMatch(
   env: Env,
   ctx: Ctx,
@@ -94,9 +102,6 @@ export async function proposeMatch(
       field: "startsAt",
     });
   }
-  if (!isAdminWallet(env, actor) && !(await canInteract(env, actor, b.captain, "invite")).ok) {
-    notAvailable();
-  }
   for (const t of [a, b]) {
     if ((await activeRoster(env, t.id)).length < TEAM_LIMITS.minRanked) {
       throw new ApiException(
@@ -108,13 +113,19 @@ export async function proposeMatch(
       );
     }
   }
+  // A blocked captain gets the ordinary "too many open matches" answer, so nobody learns of a block.
+  if (!isAdminWallet(env, actor) && !(await canInteract(env, actor, b.captain, "invite")).ok) {
+    throw pendingFull();
+  }
   const id = newId();
   // The pending caps and the decline pause are part of the INSERT, so a double submit can't pass.
   const r = await env.DB.prepare(
     `INSERT INTO team_matches (id, a_team, b_team, rounds, starts_at, status, created_by, created_at, updated_at)
      SELECT ?1, ?2, ?3, ?4, ?5, 'proposed', ?6, ?7, ?7
       WHERE (SELECT COUNT(*) FROM team_matches WHERE (a_team = ?2 OR b_team = ?2) AND status IN ${PENDING}) < ?8
-        AND (SELECT COUNT(*) FROM team_matches WHERE (a_team = ?3 OR b_team = ?3) AND status IN ${PENDING}) < ?8
+        AND (SELECT COUNT(*) FROM team_matches WHERE b_team = ?3 AND status = 'proposed') < ?10
+        AND NOT EXISTS (SELECT 1 FROM team_matches WHERE status IN ${PENDING}
+              AND ((a_team = ?2 AND b_team = ?3) OR (a_team = ?3 AND b_team = ?2)))
         AND NOT EXISTS (SELECT 1 FROM team_matches WHERE status = 'declined' AND decided_at > ?9
               AND ((a_team = ?2 AND b_team = ?3) OR (a_team = ?3 AND b_team = ?2)))`,
   )
@@ -128,13 +139,10 @@ export async function proposeMatch(
       now,
       TEAM_LIMITS.pendingMatchesMax,
       now - TEAM_LIMITS.redeclineSecs,
+      TEAM_LIMITS.incomingMatchesMax,
     )
     .run();
-  if (!r.meta.changes) {
-    throw new ApiException("conflict", "Too many open matches, or that team said no recently.", {
-      problem: "pending",
-    });
-  }
+  if (!r.meta.changes) throw pendingFull();
   ctx.waitUntil(
     notify(env, {
       kind: "challenge_invite",
@@ -213,7 +221,7 @@ export interface Progress {
 /** Rounds scored since the match start (at most N), and each team's score in them. 2 D1 calls. */
 export async function progressOf(env: Pick<Env, "DB">, m: MatchRow): Promise<Progress> {
   const rounds = await env.DB.prepare(
-    "SELECT round FROM team_rounds_done WHERE lock_ts >= ?1 ORDER BY lock_ts LIMIT ?2",
+    "SELECT round FROM team_rounds_done WHERE lock_ts >= ?1 AND counted = 1 ORDER BY lock_ts LIMIT ?2",
   )
     .bind(m.starts_at, m.rounds)
     .all<{ round: string }>();
@@ -243,7 +251,12 @@ export async function progressOf(env: Pick<Env, "DB">, m: MatchRow): Promise<Pro
  * the finished. Each step is its own statement and safe to repeat, so a tick that is cut off just
  * carries on at the next one. `maxLive` bounds the work (3 D1 calls per match).
  */
-export async function matchesTick(env: Env, ctx: Ctx, now: number, maxLive = 2): Promise<number> {
+export async function matchesTick(
+  env: Env,
+  now: number,
+  maxLive = 2,
+  budget?: CronBudget,
+): Promise<number> {
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE team_matches SET status = 'cancelled', updated_at = ?1
@@ -260,64 +273,110 @@ export async function matchesTick(env: Env, ctx: Ctx, now: number, maxLive = 2):
     .all<MatchRow>();
   let n = 0;
   for (const m of live.results) {
-    await advance(env, ctx, m, now);
+    await advance(env, m, now);
     n++;
+  }
+  // Results of finished matches that still need their chat post: only with D1 calls to spare.
+  if (!budget || budget.d1.remaining >= NOTIFY_CALLS + 4) {
+    try {
+      await notifyFinished(env, now);
+    } catch (err) {
+      if (isSubrequestLimit(err)) throw err;
+      console.error("teams: result post failed, will retry", err);
+    }
   }
   return n;
 }
 
-async function advance(env: Env, ctx: Ctx, m: MatchRow, now: number) {
+async function advance(env: Env, m: MatchRow, now: number) {
   const p = await progressOf(env, m);
   const complete = p.roundsDone >= m.rounds;
   const stale = !complete && now > m.starts_at + TEAM_LIMITS.matchLiveMaxSecs;
   const status: MatchStatus = complete ? "final" : stale ? "cancelled" : "live";
-  const r = await env.DB.prepare(
+  const update = env.DB.prepare(
     `UPDATE team_matches SET a_milli = ?2, b_milli = ?3, rounds_done = ?4, status = ?5, updated_at = ?6,
        finished_at = CASE WHEN ?5 = 'live' THEN NULL ELSE ?6 END
       WHERE id = ?1 AND status = 'live'`,
-  )
-    .bind(m.id, p.aMilli, p.bMilli, p.roundsDone, status, now)
-    .run();
-  if (!r.meta.changes || status !== "final") return;
-  await finish(env, ctx, { ...m, a_milli: p.aMilli, b_milli: p.bMilli }, now);
+  ).bind(m.id, p.aMilli, p.bMilli, p.roundsDone, status, now);
+  if (status !== "final") {
+    await update.run();
+    return;
+  }
+  // The result and both history rows go in ONE batch: a tick cut off before it leaves the match
+  // live (the next tick redoes it), and one that got through leaves nothing missing. The chat
+  // post and the win announcement come later (notifyFinished) and can be retried.
+  const [a, b] = await Promise.all([teamById(env, m.a_team), teamById(env, m.b_team)]);
+  const writes = [update];
+  if (a && b) {
+    const done = { ...m, a_milli: p.aMilli, b_milli: p.bMilli };
+    writes.push(
+      historyStatement(env, a.id, "match", historyLine(done, a, b, "a"), now, `match:${m.id}`),
+      historyStatement(env, b.id, "match", historyLine(done, b, a, "b"), now, `match:${m.id}`),
+    );
+  }
+  await env.DB.batch(writes);
 }
 
 const pts = (milli: number) => (milli / 1000).toFixed(1);
+const scoreText = (m: MatchRow) => `${pts(m.a_milli)} to ${pts(m.b_milli)}`;
 
-async function finish(env: Env, ctx: Ctx, m: MatchRow, now: number) {
-  const [a, b] = await Promise.all([teamById(env, m.a_team), teamById(env, m.b_team)]);
-  if (!a || !b) return;
+function historyLine(m: MatchRow, t: TeamRow, o: TeamRow, mine: "a" | "b"): string {
   const w = matchWinner(m.a_milli, m.b_milli);
-  const score = `${pts(m.a_milli)} to ${pts(m.b_milli)}`;
-  const line = (t: TeamRow, o: TeamRow, mine: "a" | "b") =>
-    w === "draw"
-      ? `Drew with ${o.name}, ${score}`
-      : w === mine
-        ? `Beat ${o.name}, ${score}`
-        : `Lost to ${o.name}, ${score}`;
-  await Promise.all([
-    addHistory(env, a.id, "match", line(a, b, "a"), now, `match:${m.id}`),
-    addHistory(env, b.id, "match", line(b, a, "b"), now, `match:${m.id}`),
-  ]);
-  for (const t of [a, b]) {
-    const o = t.id === a.id ? b : a;
-    ctx.waitUntil(
-      postSystemMessage(
-        env,
-        roomIdFor("team", t.id),
-        w === "draw"
-          ? `Match over: a draw with ${o.name}, ${score}.`
-          : `Match over: ${(w === "a" ? a : b).name} won, ${score}.`,
-        { pinned: true },
-      ).catch(() => {}),
-    );
-  }
-  if (w !== "draw") {
-    const winner = w === "a" ? a : b;
-    if (isPublicLive(winner)) {
-      ctx.waitUntil(announce(env, winner, m, now));
+  const score = scoreText(m);
+  return w === "draw"
+    ? `Drew with ${o.name}, ${score}`
+    : w === mine
+      ? `Beat ${o.name}, ${score}`
+      : `Lost to ${o.name}, ${score}`;
+}
+
+/** D1 calls notifyFinished may spend: 2 reads, then about 3 per team (post, pin, mark). */
+export const NOTIFY_CALLS = 12;
+const NOTIFY_GIVE_UP_SECS = 86_400;
+
+/**
+ * Posts the pinned result in each team's chat and announces a public win, for one finished match
+ * at a time. Each team's step is marked done when it is through, so a budget cut or a failed post
+ * is retried on the next tick (and the announcement has a dedupe key). A match that still fails
+ * a day after it ended is marked done so it can't be retried forever.
+ */
+export async function notifyFinished(env: Env, now: number): Promise<number> {
+  const m = await env.DB.prepare(
+    `SELECT ${COLS} FROM team_matches
+      WHERE status = 'final' AND (a_notified_at IS NULL OR b_notified_at IS NULL)
+      ORDER BY finished_at LIMIT 1`,
+  ).first<MatchRow>();
+  if (!m) return 0;
+  const [a, b] = await Promise.all([teamById(env, m.a_team), teamById(env, m.b_team)]);
+  const w = matchWinner(m.a_milli, m.b_milli);
+  const score = scoreText(m);
+  const stale = now - (m.finished_at ?? now) > NOTIFY_GIVE_UP_SECS;
+  for (const side of ["a", "b"] as const) {
+    if ((side === "a" ? m.a_notified_at : m.b_notified_at) !== null) continue;
+    const t = side === "a" ? a : b;
+    const o = side === "a" ? b : a;
+    try {
+      if (t && o) {
+        await postSystemMessage(
+          env,
+          roomIdFor("team", t.id),
+          w === "draw"
+            ? `Match over: a draw with ${o.name}, ${score}.`
+            : `Match over: ${(w === "a" ? a : b)?.name} won, ${score}.`,
+          { pinned: true },
+        );
+        if (w === side && isPublicLive(t)) await announce(env, t, m, m.finished_at ?? now);
+      }
+    } catch (err) {
+      if (!stale) throw err;
     }
+    await env.DB.prepare(
+      `UPDATE team_matches SET ${side}_notified_at = ?2 WHERE id = ?1 AND ${side}_notified_at IS NULL`,
+    )
+      .bind(m.id, now)
+      .run();
   }
+  return 1;
 }
 
 /** A win goes to the captain's followers only if their profile and wallet are public. */

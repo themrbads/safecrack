@@ -380,8 +380,8 @@ test.describe("screens", () => {
       await h1(page, "Start a team");
       await page.getByLabel("Team name").fill("Mint Condition");
       await page.getByLabel("Tag").fill("mnt");
-      await page.locator('label.tm-pick[title="Ocean"]').click();
-      await page.locator('label.tm-pick[title="Gem"]').click();
+      await page.getByLabel("Colour").selectOption("ocean");
+      await page.getByLabel("Emblem").selectOption("gem");
       await noSideways(page);
       await axe(page);
       await shoot(page, "create-content", size);

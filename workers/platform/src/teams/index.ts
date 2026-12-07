@@ -42,11 +42,11 @@ const BOARD_CALLS = 12;
 export const teamsJob: Job = {
   name: "teams",
   due: (minute) => minute % 10 === 3,
-  async run(env, ctx, scheduledTime, budget) {
+  async run(env, _ctx, scheduledTime, budget) {
     if (env.FEATURE_TEAMS !== "on") return;
     const now = Math.floor(scheduledTime / 1000);
     await scoreNextRounds(env, now, 2);
-    await matchesTick(env, ctx, now, 2);
+    await matchesTick(env, now, 2, budget);
     await rollupPage(env, now);
     if (budget && budget.d1.remaining < BOARD_CALLS + 2) return;
     const dirty = await env.DB.prepare(
