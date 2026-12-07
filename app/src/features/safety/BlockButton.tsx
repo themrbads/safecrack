@@ -4,12 +4,12 @@ import { sapi } from "./api";
 import "./safety.css";
 
 export function BlockButton({
-  wallet,
+  target,
   blocked = false,
   onChange,
   className = "btn btn-ghost btn-small",
 }: {
-  wallet: string;
+  target: string;
   blocked?: boolean;
   onChange?: (blocked: boolean) => void;
   className?: string;
@@ -23,7 +23,7 @@ export function BlockButton({
     setBusy(true);
     setError("");
     try {
-      await sapi(`/blocks/${wallet}`, next ? "POST" : "DELETE");
+      await sapi(`/blocks/${encodeURIComponent(target)}`, next ? "POST" : "DELETE");
       setOn(next);
       setAsking(false);
       onChange?.(next);
