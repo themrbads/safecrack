@@ -66,7 +66,7 @@ credentialRoutes.get("/credentials/mine", requireSession, async (c) => {
   ]);
   const claims = new Map(
     (
-      rows[1]?.results as {
+      (rows[1]?.results ?? []) as {
         achievement: string;
         mint: string;
         state: string;
@@ -75,7 +75,7 @@ credentialRoutes.get("/credentials/mine", requireSession, async (c) => {
     ).map((r) => [r.achievement, r]),
   );
   const items = (
-    rows[0]?.results as { achievement_id: string; tier: string; earned_at: number }[]
+    (rows[0]?.results ?? []) as { achievement_id: string; tier: string; earned_at: number }[]
   ).flatMap((r) => {
     const def = credentialDef(r.achievement_id);
     if (!def) return [];
