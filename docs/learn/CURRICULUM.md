@@ -38,7 +38,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.1.31 | Advanced Frontend Engineering | PWA architecture | [web-push-vapid](../research/web-push-vapid.md) (service worker `push` and `notificationclick`, permission flow, iOS install rule); [sw.js](../../app/public/sw.js); [usePush.ts](../../app/src/features/notifications/usePush.ts) |
 | L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
 | L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
-| L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
+| L13.1.34 | Advanced Frontend Engineering | Dashboard design || [ADR 0032](../adr/0032-partner-analytics-privacy.md) (counts, small-number rule); `app/src/features/partners/DashboardPage.tsx`, `AnalyticsTab.tsx` |
 | L13.1.35 | Advanced Frontend Engineering | Optimistic UI || [react-architecture-state](../research/react-architecture-state.md) (expectations); `app/src/lib/game.ts` (`withExpected`) |
 | L13.1.36 | Advanced Frontend Engineering | Loading states || `app/src/app/AppShell.tsx` (skeleton), `app/src/features/ticket-builder/BuyTrack.tsx` |
 | L13.1.37 | Advanced Frontend Engineering | Error states || `app/src/app/AppShell.tsx` (offline, `ScreenBoundary`), `app/src/state/actions.ts` (`buyErrorText`) |
@@ -608,7 +608,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures |  |
 | L13.16.22 | Product Management And Game Economics / Game Economics | Revenue models |  |
 | L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions || [game-mode-design](../research/game-mode-design.md) (sponsor shown only with an indexed `PotFunded`); `workers/platform/src/modes/registry.ts` |
-| L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics |  |
+| L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics || [partner-sponsorship-models](../research/partner-sponsorship-models.md); [ADR 0030](../adr/0030-partner-sponsorship-money-flow.md); `workers/platform/src/partners/campaigns.ts` (`fundingProof`) |
 | L13.16.25 | Product Management And Game Economics / Game Economics | Game theory |  |
 | L13.16.26 | Product Management And Game Economics / Game Economics | Probability || [game-mode-design](../research/game-mode-design.md) (win chance per ticket from observed yes-rates, nested move bands) |
 | L13.16.27 | Product Management And Game Economics / Game Economics | Expected value || [game-mode-design](../research/game-mode-design.md) (best-ticket win chance per mode) |

@@ -17,6 +17,7 @@ import { InboxPage } from "../features/notifications/InboxPage";
 import { PrefsPage } from "../features/notifications/PrefsPage";
 import { ModesPage } from "../features/modes/ModesPage";
 import { ModeVaultPage } from "../features/modes/ModeVaultPage";
+import { AdminRoute, ApplyRoute, DashboardRoute, HomeRoute, PRoute } from "../features/partners/routes";
 import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
@@ -58,7 +59,12 @@ export const routes: RouteObject[] = [
       // Lazy: the discussions code (and zod, for the shared text rules) loads only on these routes.
       { path: "discuss", lazy: async () => ({ Component: (await import("../features/discussions/DiscussPage")).DiscussPage }) },
       { path: "discuss/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).ThreadPage }) },
-      { path: "p/:postId", lazy: async () => ({ Component: (await import("../features/discussions/ThreadPage")).PostRedirect }) },
+      // /p/:x is a discussion post (a ULID) or a partner page (a slug); PRoute tells them apart.
+      { path: "p/:postId", element: <PRoute /> },
+      { path: "partners", element: <HomeRoute /> },
+      { path: "partners/apply", element: <ApplyRoute /> },
+      { path: "partners/admin", element: <AdminRoute /> },
+      { path: "partners/:slug", element: <DashboardRoute /> },
       { path: "modes", element: <ModesPage /> },
       { path: "modes/:pool", element: <ModeVaultPage /> },
       { path: "leaderboard", element: <LeaderboardPage /> },

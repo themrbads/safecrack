@@ -113,12 +113,11 @@ describe("logo sniffing", () => {
     expect(sniffLogo(png())).toBe("image/png");
     expect(sniffLogo(webp())).toBe("image/webp");
   });
+  const ascii = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
   it("refuses SVG, GIF, HTML and short input", () => {
-    expect(
-      sniffLogo(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')),
-    ).toBeNull();
-    expect(sniffLogo(new TextEncoder().encode("GIF89a" + "0".repeat(20)))).toBeNull();
-    expect(sniffLogo(new TextEncoder().encode("<html><script>1</script></html>"))).toBeNull();
+    expect(sniffLogo(ascii('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBeNull();
+    expect(sniffLogo(ascii(`GIF89a${"0".repeat(20)}`))).toBeNull();
+    expect(sniffLogo(ascii("<html><script>1</script></html>"))).toBeNull();
     expect(sniffLogo(Uint8Array.from([0x89, 0x50]))).toBeNull();
   });
 });

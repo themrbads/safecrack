@@ -498,22 +498,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | todo |  |  |
 | F8.5.09 | Additional Ecosystem Opportunities | Solana mobile experiences | W6 | solana-extras | todo |  |  |
 | F8.5.10 | Additional Ecosystem Opportunities | Third-party application integrations | W6 | solana-extras | todo |  |  |
-| F8.6.01 | Partner-Sponsored Vaults | DeFi protocols | W6 | partners | todo |  |  |
-| F8.6.02 | Partner-Sponsored Vaults | NFT communities | W6 | partners | todo |  |  |
-| F8.6.03 | Partner-Sponsored Vaults | Solana infrastructure providers | W6 | partners | todo |  |  |
-| F8.6.04 | Partner-Sponsored Vaults | Wallet providers | W6 | partners | todo |  |  |
-| F8.6.05 | Partner-Sponsored Vaults | Token ecosystems | W6 | partners | todo |  |  |
-| F8.6.06 | Partner-Sponsored Vaults | Developer communities | W6 | partners | todo |  |  |
-| F8.6.07 | Partner-Sponsored Vaults | Solana ecosystem organizations | W6 | partners | todo |  |  |
-| F8.6.08 | Partner-Sponsored Vaults | Sponsored vault creation | W6 | partners | todo |  |  |
-| F8.6.09 | Partner-Sponsored Vaults | Partner branding | W6 | partners | todo |  |  |
-| F8.6.10 | Partner-Sponsored Vaults | Custom descriptions | W6 | partners | todo |  |  |
-| F8.6.11 | Partner-Sponsored Vaults | Sponsored prize pools | W6 | partners | todo |  |  |
-| F8.6.12 | Partner-Sponsored Vaults | Partner announcements | W6 | partners | todo |  |  |
-| F8.6.13 | Partner-Sponsored Vaults | Campaign tracking | W6 | partners | todo |  |  |
-| F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | todo |  |  |
-| F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | todo |  |  |
-| F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | todo |  |  |
+| F8.6.01 | Partner-Sponsored Vaults | DeFi protocols | W6 | partners | review | #PRNUM | apply form with `kind` defi; admin approves (`/partners/apply`, `/partners/admin`) |
+| F8.6.02 | Partner-Sponsored Vaults | NFT communities | W6 | partners | review | #PRNUM | kind nft |
+| F8.6.03 | Partner-Sponsored Vaults | Solana infrastructure providers | W6 | partners | review | #PRNUM | kind infra |
+| F8.6.04 | Partner-Sponsored Vaults | Wallet providers | W6 | partners | review | #PRNUM | kind wallet |
+| F8.6.05 | Partner-Sponsored Vaults | Token ecosystems | W6 | partners | review | #PRNUM | kind token |
+| F8.6.06 | Partner-Sponsored Vaults | Developer communities | W6 | partners | review | #PRNUM | kind dev_community |
+| F8.6.07 | Partner-Sponsored Vaults | Solana ecosystem organizations | W6 | partners | review | #PRNUM | kind ecosystem_org |
+| F8.6.08 | Partner-Sponsored Vaults | Sponsored vault creation | W6 | partners | review | #PRNUM | campaign request, then admin builds the vault with `scripts/partner-vault.mjs` (canary first); ADR 0030 |
+| F8.6.09 | Partner-Sponsored Vaults | Partner branding | W6 | partners | review | #PRNUM | accent, tagline, logo as a theme layer with a contrast fallback; ADR 0031 |
+| F8.6.10 | Partner-Sponsored Vaults | Custom descriptions | W6 | partners | review | #PRNUM | description up to 600 chars, escaped everywhere |
+| F8.6.11 | Partner-Sponsored Vaults | Sponsored prize pools | W6 | partners | review | #PRNUM | partner wallet calls `fund_pot`; `PotFunded` from team wallets is the proof with explorer link; Worker never moves money |
+| F8.6.12 | Partner-Sponsored Vaults | Partner announcements | W6 | partners | review | #PRNUM | 1 a day, content check, admin approval, then `notify()` to followers only (`partner_announcement`) |
+| F8.6.13 | Partner-Sponsored Vaults | Campaign tracking | W6 | partners | review | #PRNUM | `partner_campaigns` and `partner_campaign_daily`, `partnersJob` rollup at minute % 10 |
+| F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | review | #PRNUM | counts only, cells under 5 players hidden; ADR 0032 |
+| F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | partial | #PRNUM | partial: the co-branded campaign cards ship on `/p/:slug`; competition standings (`/p/:slug/c/:id`) wait for `tournaments` |
+| F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | review | #PRNUM | `/partners/:slug` dashboard: campaigns, analytics, announcements, rewards, settings |
 | F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | todo |  |  |
 | F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | todo |  |  |
 | F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | todo |  |  |
@@ -566,13 +566,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | todo |  |  |
 | F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | todo |  |  |
 | F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | todo |  |  |
-| F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
-| F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | todo |  |  |
-| F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | todo |  |  |
-| F9.6.04 | White-Label Experiences | Configurable game experiences | W6 | partners | todo |  |  |
-| F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | todo |  |  |
-| F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | todo |  |  |
-| F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | todo |  |  |
+| F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | review | #PRNUM | a sponsored vault is the partner-specific vault (vault-modes theme, partner branding) |
+| F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | partial | #PRNUM | partial: waits for `tournaments`; the partner page and campaign cards are ready for it |
+| F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | review | #PRNUM | same as F8.6.09 |
+| F9.6.04 | White-Label Experiences | Configurable game experiences | W6 | partners | review | #PRNUM | partner picks from vault-modes themes and call sets, no new rules |
+| F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | review | #PRNUM | same as F8.6.14 |
+| F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | partial | #PRNUM | partial: scopes are stored and shown (`partner_key_grants`, `scopesForKey`); public-api middleware reads them when it lands |
+| F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | review | #PRNUM | XP and a badge for played and won, events `partner:<campaign>:<wallet>:<kind>`, no money |
 | F10.1.01 | Retention Features | Daily challenges | W2 | progression | review | #19 |  |
 | F10.1.02 | Retention Features | Weekly challenges | W2 | progression | review | #19 |  |
 | F10.1.03 | Retention Features | Streaks | W2 | progression | review | #19 |  |
@@ -908,14 +908,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | todo |  |  |
 | P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | todo |  |  |
 | P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | todo |  |  |
-| P16.01 | Partner Ecosystem | Partner registration | W6 | partners | todo |  |  |
-| P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | todo |  |  |
-| P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | todo |  |  |
-| P16.04 | Partner Ecosystem | Campaign management | W6 | partners | todo |  |  |
-| P16.05 | Partner Ecosystem | Custom branding | W6 | partners | todo |  |  |
-| P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | todo |  |  |
-| P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | todo |  |  |
-| P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | todo |  |  |
+| P16.01 | Partner Ecosystem | Partner registration | W6 | partners | review | #PRNUM | registration, slug rules, Turnstile (needs site key, H-PARTNERS), admin approval log |
+| P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | review | #PRNUM | dashboard |
+| P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | review | #PRNUM | sponsored vaults (admin step plus partner funding) |
+| P16.04 | Partner Ecosystem | Campaign management | W6 | partners | review | #PRNUM | campaign request, cancel, open cap of 3 |
+| P16.05 | Partner Ecosystem | Custom branding | W6 | partners | review | #PRNUM | branding |
+| P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | review | #PRNUM | analytics |
+| P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | review | #PRNUM | reward configuration |
+| P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | partial | #PRNUM | partial: same as F9.6.06 |
 | P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | todo |  |  |
 | P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | todo |  |  |
 | P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | todo |  |  |

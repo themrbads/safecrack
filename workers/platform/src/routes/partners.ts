@@ -28,7 +28,7 @@ import { isAdminWallet } from "../communities/store";
 import type { AppBindings } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
-import { rateLimit } from "../lib/rate-limit";
+import { rateLimit, refundLimit } from "../lib/rate-limit";
 import { verifyTurnstile } from "../lib/turnstile";
 import { jsonBody } from "../lib/validate";
 import { getProfileCards } from "../profiles/cards";
@@ -145,7 +145,14 @@ partnerRoutes.post("/partners", requireSession, jsonBody(zApplyPartner), async (
     hostname: new URL(c.req.url).hostname,
     action: "partner_apply",
   });
-  const row = await applyPartner(c.env, wallet, body);
+  let row: PartnerRow;
+  try {
+    row = await applyPartner(c.env, wallet, body);
+  } catch (err) {
+    // A refused application (bad name, taken slug) doesn't use up one of the 3 a day.
+    await refundLimit(c.env, `partners:apply:${wallet}`);
+    throw err;
+  }
   return c.json({ partner: teamView(row, false) }, 201);
 });
 
@@ -324,12 +331,8 @@ partnerRoutes.get("/partners/:slug/campaigns/:id/analytics", requireSession, asy
     campaignAnalytics(c.env, p, camp.id),
     fundingProof(c.env, p, camp),
   ]);
-  // Funders are cards, never raw wallets (a hidden wallet stays hidden, even from its own team).
-  const cards = await getProfileCards(
-    c.env,
-    funding.rows.map((r) => r.funder),
-    me(c),
-  );
+  // Every credited funder is a wallet on the partner's own team, so rows carry the signature and
+  // explorer link (the proof) and no wallet at all.
   c.header("cache-control", "private, max-age=60");
   return c.json({
     ...analytics,
@@ -340,7 +343,6 @@ partnerRoutes.get("/partners/:slug/campaigns/:id/analytics", requireSession, asy
         amount: r.amount,
         at: r.at,
         url: r.url,
-        funder: cards.get(r.funder) ?? null,
       })),
     },
   });
@@ -373,7 +375,7 @@ partnerRoutes.post(
 doc("get", "/p/{slug}", "The public, branded partner page (approved partners only)");
 partnerRoutes.get("/p/:slug", async (c) => {
   const p = await partnerBySlug(c.env, slugOf(c));
-  if (!p || p.status !== "approved") throw new ApiException("not_found", "Not available");
+  if (p?.status !== "approved") throw new ApiException("not_found", "Not available");
   const now = nowSecs();
   const [campaigns, hasLogo, camp] = await Promise.all([
     publicCampaigns(c.env, p),
@@ -406,7 +408,7 @@ partnerRoutes.get("/p/:slug/logo", async (c) => {
 // taken from the URL, so this can never redirect to a place the partner didn't list.
 partnerRoutes.get("/p/:slug/go", async (c) => {
   const p = await partnerBySlug(c.env, slugOf(c));
-  if (!p || p.status !== "approved") throw new ApiException("not_found", "Not available");
+  if (p?.status !== "approved") throw new ApiException("not_found", "Not available");
   const i = Number(c.req.query("i"));
   const target = Number.isInteger(i) && i >= 0 ? parseLinks(p.links)[i] : undefined;
   if (!target) throw new ApiException("not_found", "Not available");
@@ -422,7 +424,7 @@ doc("post", "/p/{slug}/follow", "Follow a partner to get its approved announceme
 });
 partnerRoutes.post("/p/:slug/follow", requireSession, async (c) => {
   const p = await partnerBySlug(c.env, slugOf(c));
-  if (!p || p.status !== "approved") throw new ApiException("not_found", "Not available");
+  if (p?.status !== "approved") throw new ApiException("not_found", "Not available");
   await rateLimit(c.env, `partners:follow:${me(c)}`, 30, 3600);
   const now = nowSecs();
   const [ins] = await c.env.DB.batch([
@@ -439,7 +441,7 @@ partnerRoutes.post("/p/:slug/follow", requireSession, async (c) => {
 });
 partnerRoutes.delete("/p/:slug/follow", requireSession, async (c) => {
   const p = await partnerBySlug(c.env, slugOf(c));
-  if (!p || p.status !== "approved") throw new ApiException("not_found", "Not available");
+  if (p?.status !== "approved") throw new ApiException("not_found", "Not available");
   const r = await c.env.DB.prepare(
     "DELETE FROM partner_follows WHERE partner_id = ?1 AND wallet = ?2",
   )
@@ -457,7 +459,7 @@ partnerRoutes.delete("/p/:slug/follow", requireSession, async (c) => {
 partnerRoutes.get("/p/:slug/follow", async (c) => {
   const viewer = await viewerOf(c);
   const p = await partnerBySlug(c.env, slugOf(c));
-  if (!p || p.status !== "approved") throw new ApiException("not_found", "Not available");
+  if (p?.status !== "approved") throw new ApiException("not_found", "Not available");
   if (!viewer) return c.json({ following: false });
   const r = await c.env.DB.prepare(
     "SELECT 1 AS x FROM partner_follows WHERE partner_id = ?1 AND wallet = ?2",
