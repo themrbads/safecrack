@@ -1,10 +1,5 @@
-// Cron job registry. Every Wave 2+ workstream that needs periodic work adds ONE line to `jobs`
-// (keep it sorted by name). The Worker's minute cron runs the indexer step first, then each job
-// in order, each in its own try/catch so one failing job never stops the others.
-//
-// Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
-// indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
-// pages and keep a cursor so the next tick carries on.
+// The minute cron runs the indexer first. Jobs share its external and D1 request budgets and
+// stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
@@ -12,6 +7,7 @@ import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
 // (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
 import { crowdRollupJob } from "./insights/job";
+import { CronBudget, isSubrequestLimit } from "./lib/cron-budget";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { socialNightly } from "./social/discovery";
@@ -24,17 +20,32 @@ import { statsRollupJob } from "./profiles/job";
 export interface Job {
   /** Short stable name, used in logs. */
   name: string;
-  /** `scheduledTime` is the cron's ms timestamp (use it, not Date.now(), for "which tick is this"). */
-  run(env: Env, ctx: ExecutionContext, scheduledTime: number): Promise<void>;
+  /** UTC minute within the hour. Omit for a job that runs on every tick. */
+  due?(minute: number): boolean;
+  /**
+   * Whether a run that was deferred at this UTC minute is worth running on a later tick. Only
+   * for minute-keyed work that nothing else would redo before the next hour or sweep.
+   */
+  catchUp?(minute: number): boolean;
+  /** Use the trigger timestamp for the scheduled tick. A caught-up run gets the missed time. */
+  run(env: Env, ctx: ExecutionContext, scheduledTime: number, budget?: CronBudget): Promise<void>;
 }
 
 export const jobs: Job[] = [
   mediaCleanupJob,
   trendingJob,
-  leaderboardsJob,
+  // Progression follows settlement. Keep it away from reconciliation (:05, :15, …) and
+  // the insights sweep (:07, :17, …). Preserve the leaderboard's hourly prune at :00.
+  {
+    name: "progression",
+    due: (minute) => minute % 5 === 1,
+    run: async (env, _ctx, t) => {
+      await progressionTick(env, t);
+    },
+  },
   crowdRollupJob,
+  leaderboardsJob,
   notificationsJob,
-  { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   vaultRoomsJob,
   retentionJob,
   tournamentsJob,
@@ -46,17 +57,85 @@ export const jobs: Job[] = [
   communitiesJob,
 ];
 
+// Deferred minute-keyed jobs wait in KV, as {job name: the scheduled time that was missed}. One
+// read per tick; it only writes when a deferral appears or clears.
+const DEFERRED_KEY = "cron:deferred";
+const DEFERRED_MAX_AGE_MS = 50 * 60_000;
+
+async function readDeferred(env: Env, now: number): Promise<Record<string, number>> {
+  try {
+    const raw = await env.CACHE.get<Record<string, unknown>>(DEFERRED_KEY, "json");
+    const out: Record<string, number> = {};
+    for (const [name, at] of Object.entries(raw ?? {})) {
+      if (typeof at === "number" && now - at < DEFERRED_MAX_AGE_MS) out[name] = at;
+    }
+    return out;
+  } catch (err) {
+    log("warn", "jobs.deferred_read_failed", { err: String(err) });
+    return {};
+  }
+}
+
+async function writeDeferred(
+  env: Env,
+  before: Record<string, number>,
+  after: Record<string, number>,
+): Promise<void> {
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  try {
+    if (Object.keys(after).length) {
+      await env.CACHE.put(DEFERRED_KEY, JSON.stringify(after), { expirationTtl: 3600 });
+    } else {
+      await env.CACHE.delete(DEFERRED_KEY);
+    }
+  } catch (err) {
+    log("warn", "jobs.deferred_write_failed", { err: String(err) });
+  }
+}
+
 export async function runJobs(
   env: Env,
   ctx: ExecutionContext,
   scheduledTime: number,
   list: readonly Job[] = jobs,
+  budget = new CronBudget(),
 ): Promise<void> {
+  const minute = new Date(scheduledTime).getUTCMinutes();
+  const jobsEnv = { ...env, DB: budget.d1.bind(env.DB) };
+  const tracked = list.some((job) => job.catchUp);
+  const waiting = tracked ? await readDeferred(env, scheduledTime) : {};
+  const deferred: Record<string, number> = {};
+  let exhausted = false;
   for (const job of list) {
-    try {
-      await job.run(env, ctx, scheduledTime);
-    } catch (err) {
-      log("error", "job.failed", { job: job.name, err: String(err) });
+    const dueNow = !job.due || job.due(minute);
+    const missed = waiting[job.name];
+    if (!dueNow && missed === undefined) continue;
+    // A recorded miss runs first, with the minute it missed, because a job checks its own
+    // minute (a job with no `due` is due on every tick, so that check is all it has). The
+    // current tick's own work follows when it is due.
+    const times = [...(missed !== undefined ? [missed] : []), ...(dueNow ? [scheduledTime] : [])];
+    for (const at of times) {
+      // Keep the oldest miss: it is the one that is still waiting.
+      const defer = () => {
+        if (job.catchUp?.(new Date(at).getUTCMinutes())) deferred[job.name] ??= at;
+      };
+      if (exhausted || budget.d1.remaining === 0) {
+        if (!exhausted) log("warn", "jobs.deferred", { from: job.name });
+        exhausted = true;
+        defer();
+        continue;
+      }
+      try {
+        await job.run(jobsEnv, ctx, at, budget);
+      } catch (err) {
+        if (isSubrequestLimit(err)) {
+          log("warn", "job.deferred", { job: job.name });
+          defer();
+        } else {
+          log("error", "job.failed", { job: job.name, err: String(err) });
+        }
+      }
     }
   }
+  if (tracked) await writeDeferred(env, waiting, deferred);
 }
