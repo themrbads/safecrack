@@ -58,6 +58,7 @@
     "FEATURE_CHAT_DMS": "on",
     "FEATURE_CHAT_GROUPS": "on",
     "FEATURE_TOURNAMENTS": "on",
+    "FEATURE_TEAMS": "on",
     // Vault widget (/embed.js, /embed/vault, /api/v1/embed/vault) and the developer portal screens.
     "FEATURE_EMBED": "on",
     "FEATURE_DEVELOPER_PORTAL": "on",
@@ -159,6 +160,7 @@
         "FEATURE_CREDENTIALS": "on",
         "FEATURE_BOTS": "on",
         "FEATURE_SOLANA_PAY": "on",
+        "FEATURE_TEAMS": "on",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "on",
         "FEATURE_SPECTATOR": "on",

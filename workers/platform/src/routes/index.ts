@@ -25,6 +25,7 @@ import { social } from "./social";
 import { safety } from "./safety";
 import { communityChallenges } from "./community-challenges";
 import { spectate } from "./spectate";
+import { teams } from "./teams";
 import { tournaments } from "./tournaments";
 
 export const VERSION = "0.1.0";
@@ -61,6 +62,8 @@ routes.route("/", chainRoutes);
 // Share previews, Blinks and referrals (workstream: sharing-growth).
 routes.route("/", shareRoutes);
 routes.route("/", discussions);
+// Teams: rosters, invites, team accuracy, matches (workstream: teams).
+routes.route("/", teams);
 // Tournaments: schedule, sign-up, standings, prizes (workstream: tournaments; 404 unless FEATURE_TOURNAMENTS=on).
 routes.route("/", tournaments);
 // The vault widget's public data (workstream: embed-portal).

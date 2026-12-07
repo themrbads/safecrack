@@ -81,6 +81,9 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Teams (workstream: teams)
+  /** Var. Only "on" serves /api/v1/teams, team chat and runs the teams cron job. */
+  FEATURE_TEAMS?: string;
   // Head-to-head (workstream: head-to-head)
   /** "on" serves /api/v1/challenges, notifies and runs the cron job; anything else is a 404. */
   FEATURE_HEAD_TO_HEAD?: string;

@@ -10,7 +10,7 @@ export function ReportButton({
   targetId,
   className = "btn btn-ghost btn-small",
 }: {
-  targetKind: "post" | "message" | "community" | "profile";
+  targetKind: "post" | "message" | "community" | "profile" | "team";
   targetId: string;
   className?: string;
 }) {

@@ -105,6 +105,13 @@ export const routes: RouteObject[] = [
       { path: "t/:tournament/live", element: <TournamentLive /> },
       { path: "challenges/c", element: <ChallengesPage /> },
       { path: "challenges/c/:id", element: <ChallengePage /> },
+      // Teams: lazy, and each screen is behind the `teams` flag (features/teams/routes.tsx).
+      { path: "teams", lazy: async () => ({ Component: (await import("../features/teams/routes")).TeamsRoute }) },
+      { path: "teams/new", lazy: async () => ({ Component: (await import("../features/teams/routes")).NewTeamRoute }) },
+      { path: "team/:slug", lazy: async () => ({ Component: (await import("../features/teams/routes")).TeamRoute }) },
+      { path: "team/:slug/manage", lazy: async () => ({ Component: (await import("../features/teams/routes")).ManageRoute }) },
+      { path: "team/:slug/matches", lazy: async () => ({ Component: (await import("../features/teams/routes")).MatchesRoute }) },
+      { path: "team/:slug/matches/:id", lazy: async () => ({ Component: (await import("../features/teams/routes")).MatchRoute }) },
       // Lazy: the tournaments screens (and the shared scoring code) load only on these routes.
       { path: "t", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentsRoute }) },
       { path: "t/:tournament", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentRoute }) },
