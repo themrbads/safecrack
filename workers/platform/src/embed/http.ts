@@ -34,7 +34,7 @@ export function framePage(cfg: EmbedConfig, origin: string): string {
 <div id="root"></div>
 <script type="application/json" id="sc-config">${jsonForScript(cfg)}</script>
 <noscript><a href="${link}" target="_blank" rel="noopener">Play on Safecrack</a></noscript>
-<script src="/embed/widget.js" defer></script>
+<script type="module" src="/embed/widget.js"></script>
 </body>
 </html>
 `;

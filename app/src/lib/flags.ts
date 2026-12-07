@@ -19,6 +19,8 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
+//   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -44,6 +46,8 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "developer_portal"
+  | "embed_widget"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {

@@ -9,5 +9,5 @@
   },
   "include": ["src", "e2e", "playwright.config.ts", "vite.config.ts", "vitest.config.ts"],
   // The widget's e2e starts local Node servers; this tsconfig has no Node types. Playwright compiles them itself.
-  "exclude": ["e2e/embed-harness.ts", "e2e/embed.spec.ts"]
+  "exclude": ["e2e/embed-harness.ts", "e2e/embed.spec.ts", "e2e/developers.spec.ts"]
 }
