@@ -3,17 +3,7 @@
 // TURNSTILE_SECRET (dev and staging) and refuses in production (fails closed).
 import { useEffect, useRef } from "react";
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render(
-        el: HTMLElement,
-        o: { sitekey: string; action: string; callback: (t: string) => void; "expired-callback": () => void },
-      ): string;
-      remove(id: string): void;
-    };
-  }
-}
+import "../../lib/turnstile"; // the shared Window.turnstile type
 
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
