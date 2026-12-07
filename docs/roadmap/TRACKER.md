@@ -469,16 +469,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | review | #11 | 20k µlamports on our txs; relayed priority fee capped at 200k |
 | F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | review | #11 | SetComputeUnitLimit ≤ 400k enforced by the relayer |
 | F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  | indexer workstream's ticket history API |
-| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | todo |  |  |
-| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | todo |  |  |
-| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | todo |  |  |
-| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | todo |  |  |
-| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | todo |  |  |
-| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | todo |  |  |
-| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | todo |  |  |
-| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
-| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
-| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
+| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | building |  | Pyth accounts read by oracleJob (D1). [ADR 0034](../adr/0034-solana-extras.md); behind FEATURE_ORACLE_PANEL |
+| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | partial |  | Researched, not built: Crossbar is dev-only rate limited and unreachable from here. [ADR 0034](../adr/0034-solana-extras.md) D2 |
+| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | building |  | SOL/USD in /api/v1/oracle/status |
+| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | building |  | BTC/USD in /api/v1/oracle/status |
+| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | building |  | confidence in bps and too-wide flag in /oracle/status |
+| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | building |  | publishTime and ageSecs in /oracle/status |
+| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | building |  | fresh | stale | missing verdict using the program's 180 s window |
+| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | building |  | oracle_health row per feed, gaps logged and gapSince shown |
+| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | building |  | GET /api/v1/oracle/history from price_snapshots (7 days, 200 points) |
+| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  | Settle-time oracle block waits for public-api's verify route |
 | F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H5). ADR 0003 |
 | F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | partial | #13 | Not used: ADR 0001 picked Helius free; the Rpc interface takes any URL |
 | F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | review | #13 | rpc.ts: getSignaturesForAddress, getTransaction, getMultipleAccounts, 429 backoff |
@@ -605,8 +605,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | review | #33 | 
 | F10.3.11 | Notification System | Notification preferences | W3 | notifications | review | #33 | 
 | F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
-| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | todo |  |  |
-| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | todo |  |  |
+| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | building |  | POST /api/v1/bots/telegram, commands and result posts; needs TELEGRAM_BOT_TOKEN and secret (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D7 |
+| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | building |  | Discord interactions and channel-webhook formatter; needs DISCORD_PUBLIC_KEY (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D6 |
 | F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | todo |  |  |
 | F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | todo |  |  |
 | F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | todo |  |  |
@@ -762,9 +762,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.7.05 | Communication And Notifications | Browser notifications | W0 | adr | evaluate |  |  |
 | F12.7.06 | Communication And Notifications | PWA push notifications | W0 | adr | evaluate |  |  |
 | F12.7.07 | Communication And Notifications | User messaging | W0 | adr | evaluate |  |  |
-| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  |  |
-| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  |  |
-| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  |  |
+| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D8 (no free channel confirmed; registry email drafted for Heris) |
+| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D6 (webhooks plus HTTP interactions, no gateway) |
+| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D7 (webhook secret header, replies in the response) |
 | F12.7.11 | Communication And Notifications | X API | W0 | adr | evaluate |  |  |
 | F12.8.01 | Ai And Data Intelligence | OpenAI API | W0 | adr | evaluate |  |  |
 | F12.8.02 | Ai And Data Intelligence | Cloudflare Workers AI | W0 | adr | evaluate |  |  |

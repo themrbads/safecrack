@@ -5,6 +5,7 @@
 // Budget per invocation (Workers Free): 10 ms CPU and 50 subrequests (a D1 batch is one) for the
 // indexer and every job together. Keep each job to a few D1 calls per tick; do heavy work in
 // pages and keep a cursor so the next tick carries on.
+import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
@@ -15,6 +16,7 @@ import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { notificationsJob } from "./notifications/jobs";
+import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 import { statsRollupJob } from "./profiles/job";
@@ -35,6 +37,10 @@ export const jobs: Job[] = [
   { name: "progression", run: (env, _ctx, t) => progressionTick(env, t).then(() => {}) },
   vaultRoomsJob,
   retentionJob,
+  // Minute % 5 === 2 only; 2 subrequests (1 RPC read, 1 D1 batch), see oracle/job.ts.
+  oracleJob,
+  // Minute % 5 === 3 only; at most 6 subrequests (see bots/job.ts). Needs FEATURE_BOTS and a Telegram token.
+  botsJob,
   // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
   statsRollupJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
