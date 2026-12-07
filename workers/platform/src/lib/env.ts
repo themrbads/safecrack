@@ -69,7 +69,7 @@ export interface Env {
   // Embed and developer portal (workstream: embed-portal)
   /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
   FEATURE_EMBED?: string;
-  /** "on" lets the Worker serve the developer portal's app shell at /developers/*; else 404. */
+  /** "on" lets the Worker serve the developer portal screens (/play/developers/*); else 404. */
   FEATURE_DEVELOPER_PORTAL?: string;
   /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
   FEATURE_SOCIAL_GRAPH?: string;
