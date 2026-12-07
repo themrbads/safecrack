@@ -13,7 +13,7 @@ export const THEME_SCRIPT_HASH = "sha256-I50p2ZkfjnO4t/VIm7MJly/cMpwkLNgaYxsxKmq
 /** What the app loads (docs/research/csp-for-the-app.md). Every host here has a reason. */
 const APP_CSP_DIRECTIVES: readonly string[] = [
   "default-src 'self'",
-  `script-src 'self' ${THEME_SCRIPT_HASH} https://challenges.cloudflare.com`,
+  `script-src 'self' ${THEME_SCRIPT_HASH} https://challenges.cloudflare.com https://us-assets.i.posthog.com`,
   // React sets style attributes, so style-src allows inline styles; scripts stay strict.
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
@@ -93,7 +93,13 @@ const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * Writes that are cross-origin or carry no browser by design: the cookie-free game endpoints
  * (open CORS, nothing ambient to ride on), server-to-server webhooks, and the CSP report beacon.
  */
-const OPEN_WRITE_PREFIXES = ["/api/v1/game/", "/api/v1/internal/", "/api/v1/csp-report"];
+// /actions/ is the Blink buy: dial.to and X call it cross-site on purpose.
+const OPEN_WRITE_PREFIXES = [
+  "/api/v1/game/",
+  "/api/v1/internal/",
+  "/api/v1/csp-report",
+  "/api/v1/actions/",
+];
 
 /**
  * CSRF on top of SameSite=Lax: a write whose Sec-Fetch-Site says cross-site, or whose Origin is
@@ -127,7 +133,12 @@ export const sameOriginWrites: MiddlewareHandler<AppBindings> = async (c, next) 
 
 /** Writes one session (or, without a cookie, one network address) may make a minute, in total. */
 export const WRITE_BACKSTOP_PER_MINUTE = 120;
-const BACKSTOP_SKIP = ["/api/v1/game/", "/api/v1/internal/", "/api/v1/csp-report"];
+const BACKSTOP_SKIP = [
+  "/api/v1/game/",
+  "/api/v1/internal/",
+  "/api/v1/csp-report",
+  "/api/v1/actions/",
+];
 
 /**
  * A cheap per-isolate cap on every write route that has no limit of its own (the rate-limit

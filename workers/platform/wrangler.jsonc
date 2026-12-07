@@ -73,6 +73,12 @@
     "FEATURE_SOLANA_PAY": "on",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "on",
+    "FEATURE_ABUSE_RULES": "on",
+    "FEATURE_AGE_GATE": "on",
+    "FEATURE_PLAY_LIMITS": "on",
+    // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
+    "FEATURE_CSP_ENFORCE": "off",
+    "FEATURE_ADMIN_FRESH_SIGNIN": "off",
     // Spectator mode (snapshot, reactions) and community challenges. Anything but "on" fails closed.
     "FEATURE_SPECTATOR": "on",
     "FEATURE_COMMUNITY_CHALLENGES": "on",
@@ -84,8 +90,8 @@
     "FEATURE_BLINK_BUY": "on",
     "FEATURE_PUBLIC_API": "on",
     // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
-    "FEATURE_AI_MARKET": "off",
-    "FEATURE_AI_COMMUNITY": "off",
+    "FEATURE_AI_MARKET": "on",
+    "FEATURE_AI_COMMUNITY": "on",
     "MODERATION_CLASSIFIER": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -174,6 +180,12 @@
         "FEATURE_PARTNERS": "on",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "on",
+        "FEATURE_ABUSE_RULES": "on",
+        "FEATURE_AGE_GATE": "on",
+        "FEATURE_PLAY_LIMITS": "on",
+        // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
+        "FEATURE_CSP_ENFORCE": "off",
+        "FEATURE_ADMIN_FRESH_SIGNIN": "off",
         "FEATURE_SPECTATOR": "on",
         "FEATURE_COMMUNITY_CHALLENGES": "on",
         "FEATURE_HEAD_TO_HEAD": "on",
@@ -182,8 +194,8 @@
         "FEATURE_BLINK_BUY": "on",
         "FEATURE_PUBLIC_API": "on",
         // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
-        "FEATURE_AI_MARKET": "off",
-        "FEATURE_AI_COMMUNITY": "off",
+        "FEATURE_AI_MARKET": "on",
+        "FEATURE_AI_COMMUNITY": "on",
         "MODERATION_CLASSIFIER": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

@@ -166,7 +166,7 @@ for (const name of Object.keys(SCREENS)) {
         await expect(page.locator("main, #root").first()).toBeVisible(slow);
         if (name === "flag-off") await expect(page.getByText("Head to head is coming soon")).toBeVisible(slow);
         else if (name === "list-error") await expect(page.locator("main").getByRole("alert")).toBeVisible(slow);
-        else if (name === "detail-missing") await expect(page.getByText("This duel isn't available")).toBeVisible(slow);
+        else if (name === "detail-missing") await expect(page.getByText("Not available")).toBeVisible(slow);
         else if (name === "list-empty") await expect(page.getByText("No duels yet")).toBeVisible(slow);
         else if (name === "compose") await expect(page.getByRole("button", { name: /Stake 10 play-USDC/ })).toBeDisabled(slow);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible(slow);

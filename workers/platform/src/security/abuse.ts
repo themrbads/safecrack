@@ -148,7 +148,8 @@ export async function faucetGuard(
       .bind(hash, day, wallet)
       .first<{ n: number }>();
     if ((row?.n ?? 0) >= FAUCET_WALLETS_PER_HASH_PER_DAY) {
-      await recordSignal(env, { wallet, signal: "faucet_many_wallets", ipHash: hash }, now);
+      // Refuse only. The wallet in this request is unauthenticated, so scoring it would let anyone
+      // push a victim toward a hold (and shared Wi-Fi would punish real players).
       throw new ApiException(
         "rate_limited",
         "Lots of wallets asked from this network today. Try again tomorrow.",
