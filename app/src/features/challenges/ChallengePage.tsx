@@ -65,7 +65,7 @@ function One({ id }: { id: string }) {
       <Page width="narrow">
         <PageHeader title="Duel" back={{ to: "/challenges", label: "Duels" }} />
         {gone ? (
-          <EmptyState level={2} icon="Alert" title="This duel isn't available">
+          <EmptyState level={2} icon="Alert" title="Not available">
             The link may be wrong, or the duel is private to the people in it.
           </EmptyState>
         ) : (

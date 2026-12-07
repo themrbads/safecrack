@@ -84,7 +84,7 @@
     // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
     "FEATURE_AI_MARKET": "off",
     "FEATURE_AI_COMMUNITY": "off",
-    "MODERATION_CLASSIFIER": "off",
+    "MODERATION_CLASSIFIER": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // "vectorize": [{ "binding": "VECTORIZE", "index_name": "safecrack-posts" }],  // ai-market-community: see HUMAN-NEEDED.md
@@ -181,7 +181,7 @@
         // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
         "FEATURE_AI_MARKET": "off",
         "FEATURE_AI_COMMUNITY": "off",
-        "MODERATION_CLASSIFIER": "off",
+        "MODERATION_CLASSIFIER": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {

@@ -74,7 +74,7 @@ export const useSuggestions = (on: boolean) =>
 export const useMine = (on: boolean) =>
   useQuery({
     queryKey: ["duels", "mine"],
-    queryFn: () => req<{ items: ChallengeView[] }>("/?mine=1"),
+    queryFn: () => req<{ items: ChallengeView[] }>("?mine=1"),
     enabled: on,
     refetchInterval: 20_000,
   });
