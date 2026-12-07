@@ -9,10 +9,10 @@ import { PublicRoute } from "./PublicPage";
 
 export { AdminRoute, ApplyRoute, DashboardRoute, HomeRoute };
 
-/** Discussion post ids are 26-character uppercase ULIDs, partner slugs are lowercase, so /p/:x
- *  is both: a post link redirects to the thread, anything else is a partner's public page. */
-const POST_ID = /^[0-9A-Z]{26}$/;
+/** Discussion post ids are uppercase (ULIDs), partner slugs are always lowercase, so /p/:x is
+ *  both: anything with a capital letter is an old post link and goes to the thread. */
+const POST_ID = /[A-Z]/;
 export function PRoute() {
   const x = useParams().postId ?? "";
-  return POST_ID.test(x) ? <Navigate to={`/discuss/${x}`} replace /> : <PublicRoute slug={x.toLowerCase()} />;
+  return POST_ID.test(x) ? <Navigate to={`/discuss/${x}`} replace /> : <PublicRoute slug={x} />;
 }
