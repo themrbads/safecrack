@@ -96,22 +96,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
 | F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
-| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
-| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
-| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
-| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | todo |  |  |
-| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | todo |  |  |
-| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | todo |  |  |
-| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | todo |  |  |
-| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | todo |  |  |
-| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | todo |  |  |
-| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | todo |  |  |
-| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | todo |  |  |
-| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | todo |  |  |
-| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | todo |  |  |
-| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | todo |  |  |
-| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | todo |  |  |
-| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | todo |  |  |
+| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | review | #51 | daily-YYYY-MM-DD created by the job (ADR 0020) |
+| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | review | #51 | weekly, Monday start |
+| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | review | #51 | monthly, calendar month |
+| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | review | #51 | 8-week seasons |
+| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | review | #51 | idempotent sign-up, capacity enforced in the insert |
+| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | review | #51 | level, tickets, community, invite, cap; rules shown before trying |
+| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | #51 | ranked with RANK(), bestRounds via shared standingsFrom, late tickets rescored, hidden players anonymous |
+| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | review | #51 | GET /tournaments (finished list) and /tournaments/mine |
+| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | review | #51 | live standings, your row pinned, friends marked |
+| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | review | #51 | one scoring file shared by Worker and ops script, rules_hash |
+| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | #51 | Merkle prize list bound to (tournament, wallet, amount), frozen after root; hidden players redacted; relayer submit is HUMAN-NEEDED H-TOUR |
+| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | review | #51 | stats written once at close |
+| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | review | #51 | organizer announcements, notify entrants once |
+| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | partial | #51 | completion events feed progression; badge definitions not added |
+| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | review | #51 | series qualifiers seed the final |
+| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | partial | #51 | public standings and prize pages are readable signed out; no live commentary |
 | F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | review | #19 |  |
 | F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | review | #19 |  |
 | F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | review | #19 |  |
@@ -545,27 +545,27 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | todo |  |  |
 | F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | todo |  |  |
 | F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | todo |  |  |
-| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | todo |  |  |
-| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | todo |  |  |
-| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | todo |  |  |
-| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | todo |  |  |
-| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | todo |  |  |
-| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | todo |  |  |
-| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | todo |  |  |
-| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | todo |  |  |
-| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | todo |  |  |
-| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | todo |  |  |
-| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | todo |  |  |
-| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | todo |  |  |
-| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | todo |  |  |
-| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | todo |  |  |
-| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | todo |  |  |
-| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | todo |  |  |
-| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | todo |  |  |
-| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | todo |  |  |
-| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | todo |  |  |
-| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | todo |  |  |
+| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | review | #55 |  |
+| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | review | #55 |  |
+| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | review | #55 |  |
+| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | review | #55 |  |
+| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | review | #55 |  |
+| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | building |  | Seam in place (`runningTournament`); card shows when tournaments ship |
+| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | review | #55 |  |
+| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | review | #55 |  |
+| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | review | #55 |  |
+| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | review | #55 |  |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Sends a Turnstile token (action developer_register, via lib/turnstile) when the build has VITE_TURNSTILE_SITE_KEY; needs public-api (#50) on main to work end to end |
+| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | review | #55 | Needs public-api (#50) on main to work end to end |
+| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | review | #55 | Reads the server OpenAPI; shows a not-live state until #50 is on main |
+| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | planned |  |  |
+| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | building |  | Start page only; per-language guides still to write |
+| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | planned |  |  |
+| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | planned |  |  |
+| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | review | #55 | Limits page |
+| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | planned |  |  |
+| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | review | #55 | examples/node-vault-watcher, examples/static-embed |
+| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | review | #55 | Help page |
 | F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
 | F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | todo |  |  |
 | F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | todo |  |  |
@@ -891,23 +891,23 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
 | P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
-| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
-| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
+| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | building |  | foundation: publicRoute(), health, CORS; data routes follow |
+| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | building |  | GET /api/v1/public/openapi.json filtered by tag; examples per route as routes land |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
-| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | todo |  |  |
-| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | todo |  |  |
-| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | todo |  |  |
+| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
+| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
+| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
-| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | todo |  |  |
-| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
-| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | todo |  |  |
-| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | todo |  |  |
-| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | todo |  |  |
-| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | todo |  |  |
-| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | todo |  |  |
-| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | todo |  |  |
+| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |
+| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | review | #55 |  |
+| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | review | #55 |  |
+| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | review | #55 |  |
+| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | review | #55 |  |
+| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | review | #55 |  |
+| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | review | #55 |  |
+| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | review | #55 |  |
+| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | review | #55 |  |
 | P16.01 | Partner Ecosystem | Partner registration | W6 | partners | todo |  |  |
 | P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | todo |  |  |
 | P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | todo |  |  |

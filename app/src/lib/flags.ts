@@ -20,6 +20,9 @@
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
 //   teams            /teams, team pages, manage and matches (the Worker also needs FEATURE_TEAMS=on)
+//   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
+//   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
+//   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
 //   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
 //   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
@@ -50,6 +53,9 @@ export type Flag =
   | "chat_groups"
   | "profiles"
   | "teams"
+  | "tournaments"
+  | "developer_portal"
+  | "embed_widget"
   | "oracle_panel"
   | "credentials"
   | "bots"

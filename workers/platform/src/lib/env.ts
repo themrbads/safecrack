@@ -63,12 +63,23 @@ export interface Env {
   FEATURE_CHAT?: string;
   FEATURE_CHAT_DMS?: string;
   FEATURE_CHAT_GROUPS?: string;
+  // Public API (workstream: public-api)
+  /** Var. Only "on" serves /api/v1/public/* and /api/v1/developer/*; anything else answers 404. */
+  FEATURE_PUBLIC_API?: string;
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
   // Teams (workstream: teams)
   /** Var. Only "on" serves /api/v1/teams, team chat and runs the teams cron job. */
   FEATURE_TEAMS?: string;
+  // Tournaments (workstream: tournaments)
+  /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
+  FEATURE_TOURNAMENTS?: string;
+  // Embed and developer portal (workstream: embed-portal)
+  /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
+  FEATURE_EMBED?: string;
+  /** "on" lets the Worker serve the developer portal screens (/play/developers/*); else 404. */
+  FEATURE_DEVELOPER_PORTAL?: string;
   // Solana extras (workstream: solana-extras). Flags are "on" | "off"; anything else is off.
   /** "on": /api/v1/oracle/* and the oracle cron job. */
   FEATURE_ORACLE_PANEL?: string;
