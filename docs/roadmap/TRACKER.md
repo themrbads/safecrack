@@ -162,15 +162,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | todo |  |  |
 | F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | todo |  |  |
 | F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | todo |  |  |
-| F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | review | #PRNUM | snapshot + /watch page; friends-watching not built |
-| F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | partial | #PRNUM | tournament standings read behind TODO(tournaments-stub); live page ready |
-| F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | review | #PRNUM |  |
-| F3.7.04 | Spectator Mode | Crowd sentiment | W4 | spectator-events | review | #PRNUM |  |
-| F3.7.05 | Spectator Mode | Live result reveals | W4 | spectator-events | review | #PRNUM |  |
-| F3.7.06 | Spectator Mode | Spectator comments | W4 | spectator-events | review | #PRNUM |  |
-| F3.7.07 | Spectator Mode | Community reactions | W4 | spectator-events | review | #PRNUM |  |
-| F3.7.08 | Spectator Mode | Tournament standings | W4 | spectator-events | partial | #PRNUM | standings list behind TODO(tournaments-stub) until tournaments merges |
-| F3.7.09 | Spectator Mode | Shareable spectator links | W4 | spectator-events | review | #PRNUM | link works signed out; OG rewrite waits for sharing-growth |
+| F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | review | #64 | snapshot + /watch page; friends-watching not built |
+| F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | partial | #64 | tournament standings read behind TODO(tournaments-stub); live page ready |
+| F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | review | #64 |  |
+| F3.7.04 | Spectator Mode | Crowd sentiment | W4 | spectator-events | review | #64 |  |
+| F3.7.05 | Spectator Mode | Live result reveals | W4 | spectator-events | review | #64 |  |
+| F3.7.06 | Spectator Mode | Spectator comments | W4 | spectator-events | review | #64 |  |
+| F3.7.07 | Spectator Mode | Community reactions | W4 | spectator-events | review | #64 |  |
+| F3.7.08 | Spectator Mode | Tournament standings | W4 | spectator-events | partial | #64 | standings list behind TODO(tournaments-stub) until tournaments merges |
+| F3.7.09 | Spectator Mode | Shareable spectator links | W4 | spectator-events | review | #64 | link works signed out; OG rewrite waits for sharing-growth |
 | F4.1.01 | Public Player Profiles | Username | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: handle rules, 30 day hold, once a week |
 | F4.1.02 | Public Player Profiles | Display name | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: checked like handles |
 | F4.1.03 | Public Player Profiles | Profile picture | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: 12 preset rings, no uploads (ADR 0010) |
@@ -306,20 +306,20 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | review | #24 | individual rankings: rows link to /u/:handle, my rank pinned, rank chip |
 | F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
-| F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.04 | Community Challenges | Five-vault accuracy challenge | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.05 | Community Challenges | Community tournament | W4 | spectator-events | partial | #PRNUM | preset listed as coming soon; createCommunityTournament call waits for tournaments |
-| F5.5.06 | Community Challenges | New-member participation challenge | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.07 | Community Challenges | Challenge creation | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.08 | Community Challenges | Challenge invitations | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.09 | Community Challenges | Challenge rules | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.10 | Community Challenges | Challenge duration | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.11 | Community Challenges | Participation tracking | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.13 | Community Challenges | Final results | W4 | spectator-events | review | #PRNUM |  |
-| F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | review | #PRNUM | per-community history done; profile challenges section not wired |
+| F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | review | #64 |  |
+| F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | review | #64 |  |
+| F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | review | #64 |  |
+| F5.5.04 | Community Challenges | Five-vault accuracy challenge | W4 | spectator-events | review | #64 |  |
+| F5.5.05 | Community Challenges | Community tournament | W4 | spectator-events | partial | #64 | preset listed as coming soon; createCommunityTournament call waits for tournaments |
+| F5.5.06 | Community Challenges | New-member participation challenge | W4 | spectator-events | review | #64 |  |
+| F5.5.07 | Community Challenges | Challenge creation | W4 | spectator-events | review | #64 |  |
+| F5.5.08 | Community Challenges | Challenge invitations | W4 | spectator-events | review | #64 |  |
+| F5.5.09 | Community Challenges | Challenge rules | W4 | spectator-events | review | #64 |  |
+| F5.5.10 | Community Challenges | Challenge duration | W4 | spectator-events | review | #64 |  |
+| F5.5.11 | Community Challenges | Participation tracking | W4 | spectator-events | review | #64 |  |
+| F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | review | #64 |  |
+| F5.5.13 | Community Challenges | Final results | W4 | spectator-events | review | #64 |  |
+| F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | review | #64 | per-community history done; profile challenges section not wired |
 | F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | partial | #35 | Needs Wave 4 tournaments; kind is reserved and refused for now |
 | F5.6.02 | Community Events | Special prediction events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
 | F5.6.03 | Community Events | Live discussion events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
