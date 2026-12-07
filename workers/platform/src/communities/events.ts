@@ -94,14 +94,20 @@ export async function createEvent(
   if (body.startsAt > now + EVENT_LIMITS.maxLeadSecs) {
     throw new ApiException("bad_request", "Events can be scheduled up to 90 days ahead.");
   }
+  let tournamentId: string | null = null;
   if (body.kind === "tournament") {
-    // Wave 4 (tournaments) adds the hook that creates the tournament; until then the app hides it.
-    throw new ApiException("bad_request", "Community tournaments aren't open yet.");
+    // Tournaments (Wave 4): a draft tournament for the community's members; off with the flag.
+    if (env.FEATURE_TOURNAMENTS !== "on") {
+      throw new ApiException("bad_request", "Community tournaments aren't open yet.");
+    }
+    const { createCommunityTournament } = await import("../tournaments/community");
+    tournamentId = await createCommunityTournament(env, c.id, wallet, body, now);
   }
   const row = await env.DB.prepare(
     `INSERT INTO community_events (community_id, kind, title, description, starts_at, ends_at,
-       host, sponsor_label, sponsor_url, vault_ref, pinned, created_by, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
+       host, sponsor_label, sponsor_url, vault_ref, pinned, created_by, created_at, updated_at,
+       tournament_id)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14)
      RETURNING id`,
   )
     .bind(
@@ -118,6 +124,7 @@ export async function createEvent(
       body.pinned || body.kind === "vault_announcement" ? 1 : 0,
       wallet,
       now,
+      tournamentId,
     )
     .first<{ id: number }>();
   const id = row?.id as number;

@@ -35,6 +35,28 @@ export class RateLimiter extends DurableObject<Env> {
     return { ok: true, remaining: limit - w.count, retryAfter };
   }
 
+  /**
+   * Reserve up to `n` hits in one call (public API: one DO request per block of calls instead of
+   * one per call). Returns how many were granted, 0 when the window is used up.
+   */
+  async take(
+    n: number,
+    limit: number,
+    windowSecs: number,
+  ): Promise<{ granted: number; retryAfter: number }> {
+    const now = Date.now();
+    const ms = windowSecs * 1000;
+    let w = this.ctx.storage.kv.get<Window>("w");
+    if (!w || now - w.start >= ms) {
+      w = { start: now, count: 0 };
+      await this.ctx.storage.setAlarm(now + ms);
+    }
+    const retryAfter = Math.max(1, Math.ceil((w.start + ms - now) / 1000));
+    const granted = Math.max(0, Math.min(n, limit - w.count));
+    if (granted > 0) this.ctx.storage.kv.put("w", { ...w, count: w.count + granted });
+    return { granted, retryAfter };
+  }
+
   /** Give back one hit (the work it paid for failed), within the same window. */
   async refund(): Promise<void> {
     const w = this.ctx.storage.kv.get<Window>("w");
@@ -68,6 +90,17 @@ export async function rateLimit(
     );
   }
   return r;
+}
+
+/** Reserve up to `n` hits on `key` at once (see RateLimiter.take). Never throws on a full window. */
+export async function takeLimit(
+  env: Env,
+  key: string,
+  n: number,
+  limit: number,
+  windowSecs: number,
+): Promise<{ granted: number; retryAfter: number }> {
+  return stubFor(env, key).take(n, limit, windowSecs);
 }
 
 /** Undo one rateLimit() hit on `key`, e.g. when the faucet send it allowed then failed. */

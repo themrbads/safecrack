@@ -9,18 +9,22 @@ import { communities } from "./communities";
 import { extras } from "./extras";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
+import { publicApi } from "./public";
 import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { notificationRoutes } from "./notifications";
 import { discussions } from "./discussions";
+import { embed } from "./embed";
 import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { shareRoutes } from "./share";
 import { social } from "./social";
 import { safety } from "./safety";
 import { communityChallenges } from "./community-challenges";
 import { spectate } from "./spectate";
+import { tournaments } from "./tournaments";
 
 export const VERSION = "0.1.0";
 
@@ -52,6 +56,14 @@ routes.route("/", social);
 routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
+// Share previews, Blinks and referrals (workstream: sharing-growth).
+routes.route("/", shareRoutes);
 routes.route("/", discussions);
+// Tournaments: schedule, sign-up, standings, prizes (workstream: tournaments; 404 unless FEATURE_TOURNAMENTS=on).
+routes.route("/", tournaments);
+// The vault widget's public data (workstream: embed-portal).
+routes.route("/", embed);
+// Public REST API, API keys and developer account (workstream: public-api).
+routes.route("/", publicApi);
 // Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
 routes.route("/", extras);
