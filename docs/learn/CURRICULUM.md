@@ -206,18 +206,18 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.72 | Solana Blockchain Development / Blockchain Security | Invariant testing | [security checklist](../research/program-security-checklist.md); `money_is_conserved_over_random_rounds` in `tests/features.rs` |
 | L13.5.01 | Oracles And Market Data | Oracle fundamentals |  |
 | L13.5.02 | Oracles And Market Data | On-chain versus off-chain data |  |
-| L13.5.03 | Oracles And Market Data | Price feeds |  |
+| L13.5.03 | Oracles And Market Data | Price feeds | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `workers/platform/src/oracle/feeds.ts` |
 | L13.5.04 | Oracles And Market Data | Oracle updates |  |
-| L13.5.05 | Oracles And Market Data | Price confidence intervals |  |
-| L13.5.06 | Oracles And Market Data | Price freshness |  |
-| L13.5.07 | Oracles And Market Data | Stale price detection |  |
-| L13.5.08 | Oracles And Market Data | Timestamps |  |
+| L13.5.05 | Oracles And Market Data | Price confidence intervals | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `confBps()` in `oracle/feeds.ts`; `oracle.rs` |
+| L13.5.06 | Oracles And Market Data | Price freshness | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `verdictOf()` in `oracle/feeds.ts` |
+| L13.5.07 | Oracles And Market Data | Stale price detection | [ADR 0034](../adr/0034-solana-extras.md) D1; `test/oracle.test.ts` |
+| L13.5.08 | Oracles And Market Data | Timestamps | `publish_time` vs check time in `oracle/status.ts` |
 | L13.5.09 | Oracles And Market Data | Oracle manipulation |  |
-| L13.5.10 | Oracles And Market Data | Data availability |  |
-| L13.5.11 | Oracles And Market Data | Multiple data sources |  |
+| L13.5.10 | Oracles And Market Data | Data availability | Hermes now needs a key: [ADR 0034](../adr/0034-solana-extras.md) D1 |
+| L13.5.11 | Oracles And Market Data | Multiple data sources | Switchboard decision: [ADR 0034](../adr/0034-solana-extras.md) D2 |
 | L13.5.12 | Oracles And Market Data | Historical market data || [d1-dataset-exports](../research/d1-dataset-exports.md); prices export `GET /api/v1/exports/prices.csv`; `workers/platform/src/insights/exports.ts` |
-| L13.5.13 | Oracles And Market Data | SOL/USD |  |
-| L13.5.14 | Oracles And Market Data | BTC/USD |  |
+| L13.5.13 | Oracles And Market Data | SOL/USD | `ORACLE_FEEDS[0]` in `oracle/feeds.ts` |
+| L13.5.14 | Oracles And Market Data | BTC/USD | `ORACLE_FEEDS[1]` in `oracle/feeds.ts` |
 | L13.5.15 | Oracles And Market Data | OHLCV |  |
 | L13.5.16 | Oracles And Market Data | Market volatility || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (market: calm, normal, wild); `marketCondition()` in `packages/shared/src/stats.ts` |
 | L13.5.17 | Oracles And Market Data | Price snapshots || `price_snapshots` (indexer, ADR 0003) read by `roundDetail()` in `workers/platform/src/insights/history.ts`; `app/src/features/insights/RoundPage.tsx` |
@@ -474,16 +474,16 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.28 | Ai Engineering / Technologies | Python |  |
 | L13.12.29 | Ai Engineering / Technologies | Scikit-learn |  |
 | L13.13.01 | Api And Developer Platform Engineering | API-first architecture |  |
-| L13.13.02 | Api And Developer Platform Engineering | REST API design |  |
-| L13.13.03 | Api And Developer Platform Engineering | OpenAPI |  |
+| L13.13.02 | Api And Developer Platform Engineering | REST API design | [public-api-design.md](../research/public-api-design.md); [routes/public.ts](../../workers/platform/src/routes/public.ts) |
+| L13.13.03 | Api And Developer Platform Engineering | OpenAPI | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); `GET /api/v1/public/openapi.json` ([lib/openapi.ts](../../workers/platform/src/lib/openapi.ts)) |
 | L13.13.04 | Api And Developer Platform Engineering | API documentation |  |
-| L13.13.05 | Api And Developer Platform Engineering | API versioning |  |
-| L13.13.06 | Api And Developer Platform Engineering | API authentication |  |
-| L13.13.07 | Api And Developer Platform Engineering | API keys |  |
+| L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
+| L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
+| L13.13.07 | Api And Developer Platform Engineering | API keys | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/keys.ts](../../workers/platform/src/public/keys.ts), [shared/public-api.ts](../../packages/shared/src/public-api.ts) |
 | L13.13.08 | Api And Developer Platform Engineering | OAuth |  |
-| L13.13.09 | Api And Developer Platform Engineering | Rate limiting |  |
-| L13.13.10 | Api And Developer Platform Engineering | API metering |  |
-| L13.13.11 | Api And Developer Platform Engineering | Usage tracking |  |
+| L13.13.09 | Api And Developer Platform Engineering | Rate limiting | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
+| L13.13.10 | Api And Developer Platform Engineering | API metering | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
+| L13.13.11 | Api And Developer Platform Engineering | Usage tracking | [public/meter.ts](../../workers/platform/src/public/meter.ts); `api_usage_daily` in migration 0027 |
 | L13.13.12 | Api And Developer Platform Engineering | SDK development |  |
 | L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs |  |
 | L13.13.14 | Api And Developer Platform Engineering | npm publishing |  |
