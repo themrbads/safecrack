@@ -775,7 +775,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.8.07 | Ai And Data Intelligence | Scikit-learn | W0 | adr | evaluate |  |  |
 | F12.9.01 | Deployment And Developer Infrastructure | GitHub Actions | W0 | adr | review | #63 | Settled by ADR 0035 d5: manual deploy with approval, probes, backups |
 | F12.9.02 | Deployment And Developer Infrastructure | Docker | W0 | adr | evaluate |  |  |
-| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | review | #63 | Settled by ADR 0035 d5: Terraform for D1/KV/Queues/Turnstile; plan in Actions only |
+| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | partial | #63 | ADR decision made; infra/terraform written but never planned (no terraform here, needs H-OBS token) |
 | F12.9.04 | Deployment And Developer Infrastructure | Vercel | W0 | adr | evaluate |  |  |
 | F12.9.05 | Deployment And Developer Infrastructure | Cloudflare Pages | W0 | adr | evaluate |  |  |
 | F12.9.06 | Deployment And Developer Infrastructure | OpenAPI | W0 | adr | evaluate |  |  |
@@ -916,16 +916,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | todo |  |  |
 | P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | todo |  |  |
 | P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | todo |  |  |
-| P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | review | #63 | deploy.yml (manual + tags, production approval, smoke, rollback hint), uptime.yml, terraform-plan.yml |
+| P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | partial | #63 | Workflows written (deploy, uptime, backup, terraform-plan) but none has run on GitHub yet; needs the environments and secrets in H-OBS |
 | P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | review | #63 | Worker, app and e2e tests run in ci.yml; deploy.yml runs them again before db:migrate |
 | P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | partial | #63 | Waits for security-compliance: its scan jobs join deploy.yml once they land |
 | P17.04 | Production Infrastructure | Monitoring | W7 | observability-reliability | review | #63 | Behind FEATURE_STATUS: /health/deep, minute sampler, /status, quota meter and shedding, burn alerts; docs/ops/slos.md |
 | P17.05 | Production Infrastructure | Logging | W7 | observability-reliability | review | #63 | One JSON log shape with requestId; request id on every error response and the app error screen. OTLP export not wired (needs Grafana secrets) |
 | P17.06 | Production Infrastructure | Error tracking | W7 | observability-reliability | review | #63 | Behind FEATURE_ERROR_REPORTING: redacting, capped reporter to Sentry (if DSN) or PostHog; wired into onError, cron, queue, indexer |
-| P17.07 | Production Infrastructure | Load testing | W7 | observability-reliability | review | #63 | tests/load/ + scripts/load-*.mjs, localhost or staging only with a 5% quota cap; docs/ops/capacity.md. Staging run not done (HUMAN-NEEDED) |
-| P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | review | #63 | D1 Time Travel + nightly encrypted app-data export (backup.yml). Needs the read-only token and age key (HUMAN-NEEDED). Chat history not covered |
-| P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | review | #63 | Runbooks, restore-drill.mjs, drill recorded in docs/ops/drills/. Local drill only until a remote token exists |
-| P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | review | #63 | deploy.yml with GitHub Environment approval; docs/ops/release.md |
+| P17.07 | Production Infrastructure | Load testing | W7 | observability-reliability | partial | #63 | Load scripts exist; only dry-run and the target guard were exercised. No measured run; capacity.md is estimates (H-OBS) |
+| P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | partial | #63 | backup-d1.mjs and backup.yml written; the age and remote paths are untested. D1 Time Travel is the only backup until H-OBS is done |
+| P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | partial | #63 | Runbooks and a local restore drill (2026-12-07) only; no remote drill (H-OBS) |
+| P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | partial | #63 | deploy.yml and docs/ops/release.md written; never run (needs H-OBS environments) |
 | F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | review | #11 | chain decides tickets and money; API only reads and relays |
 | F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | review | #11 | D1 holds players, sessions, feedback only |
 | F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | review | #11 | /state 3 s per-isolate cache behind the GameReads seam |
@@ -956,8 +956,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.4.08 | Security | Signature verification | W7 | security-compliance | todo |  |  |
 | F17.4.09 | Security | Rate limiting | W7 | security-compliance | todo |  |  |
 | F17.4.10 | Security | Transaction verification | W7 | security-compliance | todo |  |  |
-| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | review | #63 | Retry, then offline screen; status banner; runbook api-failing; e2e server-down |
-| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | review | #63 | Pending ticket state + same answer to a repeat relay; runbook transaction-delayed |
+| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | partial | #63 | Existing offline screen + degraded banner + runbook. No retry-then-cached-view behaviour was built |
+| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | partial | #63 | Runbook only; relies on existing pending-ticket and relay behaviour, no new test |
 | F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | review | #63 | Health degraded, degraded banner, rounds void; test + oracle-stale runbook |
 | F17.5.04 | Reliability | What happens when a WebSocket disconnects? | W7 | observability-reliability | review | #63 | Reconnect then /state polling (e2e); runbook websocket-disconnect |
 | F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | review | #63 | job_runs rows + dead-letter view in /admin/ops; test + runbook job-failing |
