@@ -22,6 +22,7 @@ import { apiUsageJob } from "./public/job";
 import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
+import { tournamentsJob } from "./tournaments/job";
 import { statsRollupJob } from "./profiles/job";
 
 export interface Job {
@@ -57,13 +58,14 @@ export const jobs: Job[] = [
   notificationsJob,
   vaultRoomsJob,
   retentionJob,
+  tournamentsJob,
   apiUsageJob,
   // Minute % 5 === 2 only; 2 subrequests (1 RPC read, 1 D1 batch), see oracle/job.ts.
   oracleJob,
   // Minute % 5 === 3 only; at most 6 subrequests (see bots/job.ts). Needs FEATURE_BOTS and a Telegram token.
   botsJob,
   socialNightly,
-  // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
+  // Runs on minute % 5 === 4 only; reserves 10 D1 calls (see profiles/job.ts).
   statsRollupJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.

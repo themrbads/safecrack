@@ -46,6 +46,7 @@ export default defineConfig(async () => ({
           FEATURE_SOCIAL_GRAPH: "on",
           FEATURE_NOTIFICATIONS: "on",
           FEATURE_COMMUNITIES: "on",
+          FEATURE_TOURNAMENTS: "on",
           FEATURE_PROGRESSION: "on",
           FEATURE_EMBED: "on",
           FEATURE_DEVELOPER_PORTAL: "on",

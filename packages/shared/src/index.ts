@@ -14,3 +14,4 @@ export * from "./modes";
 export * from "./notifications";
 export * from "./social";
 export * from "./discussions";
+export * from "./tournaments";
