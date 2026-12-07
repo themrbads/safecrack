@@ -206,18 +206,18 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.72 | Solana Blockchain Development / Blockchain Security | Invariant testing | [security checklist](../research/program-security-checklist.md); `money_is_conserved_over_random_rounds` in `tests/features.rs` |
 | L13.5.01 | Oracles And Market Data | Oracle fundamentals |  |
 | L13.5.02 | Oracles And Market Data | On-chain versus off-chain data |  |
-| L13.5.03 | Oracles And Market Data | Price feeds |  |
+| L13.5.03 | Oracles And Market Data | Price feeds | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `workers/platform/src/oracle/feeds.ts` |
 | L13.5.04 | Oracles And Market Data | Oracle updates |  |
-| L13.5.05 | Oracles And Market Data | Price confidence intervals |  |
-| L13.5.06 | Oracles And Market Data | Price freshness |  |
-| L13.5.07 | Oracles And Market Data | Stale price detection |  |
-| L13.5.08 | Oracles And Market Data | Timestamps |  |
+| L13.5.05 | Oracles And Market Data | Price confidence intervals | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `confBps()` in `oracle/feeds.ts`; `oracle.rs` |
+| L13.5.06 | Oracles And Market Data | Price freshness | [oracles-pyth-switchboard](../research/oracles-pyth-switchboard.md); `verdictOf()` in `oracle/feeds.ts` |
+| L13.5.07 | Oracles And Market Data | Stale price detection | [ADR 0034](../adr/0034-solana-extras.md) D1; `test/oracle.test.ts` |
+| L13.5.08 | Oracles And Market Data | Timestamps | `publish_time` vs check time in `oracle/status.ts` |
 | L13.5.09 | Oracles And Market Data | Oracle manipulation |  |
-| L13.5.10 | Oracles And Market Data | Data availability |  |
-| L13.5.11 | Oracles And Market Data | Multiple data sources |  |
+| L13.5.10 | Oracles And Market Data | Data availability | Hermes now needs a key: [ADR 0034](../adr/0034-solana-extras.md) D1 |
+| L13.5.11 | Oracles And Market Data | Multiple data sources | Switchboard decision: [ADR 0034](../adr/0034-solana-extras.md) D2 |
 | L13.5.12 | Oracles And Market Data | Historical market data || [d1-dataset-exports](../research/d1-dataset-exports.md); prices export `GET /api/v1/exports/prices.csv`; `workers/platform/src/insights/exports.ts` |
-| L13.5.13 | Oracles And Market Data | SOL/USD |  |
-| L13.5.14 | Oracles And Market Data | BTC/USD |  |
+| L13.5.13 | Oracles And Market Data | SOL/USD | `ORACLE_FEEDS[0]` in `oracle/feeds.ts` |
+| L13.5.14 | Oracles And Market Data | BTC/USD | `ORACLE_FEEDS[1]` in `oracle/feeds.ts` |
 | L13.5.15 | Oracles And Market Data | OHLCV |  |
 | L13.5.16 | Oracles And Market Data | Market volatility || [crowd-wisdom-statistics](../research/crowd-wisdom-statistics.md) (market: calm, normal, wild); `marketCondition()` in `packages/shared/src/stats.ts` |
 | L13.5.17 | Oracles And Market Data | Price snapshots || `price_snapshots` (indexer, ADR 0003) read by `roundDetail()` in `workers/platform/src/insights/history.ts`; `app/src/features/insights/RoundPage.tsx` |
@@ -373,8 +373,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.9.29 | Social And Community Engineering | Content moderation | [ADR 0013](../adr/0013-safety-model.md) decision 3; `workers/platform/src/safety/index.ts` (`checkContent`), `classifier.ts` |
 | L13.9.30 | Social And Community Engineering | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts`, `test/safety-heuristics.test.ts` |
 | L13.9.31 | Social And Community Engineering | Notification systems | [notification-architecture](../research/notification-architecture.md); [web-push-vapid](../research/web-push-vapid.md); [ADR 0014](../adr/0014-notification-channels.md); [notify.ts](../../workers/platform/src/notifications/notify.ts) |
-| L13.9.32 | Social And Community Engineering | Social sharing |  |
-| L13.9.33 | Social And Community Engineering | Deep linking |  |
+| L13.9.32 | Social And Community Engineering | Social sharing | [open-graph-unfurling](../research/open-graph-unfurling.md), [workers-image-generation](../research/workers-image-generation.md); [ADR 0007](../adr/0007-sharing-and-referrals.md); `workers/platform/src/share/og.ts`, `cards.ts`, `app/src/features/share/` |
+| L13.9.33 | Social And Community Engineering | Deep linking | [open-graph-unfurling](../research/open-graph-unfurling.md) (deep links), [solana-actions-blinks](../research/solana-actions-blinks.md); `packages/shared/src/share.ts` (`sharePath`), `workers/platform/src/share/actions.ts` |
 | L13.10.01 | Gamification And Competitive Systems | Game loops | [progression-xp-curves](../research/progression-xp-curves.md) (loop vs progression); `workers/platform/src/progression/fold.ts`; [game-mode-design](../research/game-mode-design.md) (one loop, twelve variations); `scripts/create-mode-pool.mjs` presets |
 | L13.10.02 | Gamification And Competitive Systems | Progression systems | [progression-xp-curves](../research/progression-xp-curves.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md); `packages/shared/src/progression.ts` |
 | L13.10.03 | Gamification And Competitive Systems | Experience points | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (XP table); [idempotent-ledgers](../research/idempotent-ledgers.md); `XP` in `packages/shared/src/progression.ts` |
@@ -385,9 +385,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
 | L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
 | L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
-| L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
-| L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
-| L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
+| L13.10.11 | Gamification And Competitive Systems | Tournament management | [tournament-formats-and-scoring](../research/tournament-formats-and-scoring.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (A scoring, B entry rules, C series and finals); `packages/shared/src/tournament-scoring.ts`, `workers/platform/src/tournaments/job.ts` |
+| L13.10.12 | Gamification And Competitive Systems | Tournament brackets | [tournament-prize-distribution](../research/tournament-prize-distribution.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md); `splitPrizes` in `packages/shared/src/tournament-scoring.ts`; `ops/tournament-score.mjs`, `workers/platform/src/tournaments/prizes.ts` |
+| L13.10.13 | Gamification And Competitive Systems | Tournament scoring | [deterministic-scoring-scripts](../research/deterministic-scoring-scripts.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (`rules_hash`); `ops/tournament-score.test.mjs` (the Worker and the script run one file) |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics | [player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
@@ -476,7 +476,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.01 | Api And Developer Platform Engineering | API-first architecture | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public-verify.ts](../../packages/shared/src/public-verify.ts) (a proof a caller can re-run) |
 | L13.13.02 | Api And Developer Platform Engineering | REST API design | [public-api-design.md](../research/public-api-design.md); [routes/public.ts](../../workers/platform/src/routes/public.ts) |
 | L13.13.03 | Api And Developer Platform Engineering | OpenAPI | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); `GET /api/v1/public/openapi.json` ([lib/openapi.ts](../../workers/platform/src/lib/openapi.ts)) |
-| L13.13.04 | Api And Developer Platform Engineering | API documentation | [public/describe.ts](../../workers/platform/src/public/describe.ts) (every route has an example), [public-api-design.md](../research/public-api-design.md), `GET /api/v1/public/openapi.json` |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation | [public/describe.ts](../../workers/platform/src/public/describe.ts) (every route has an example), [public-api-design.md](../research/public-api-design.md), `GET /api/v1/public/openapi.json`; [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
 | L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
 | L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
 | L13.13.07 | Api And Developer Platform Engineering | API keys | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/keys.ts](../../workers/platform/src/public/keys.ts), [shared/public-api.ts](../../packages/shared/src/public-api.ts) |
@@ -494,10 +494,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.19 | Api And Developer Platform Engineering | Webhook signatures |  |
 | L13.13.20 | Api And Developer Platform Engineering | Webhook retries |  |
 | L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees |  |
-| L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets |  |
+| L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets || [embeddable-widgets](../research/embeddable-widgets.md); [ADR 0029](../adr/0029-embed-widget-frame-policy-portal-scope.md); `workers/platform/src/embed/` (loader, frame policy), `app/src/features/embed/` (the widget) |
 | L13.13.23 | Api And Developer Platform Engineering | Iframes |  |
 | L13.13.24 | Api And Developer Platform Engineering | Cross-origin communication |  |
-| L13.13.25 | Api And Developer Platform Engineering | Developer portals |  |
+| L13.13.25 | Api And Developer Platform Engineering | Developer portals || [developer-portal-patterns](../research/developer-portal-patterns.md); [ADR 0029](../adr/0029-embed-widget-frame-policy-portal-scope.md); `app/src/features/developers/` |
 | L13.13.26 | Api And Developer Platform Engineering | API playgrounds |  |
 | L13.13.27 | Api And Developer Platform Engineering | Sandbox environments |  |
 | L13.13.28 | Api And Developer Platform Engineering | Developer onboarding |  |
@@ -528,9 +528,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md) (new-account limits); `workers/platform/src/safety/accounts.ts` |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
-| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (signals and their false positives); `workers/platform/src/leaderboards/flags.ts` |
+| L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance | [referral-sybil-abuse](../research/referral-sybil-abuse.md); [ADR 0007](../adr/0007-sharing-and-referrals.md) (decision 2); `workers/platform/src/share/referrals.ts` (`flagIfSuspicious`, IP buckets); [anti-cheat-sybil](../research/anti-cheat-sybil.md); `workers/platform/src/leaderboards/flags.ts` |
 | L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
-| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse |  |
+| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse | [referral-sybil-abuse](../research/referral-sybil-abuse.md); `workers/platform/src/share/referrals.ts` (`claimReferral`), `workers/platform/test/referrals.test.ts` |
 | L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts` |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse | `workers/platform/src/safety/index.ts` (`canPostIn` rate and new-account limits), report and appeal caps in `reports.ts` / `appeals.ts` |

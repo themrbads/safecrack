@@ -30,6 +30,13 @@ export interface Env {
   HELIUS_WEBHOOK_SECRET?: string;
   /** Secret. Bearer token for /api/v1/internal/indexer/* (scripts/reindex.mjs). */
   INDEXER_ADMIN_SECRET?: string;
+  // Sharing and referrals (workstream: sharing-growth). "on" turns a feature on; anything else is off.
+  /** Open Graph tags, /og cards, share API and Blinks. */
+  FEATURE_SHARE?: string;
+  /** Referral links, attribution and /api/v1/referrals. */
+  FEATURE_REFERRALS?: string;
+  /** Blinks may return a relayer-signed ticket to buy (docs/adr/0007). Off: view-and-tail only. */
+  FEATURE_BLINK_BUY?: string;
   /** Var. Comma-separated wallets with full admin rights (moderation, review lists). */
   ADMIN_WALLETS?: string;
   /** Var. "heuristic" (default) or "ai" (Wave 5 Workers AI classifier, capped, heuristic fallback). */
@@ -69,6 +76,14 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Tournaments (workstream: tournaments)
+  /** Only "on" serves /api/v1/tournaments and runs the tournaments job; anything else is a 404. */
+  FEATURE_TOURNAMENTS?: string;
+  // Embed and developer portal (workstream: embed-portal)
+  /** "on" serves /embed.js, /embed/* and /api/v1/embed/*; anything else answers 404. */
+  FEATURE_EMBED?: string;
+  /** "on" lets the Worker serve the developer portal screens (/play/developers/*); else 404. */
+  FEATURE_DEVELOPER_PORTAL?: string;
   // Solana extras (workstream: solana-extras). Flags are "on" | "off"; anything else is off.
   /** "on": /api/v1/oracle/* and the oracle cron job. */
   FEATURE_ORACLE_PANEL?: string;
