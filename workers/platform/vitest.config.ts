@@ -40,6 +40,8 @@ export default defineConfig(async () => ({
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
           // Production runs everything on; the suites that test "flag off" start from off and switch on.
+          FEATURE_ERROR_REPORTING: "off",
+          FEATURE_STATUS: "off",
           FEATURE_ABUSE_RULES: "off",
           FEATURE_ADMIN_FRESH_SIGNIN: "off",
           FEATURE_AGE_GATE: "off",
