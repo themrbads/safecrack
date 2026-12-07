@@ -5,8 +5,8 @@ import { RpcChain } from "./chain/rpc";
 import type { ChainPort } from "./chain/ports";
 import { ConfigError } from "./chain/errors";
 import { opsSigner } from "./chain/tx";
-import { MINT, OPS_ADDRESS, POOLS } from "./deployment";
-import { type Env, type LifecycleParams, resolveMode } from "./env";
+import { MINT, OPS_ADDRESS, type PoolConfig, POOLS } from "./deployment";
+import { type CrankMode, type Env, type LifecycleParams, resolveMode } from "./env";
 import { type ExecDeps, makeGuard } from "./exec";
 import { log } from "./log";
 
@@ -18,10 +18,27 @@ export function chainFor(env: Env, fetchFn?: typeof fetch): ChainPort {
   const urls = parseRpcUrls(env.RPC_URLS ?? env.RPC_URL);
   if (urls.length === 0)
     throw new RpcUnavailable("no RPC endpoint configured (RPC_URLS or RPC_URL)");
-  return new RpcChain(urls, { log: (m) => log("warn", m), fetch: fetchFn as never });
+  return new RpcChain(urls, {
+    log: (m) => log("warn", m),
+    fetch: fetchFn as never,
+  });
 }
 
 /** Mode is read from env on every pass: flipping a flag takes effect on the next one. */
+/** The pools this pass may act on: all of them, unless live mode is limited to a canary list. */
+export function poolsFor(
+  env: Pick<Env, "CRANK_LIVE_POOLS">,
+  mode: CrankMode,
+  all: PoolConfig[] = POOLS,
+): PoolConfig[] {
+  const only = (env.CRANK_LIVE_POOLS ?? "")
+    .split(",")
+    .map((a) => a.trim())
+    .filter(Boolean);
+  if (mode !== "live" || only.length === 0) return all;
+  return all.filter((p) => only.includes(p.address));
+}
+
 export async function execDepsFor(
   env: Env,
   source: ExecDeps["source"],
@@ -36,7 +53,7 @@ export async function execDepsFor(
     db: env.DB,
     chain,
     signer,
-    pools: POOLS,
+    pools: poolsFor(env, mode),
     opsAddress: OPS_ADDRESS,
     mint: MINT,
     source,

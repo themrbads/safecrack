@@ -10,7 +10,8 @@ import { MINT, POOLS } from "../src/deployment";
 import { resolveMode } from "../src/env";
 import { type ExecDeps, makeGuard, performAction } from "../src/exec";
 import { runLifecycle } from "../src/lifecycle";
-import { type CrankLoop, loopPass } from "../src/loop";
+import { type CrankLoop, loopPass, OFF_RECHECK_SECS } from "../src/loop";
+import { poolsFor } from "../src/runtime";
 import { redact } from "../src/log";
 import { insertRun } from "../src/store";
 import { runTick, type TickDeps } from "../src/tick";
@@ -47,7 +48,12 @@ function execDeps(chain: FakeChain, over: Partial<ExecDeps> = {}): ExecDeps {
 
 /** A pool with round 5 open (locked 500 s ago, ends in 400 s) and round 4 closed. */
 async function openWorld(chain: FakeChain, round: { end?: boolean; endTs?: number } = {}) {
-  chain.setPool({ firstLockTs: FIRST_LOCK, nextRound: 6, lastOpened: 5, lastClosed: 4 });
+  chain.setPool({
+    firstLockTs: FIRST_LOCK,
+    nextRound: 6,
+    lastOpened: 5,
+    lastClosed: 4,
+  });
   chain.setOps(5);
   await chain.setRound({
     id: 4,
@@ -85,18 +91,34 @@ beforeEach(async () => {
 });
 
 const count = async (table: string) =>
-  (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n;
+  (
+    await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{
+      n: number;
+    }>()
+  )?.n;
 
 describe("performAction", () => {
   it("records a price once, and finds it already done the second time", async () => {
     const chain = new FakeChain();
     await openWorld(chain);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: false });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: false,
+    });
     const r = await roundAddr(5);
     const first = await performAction(execDeps(chain), record(r, 0));
     expect(first.status).toBe("confirmed");
     expect(chain.sent).toHaveLength(1);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: true });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: true,
+    });
     const again = await performAction(execDeps(chain), record(r, 0));
     expect(again).toEqual({ status: "skipped", code: "already_recorded" });
     expect(chain.sent).toHaveLength(1);
@@ -106,7 +128,13 @@ describe("performAction", () => {
   it("without a signer (shadow mode) nothing is ever sent", async () => {
     const chain = new FakeChain();
     await openWorld(chain);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: false });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: false,
+    });
     const out = await performAction(
       execDeps(chain, { signer: null }),
       record(await roundAddr(5), 0),
@@ -119,7 +147,13 @@ describe("performAction", () => {
   it("backs off after a rate limit and then sends", async () => {
     const chain = new FakeChain();
     await openWorld(chain);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: false });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: false,
+    });
     chain.blockhashErrors = [new RpcUnavailable("every RPC endpoint failed, last status 429")];
     const waits: number[] = [];
     const out = await performAction(
@@ -134,7 +168,13 @@ describe("performAction", () => {
   it("rebuilds with a fresh blockhash when the first one expired", async () => {
     const chain = new FakeChain();
     await openWorld(chain);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: false });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: false,
+    });
     chain.errors = [new RpcError(-32002, "Transaction simulation failed: Blockhash not found")];
     const out = await performAction(execDeps(chain), record(await roundAddr(5), 0));
     expect(out.status).toBe("confirmed");
@@ -145,7 +185,13 @@ describe("performAction", () => {
   it("NoValidPrice is 'not yet', RoundNotOpen is 'already done', a broke wallet is fatal", async () => {
     const chain = new FakeChain();
     await openWorld(chain);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: false });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: false,
+    });
     const r = await roundAddr(5);
     chain.errors = [noValidPrice()];
     expect(await performAction(execDeps(chain), record(r, 0))).toEqual({
@@ -219,9 +265,17 @@ describe("single-writer guard", () => {
   it("refuses to send while a signature this Worker did not send is fresh", async () => {
     const chain = new FakeChain();
     await openWorld(chain);
-    await chain.setRound({ id: 5, prev: 4, lockTs: NOW - 10, endTs: NOW + 890, start: false });
+    await chain.setRound({
+      id: 5,
+      prev: 4,
+      lockTs: NOW - 10,
+      endTs: NOW + 890,
+      start: false,
+    });
     chain.recent = [{ signature: "railway-sig", blockTime: NOW - 30, failed: false }];
-    const deps = execDeps(chain, { guard: makeGuard(chain, env.DB, OPS, () => NOW) });
+    const deps = execDeps(chain, {
+      guard: makeGuard(chain, env.DB, OPS, () => NOW),
+    });
     await expect(performAction(deps, record(await roundAddr(5), 0))).rejects.toBeInstanceOf(
       OtherCrankActive,
     );
@@ -263,9 +317,15 @@ describe("secrets", () => {
 
   it("modes: live needs the flag AND the key, shadow needs no key, default is off", () => {
     expect(resolveMode({})).toMatchObject({ mode: "off" });
-    expect(resolveMode({ FEATURE_CRANK_SHADOW: "on" })).toEqual({ mode: "shadow" });
-    expect(resolveMode({ FEATURE_CRANK_LIVE: "on" })).toMatchObject({ mode: "off" });
-    expect(resolveMode({ FEATURE_CRANK_LIVE: "on", OPS_KEY: "[]" })).toEqual({ mode: "live" });
+    expect(resolveMode({ FEATURE_CRANK_SHADOW: "on" })).toEqual({
+      mode: "shadow",
+    });
+    expect(resolveMode({ FEATURE_CRANK_LIVE: "on" })).toMatchObject({
+      mode: "off",
+    });
+    expect(resolveMode({ FEATURE_CRANK_LIVE: "on", OPS_KEY: "[]" })).toEqual({
+      mode: "live",
+    });
     expect(resolveMode({ FEATURE_CRANK_LIVE: "true", FEATURE_CRANK_SHADOW: "1" })).toMatchObject({
       mode: "off",
     });
@@ -379,7 +439,11 @@ describe("runTick", () => {
 });
 
 describe("loopPass", () => {
-  const shadowEnv = { ...env, FEATURE_CRANK_SHADOW: "on", FEATURE_CRANK_LIVE: "off" };
+  const shadowEnv = {
+    ...env,
+    FEATURE_CRANK_SHADOW: "on",
+    FEATURE_CRANK_LIVE: "off",
+  };
   const pass = (chain: FakeChain | (() => never), over: Record<string, unknown> = {}) =>
     loopPass({
       env: shadowEnv as never,
@@ -394,7 +458,11 @@ describe("loopPass", () => {
 
   it("both flags off: no chain access at all, and it re-checks later", async () => {
     const out = await loopPass({
-      env: { ...env, FEATURE_CRANK_SHADOW: "off", FEATURE_CRANK_LIVE: "off" } as never,
+      env: {
+        ...env,
+        FEATURE_CRANK_SHADOW: "off",
+        FEATURE_CRANK_LIVE: "off",
+      } as never,
       holder: "a",
       now: () => NOW,
       chain: () => {
@@ -402,7 +470,8 @@ describe("loopPass", () => {
       },
       failures: 0,
     });
-    expect(out.nextAlarmAt).toBe(NOW + 600);
+    expect(out.nextAlarmAt).toBe(NOW + OFF_RECHECK_SECS);
+    expect(OFF_RECHECK_SECS).toBeLessThanOrEqual(60);
     expect(await count("crank_lease")).toBe(0);
   });
 
@@ -416,7 +485,7 @@ describe("loopPass", () => {
       },
       failures: 0,
     });
-    expect(out.nextAlarmAt).toBe(NOW + 600);
+    expect(out.nextAlarmAt).toBe(NOW + OFF_RECHECK_SECS);
   });
 
   it("hands the chain a counted fetch, and a spent budget re-arms soon without a failure", async () => {
@@ -450,7 +519,10 @@ describe("loopPass", () => {
     expect(b.nextAlarmAt).toBe(NOW + 60);
     // A's lease expires; B takes over with a new epoch.
     await openWorld(chainB);
-    const later = await pass(chainB, { holder: "loop-b", now: () => NOW + 1000 });
+    const later = await pass(chainB, {
+      holder: "loop-b",
+      now: () => NOW + 1000,
+    });
     expect(later.tick).toBeDefined();
     const lease = await env.DB.prepare("SELECT holder, epoch FROM crank_lease").first<{
       holder: string;
@@ -468,7 +540,10 @@ describe("loopPass", () => {
     const err = await env.DB.prepare(
       "SELECT value FROM crank_state WHERE key = 'last_error'",
     ).first<{ value: string }>();
-    expect(JSON.parse(err?.value ?? "{}")).toMatchObject({ name: "RpcUnavailable", failures: 1 });
+    expect(JSON.parse(err?.value ?? "{}")).toMatchObject({
+      name: "RpcUnavailable",
+      failures: 1,
+    });
   });
 
   it("a key that is not the ops wallet's never signs", async () => {
@@ -510,6 +585,100 @@ describe("CrankLoop alarm", () => {
       expect(armed as number).toBeGreaterThan(Date.now());
       expect(await state.storage.get("failures")).toBe(1);
     });
+  });
+});
+
+describe("one-pool live canary", () => {
+  const all = [
+    { address: "A", vault: "va", name: "crypto", retired: false },
+    { address: "B", vault: "vb", name: "sports", retired: false },
+  ];
+  it("live mode with CRANK_LIVE_POOLS drives only the listed pools; shadow and unset drive all", () => {
+    expect(poolsFor({ CRANK_LIVE_POOLS: " B ," }, "live", all).map((p) => p.address)).toEqual([
+      "B",
+    ]);
+    expect(poolsFor({ CRANK_LIVE_POOLS: "B" }, "shadow", all)).toHaveLength(2);
+    expect(poolsFor({}, "live", all)).toHaveLength(2);
+    expect(poolsFor({ CRANK_LIVE_POOLS: "" }, "live", all)).toHaveLength(2);
+    expect(poolsFor({ CRANK_LIVE_POOLS: "nope" }, "live", all)).toEqual([]);
+  });
+});
+
+describe("CrankLoop mode change", () => {
+  const stubFor = (name: string) =>
+    env.CRANK_LOOP.get(env.CRANK_LOOP.idFromName(name)) as unknown as DurableObjectStub<CrankLoop>;
+
+  it("the cron pulls a far-away alarm forward when the mode changed (flag flip or OPS_KEY deleted)", async () => {
+    const stub = stubFor("flip-loop");
+    await runInDurableObject(stub, async (instance, state) => {
+      const live = { ...env, FEATURE_CRANK_LIVE: "on", OPS_KEY: "[1]" };
+      (instance as unknown as { env: unknown }).env = live;
+      // The last pass ran live and went to sleep for the full heartbeat.
+      await state.storage.put("mode", "live");
+      await state.storage.setAlarm(Date.now() + 300_000);
+      const loop = instance as unknown as CrankLoop;
+      // Same mode: the sleeping alarm is left alone.
+      expect((await loop.ensureAlarm()).armedAt).toBeGreaterThan(Date.now() + 200_000);
+      // Kill switch 1: the flag is turned off.
+      (instance as unknown as { env: unknown }).env = {
+        ...live,
+        FEATURE_CRANK_LIVE: "off",
+      };
+      const pulled = await loop.ensureAlarm();
+      expect(pulled.armedAt).toBeLessThanOrEqual(Date.now() + 1_500);
+      expect(await state.storage.getAlarm()).toBe(pulled.armedAt);
+      // Kill switch 2: OPS_KEY deleted while the flag is still on.
+      await state.storage.put("mode", "live");
+      await state.storage.setAlarm(Date.now() + 300_000);
+      (instance as unknown as { env: unknown }).env = {
+        ...live,
+        OPS_KEY: undefined,
+      };
+      expect((await loop.ensureAlarm()).armedAt).toBeLessThanOrEqual(Date.now() + 1_500);
+    });
+  });
+
+  it("an off loop is noticed within OFF_RECHECK_SECS: shadow turned on is picked up on the next pass", async () => {
+    const stub = stubFor("off-to-shadow-loop");
+    await runInDurableObject(stub, async (instance, state) => {
+      (instance as unknown as { env: unknown }).env = { ...env };
+      await (instance as unknown as CrankLoop).alarm();
+      const armed = (await state.storage.getAlarm()) as number;
+      expect(armed - Date.now()).toBeLessThanOrEqual(OFF_RECHECK_SECS * 1000);
+      expect(await state.storage.get("mode")).toBe("off");
+      (instance as unknown as { env: unknown }).env = {
+        ...env,
+        FEATURE_CRANK_SHADOW: "on",
+      };
+      await state.storage.setAlarm(Date.now() + 50_000);
+      const pulled = await (instance as unknown as CrankLoop).ensureAlarm();
+      expect(pulled.armedAt).toBeLessThanOrEqual(Date.now() + 1_500);
+    });
+  });
+});
+
+describe("shadow endpoint paging", () => {
+  it("flags a cut-short list and pages on, oldest first, so no newest plan is dropped", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < 5; i++)
+      await env.DB.prepare(
+        "INSERT INTO crank_shadow_log (action_key, action, pool, planned_at) VALUES (?1, 'settle', 'P', ?2)",
+      )
+        .bind(`page-test:${i}`, now - 100 + i)
+        .run();
+    const get = async (q: string) =>
+      (await (await SELF.fetch(`https://crank.test/shadow?hours=1${q}`)).json()) as {
+        rows: { id: number; key: string }[];
+        truncated: boolean;
+        nextAfter: number | null;
+      };
+    const a = await get("&limit=3");
+    expect(a.rows.map((r) => r.key)).toEqual(["page-test:0", "page-test:1", "page-test:2"]);
+    expect(a.truncated).toBe(true);
+    const b = await get(`&limit=3&after=${a.nextAfter}`);
+    expect(b.rows.map((r) => r.key)).toEqual(["page-test:3", "page-test:4"]);
+    expect(b.truncated).toBe(false);
+    expect(b.nextAfter).toBeNull();
   });
 });
 
@@ -556,10 +725,19 @@ function fakeStep(trace: string[]) {
 }
 
 describe("RoundLifecycle", () => {
-  const params = async () => ({ pool: POOL, round: await roundAddr(5), roundId: 5 });
+  const params = async () => ({
+    pool: POOL,
+    round: await roundAddr(5),
+    roundId: 5,
+  });
 
   async function lifecycleWorld(chain: FakeChain, over: { start?: boolean; end?: boolean } = {}) {
-    chain.setPool({ firstLockTs: FIRST_LOCK, nextRound: 6, lastOpened: 5, lastClosed: 4 });
+    chain.setPool({
+      firstLockTs: FIRST_LOCK,
+      nextRound: 6,
+      lastOpened: 5,
+      lastClosed: 4,
+    });
     await chain.setRound({
       id: 5,
       prev: 4,

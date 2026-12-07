@@ -8,10 +8,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { backoffMs } from "@safecrack/shared/rpc-failover";
 import { CronBudget, isSubrequestLimit } from "../../platform/src/lib/cron-budget";
-import { MINT, OPS_ADDRESS, POOLS } from "./deployment";
+import { MINT, OPS_ADDRESS } from "./deployment";
 import { type Env, resolveMode } from "./env";
 import { log } from "./log";
-import { chainFor, realSleep, startLifecycle } from "./runtime";
+import { chainFor, poolsFor, realSleep, startLifecycle } from "./runtime";
 import { acquireLease, releaseLease, setState } from "./store";
 import { HEARTBEAT_SECS, runTick, type TickDeps, type TickResult } from "./tick";
 import type { ChainPort } from "./chain/ports";
@@ -20,8 +20,12 @@ import { opsSigner } from "./chain/tx";
 
 /** Lives a little longer than the longest sleep, so a healthy loop never loses it between alarms. */
 export const LEASE_TTL_SECS = HEARTBEAT_SECS + 100;
-/** With both flags off the loop still wakes now and then so a flag flip is noticed (the cron also helps). */
-const OFF_RECHECK_SECS = 600;
+/**
+ * With both flags off the loop still wakes this often so a flag flip is noticed. An off pass touches
+ * only the log (no D1, no RPC), so one DO request a minute is cheap. The cron pulls a far alarm forward
+ * on a mode change too (see ensureAlarm), so a flip never waits longer than about a minute.
+ */
+export const OFF_RECHECK_SECS = 60;
 
 export interface PassDeps {
   env: Env;
@@ -71,7 +75,7 @@ export async function loopPass(p: PassDeps): Promise<PassResult> {
       mode,
       db,
       chain: p.chain(budget.fetch),
-      pools: POOLS,
+      pools: poolsFor(env, mode),
       opsAddress: ops,
       mint: MINT,
       signer,
@@ -86,7 +90,9 @@ export async function loopPass(p: PassDeps): Promise<PassResult> {
   } catch (e) {
     if (isSubrequestLimit(e)) {
       // Not a fault: the pass used its allowance. The next alarm picks up what is left.
-      log("warn", "pass used its subrequest budget", { name: (e as Error)?.name });
+      log("warn", "pass used its subrequest budget", {
+        name: (e as Error)?.name,
+      });
       return { nextAlarmAt: now + 15, failures: p.failures };
     }
     const failures = p.failures + 1;
@@ -111,13 +117,25 @@ export async function loopPass(p: PassDeps): Promise<PassResult> {
 }
 
 export class CrankLoop extends DurableObject<Env> {
-  /** Arms the alarm if none is set. Called by the cron every minute and by /status's owner. */
+  /**
+   * Arms the alarm if none is set. Called by the cron every minute. If the mode the env resolves to now
+   * (flag flipped, OPS_KEY set or deleted) differs from the mode of the last pass and the armed alarm is
+   * more than a few seconds away, it is pulled forward: a live loop can be asleep for up to
+   * HEARTBEAT_SECS, and a kill switch must not wait for that.
+   */
   async ensureAlarm(): Promise<{ armedAt: number | null; created: boolean }> {
     const existing = await this.ctx.storage.getAlarm();
-    if (existing !== null) return { armedAt: existing, created: false };
     const at = Date.now() + 1_000;
-    await this.ctx.storage.setAlarm(at);
-    return { armedAt: at, created: true };
+    if (existing === null) {
+      await this.ctx.storage.setAlarm(at);
+      return { armedAt: at, created: true };
+    }
+    const ranAs = await this.ctx.storage.get<string>("mode");
+    if (ranAs !== resolveMode(this.env).mode && existing > at + 4_000) {
+      await this.ctx.storage.setAlarm(at);
+      return { armedAt: at, created: false };
+    }
+    return { armedAt: existing, created: false };
   }
 
   async alarm(): Promise<void> {
@@ -139,6 +157,7 @@ export class CrankLoop extends DurableObject<Env> {
         minSlot,
       });
       next = out.nextAlarmAt * 1000;
+      await this.ctx.storage.put("mode", resolveMode(this.env).mode);
       await this.ctx.storage.put("failures", out.failures);
       if (out.slot !== undefined && out.slot > (minSlot ?? 0))
         await this.ctx.storage.put("slot", out.slot);

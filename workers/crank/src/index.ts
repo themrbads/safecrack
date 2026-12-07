@@ -11,7 +11,10 @@ export { RoundLifecycle } from "./lifecycle";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    },
   });
 
 export default {
@@ -24,7 +27,14 @@ export default {
       if (url.pathname === "/shadow") {
         const hours = Number(url.searchParams.get("hours") ?? 24);
         const since = now - Math.min(Math.max(hours, 0.1), 24 * 14) * 3600;
-        return json(await shadowBody(env, since, Number(url.searchParams.get("limit") ?? 500)));
+        return json(
+          await shadowBody(
+            env,
+            since,
+            Number(url.searchParams.get("limit") ?? 500),
+            Number(url.searchParams.get("after") ?? 0),
+          ),
+        );
       }
     } catch (e) {
       log("error", "status failed", { name: (e as Error)?.name });

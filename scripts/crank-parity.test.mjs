@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { actionsOf, base58decode, compare } from "./crank-parity.mjs";
+import { actionsOf, base58decode, compare, format, readShadow } from "./crank-parity.mjs";
 
 const idl = JSON.parse(readFileSync(new URL("../idl/safecrack.json", import.meta.url), "utf8"));
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -94,4 +94,73 @@ test("reads real instruction bytes: record_price phase and open_round id", () =>
   const open = actionsOf(tx([...disc("open_round"), ...id, ...new Uint8Array(16)], [2, 3]), "Prog");
   assert.deepEqual(open.map((a) => a.key), ["open_round:Pool:123456789"]);
   assert.deepEqual(actionsOf(tx([...disc("settle")], [2, 3]), "Other"), []);
+});
+
+const HOUR = 3600;
+const fullPlan = (from, to) => {
+  const planned = [];
+  const real = [];
+  for (let t = from, i = 0; t <= to; t += 900, i++) {
+    planned.push(plan("settle", `settle:R${i}`, `R${i}`, t));
+    real.push({
+      type: "settle",
+      key: `settle:R${i}`,
+      round: `R${i}`,
+      at: t + 5,
+    });
+  }
+  return { planned, real };
+};
+
+test("a Worker dead for the first 40 of 48 hours does not pass a 48h gate", () => {
+  const { planned, real } = fullPlan(NOW - 8 * HOUR, NOW - 600);
+  const r = compare(planned, real, { now: NOW, hours: 48 });
+  assert.equal(r.mismatchPct, 0);
+  assert.equal(r.lateStart, true);
+  assert.equal(r.pass, false);
+  assert.match(format(r), /did not cover the whole window/);
+});
+
+test("a log that covers the window passes, a first plan a few minutes late is allowed", () => {
+  const { planned, real } = fullPlan(NOW - 48 * HOUR + 400, NOW - 600);
+  const r = compare(planned, real, { now: NOW, hours: 48 });
+  assert.equal(r.lateStart, false);
+  assert.equal(r.pass, true);
+});
+
+test("a truncated /shadow list fails the gate", () => {
+  const { planned, real } = fullPlan(NOW - 48 * HOUR, NOW - 600);
+  const r = compare(planned, real, { now: NOW, hours: 48, truncated: true });
+  assert.equal(r.pass, false);
+  assert.match(format(r), /cut short/);
+});
+
+test("readShadow pages through /shadow until the Worker says it is done", async () => {
+  const pages = [
+    { rows: [{ id: 1 }, { id: 2 }], truncated: true, nextAfter: 2 },
+    { rows: [{ id: 3 }], truncated: false, nextAfter: null },
+  ];
+  const seen = [];
+  const fetchFn = async (u) => {
+    seen.push(u);
+    return { json: async () => pages[seen.length - 1] };
+  };
+  const out = await readShadow("https://w.test/", 48, fetchFn);
+  assert.deepEqual(out, {
+    rows: [{ id: 1 }, { id: 2 }, { id: 3 }],
+    truncated: false,
+  });
+  assert.match(seen[1], /after=2/);
+});
+
+test("readShadow reports truncated when the cursor stalls, and rejects an answer without the flag", async () => {
+  const stuck = async () => ({
+    json: async () => ({ rows: [{ id: 1 }], truncated: true, nextAfter: 0 }),
+  });
+  assert.equal((await readShadow("https://w.test", 1, stuck)).truncated, true);
+  const old = async () => ({ json: async () => ({ rows: [] }) });
+  await assert.rejects(
+    () => readShadow("https://w.test", 1, old),
+    /truncated flag/,
+  );
 });

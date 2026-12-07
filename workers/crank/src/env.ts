@@ -19,6 +19,11 @@ export interface Env {
   RPC_URLS?: string;
   /** Secret. Used when RPC_URLS is unset (same key as the platform Worker). */
   RPC_URL?: string;
+  /**
+   * Var. Comma list of pool addresses. When set, live mode drives only these pools (the one-pool canary
+   * before the cutover); shadow always plans every pool. Empty or unset: all pools.
+   */
+  CRANK_LIVE_POOLS?: string;
   /** Var. SOL floor for opening mode rounds (positive number, default 2). */
   MIN_OPS_SOL?: string;
 }
