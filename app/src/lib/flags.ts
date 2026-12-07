@@ -5,6 +5,8 @@
 //   sign-in          Sign In With Solana with the wallet in use (needs the Worker to serve the app)
 //   turnstile        Turnstile check before the faucet (when the Worker enforces it)
 //   realtime_vaults  live vault counts over the VaultRoom socket; /state polling stays as the fallback
+//   sharing          share sheet (X, Telegram, Discord, share sheet, copy) with card previews
+//   referrals        invite links, /r/:code landing, /me/invites (needs the Worker's FEATURE_REFERRALS)
 //   notifications    the bell, the inbox (/notifications) and settings (/settings/notifications)
 //   web_push         the "Turn on alerts" switch (the Worker has its own FEATURE_PUSH too)
 //   communities      discover, community pages, create and manage (needs the Worker; FEATURE_COMMUNITIES there)
@@ -19,6 +21,9 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
+//   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
+//   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
 //   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
 //   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
@@ -48,11 +53,16 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "tournaments"
+  | "developer_portal"
+  | "embed_widget"
   | "oracle_panel"
   | "credentials"
   | "bots"
   | "solana_pay"
-  | "ui_gallery";
+  | "ui_gallery"
+  | "sharing"
+  | "referrals";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));
