@@ -19,6 +19,7 @@ import { notificationsJob } from "./notifications/jobs";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 import { statsRollupJob } from "./profiles/job";
+import { teamsJob } from "./teams";
 
 export interface Job {
   /** Short stable name, used in logs. */
@@ -39,6 +40,8 @@ export const jobs: Job[] = [
   socialNightly,
   // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
   statsRollupJob,
+  // Minutes 3, 13, 23, ...: team round scoring, matches and rollup (about 12 D1 calls).
+  teamsJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,

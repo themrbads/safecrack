@@ -7,6 +7,7 @@ import { targetByHandle } from "../profiles/store";
 export { ensureRoom, postSystemMessage, roomIdFor } from "../chat/rooms";
 export { notify } from "../notifications/notify";
 export { getProfileCards } from "../profiles/cards";
+export { memberRef, resolveMember } from "../communities/refs";
 export { ingestExternalEvent } from "../progression/external";
 export {
   assertAllowed,

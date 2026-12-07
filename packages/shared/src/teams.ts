@@ -347,6 +347,39 @@ export interface TeamMatchView {
   winner: "a" | "b" | "draw" | null;
 }
 
+/** A row of the directory or the team board. */
+export interface TeamBoardRow {
+  team: TeamSummary;
+  stats: TeamStatsView;
+}
+
+/** GET /teams/mine */
+export interface TeamsMine {
+  teams: { team: TeamSummary; role: TeamRole }[];
+  /** Handle invites waiting for the signed-in player. */
+  invites: { id: number; team: TeamSummary; expiresAt: number }[];
+}
+
+/** One open invite on the manage screen. A link's `code` is only given to captain and officers. */
+export interface TeamInviteView {
+  id: number;
+  kind: "handle" | "link";
+  /** Handle invites: the invited player's card without a wallet. */
+  card: Omit<ProfileCard, "wallet"> | null;
+  code: string | null;
+  uses: number;
+  maxUses: number;
+  expiresAt: number;
+}
+
+/** GET /teams/:slug/manage */
+export interface TeamManageView {
+  invites: TeamInviteView[];
+  invitesLeftToday: number;
+  /** The members a captain can hand the team to: active members, never a wallet. */
+  roster: TeamMemberView[];
+}
+
 // ---------- scoring (pure) ----------
 
 export interface RoundTicket {
