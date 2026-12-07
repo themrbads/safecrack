@@ -8,9 +8,12 @@ import { isFlagOn } from "./analytics";
 import { getTheme } from "./theme";
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-/** The faucet's action; the Worker checks the token was made for the action it expects ("referral" is the other). */
+/** The widget's action; the Worker checks the token was made for the action it expects. */
 const ACTION = "faucet";
-export type HumanAction = "faucet" | "referral";
+/** Registering as a developer (POST /developer/register verifies this action). */
+/** The actions a token can be made for (the Worker checks each). */
+export type HumanAction = "faucet" | "referral" | "developer_register";
+export const REGISTER_ACTION = "developer_register";
 const SLOT_WAIT_MS = 5_000;
 const CHECK_MS = 90_000;
 
@@ -88,17 +91,20 @@ function loadScript(): Promise<TurnstileApi> {
 // ---------- a token ----------
 const inflight = new Map<HumanAction, Promise<string>>();
 
-/** A fresh single-use token. Two callers for the same action at once share one check. Rejects with plain words. */
+/**
+ * A fresh single-use token for `action` (the faucet's by default). Two callers asking for the same
+ * action at once share one check. Rejects with plain words.
+ */
 export function getHumanToken(action: HumanAction = ACTION): Promise<string> {
-  let pending = inflight.get(action);
-  if (!pending) {
-    pending = run(action).finally(() => {
+  let p = inflight.get(action);
+  if (!p) {
+    p = run(action).finally(() => {
       inflight.delete(action);
-      setPhase("idle");
+      if (inflight.size === 0) setPhase("idle");
     });
-    inflight.set(action, pending);
+    inflight.set(action, p);
   }
-  return pending;
+  return p;
 }
 
 async function run(action: HumanAction): Promise<string> {
