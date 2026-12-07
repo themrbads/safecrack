@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { doNotTrack, isFlagOn, setFlagOverrides } from "./analytics";
+import { ANALYTICS_EVENT_PROPS, FORBIDDEN_PROP } from "@safecrack/shared";
+import { doNotTrack, EVENTS, isFlagOn, setFlagOverrides, trackProps } from "./analytics";
 
 describe("doNotTrack", () => {
   it("honours Do Not Track and Global Privacy Control", () => {
@@ -16,5 +17,37 @@ describe("flags", () => {
     setFlagOverrides({ "wallet-connect": true });
     expect(isFlagOn("wallet-connect")).toBe(true);
     setFlagOverrides({});
+  });
+});
+
+describe("events from the analytics workstream", () => {
+  const listed = Object.keys(ANALYTICS_EVENT_PROPS);
+
+  it("are all in the event list", () => {
+    for (const e of listed) expect(EVENTS).toContain(e);
+  });
+
+  it("allow no property that could hold a wallet, handle, text or question", () => {
+    for (const [event, props] of Object.entries(ANALYTICS_EVENT_PROPS)) {
+      for (const key of props) expect(FORBIDDEN_PROP.test(key), `${event}.${key}`).toBe(false);
+    }
+  });
+
+  it("drop every property that is not listed, and long strings are cut", () => {
+    const sent = trackProps("assistant_asked", {
+      bucket: "my_stats",
+      question: "how did wallet 4wfx do?",
+      wallet: "4wfxWP5brkrcrd7MqtLNAdZxfo3oswMDYGYjFBDuK2Ti",
+      handle: "@someone",
+      text: "hello",
+    });
+    expect(sent).toEqual({ bucket: "my_stats" });
+    const cut = trackProps("community_joined", { join_mode: "x".repeat(200), from: "discover", wallet: "w" });
+    expect(String(cut?.join_mode).length).toBe(40);
+    expect(cut).not.toHaveProperty("wallet");
+  });
+
+  it("leave the older events alone", () => {
+    expect(trackProps("ticket_failed", { reason: "x", round: 3 })).toEqual({ reason: "x", round: 3 });
   });
 });

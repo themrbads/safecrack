@@ -9,6 +9,7 @@ import { communities } from "./communities";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { leaderboards } from "./leaderboards";
+import { analytics } from "./analytics";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { notificationRoutes } from "./notifications";
@@ -38,6 +39,8 @@ routes.route("/", notificationRoutes);
 routes.route("/", modes);
 routes.route("/", leaderboards);
 routes.route("/", insights);
+// Admin analytics dashboards (workstream: analytics-data).
+routes.route("/", analytics);
 routes.route("/", realtimeRoutes);
 routes.route("/", safety);
 // XP, levels, streaks, quests, achievements (workstream: progression).
