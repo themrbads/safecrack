@@ -1,19 +1,7 @@
 import { DEFAULT_RULES, type PersonCard, type ScoringRules } from "@safecrack/shared";
 import { describe, expect, it } from "vitest";
 import type { MyScoring, TournamentView } from "./api";
-import {
-  avatarHue,
-  entryWords,
-  ordinal,
-  personName,
-  prizeSplit,
-  prizeText,
-  rulesWords,
-  sortFor,
-  tabOf,
-  timeLines,
-  verifyScoring,
-} from "./logic";
+import { entryWords, ordinal, personName, prizeSplit, prizeText, rulesWords, sortFor, tabOf, timeLines, verifyScoring } from "./logic";
 
 const base = { startsAt: 10_000, endsAt: 20_000, registerUntil: 12_500 };
 const card = (o: Partial<PersonCard> = {}): PersonCard => ({
@@ -112,11 +100,6 @@ describe("people", () => {
     expect(personName(card({ handle: "ace" }))).toBe("@ace");
     expect(personName(card({ wallet: "W000xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }))).toBe("W000…xxxx");
     expect(personName(card())).toBe("Player");
-  });
-  it("gives each avatar ring its own hue", () => {
-    expect(avatarHue("ring-0")).toBe(0);
-    expect(avatarHue("ring-3")).toBe(90);
-    expect(avatarHue("odd")).toBe(0);
   });
 });
 

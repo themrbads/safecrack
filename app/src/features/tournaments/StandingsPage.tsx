@@ -1,14 +1,27 @@
 // /t/:tournament/standings: ranked players, 50 a page ("Load more"), your row pinned above the
-// table when it is not on screen, and players who haven't scored enough vaults dimmed below.
+// list when it is not on screen, and players who haven't scored enough vaults listed below.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LinkButton,
+  Notice,
+  Page,
+  PageHeader,
+  Row,
+  Section,
+  Stack,
+} from "../../components/ui";
 import { plural } from "../../lib/format";
-import { getStandings, getTournament, TournamentError } from "./api";
-import { timeLines } from "./logic";
-import { Back, Gate, LoadError, Loading, StatusChip } from "./parts";
-import { StandingsTable } from "./Tables";
 import { useNow } from "../../state/clock";
-import { RankChip } from "../leaderboards/RankChip";
+import { getStandings, getTournament, TournamentError } from "./api";
+import { StandingsList } from "./Lists";
+import { timeLines } from "./logic";
+import { Gate, ListSkeleton, StatusBadge } from "./parts";
 
 export function StandingsPage() {
   return (
@@ -38,85 +51,89 @@ function Standings() {
   const pinned = me && !rows.some((r) => r.you) ? me : null;
   const total = s.data?.pages[0]?.total ?? 0;
   const missing = s.error instanceof TournamentError && s.error.status === 404;
+  const rule = "Points are 1 per call right plus a bonus for a perfect ticket, from your best ticket in each vault.";
 
   return (
-    <section className="page tn" aria-labelledby="tn-h">
-      <Back to={`/t/${id}`}>{tour?.title ?? "Tournament"}</Back>
-      <header className="page-head">
-        <h2 id="tn-h">Standings</h2>
-        <p>
-          {tour ? (
-            <>
-              {timeLines(tour, now)[0]}. Points are 1 per call right plus a bonus for a perfect ticket, from your best ticket in each vault.
-            </>
-          ) : (
-            "Points are 1 per call right plus a bonus for a perfect ticket, from your best ticket in each vault."
-          )}
-        </p>
-        {tour && <StatusChip status={tour.status} />}
-      </header>
+    <Page width="wide">
+      <PageHeader
+        back={{ to: `/t/${id}`, label: tour?.title ?? "Tournament" }}
+        title="Standings"
+        description={tour ? `${timeLines(tour, now)[0]}. ${rule}` : rule}
+        badge={tour && <StatusBadge status={tour.status} />}
+      />
+      <Stack gap={6}>
+        {s.isPending && <ListSkeleton rows={8} />}
+        {missing && (
+          <EmptyState
+            icon="Trophy"
+            title="We can't find that tournament"
+            action={
+              <LinkButton to="/t" variant="secondary">
+                See all tournaments
+              </LinkButton>
+            }
+          >
+            The link may be wrong.
+          </EmptyState>
+        )}
+        {s.isError && !missing && <ErrorState title="Couldn't load the standings" onRetry={() => void s.refetch()} />}
 
-      {s.isPending && <Loading what="standings" />}
-      {missing && (
-        <div className="lb-empty">
-          <b>We can't find that tournament.</b>
-          <p>The link may be wrong.</p>
-          <Link to="/t" className="btn btn-ghost">
-            See all tournaments
-          </Link>
-        </div>
-      )}
-      {s.isError && !missing && <LoadError what="the standings" error={s.error} retry={() => void s.refetch()} />}
+        {pinned && (
+          <Card tone="sunken" title="Your row">
+            <Row gap={3} align="center">
+              <Badge tone="ink">{pinned.rank > 0 ? `#${pinned.rank}` : "Unranked"}</Badge>
+              <span className="num">{plural(pinned.points, "point")}</span>
+              <span className="tn-fine">
+                {plural(pinned.rounds, "vault")} · {pinned.perfect} perfect
+              </span>
+            </Row>
+          </Card>
+        )}
 
-      {pinned && (
-        <section className="lb-me" aria-label="Your row">
-          <span className="label">You</span>
-          <RankChip rank={pinned.rank > 0 ? pinned.rank : null} period="" />
-          <span className="num">{plural(pinned.points, "point")}</span>
-          <span className="fine">
-            {plural(pinned.rounds, "vault")} · {pinned.perfect} perfect
-          </span>
-        </section>
-      )}
-
-      {s.data && rows.length === 0 && !pinned && (
-        <div className="lb-empty">
-          <b>Nobody is on the table yet.</b>
-          <p>
+        {s.data && rows.length === 0 && !pinned && (
+          <EmptyState
+            icon="Trophy"
+            title="Nobody is on the table yet"
+            action={
+              <LinkButton to={`/t/${id}`} variant="secondary">
+                Back to the tournament
+              </LinkButton>
+            }
+          >
             Standings start when the first vault settles after the tournament opens. Every ticket you play in a vault that locks after you
             join counts.
-          </p>
-          <Link to={`/t/${id}`} className="btn btn-ghost">
-            Back to the tournament
-          </Link>
-        </div>
-      )}
+          </EmptyState>
+        )}
 
-      {ranked.length > 0 && <StandingsTable rows={ranked} caption="Ranked players" />}
+        {ranked.length > 0 && (
+          <Section title="Ranked players">
+            <StandingsList rows={ranked} label="Ranked players" />
+          </Section>
+        )}
 
-      {unranked.length > 0 && (
-        <>
-          <h3 className="sub-head">Not ranked yet</h3>
-          <p className="fine">
-            These players joined but have not scored in {plural(tour?.rules.minRounds ?? 1, "vault")} yet, so they have no rank and can't be
-            paid.
-          </p>
-          <StandingsTable rows={unranked} caption="Players who are not ranked yet" dim />
-        </>
-      )}
+        {unranked.length > 0 && (
+          <Section
+            title="Not ranked yet"
+            description={`These players joined but have not scored in ${plural(tour?.rules.minRounds ?? 1, "vault")} yet, so they have no rank and can't be paid.`}
+          >
+            <StandingsList rows={unranked} label="Players who are not ranked yet" />
+          </Section>
+        )}
 
-      {s.hasNextPage && (
-        <div className="row-actions tn-more">
-          <button type="button" className="btn btn-ghost" disabled={s.isFetchingNextPage} onClick={() => void s.fetchNextPage()}>
-            {s.isFetchingNextPage ? "Loading…" : "Load more"}
-          </button>
-        </div>
-      )}
-      {s.data && total > 0 && (
-        <p className="fine lb-totals">
-          {plural(total, "player")} entered. Players who hide from the boards still rank, shown as "Hidden player".
-        </p>
-      )}
-    </section>
+        {s.hasNextPage && (
+          <Row gap={3}>
+            <Button loading={s.isFetchingNextPage} onClick={() => void s.fetchNextPage()}>
+              Load more
+            </Button>
+          </Row>
+        )}
+        {s.data && total > 0 && (
+          <Notice>
+            <Badge tone="outline">{plural(total, "player")}</Badge> entered. Players who hide from the boards still rank, shown as "Hidden
+            player".
+          </Notice>
+        )}
+      </Stack>
+    </Page>
   );
 }

@@ -3,9 +3,12 @@
 //   1. read the open/live/scoring tournaments                                          1 call
 //   2. move statuses forward (draft→open→live→scoring) in one batch, if any is due    1 call
 //   3. once an hour, make sure the current and next scheduled tournaments exist       1 call
-//   4. score the next settled rounds of ONE tournament (the one scored longest ago)    up to 4
-//   5. close it when the window is over and every round is settled: ranks and stats,
-//      completion events for entrants (100 a tick), announcements of the result
+//   4. score the next settled rounds of ONE tournament (the one given a turn longest ago) up to 5
+//   5. close it when the window is over and every round is settled: one rescan for tickets
+//      indexed late, then ranks and stats, completion events for entrants (100 a tick),
+//      announcements of the result
+// The jobs share one cron budget (lib/cron-budget.ts): this one asks for what it needs before
+// each step and stops when the invocation has less left.
 // It does nothing unless FEATURE_TOURNAMENTS = "on". Every step is safe to run twice.
 import {
   type TournamentKind,
@@ -16,20 +19,25 @@ import {
 } from "@safecrack/shared";
 import type { Job } from "../jobs";
 import type { Env } from "../lib/env";
+import type { CronBudget } from "../lib/cron-budget";
 import { log } from "../lib/log";
 import { externalEventStatement } from "../progression/external";
 import { recordActivity } from "../social/graph";
 import { ensureRoom, postSystemMessage } from "../chat/rooms";
 import { notifyPending } from "./announce";
 import { copyQualifiers } from "./series";
-import { classicPool, scoreStep } from "./scoring";
+import { bannedSql, classicPool, SCORE_CALLS, scoreStep } from "./scoring";
 import { COLUMNS, enabled, type TournamentRow } from "./store";
 
-export const CALLS = 8;
+export const CALLS = 10;
+/** Calls the close step may make (open-round check, ranks, series seats, final write). */
+export const CLOSE_CALLS = 6;
 /** Sign-up opens this long before the window starts. */
 export const OPEN_LEAD_SECS = 24 * 3600;
 /** A round still open this long after the window ends no longer holds up the result. */
 export const FINAL_GRACE_SECS = 6 * 3600;
+/** Late tickets (an indexer that lagged) are picked up by one rescan this long after the window. */
+export const RESCAN_AFTER_SECS = 30 * 60;
 /** Entrants given their completion event per tick. */
 export const EVENTS_PER_TICK = 100;
 
@@ -77,9 +85,11 @@ export function scheduleStatements(db: D1Database, now: number): D1PreparedState
 
 /** What the next status of `t` is right now, or null to leave it. */
 export function nextStatus(
-  t: Pick<TournamentRow, "status" | "starts_at" | "ends_at">,
+  t: Pick<TournamentRow, "status" | "starts_at" | "ends_at"> & Partial<Pick<TournamentRow, "held">>,
   now: number,
 ) {
+  // Text held by the content check never opens until a moderator releases it.
+  if (t.held === 1) return null;
   if (t.status === "draft" && now >= t.starts_at - OPEN_LEAD_SECS) return "open" as const;
   if ((t.status === "open" || t.status === "draft") && now >= t.starts_at) return "live" as const;
   if (t.status === "live" && now >= t.ends_at) return "scoring" as const;
@@ -91,11 +101,17 @@ export async function runTournaments(
   env: Env,
   ctx: Pick<ExecutionContext, "waitUntil">,
   now: number,
+  budget?: CronBudget,
 ): Promise<{ calls: number }> {
   let calls = 0;
+  // Never plan past what the shared invocation has left.
+  const cap = Math.min(CALLS, budget ? budget.d1.remaining : CALLS);
+  if (cap < 1) return { calls };
   const { results: rows } = await env.DB.prepare(
     `SELECT ${COLUMNS} FROM tournaments
-      WHERE status IN ('draft', 'open', 'live', 'scoring') OR (status = 'paid' AND final_step BETWEEN 1 AND 2)
+      WHERE status IN ('draft', 'open', 'live')
+         OR (status = 'scoring' AND final_step < 3)
+         OR (status = 'paid' AND final_step BETWEEN 1 AND 2)
       ORDER BY starts_at LIMIT 40`,
   ).all<TournamentRow>();
   calls++;
@@ -133,19 +149,21 @@ export async function runTournaments(
     calls++;
   }
 
-  // 4. scoring: one tournament a tick, the one scored longest ago
+  // 4. scoring: one tournament a tick. Round robin: whoever waited longest for a turn, so a
+  // tournament with nothing to score can't hold the turn every tick (its turn is recorded even
+  // then, see scoreStep).
   const scorable = rows
     .filter((t) => t.status === "live" || t.status === "scoring")
     .filter((t) => t.final_step === 0)
-    .sort((a, b) => (a.scored_at ?? 0) - (b.scored_at ?? 0) || a.starts_at - b.starts_at);
+    .sort((a, b) => a.score_tick_at - b.score_tick_at || a.starts_at - b.starts_at);
   const target = scorable[0];
   let caughtUp = false;
-  if (target) {
+  if (target && calls + SCORE_CALLS <= cap) {
     const r = await scoreStep(env, target, now);
     calls += r.calls;
     caughtUp = r.caughtUp;
     // 5. close
-    if (target.status === "scoring" && caughtUp && calls + 2 <= CALLS) {
+    if (target.status === "scoring" && caughtUp && calls + CLOSE_CALLS <= cap) {
       calls += await closeIfDone(env, target, now);
     }
   }
@@ -159,16 +177,49 @@ export async function runTournaments(
   return { calls };
 }
 
-/** Step 1 of closing: ranks, statistics, series seats. Returns D1 calls used. */
+/**
+ * Step 1 of closing. Returns the D1 calls used. In order, one move a tick:
+ *   wait while a round of the window is still open (up to the grace);
+ *   wait until RESCAN_AFTER_SECS after the window, then rescan every round once, so a ticket the
+ *   indexer wrote late (or a ticket flagged since) is counted (rescored 0 → 1 → 2);
+ *   then ranks, series seats and statistics. The series seats are copied before final_step moves
+ *   to 1, and a failure there throws, so the next tick repeats ranks and seats (both idempotent)
+ *   instead of closing without them.
+ */
 async function closeIfDone(env: Env, t: TournamentRow, now: number): Promise<number> {
+  let calls = 1;
   const open = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM rounds WHERE pool = ?1 AND state = 0 AND lock_ts >= ?2 AND lock_ts < ?3`,
   )
     .bind(t.pool ?? (await classicPool()), t.starts_at, t.ends_at)
     .first<{ n: number }>();
-  if ((open?.n ?? 0) > 0 && now < t.ends_at + FINAL_GRACE_SECS) return 1;
+  if ((open?.n ?? 0) > 0 && now < t.ends_at + FINAL_GRACE_SECS) return calls;
+  if (t.rescored === 0) {
+    if (now < t.ends_at + RESCAN_AFTER_SECS) return calls;
+    await env.DB.prepare(
+      `UPDATE tournaments SET rescored = 1, cursor_slot = 0, cursor_round = '', cursor_ticket = '',
+              updated_at = ?2 WHERE id = ?1 AND rescored = 0`,
+    )
+      .bind(t.id, now)
+      .run();
+    return calls + 1;
+  }
+  if (t.rescored === 1) {
+    // The scorer reached the end of the window again: everything indexed so far is counted.
+    await env.DB.prepare(
+      "UPDATE tournaments SET rescored = 2, updated_at = ?2 WHERE id = ?1 AND rescored = 1",
+    )
+      .bind(t.id, now)
+      .run();
+    return calls + 1;
+  }
   const pointsOnly = t.prize_total === 0 && !t.chain_address;
   await env.DB.batch([
+    // A ban issued after a wallet's last round was scored still takes it out of the ranking.
+    env.DB.prepare(
+      `UPDATE tournament_scores SET qualified = 0
+        WHERE tournament_id = ?1 AND qualified = 1 AND ${bannedSql("tournament_scores.wallet", "?1", "?2")}`,
+    ).bind(t.id, now),
     env.DB.prepare(
       `UPDATE tournament_scores AS s SET rank = x.rk
          FROM (SELECT wallet, RANK() OVER (ORDER BY points DESC, last_at ASC, rounds DESC) AS rk
@@ -176,23 +227,28 @@ async function closeIfDone(env: Env, t: TournamentRow, now: number): Promise<num
         WHERE s.tournament_id = ?1 AND s.wallet = x.wallet`,
     ).bind(t.id),
     env.DB.prepare(
-      `UPDATE tournaments SET final_step = 1, status = ?2, updated_at = ?3,
-         stats = (SELECT json_object(
-             'entrants', COUNT(*), 'ranked', COALESCE(SUM(qualified), 0),
-             'roundsPlayed', COALESCE(SUM(rounds), 0), 'perfectRounds', COALESCE(SUM(perfect), 0),
-             'topPoints', COALESCE(MAX(points), 0),
-             'medianPoints', COALESCE((SELECT points FROM tournament_scores
-                 WHERE tournament_id = ?1 AND qualified = 1 ORDER BY points
-                 LIMIT 1 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM tournament_scores
-                                  WHERE tournament_id = ?1 AND qualified = 1)), 0))
-           FROM tournament_scores WHERE tournament_id = ?1)
-       WHERE id = ?1 AND final_step = 0`,
-    ).bind(t.id, pointsOnly ? "paid" : "scoring", now),
+      "UPDATE tournament_scores SET rank = 0 WHERE tournament_id = ?1 AND qualified = 0",
+    ).bind(t.id),
   ]);
-  await copyQualifiers(env, { ...t, final_step: 1 }, now).catch((err) =>
-    log("warn", "tournaments.series_failed", { id: t.id, err: String(err) }),
-  );
-  return 3;
+  calls++;
+  // Throws on failure: final_step is still 0, so the next tick runs this whole step again.
+  calls += await copyQualifiers(env, t, now);
+  await env.DB.prepare(
+    `UPDATE tournaments SET final_step = 1, status = ?2, updated_at = ?3,
+       stats = (SELECT json_object(
+           'entrants', COUNT(*), 'ranked', COALESCE(SUM(qualified), 0),
+           'roundsPlayed', COALESCE(SUM(rounds), 0), 'perfectRounds', COALESCE(SUM(perfect), 0),
+           'topPoints', COALESCE(MAX(points), 0),
+           'medianPoints', COALESCE((SELECT points FROM tournament_scores
+               WHERE tournament_id = ?1 AND qualified = 1 ORDER BY points
+               LIMIT 1 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM tournament_scores
+                                WHERE tournament_id = ?1 AND qualified = 1)), 0))
+         FROM tournament_scores WHERE tournament_id = ?1)
+     WHERE id = ?1 AND final_step = 0`,
+  )
+    .bind(t.id, pointsOnly ? "paid" : "scoring", now)
+    .run();
+  return calls + 1;
 }
 
 /** Step 2 and 3 of closing: completion events 100 entrants a tick, then announce the result. */
@@ -236,7 +292,10 @@ async function finishClose(
     .bind(t.id)
     .all<{ wallet: string; rank: number; points: number }>();
   await env.DB.prepare(
-    "UPDATE tournaments SET final_step = 3, updated_at = ?2 WHERE id = ?1 AND final_step = 2",
+    // Prize money: payable once the organizer's root is on chain (the status follows it).
+    `UPDATE tournaments SET final_step = 3, updated_at = ?2,
+       status = CASE WHEN status = 'scoring' AND root IS NOT NULL THEN 'paid' ELSE status END
+      WHERE id = ?1 AND final_step = 2`,
   )
     .bind(t.id, now)
     .run();
@@ -266,10 +325,10 @@ async function finishClose(
 
 export const tournamentsJob: Job = {
   name: "tournaments",
-  async run(env, ctx, scheduledTime) {
+  async run(env, ctx, scheduledTime, budget) {
     if (!enabled(env)) return;
     const now = Math.floor(scheduledTime / 1000);
     if (Math.floor(now / 60) % 5 !== 0) return;
-    await runTournaments(env, ctx, now);
+    await runTournaments(env, ctx, now, budget);
   },
 };

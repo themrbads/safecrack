@@ -1,6 +1,8 @@
 // Announcements (F3.2.13): a pinned line in the tournament's chat room, a row in
 // tournament_announcements, and a notification to entrants only, paged by the job (a few a
 // tick, at most 500 an announcement). Never sent to anyone who didn't register.
+// The content check decides first: `block` stores nothing and answers 400; `hold` stores the row
+// hidden (only its author reads it), reports it to the moderators, and posts and notifies nobody.
 import { TOURNAMENT_LIMITS } from "@safecrack/shared";
 import { ensureRoom, postSystemMessage } from "../chat/rooms";
 import type { Env } from "../lib/env";
@@ -38,13 +40,21 @@ export async function createAnnouncement(
   });
   if (check.verdict === "block") throw new ApiException("bad_request", "That text can't be posted");
   const row = await env.DB.prepare(
-    `INSERT INTO tournament_announcements (tournament_id, author, text, created_at)
-     SELECT ?1, ?2, ?3, ?4
+    `INSERT INTO tournament_announcements (tournament_id, author, text, created_at, held)
+     SELECT ?1, ?2, ?3, ?4, ?7
       WHERE (SELECT COUNT(*) FROM tournament_announcements
               WHERE tournament_id = ?1 AND created_at > ?5) < ?6
      RETURNING id`,
   )
-    .bind(t.id, author, text, now, now - 86_400, TOURNAMENT_LIMITS.announcementsPerDay)
+    .bind(
+      t.id,
+      author,
+      text,
+      now,
+      now - 86_400,
+      TOURNAMENT_LIMITS.announcementsPerDay,
+      check.verdict === "hold" ? 1 : 0,
+    )
     .first<{ id: number }>();
   if (!row) throw new ApiException("rate_limited", "Three announcements a day is the limit");
   if (check.verdict === "hold") {
@@ -68,16 +78,18 @@ export async function createAnnouncement(
   return { id: row.id, text, createdAt: now };
 }
 
+/** The latest announcements. A held one is returned to its author only. */
 export async function listAnnouncements(
   env: Pick<Env, "DB">,
   id: string,
   limit = 5,
+  viewer: string | null = null,
 ): Promise<Announcement[]> {
   const { results } = await env.DB.prepare(
     `SELECT id, text, created_at AS createdAt FROM tournament_announcements
-      WHERE tournament_id = ?1 ORDER BY id DESC LIMIT ?2`,
+      WHERE tournament_id = ?1 AND (held = 0 OR author = ?3) ORDER BY id DESC LIMIT ?2`,
   )
-    .bind(id, limit)
+    .bind(id, limit, viewer ?? "")
     .all<Announcement>();
   return results;
 }
@@ -91,7 +103,7 @@ export async function notifyPending(
   const a = await env.DB.prepare(
     `SELECT a.id, a.tournament_id AS tid, a.author, a.text, a.notified, a.notify_cursor AS cur, t.title
        FROM tournament_announcements a JOIN tournaments t ON t.id = a.tournament_id
-      WHERE a.notify_cursor <> ?1 AND a.created_at > ?2 ORDER BY a.id LIMIT 1`,
+      WHERE a.notify_cursor <> ?1 AND a.created_at > ?2 AND a.held = 0 ORDER BY a.id LIMIT 1`,
   )
     .bind(DONE, now - 2 * 86_400)
     .first<{

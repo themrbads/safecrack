@@ -3,14 +3,19 @@
 // to it, then stores one row per prize. It never builds a tree and never decides an amount.
 // Public views carry cards, amounts and leaf hashes; a wallet stays server side, so a hidden
 // player's prize can't be tied to an address (docs/research/tournament-prize-distribution.md).
-import { type PrizeRow, type PrizesView, TOURNAMENT_LIMITS } from "@safecrack/shared";
+import {
+  entryGateForPrizes,
+  type PrizeRow,
+  type PrizesView,
+  TOURNAMENT_LIMITS,
+} from "@safecrack/shared";
 import { z } from "zod";
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
 import { getProfileCards } from "../profiles/cards";
-import { rootOf, verifyProof } from "./merkle";
+import { leafOf, rootOf, verifyProof } from "./merkle";
 import { personOf } from "./standings";
-import type { TournamentRow } from "./store";
+import { entryOf, type TournamentRow } from "./store";
 
 const hex32 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -43,23 +48,73 @@ export const resultBodySchema = z.object({
 });
 export type ResultBody = z.infer<typeof resultBodySchema>;
 
-/** Validate and store a published result. Throws 400 on any mismatch; stores nothing then. */
+const U64 = 2n ** 64n;
+const MAX_SAFE_TOTAL = BigInt(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Validate and store a published result. Throws 400 on a mismatch, 409 when the result can no
+ * longer change; stores nothing then (one D1 batch, all or nothing).
+ *
+ * The list is bound three ways: every leaf is rebuilt here from (this tournament's escrow
+ * address, the wallet, the amount) and must equal the uploaded leaf; the leaves must rebuild the
+ * root and every proof must reach it; and every wallet must be a ranked entrant whose rank is
+ * the rank the Worker's own standings gave it. The Worker still never decides an amount.
+ *
+ * It can be replaced only while it is a draft: once the organizer's root is on chain, or any
+ * prize is claimed, it is frozen (the same root again is accepted as a no-op).
+ */
 export async function acceptResult(
   env: Pick<Env, "DB">,
   t: TournamentRow,
   body: ResultBody,
   now: number,
 ): Promise<void> {
+  if (body.root === t.published_root && (t.root !== null || t.claims > 0)) return;
+  if (t.final_step < 1) {
+    throw new ApiException("conflict", "The tournament isn't ranked yet; publish after it closes");
+  }
+  if (t.root !== null || t.claims > 0 || t.status === "paid") {
+    throw new ApiException("conflict", "The root is already posted on chain; the list is final");
+  }
+  if (!entryGateForPrizes(entryOf(t))) {
+    throw new ApiException(
+      "bad_request",
+      "Cash prizes need invite-only, community or level 3 and 20 tickets entry rules",
+    );
+  }
+  const escrow = t.chain_address ?? body.chain?.address;
+  if (!escrow) throw new ApiException("bad_request", "The tournament has no escrow address");
+  if (t.chain_address && body.chain && body.chain.address !== t.chain_address) {
+    throw new ApiException("bad_request", "That is not this tournament's escrow");
+  }
   const wallets = new Set(body.prizes.map((p) => p.wallet));
   if (wallets.size !== body.prizes.length) {
     throw new ApiException("bad_request", "A wallet is listed twice");
   }
   let sum = 0n;
-  for (const p of body.prizes) sum += BigInt(p.amount);
+  const amounts: bigint[] = [];
+  for (const p of body.prizes) {
+    const amount = BigInt(p.amount);
+    if (amount <= 0n || amount >= U64)
+      throw new ApiException("bad_request", "A prize is outside u64");
+    amounts.push(amount);
+    sum += amount;
+  }
   if (sum !== BigInt(body.total)) {
     throw new ApiException("bad_request", `Prizes add up to ${sum}, not ${body.total}`);
   }
-  if (sum >= 2n ** 63n) throw new ApiException("bad_request", "Total too large");
+  if (sum > MAX_SAFE_TOTAL) throw new ApiException("bad_request", "Total too large");
+  for (const [i, p] of body.prizes.entries()) {
+    let leaf: string;
+    try {
+      leaf = await leafOf(escrow, p.wallet, amounts[i] as bigint);
+    } catch {
+      throw new ApiException("bad_request", `Prize ${i} has a malformed wallet or amount`);
+    }
+    if (leaf !== p.leaf) {
+      throw new ApiException("bad_request", `Leaf ${i} is not this tournament, wallet and amount`);
+    }
+  }
   const root = await rootOf(body.prizes.map((p) => p.leaf));
   if (root !== body.root)
     throw new ApiException("bad_request", "The leaves do not rebuild the root");
@@ -68,29 +123,43 @@ export async function acceptResult(
       throw new ApiException("bad_request", `Proof ${i} does not reach the root`);
     }
   }
-  const chunks: D1PreparedStatement[][] = [[]];
-  const first = chunks[0] as D1PreparedStatement[];
-  first.push(env.DB.prepare("DELETE FROM tournament_prizes WHERE tournament_id = ?1").bind(t.id));
-  for (const [i, p] of body.prizes.entries()) {
-    let chunk = chunks[chunks.length - 1] as D1PreparedStatement[];
-    if (chunk.length >= 50) {
-      chunk = [];
-      chunks.push(chunk);
+  const { results: ranked } = await env.DB.prepare(
+    `SELECT wallet, rank FROM tournament_scores
+      WHERE tournament_id = ?1 AND qualified = 1 AND rank BETWEEN 1 AND ?2`,
+  )
+    .bind(t.id, TOURNAMENT_LIMITS.maxPrizes)
+    .all<{ wallet: string; rank: number }>();
+  const rankOf = new Map(ranked.map((r) => [r.wallet, r.rank]));
+  for (const p of body.prizes) {
+    if (rankOf.get(p.wallet) !== p.rank) {
+      throw new ApiException("bad_request", "A prize is for a wallet that isn't at that rank");
     }
-    chunk.push(
+  }
+
+  const stmts: D1PreparedStatement[] = [
+    // Guarded twice: nothing is replaced once the root is on chain or a prize was claimed. If a
+    // guard blocks the delete, the inserts below hit the primary key and the whole batch rolls back.
+    env.DB.prepare(
+      `DELETE FROM tournament_prizes WHERE tournament_id = ?1
+          AND EXISTS (SELECT 1 FROM tournaments WHERE id = ?1 AND root IS NULL AND claims = 0)
+          AND NOT EXISTS (SELECT 1 FROM tournament_prizes WHERE tournament_id = ?1 AND claimed = 1)`,
+    ).bind(t.id),
+  ];
+  for (const [i, p] of body.prizes.entries()) {
+    stmts.push(
       env.DB.prepare(
         `INSERT INTO tournament_prizes (tournament_id, wallet, idx, rank, amount, leaf, proof)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
-      ).bind(t.id, p.wallet, i, p.rank, Number(p.amount), p.leaf, JSON.stringify(p.proof)),
+      ).bind(t.id, p.wallet, i, p.rank, p.amount, p.leaf, JSON.stringify(p.proof)),
     );
   }
-  (chunks[chunks.length - 1] as D1PreparedStatement[]).push(
+  stmts.push(
     env.DB.prepare(
       `UPDATE tournaments SET published_root = ?2, prize_total = MAX(prize_total, ?3),
               rules_hash = COALESCE(?4, rules_hash), chain_address = COALESCE(?5, chain_address),
               chain_id = COALESCE(?6, chain_id), claim_deadline = COALESCE(?7, claim_deadline),
               root_sig = COALESCE(?8, root_sig), updated_at = ?9
-        WHERE id = ?1`,
+        WHERE id = ?1 AND root IS NULL AND claims = 0`,
     ).bind(
       t.id,
       body.root,
@@ -103,14 +172,18 @@ export async function acceptResult(
       now,
     ),
   );
-  for (const chunk of chunks) await env.DB.batch(chunk);
+  try {
+    await env.DB.batch(stmts);
+  } catch {
+    throw new ApiException("conflict", "The list changed under you; the root is final");
+  }
 }
 
 interface PrizeDbRow {
   wallet: string;
   idx: number;
   rank: number;
-  amount: number;
+  amount: string;
   leaf: string;
   proof: string;
   claimed: number;
@@ -132,19 +205,27 @@ export async function prizesView(
     results.map((r) => r.wallet),
     viewer ?? undefined,
   );
+  // A leaf is sha256(tournament | wallet | amount): with the amount in view, anyone could test a
+  // guessed wallet against the list. So a player who isn't shown by name (hidden or private
+  // profile) gets neither an amount nor a leaf in the public view, only their own row has them.
+  const person = new Map(
+    results.map((r) => [r.wallet, personOf(cards.get(r.wallet), r.wallet === viewer)]),
+  );
+  const veiled = (r: PrizeDbRow) => r.wallet !== viewer && person.get(r.wallet)?.handle == null;
   const rows: PrizeRow[] = [...results]
-    .sort((a, b) => a.rank - b.rank || b.amount - a.amount || a.idx - b.idx)
+    .sort((a, b) => a.rank - b.rank || compareAmount(b.amount, a.amount) || a.idx - b.idx)
     .map((r) => {
       const you = r.wallet === viewer;
       return {
         rank: r.rank,
-        person: personOf(cards.get(r.wallet), you),
-        amount: String(r.amount),
+        person: person.get(r.wallet) as PrizeRow["person"],
+        amount: veiled(r) ? null : r.amount,
         claimed: r.claimed === 1,
         you,
       };
     });
   const mine = viewer ? results.find((r) => r.wallet === viewer) : undefined;
+  const shown = results.filter((r) => !veiled(r));
   return {
     tournamentId: t.id,
     status: t.status,
@@ -153,15 +234,23 @@ export async function prizesView(
     claimDeadline: t.claim_deadline,
     total: String(t.prize_total),
     rows,
-    leaves: results.map((r) => r.leaf),
+    leaves: shown.map((r) => r.leaf),
+    leavesComplete: shown.length === results.length,
     rootMatches: t.root && t.published_root ? t.root === t.published_root : null,
     mine: mine
       ? {
-          amount: String(mine.amount),
+          amount: mine.amount,
           proof: JSON.parse(mine.proof) as string[],
           index: mine.idx,
           claimed: mine.claimed === 1,
         }
       : null,
   };
+}
+
+/** Compare two decimal strings as numbers without losing digits. */
+function compareAmount(a: string, b: string): number {
+  const x = BigInt(a);
+  const y = BigInt(b);
+  return x < y ? -1 : x > y ? 1 : 0;
 }

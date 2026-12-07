@@ -6,18 +6,19 @@ import { TOURNAMENT_LIMITS } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import type { TournamentRow } from "./store";
 
+/** Throws when a statement fails; the caller retries the whole step. Returns the D1 calls made. */
 export async function copyQualifiers(
   env: Pick<Env, "DB">,
   t: TournamentRow,
   now: number,
-): Promise<{ finalSeeded: boolean }> {
-  if (!t.series_id) return { finalSeeded: false };
+): Promise<number> {
+  if (!t.series_id) return 0;
   const series = await env.DB.prepare(
     "SELECT id, final_id, top_n FROM tournament_series WHERE id = ?1",
   )
     .bind(t.series_id)
     .first<{ id: string; final_id: string | null; top_n: number }>();
-  if (!series || series.final_id === t.id) return { finalSeeded: false };
+  if (!series || series.final_id === t.id) return 1;
   const copy = env.DB.prepare(
     `INSERT INTO tournament_qualifiers (series_id, wallet, from_tournament, rank)
      SELECT ?1, wallet, ?2, rank FROM tournament_scores
@@ -28,7 +29,7 @@ export async function copyQualifiers(
   ).bind(series.id, t.id, series.top_n);
   if (!series.final_id) {
     await copy.run();
-    return { finalSeeded: false };
+    return 2;
   }
   // The final fills up only once every qualifier has closed (step 1 done).
   const [, open] = await env.DB.batch([
@@ -38,8 +39,7 @@ export async function copyQualifiers(
         WHERE series_id = ?1 AND id <> ?2 AND id <> ?3 AND final_step < 1 AND status <> 'cancelled'`,
     ).bind(series.id, series.final_id, t.id),
   ]);
-  if (((open?.results?.[0] as { n: number } | undefined)?.n ?? 1) > 0)
-    return { finalSeeded: false };
+  if (((open?.results?.[0] as { n: number } | undefined)?.n ?? 1) > 0) return 2;
   const cap = Math.min(series.top_n, TOURNAMENT_LIMITS.maxEntrants);
   await env.DB.batch([
     env.DB.prepare(
@@ -58,5 +58,5 @@ export async function copyQualifiers(
               updated_at = ?2 WHERE id = ?1`,
     ).bind(series.final_id, now),
   ]);
-  return { finalSeeded: true };
+  return 3;
 }

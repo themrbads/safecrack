@@ -47,6 +47,9 @@ export interface TournamentRow {
   cursor_round: string;
   cursor_ticket: string;
   scored_at: number | null;
+  score_tick_at: number;
+  rescored: number;
+  held: number;
   final_step: number;
   final_cursor: string;
   stats: string | null;
@@ -57,7 +60,7 @@ export interface TournamentRow {
 export const COLUMNS = `id, kind, title, description, status, starts_at, ends_at, register_until,
   pool, rules, rules_hash, entry, prize_total, prize_shares, organizer, community_id, series_id,
   chain_id, chain_address, funded, root, published_root, root_sig, claim_deadline, claims, reclaimed, entrants,
-  cursor_slot, cursor_round, cursor_ticket, scored_at, final_step, final_cursor, stats,
+  cursor_slot, cursor_round, cursor_ticket, scored_at, score_tick_at, rescored, held, final_step, final_cursor, stats,
   created_at, updated_at`;
 
 const parse = <T>(s: string | null, fallback: T): T => {
@@ -143,9 +146,9 @@ export async function listTournaments(env: Pick<Env, "DB">): Promise<TournamentR
   if (listCache && Date.now() - listCache.at < CACHE_MS) return listCache.rows;
   const { results } = await env.DB.prepare(
     `SELECT ${COLUMNS} FROM tournaments
-      WHERE status IN ('open', 'live', 'scoring')
-         OR id IN (SELECT id FROM tournaments WHERE status IN ('paid', 'cancelled')
-                   ORDER BY ends_at DESC LIMIT 60)
+      WHERE held = 0 AND (status IN ('open', 'live', 'scoring')
+         OR id IN (SELECT id FROM tournaments WHERE held = 0 AND status IN ('paid', 'cancelled')
+                   ORDER BY ends_at DESC LIMIT 60))
       ORDER BY starts_at DESC, id LIMIT 200`,
   ).all<TournamentRow>();
   listCache = { at: Date.now(), rows: results };

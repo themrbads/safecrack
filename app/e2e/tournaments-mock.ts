@@ -143,6 +143,10 @@ export interface MockState {
   checks: RuleCheck[];
   standings: "ok" | "empty" | "error" | "pinned";
   prizes: "none" | "posted" | "claimed" | "error";
+  /** What POST /claim answers. "off" is what the real Worker does today: 503 with the proof. */
+  claim: "off" | "ok";
+  /** Milliseconds every answer waits, to photograph the loading skeletons. */
+  delay: number;
   /** The viewer's real points; /me adds up to this. */
   myPoints: number;
   /** Make the standings row disagree with /me, to see the mismatch result. */
@@ -158,6 +162,8 @@ export class TournamentMock {
     checks: PASSING,
     standings: "ok",
     prizes: "posted",
+    claim: "off",
+    delay: 0,
     myPoints: 14,
     rowPoints: null,
   };
@@ -236,11 +242,12 @@ export class TournamentMock {
         rank: i + 1,
         person:
           i === 1 ? person(2, { hidden: true }) : i === 2 && this.s.signedIn ? person(3, { handle: "you", href: "/u/you" }) : person(i),
-        amount: String(a * USDC),
+        amount: i === 1 ? null : String(a * USDC),
         claimed: i === 0 || (i === 2 && claimed),
         you: i === 2 && this.s.signedIn,
       })),
       leaves: [ROOT, ROOT, ROOT],
+      leavesComplete: false,
       rootMatches: true,
       mine: this.s.signedIn ? { amount: String(20 * USDC), proof: [ROOT], index: 2, claimed } : null,
     };
@@ -260,6 +267,7 @@ export class TournamentMock {
     const method = route.request().method();
     const path = url.pathname.replace(/^.*\/api\/v1/, "");
     this.calls.push(`${method} ${path}${url.search}`);
+    if (this.s.delay) await new Promise((r) => setTimeout(r, this.s.delay));
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", json: body });
     const err = (status: number, code: string, message: string, details?: unknown) => json({ error: { code, message, details } }, status);
 
@@ -312,6 +320,7 @@ export class TournamentMock {
           total: t.prizeTotal,
           rows: [],
           leaves: [],
+          leavesComplete: true,
           rootMatches: null,
           mine: null,
         });
@@ -319,6 +328,13 @@ export class TournamentMock {
     }
     if (sub === "claim") {
       if (!this.s.signedIn) return err(401, "unauthorized", "Sign in first");
+      // The real route: 503 upstream_unavailable with the leaf's amount, index and proof, until the relayer exists.
+      if (this.s.claim === "off")
+        return err(503, "upstream_unavailable", "Automatic claiming isn't on yet. Your prize is safe on chain.", {
+          amount: String(20 * USDC),
+          index: 2,
+          proof: [ROOT, ROOT],
+        });
       this.claimed = true;
       return json({ signature: SIG });
     }
@@ -329,7 +345,15 @@ export class TournamentMock {
         { round: "Rnd2bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ticket: "T2", correct: 5, perfect: true, points: 8 },
         { round: "Rnd3cccccccccccccccccccccccccccccccccccccccc", ticket: "T3", correct: 2, perfect: false, points: 2 },
       ];
-      return json({ points: this.s.myPoints, rounds });
+      // The real shape: totals, then `history` (best ticket per vault, newest first).
+      return json({
+        points: this.s.myPoints,
+        rounds: rounds.length,
+        perfect: 1,
+        qualified: true,
+        rank: 7,
+        history: rounds.map((r, i) => ({ ...r, at: NOW - i * 900 })),
+      });
     }
     return err(404, "not_found", "Not found");
   }

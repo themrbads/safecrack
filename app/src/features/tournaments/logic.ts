@@ -15,14 +15,14 @@ export const KIND_LABEL: Record<TournamentKind, string> = {
   community: "Community",
 };
 
-/** Status words and the existing vault chip each one wears (outlined, solid, green, grey). */
-export const STATUS: Record<TournamentStatus, { label: string; chip: string }> = {
-  draft: { label: "Not open yet", chip: "chip" },
-  open: { label: "Sign-up open", chip: "chip chip-open" },
-  live: { label: "Live", chip: "chip chip-locked" },
-  scoring: { label: "Scoring", chip: "chip" },
-  paid: { label: "Paid", chip: "chip chip-paid" },
-  cancelled: { label: "Cancelled", chip: "chip chip-cancelled" },
+/** Status words and the Badge tone each one wears (live is the signal colour, paid is a result). */
+export const STATUS: Record<TournamentStatus, { label: string; tone: "neutral" | "outline" | "signal" | "hit" }> = {
+  draft: { label: "Not open yet", tone: "neutral" },
+  open: { label: "Sign-up open", tone: "outline" },
+  live: { label: "Live", tone: "signal" },
+  scoring: { label: "Scoring", tone: "neutral" },
+  paid: { label: "Paid", tone: "hit" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
 export type ListTab = "live" | "upcoming" | "past";
@@ -112,12 +112,6 @@ export function entryWords(e: EntryRules): string[] {
 export function personName(p: PersonCard): string {
   if (p.hidden) return "Hidden player";
   return p.displayName || (p.handle ? `@${p.handle}` : p.wallet ? short(p.wallet) : "Player");
-}
-
-/** Avatar ids are `ring-0`..`ring-11`; each gets its own hue on the colour wheel. */
-export function avatarHue(avatar: string): number {
-  const n = Number(/(\d+)$/.exec(avatar)?.[1] ?? 0);
-  return (n % 12) * 30;
 }
 
 export interface Verdict {

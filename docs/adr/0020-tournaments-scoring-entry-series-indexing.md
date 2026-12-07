@@ -43,3 +43,14 @@
 - **Ids** are slugs (`daily-2026-12-08`), also the leaderboard scope `tournament:<id>` and the room ref. The on-chain `tournament_id` is the window start timestamp, stored as `chain_id`.
 - **No cash prize without a funded escrow.** An unfunded tournament runs points-only (standings, badges, history). Agents don't hold the ops key; `scripts/create-tournament.mjs` is run by the orchestrator (HUMAN-NEEDED entry added).
 - **Flag.** `FEATURE_TOURNAMENTS="off"` on the Worker, PostHog flag `tournaments` in the app; both gated `=== "on"`.
+
+## Addendum (review of PR #51)
+
+- **Paging.** Tickets are read ordered by (round position, ticket address). A round is marked done only after its last page; a page that fills up finishes the rounds before the overflowing one, and the overflowing round is then read alone with a ticket cursor.
+- **Standings.** `tournament_scores` are written from the shared `standingsFrom` (absolute values) whenever a wallet's round rows are replaced or removed, or `bestRounds` is set; plain additions use an exact delta. Ranks are computed in SQL with the same order as the shared function.
+- **Rescan.** One rescan of the whole window 30 minutes after it ends (`rescored`), so tickets indexed late are counted; a wallet banned (globally or in this tournament) is removed at scoring and at the close.
+- **Round robin.** `score_tick_at` records each tournament's turn, so one with nothing to score can't hold every tick. The job asks the shared cron budget (PR #42) before each step.
+- **Prize list.** Accepted only after ranking (`final_step >= 1`), only while the root is not on chain and nothing is claimed; each leaf is rebuilt from (escrow, wallet, amount) and every wallet and rank must match the Worker's own standings; amounts are text. The one batch is atomic. `POST /internal/tournaments/:id/chain` records escrow state (root, claims, claimed wallets) until the indexer handlers land, and moves a closed prize tournament to `paid`.
+- **Privacy.** A player who is not shown by name gets no amount and no leaf in the public prize view (leaf = sha256 of tournament, wallet, amount, so a guessed wallet could be tested against it); `leavesComplete` says whether the root can be rebuilt from the public leaves.
+- **Content checks.** A `hold` verdict stores an announcement or community tournament hidden (author only, never notified, never opened) and reports it; `block` is refused.
+- **Sybil.** Open-entry tournaments are points-only; cash prizes need `entryGateForPrizes`.

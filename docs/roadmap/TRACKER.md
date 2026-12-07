@@ -102,11 +102,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | review | #51 | 8-week seasons |
 | F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | review | #51 | idempotent sign-up, capacity enforced in the insert |
 | F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | review | #51 | level, tickets, community, invite, cap; rules shown before trying |
-| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | #51 | ranked at read time with RANK(), hidden players anonymous |
+| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | #51 | ranked with RANK(), bestRounds via shared standingsFrom, late tickets rescored, hidden players anonymous |
 | F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | review | #51 | GET /tournaments (finished list) and /tournaments/mine |
 | F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | review | #51 | live standings, your row pinned, friends marked |
 | F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | review | #51 | one scoring file shared by Worker and ops script, rules_hash |
-| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | #51 | Merkle prize list, proofs, claim page; relayer submit is HUMAN-NEEDED H-TOUR |
+| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | #51 | Merkle prize list bound to (tournament, wallet, amount), frozen after root; hidden players redacted; relayer submit is HUMAN-NEEDED H-TOUR |
 | F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | review | #51 | stats written once at close |
 | F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | review | #51 | organizer announcements, notify entrants once |
 | F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | partial | #51 | completion events feed progression; badge definitions not added |

@@ -72,14 +72,19 @@ export async function addTournament(
     prizeTotal?: number;
     prizeShares?: number[];
     communityId?: string;
+    chainAddress?: string;
+    finalStep?: number;
+    held?: number;
+    root?: string;
   } = {},
 ): Promise<void> {
   const start = o.startsAt ?? T0;
   const end = o.endsAt ?? T0 + 86_400;
   await env.DB.prepare(
     `INSERT INTO tournaments (id, kind, title, status, starts_at, ends_at, register_until, pool, rules,
-       entry, prize_total, prize_shares, organizer, community_id, created_at, updated_at)
-     VALUES (?1, 'daily', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?4, ?4)`,
+       entry, prize_total, prize_shares, organizer, community_id, chain_address, final_step, held, root,
+       created_at, updated_at)
+     VALUES (?1, 'daily', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?4, ?4)`,
   )
     .bind(
       id,
@@ -95,6 +100,10 @@ export async function addTournament(
       JSON.stringify(o.prizeShares ?? [5000, 3000, 2000]),
       o.organizer ?? "platform",
       o.communityId ?? null,
+      o.chainAddress ?? null,
+      o.finalStep ?? 0,
+      o.held ?? 0,
+      o.root ?? null,
     )
     .run();
   clearTournamentCache();
@@ -113,6 +122,15 @@ export async function enter(id: string, wallet: string, at = T0 - 3600): Promise
     ).bind(id),
   ]);
   clearTournamentCache();
+}
+
+/** An account old enough that the content check doesn't treat it as new. */
+export async function aged(wallet: string): Promise<void> {
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO players (wallet, created_at, last_seen) VALUES (?, 1, 1)",
+  )
+    .bind(wallet)
+    .run();
 }
 
 let n = 0;
@@ -149,18 +167,21 @@ export async function vault(
 }
 
 /** Run job ticks (at `now`) until a tick makes no more progress, at most `max`. */
-export async function tickAll(now: number, max = 12): Promise<number> {
+export async function tickAll(at: number, max = 12): Promise<number> {
+  // The job adds the scheduled windows in the first five minutes of an hour; stay out of them.
+  const minute = Math.floor(at / 60) % 60;
+  const now = minute >= 5 ? at : at + (5 - minute) * 60;
   let ticks = 0;
   for (; ticks < max; ticks++) {
     const before = await env.DB.prepare(
-      "SELECT COALESCE(SUM(cursor_slot), 0) AS s, COUNT(*) AS c, COALESCE(SUM(final_step), 0) AS f FROM tournaments",
-    ).first<{ s: number; c: number; f: number }>();
+      "SELECT COALESCE(SUM(cursor_slot), 0) AS s, COUNT(*) AS c, COALESCE(SUM(final_step), 0) AS f, COALESCE(SUM(rescored), 0) AS r FROM tournaments",
+    ).first<{ s: number; c: number; f: number; r: number }>();
     const ctx = createExecutionContext();
     await runTournaments({ ...env, ...ON }, ctx, now + ticks);
     await waitOnExecutionContext(ctx);
     const after = await env.DB.prepare(
-      "SELECT COALESCE(SUM(cursor_slot), 0) AS s, COUNT(*) AS c, COALESCE(SUM(final_step), 0) AS f FROM tournaments",
-    ).first<{ s: number; c: number; f: number }>();
+      "SELECT COALESCE(SUM(cursor_slot), 0) AS s, COUNT(*) AS c, COALESCE(SUM(final_step), 0) AS f, COALESCE(SUM(rescored), 0) AS r FROM tournaments",
+    ).first<{ s: number; c: number; f: number; r: number }>();
     clearTournamentCache();
     if (JSON.stringify(before) === JSON.stringify(after) && ticks > 0) break;
   }

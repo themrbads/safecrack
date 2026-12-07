@@ -19,7 +19,7 @@ Shares are basis points of the **funded** amount, stored on the registry row. Ti
 ## How a player verifies
 
 1. **Public script.** `node ops/tournament-score.mjs <id>` reads indexed tickets from the Worker or chain, runs the same `scoreTournament` file as the Worker, prints the tree and root. The root equals the on-chain root, or the organizer cheated.
-2. **Published tree.** `/prizes` lists leaf hashes. Anyone can rebuild the root from them with no wallet (sorted-pair hashing). The page shows "Root matches the chain" only when both agree.
+2. **Published tree.** `/prizes` lists leaf hashes. Anyone can rebuild the root from them with no wallet (sorted-pair hashing). The page shows "Root matches the chain" only when both agree. A leaf is `sha256(tournament | wallet | amount)`, so with the amount shown a guessed wallet could be tested against it: the public view therefore leaves out the amount and the leaf of every player who isn't shown by name, and says so (`leavesComplete: false`, the root can then only be checked by the Worker and by the script). The Worker rebuilds every leaf from the wallet and amount before it stores a list, and refuses a list once the root is on chain or a prize is claimed.
 3. **One-click self check.** "Verify my row" recomputes the viewer's own score in the browser from their tickets and the published rules, and rebuilds the viewer's leaf from their wallet and amount. It needs only the viewer's own wallet, so it leaks nothing.
 
 Trust: the organizer posts the root (trust table in ADR 0004). The program only checks proofs against the root and caps claims at `prize_total`. A wrong root can be seen and shouted about, not prevented. This is the same trade as Uniswap and Jito Merkle distributors.

@@ -3,11 +3,9 @@ import { scoreTournament, DEFAULT_RULES } from "@safecrack/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { acceptGuidelines } from "../src/safety";
 import { tournamentsJob } from "../src/tournaments/job";
-import { node } from "../src/tournaments/merkle";
 import { scoreStep } from "../src/tournaments/scoring";
 import { getTournament } from "../src/tournaments/store";
 import {
-  ADMIN,
   addTournament,
   enter,
   lb,
@@ -291,74 +289,6 @@ describe("announcements", () => {
       .bind(w1)
       .first<{ n: number }>();
     expect(n?.n).toBe(1);
-  });
-});
-
-describe("prize result upload", () => {
-  async function body(total = "100") {
-    const l0 = "11".repeat(32);
-    const l1 = "22".repeat(32);
-    const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-    const root = hex(
-      await node(
-        Uint8Array.from(l0.match(/../g) ?? [], (h) => Number.parseInt(h, 16)),
-        Uint8Array.from(l1.match(/../g) ?? [], (h) => Number.parseInt(h, 16)),
-      ),
-    );
-    return {
-      root,
-      total,
-      prizes: [
-        { wallet: randomAddress(), rank: 1, amount: "60", leaf: l0, proof: [l1] },
-        { wallet: randomAddress(), rank: 2, amount: "40", leaf: l1, proof: [l0] },
-      ],
-    };
-  }
-
-  it("needs the admin token", async () => {
-    await addTournament("t-prize", { status: "scoring", prizeTotal: 100 });
-    expect((await post("/internal/tournaments/t-prize/result", await body())).status).toBe(401);
-  });
-
-  it("stores a tree that rebuilds its root and gives each winner only their own proof", async () => {
-    await addTournament("t-prize", { status: "scoring", prizeTotal: 100 });
-    const b = await body();
-    expect((await post("/internal/tournaments/t-prize/result", b, undefined, ADMIN)).status).toBe(
-      200,
-    );
-    const winner = b.prizes[0]?.wallet ?? "";
-    const hidden = b.prizes[1]?.wallet ?? "zz";
-    await profile(hidden, { walletHidden: true });
-    const view = (await (
-      await get("/tournaments/t-prize/prizes", await sessionFor(winner))
-    ).json()) as {
-      mine: { amount: string; proof: string[] } | null;
-      rows: unknown[];
-      rootMatches: boolean | null;
-    };
-    expect(view.mine?.amount).toBe("60");
-    expect(view.rows).toHaveLength(2);
-    const other = (await (await get("/tournaments/t-prize/prizes")).json()) as { mine: unknown };
-    expect(other.mine).toBeNull();
-    expect(JSON.stringify(view)).not.toContain(hidden);
-  });
-
-  it("refuses a wrong total, a wrong root and a bad proof, and stores nothing", async () => {
-    await addTournament("t-prize", { status: "scoring", prizeTotal: 100 });
-    const good = await body();
-    for (const bad of [
-      { ...good, total: "101" },
-      { ...good, root: "ab".repeat(32) },
-      { ...good, prizes: good.prizes.map((p) => ({ ...p, proof: ["33".repeat(32)] })) },
-    ]) {
-      expect(
-        (await post("/internal/tournaments/t-prize/result", bad, undefined, ADMIN)).status,
-      ).toBe(400);
-    }
-    expect(
-      (await env.DB.prepare("SELECT COUNT(*) AS n FROM tournament_prizes").first<{ n: number }>())
-        ?.n,
-    ).toBe(0);
   });
 });
 

@@ -1,22 +1,27 @@
 // The sign-up sheet: the entry checks, a note about prizes on chain, and one confirm button.
-// Same sheet frame as the report sheet (sheet-wrap + sheet): focus goes to the heading, Escape closes.
+// It is the shared Sheet, so focus, Escape and the phone layout come with it.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { Badge, Button, List, ListRow, Notice, Sheet } from "../../components/ui";
+import { Icon } from "../../components/Icon";
 import { useUi } from "../../state/ui";
 import { registerFor, type RuleCheck, TournamentError, type TournamentView, type TournamentYou, withSignIn } from "./api";
 import { prizeText } from "./logic";
 import { signIn } from "./parts";
 
+/** One line per entry rule, always in words: a tick and "Met", or a cross and "Not met". */
 export function Checks({ checks }: { checks: RuleCheck[] }) {
   return (
-    <ul className="tn-checks" aria-label="Entry checks">
+    <List label="Entry checks">
       {checks.map((c) => (
-        <li key={c.rule} className={c.ok ? "is-ok" : "is-no"}>
-          <span className="visually-hidden">{c.ok ? "Passed: " : "Not met: "}</span>
-          {c.text}
-        </li>
+        <ListRow
+          key={c.rule}
+          leading={<Icon name={c.ok ? "Check" : "Close"} size={18} />}
+          title={c.text}
+          trailing={<Badge tone={c.ok ? "hit" : "outline"}>{c.ok ? "Met" : "Not met"}</Badge>}
+        />
       ))}
-    </ul>
+    </List>
   );
 }
 
@@ -25,13 +30,6 @@ export function RegisterSheet({ t, you, onClose }: { t: TournamentView; you: Tou
   const [checks, setChecks] = useState<RuleCheck[]>(you.checks);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => head.current?.focus(), []);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", esc);
-    return () => removeEventListener("keydown", esc);
-  }, [onClose]);
 
   const failing = checks.filter((c) => !c.ok && c.rule !== "signin");
   async function join() {
@@ -58,33 +56,29 @@ export function RegisterSheet({ t, you, onClose }: { t: TournamentView; you: Tou
   }
 
   return (
-    <div className="sheet-wrap">
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="tn-reg-h">
-        <h2 id="tn-reg-h" ref={head} tabIndex={-1}>
-          Join {t.title}
-        </h2>
-        <p>
-          Your tickets in vaults that lock after you join count toward the points.{" "}
-          {t.prizeTotal === "0" ? "This one is for points only, with no cash prize." : `The pot is ${prizeText(t.prizeTotal)}.`}
-        </p>
-        <Checks checks={checks} />
-        {t.prizeTotal !== "0" && (
-          <p className="fine">If you win a prize, the payout is public on chain, even when your wallet is hidden on your profile.</p>
-        )}
-        {error && (
-          <p className="note bad" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="row-actions">
-          <button type="button" className="btn btn-primary" disabled={busy || failing.length > 0} onClick={() => void join()}>
-            {busy ? "Joining…" : you.signedIn ? "Join tournament" : "Sign in and join"}
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={`Join ${t.title}`}
+      description={`Your tickets in vaults that lock after you join count toward the points. ${
+        t.prizeTotal === "0" ? "This one is for points only, with no cash prize." : `The pot is ${prizeText(t.prizeTotal)}.`
+      }`}
+      footer={
+        <>
+          <Button variant="quiet" onClick={onClose}>
             {failing.length > 0 ? "Close" : "Not now"}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button variant="primary" loading={busy} disabled={failing.length > 0} onClick={() => void join()}>
+            {you.signedIn ? "Join tournament" : "Sign in and join"}
+          </Button>
+        </>
+      }
+    >
+      <Checks checks={checks} />
+      {t.prizeTotal !== "0" && (
+        <p className="tn-fine">If you win a prize, the payout is public on chain, even when your wallet is hidden on your profile.</p>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+    </Sheet>
   );
 }

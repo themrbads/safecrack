@@ -5,6 +5,7 @@
 import {
   announceBodySchema,
   createCommunityTournamentSchema,
+  entryGateForPrizes,
   entryRulesSchema,
   registerBodySchema,
   scoringRulesSchema,
@@ -30,6 +31,7 @@ import { createAnnouncement, listAnnouncements } from "../tournaments/announce";
 import { createCommunityTournament } from "../tournaments/community";
 import { register, youFor } from "../tournaments/entry";
 import { acceptResult, prizesView, resultBodySchema } from "../tournaments/prizes";
+import { bannedSql } from "../tournaments/scoring";
 import { standingsPage } from "../tournaments/standings";
 import {
   COLUMNS,
@@ -80,6 +82,10 @@ async function load(c: C, viewer: string | null): Promise<TournamentRow> {
   if (t.status === "draft" && !(await canManage(c.env, t, viewer))) {
     throw new ApiException("not_found", "No such tournament");
   }
+  // Text held by the content check: its author and the site admins only, every route.
+  if (t.held === 1 && !(viewer && (viewer === t.organizer || isAdminWallet(c.env, viewer)))) {
+    throw new ApiException("not_found", "No such tournament");
+  }
   return t;
 }
 
@@ -115,7 +121,7 @@ tournaments.get("/tournaments/:id", async (c) => {
   const view = toView(t);
   const [you, announcements] = await Promise.all([
     youFor(c.env, t, view, viewer, now),
-    listAnnouncements(c.env, t.id),
+    listAnnouncements(c.env, t.id, 5, viewer),
   ]);
   c.header("cache-control", viewer ? "private, no-store" : "public, max-age=15");
   return c.json({
@@ -379,6 +385,14 @@ tournaments.post("/internal/tournaments", jsonBody(zInternalCreate), async (c) =
   const b = c.req.valid("json");
   if (b.endsAt <= b.startsAt)
     throw new ApiException("bad_request", "The tournament must end after it starts");
+  if (!Number.isSafeInteger(Number(b.prizeTotal)))
+    throw new ApiException("bad_request", "Prize total too large");
+  if (Number(b.prizeTotal) > 0 && !entryGateForPrizes(b.entry)) {
+    throw new ApiException(
+      "bad_request",
+      "Cash prizes need invite-only, community or level 3 and 20 tickets entry rules",
+    );
+  }
   const now = nowSecs();
   await c.env.DB.prepare(
     `INSERT INTO tournaments (id, kind, title, description, status, starts_at, ends_at, register_until, pool,
@@ -387,7 +401,8 @@ tournaments.post("/internal/tournaments", jsonBody(zInternalCreate), async (c) =
      VALUES (?1, ?2, ?3, ?4, 'draft', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'platform', ?14, ?15, ?16, ?17, ?17)
      ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description,
        rules_hash = COALESCE(excluded.rules_hash, rules_hash), prize_total = excluded.prize_total,
-       prize_shares = excluded.prize_shares, chain_id = COALESCE(excluded.chain_id, chain_id),
+       prize_shares = excluded.prize_shares, entry = excluded.entry,
+       chain_id = COALESCE(excluded.chain_id, chain_id),
        chain_address = COALESCE(excluded.chain_address, chain_address),
        funded = MAX(funded, excluded.funded), updated_at = excluded.updated_at
        WHERE status IN ('draft', 'open')`,
@@ -429,6 +444,80 @@ tournaments.post("/internal/tournaments/:id/result", jsonBody(resultBodySchema),
   return c.json({ id, prizes: c.req.valid("json").prizes.length });
 });
 
+// What the chain says about the escrow, until the indexer handlers land (ADR 0020 D): the ops
+// scripts report it after the transaction confirms. Idempotent: the same body twice changes nothing.
+const zChain = z.object({
+  funded: z
+    .string()
+    .regex(/^\d{1,15}$/)
+    .optional(),
+  root: hex32.optional(),
+  rootSig: z.string().min(64).max(100).optional(),
+  claimDeadline: z.number().int().positive().optional(),
+  claims: z.number().int().min(0).max(100_000).optional(),
+  reclaimed: z.boolean().optional(),
+  /** Wallets whose prize is claimed on chain. */
+  claimed: z
+    .array(
+      z.object({ wallet: z.string().min(32).max(44), sig: z.string().min(64).max(100).optional() }),
+    )
+    .max(TOURNAMENT_LIMITS.maxPrizes)
+    .optional(),
+});
+doc("post", "/internal/tournaments/{id}/chain", "Record escrow state seen on chain (ops)", {
+  body: zChain,
+});
+tournaments.post("/internal/tournaments/:id/chain", jsonBody(zChain), async (c) => {
+  const id = c.req.param("id") ?? "";
+  const t = await getTournament(c.env, id, true);
+  if (!t) throw new ApiException("not_found", "No such tournament");
+  const b = c.req.valid("json");
+  const now = nowSecs();
+  const stmts = [
+    c.env.DB.prepare(
+      `UPDATE tournaments SET funded = MAX(funded, COALESCE(?2, 0)), root = COALESCE(root, ?3),
+              root_sig = COALESCE(?4, root_sig), claim_deadline = COALESCE(?5, claim_deadline),
+              claims = MAX(claims, COALESCE(?6, 0)), reclaimed = MAX(reclaimed, ?7), updated_at = ?8,
+              status = CASE WHEN status = 'scoring' AND final_step >= 3 AND COALESCE(root, ?3) IS NOT NULL
+                            THEN 'paid' ELSE status END
+        WHERE id = ?1`,
+    ).bind(
+      id,
+      b.funded === undefined ? null : Number(b.funded),
+      b.root ?? null,
+      b.rootSig ?? null,
+      b.claimDeadline ?? null,
+      b.claims ?? null,
+      b.reclaimed ? 1 : 0,
+      now,
+    ),
+    ...(b.claimed ?? []).map((w) =>
+      c.env.DB.prepare(
+        `UPDATE tournament_prizes SET claimed = 1, claim_sig = COALESCE(?3, claim_sig)
+          WHERE tournament_id = ?1 AND wallet = ?2`,
+      ).bind(id, w.wallet, w.sig ?? null),
+    ),
+  ];
+  await c.env.DB.batch(stmts);
+  clearTournamentCache();
+  return c.json({ id });
+});
+
+const zHeld = z.object({ held: z.boolean() });
+doc("post", "/internal/tournaments/{id}/held", "Release or hold a tournament's text (ops)", {
+  body: zHeld,
+});
+tournaments.post("/internal/tournaments/:id/held", jsonBody(zHeld), async (c) => {
+  const id = c.req.param("id") ?? "";
+  const t = await getTournament(c.env, id, true);
+  if (!t) throw new ApiException("not_found", "No such tournament");
+  await c.env.DB.prepare("UPDATE tournaments SET held = ?2, updated_at = ?3 WHERE id = ?1")
+    .bind(id, c.req.valid("json").held ? 1 : 0, nowSecs())
+    .run();
+  clearTournamentCache();
+  return c.json({ id });
+});
+
 const zInputsQuery = z.object({
   part: z.enum(["entrants", "rounds", "tickets", "zeroed"]),
   cursor: z.string().max(64).default(""),
@@ -453,8 +542,9 @@ tournaments.get("/internal/tournaments/:id/inputs", queryParams(zInputsQuery), a
   switch (part) {
     case "entrants":
       sql = `SELECT wallet, registered_at AS registeredAt FROM tournament_entries
-              WHERE tournament_id = ?1 AND wallet > ?2 ORDER BY wallet LIMIT ?3`;
-      args = [t.id, cursor, PAGE];
+              WHERE tournament_id = ?1 AND wallet > ?2 AND NOT ${bannedSql("tournament_entries.wallet", "?1", "?4")}
+              ORDER BY wallet LIMIT ?3`;
+      args = [t.id, cursor, PAGE, nowSecs()];
       break;
     case "rounds":
       sql = `SELECT r.address, r.lock_ts AS lockTs, r.result_mask AS resultMask, p.legs
@@ -476,6 +566,7 @@ tournaments.get("/internal/tournaments/:id/inputs", queryParams(zInputsQuery), a
                JOIN rounds r ON r.address = tk.round
               WHERE r.pool = ?2 AND r.state = 1 AND r.has_result = 1 AND r.lock_ts >= ?3 AND r.lock_ts < ?4
                 AND tk.picks IS NOT NULL AND tk.entry_at IS NOT NULL AND tk.address > ?5
+                AND NOT ${bannedSql("tk.owner", "?1", "?7")}
               ORDER BY tk.address LIMIT ?6`;
       args = [
         t.id,
@@ -484,6 +575,7 @@ tournaments.get("/internal/tournaments/:id/inputs", queryParams(zInputsQuery), a
         t.ends_at,
         cursor,
         PAGE,
+        nowSecs(),
       ];
       break;
     default:

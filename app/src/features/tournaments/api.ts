@@ -36,11 +36,19 @@ export interface MyTournament {
   prize: string;
 }
 
+/** What a 503 on /claim carries while the Worker can't send the claim itself: the leaf and its proof. */
+export interface ClaimDetails {
+  amount: string;
+  index: number;
+  proof: string[];
+}
+
 export class TournamentError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly details?: { checks?: RuleCheck[] },
+    readonly details?: { checks?: RuleCheck[] } & Partial<ClaimDetails>,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -57,8 +65,8 @@ async function req<T>(method: "GET" | "POST", path: string, body?: unknown): Pro
   });
   const j: unknown = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const details = (j as { error?: { details?: TournamentError["details"] } })?.error?.details;
-    throw new TournamentError(errorText(j, r.status), r.status, details);
+    const e = (j as { error?: { code?: string; details?: TournamentError["details"] } })?.error;
+    throw new TournamentError(errorText(j, r.status), r.status, e?.details, typeof e?.code === "string" ? e.code : undefined);
   }
   return j as T;
 }
@@ -71,8 +79,19 @@ export const registerFor = (id: string) => req<{ registered: boolean; created: b
 export const getStandings = (id: string, cursor?: string | null) =>
   req<StandingsPage>("GET", `/tournaments/${enc(id)}/standings${cursor ? `?cursor=${enc(cursor)}` : ""}`);
 export const getPrizes = (id: string) => req<PrizesView>("GET", `/tournaments/${enc(id)}/prizes`);
-export const claimPrize = (id: string) => req<{ signature: string }>("POST", `/tournaments/${enc(id)}/claim`);
-export const getMyScoring = (id: string) => req<MyScoring>("GET", `/tournaments/${enc(id)}/me`);
+export const claimPrize = (id: string) => req<{ claimed?: boolean; signature?: string }>("POST", `/tournaments/${enc(id)}/claim`);
+
+/** The claim endpoint answers 503 `upstream_unavailable` while automatic claiming is off. */
+export const isClaimOff = (e: unknown): e is TournamentError => e instanceof TournamentError && e.status === 503;
+
+/** /me answers the totals and a `history` of your best ticket per vault; the screens read it as `rounds`. */
+export async function getMyScoring(id: string): Promise<MyScoring> {
+  const r = await req<{ points: number; history?: MyRound[] }>("GET", `/tournaments/${enc(id)}/me`);
+  return {
+    points: r.points,
+    rounds: (r.history ?? []).map(({ round, ticket, correct, perfect, points }) => ({ round, ticket, correct, perfect, points })),
+  };
+}
 
 /** Your tournaments, newest first; null when you aren't signed in. */
 export async function myTournaments(): Promise<MyTournament[] | null> {

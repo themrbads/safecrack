@@ -82,6 +82,20 @@ export const entryRulesSchema = z.object({
 });
 export type EntryRules = z.infer<typeof entryRulesSchema>;
 
+/**
+ * Cash prizes need a gate on who can enter. With open entry, 32 wallets (2^5 pick combinations)
+ * can cover every combination in every round, which guarantees a perfect ticket each round and
+ * the biggest share of any prize. So an open tournament stays points-only (standings, badges),
+ * and a tournament with prizes must be invite-only, hosted by a community, or ask for level 3
+ * and 20 tickets already played (ADR 0020 addendum: this raises the cost, it does not remove
+ * the attack).
+ */
+export function entryGateForPrizes(e: EntryRules): boolean {
+  return Boolean(
+    e.inviteOnly || e.communityId || ((e.minLevel ?? 0) >= 3 && (e.minTickets ?? 0) >= 20),
+  );
+}
+
 export const prizeSharesSchema = z
   .array(z.number().int().min(1).max(10_000))
   .max(TOURNAMENT_LIMITS.maxPrizes)
@@ -184,8 +198,9 @@ export interface StandingsPage {
 export interface PrizeRow {
   rank: number;
   person: PersonCard;
-  /** Base units as a string. */
-  amount: string;
+  /** Base units as a string. null for a player who hides their profile: the amount plus the public
+   *  leaf hashes would let anyone test a guessed wallet against the row. */
+  amount: string | null;
   claimed: boolean;
   you: boolean;
 }
@@ -199,8 +214,10 @@ export interface PrizesView {
   claimDeadline: number | null;
   total: string;
   rows: PrizeRow[];
-  /** Leaf hashes in tree order (hex): enough to rebuild the root without any wallet. */
+  /** Leaf hashes in tree order (hex), without the leaves of players who hide their profile. */
   leaves: string[];
+  /** True when `leaves` is the whole tree, so anyone can rebuild the root from it. */
+  leavesComplete: boolean;
   /** Whether the posted root equals the root the script published. */
   rootMatches: boolean | null;
   /** The viewer's own claim: the amount and proof their wallet signs with. */

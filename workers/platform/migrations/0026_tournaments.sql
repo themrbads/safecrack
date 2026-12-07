@@ -35,7 +35,11 @@ CREATE TABLE IF NOT EXISTS tournaments (
   cursor_slot INTEGER NOT NULL DEFAULT 0,
   cursor_round TEXT NOT NULL DEFAULT '',
   cursor_ticket TEXT NOT NULL DEFAULT '', -- inside one round with many tickets: the last ticket read
-  scored_at INTEGER,
+  scored_at INTEGER,                   -- last time scores changed (shown as "updated")
+  score_tick_at INTEGER NOT NULL DEFAULT 0, -- last turn the job gave this tournament (round robin)
+  -- end-of-window rescan for tickets indexed late: 0 not yet, 1 running, 2 done (then it closes)
+  rescored INTEGER NOT NULL DEFAULT 0,
+  held INTEGER NOT NULL DEFAULT 0,     -- title/description held by the content check: author only
   -- closing: 0 running, 1 ranks and stats written, 2 completion events sent, 3 announced
   final_step INTEGER NOT NULL DEFAULT 0,
   final_cursor TEXT NOT NULL DEFAULT '',
@@ -114,7 +118,7 @@ CREATE TABLE IF NOT EXISTS tournament_prizes (
   wallet TEXT NOT NULL,
   idx INTEGER NOT NULL,                -- leaf position
   rank INTEGER NOT NULL,
-  amount INTEGER NOT NULL,
+  amount TEXT NOT NULL,                -- base units as a decimal string (u64 may pass 2^53)
   leaf TEXT NOT NULL,
   proof TEXT NOT NULL,                 -- JSON array of hex hashes
   claimed INTEGER NOT NULL DEFAULT 0,
@@ -143,6 +147,7 @@ CREATE TABLE IF NOT EXISTS tournament_announcements (
   tournament_id TEXT NOT NULL,
   author TEXT NOT NULL,
   text TEXT NOT NULL,
+  held INTEGER NOT NULL DEFAULT 0,            -- held by the content check: author only, nobody notified
   notified INTEGER NOT NULL DEFAULT 0,        -- entrants notified so far
   notify_cursor TEXT NOT NULL DEFAULT '',     -- last wallet notified (paged by the job)
   created_at INTEGER NOT NULL
