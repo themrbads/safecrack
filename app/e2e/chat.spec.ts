@@ -133,3 +133,46 @@ test("refusals and signed-out visitors", async ({ browser }) => {
   await expect(alice.getByLabel("Who to message")).toBeVisible();
   await expect(alice.getByRole("button", { name: "New message" })).toBeDisabled();
 });
+
+test("a hidden author stays filtered until their block is removed", async ({ browser }) => {
+  const mock = new ChatMock();
+  const room = mock.rooms.get("global");
+  if (!room) throw new Error("The global room fixture is missing");
+  const message = "an earlier message from a hidden author";
+  room.msgs.push({ seq: 1, id: "global#1", from: "~abcdef012345", at: Date.now(), text: message });
+  const page = await player(await browser.newContext(), mock, ALICE);
+  const ref = "b_0123456789abcdef0123456789abcdef";
+  let blocked = false;
+  await page.route(/\/api\/v1\/blocks$/, (route) =>
+    route.fulfill({ json: { blocks: blocked ? [{ ref, wallet: null, createdAt: 1 }] : [] } }),
+  );
+  await page.route(/\/api\/v1\/chat\/rooms\/global\/messages\/1\/block$/, (route) => {
+    blocked = true;
+    return route.fulfill({ json: { ok: true, ref } });
+  });
+  await page.route(/\/api\/v1\/blocks\/b_[a-f0-9]{32}$/, (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    expect(route.request().url().endsWith(ref)).toBe(true);
+    blocked = false;
+    return route.fulfill({ json: { wallet: null, blocked: false } });
+  });
+  await page.route(/\/api\/v1\/me\/safety$/, (route) => route.fulfill({ json: { actions: [], appeals: [] } }));
+  await page.route(/\/api\/v1\/me\/sessions$/, (route) => route.fulfill({ json: { sessions: [] } }));
+
+  const roomUrl = `/play/chat/global${CHAT_LINK()}`;
+  await page.goto(roomUrl);
+  await expect(page.getByRole("log")).toContainText(message);
+  await page.getByRole("button", { name: "Block", exact: true }).click();
+  await expect(page.getByRole("log")).not.toContainText(message);
+  await page.goto(roomUrl);
+  await expect(page.getByRole("log")).not.toContainText(message);
+
+  await page.goto(`/play/settings/safety${CHAT_LINK()}`);
+  const settings = page.getByRole("region", { name: "Blocked players" });
+  await expect(settings.getByText("Hidden wallet")).toBeVisible();
+  await settings.getByRole("button", { name: "Unblock" }).click();
+  await expect(settings.getByText("You haven't blocked anyone.")).toBeVisible();
+
+  await page.goto(roomUrl);
+  await expect(page.getByRole("log")).toContainText(message);
+});
