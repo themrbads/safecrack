@@ -66,6 +66,39 @@ describe("indexer handler registry", () => {
     expect(pools?.n).toBe(3);
   });
 
+  it("keeps the core rows when a handler's SQL fails at batch time (missing table), and the other statements still run", async () => {
+    await env.DB.exec(
+      "CREATE TABLE IF NOT EXISTS handler_probe (pool TEXT PRIMARY KEY, n INTEGER)",
+    );
+    await env.DB.exec("DELETE FROM handler_probe");
+    const mod: ChainHandlerModule = {
+      create_pool: ({ ix, writer }) => {
+        writer.add("INSERT INTO feature_table_that_is_not_migrated (x) VALUES (?)", [1]);
+        writer.add(
+          "INSERT INTO handler_probe (pool, n) VALUES (?, 1) ON CONFLICT(pool) DO NOTHING",
+          [ix.accounts.pool],
+        );
+      },
+    };
+    MODULES.push(mod);
+    try {
+      const res = await applyTransactions(env.DB, txs(), "backfill");
+      expect(res.applied).toBe(TXS.length);
+    } finally {
+      MODULES.splice(MODULES.indexOf(mod), 1);
+    }
+    const pools = await env.DB.prepare("SELECT COUNT(*) AS n FROM pools").first<{ n: number }>();
+    expect(pools?.n).toBe(3);
+    const done = await env.DB.prepare("SELECT COUNT(*) AS n FROM indexed_txs").first<{
+      n: number;
+    }>();
+    expect(done?.n).toBe(TXS.length);
+    const probe = await env.DB.prepare("SELECT COUNT(*) AS n FROM handler_probe").first<{
+      n: number;
+    }>();
+    expect(probe?.n).toBe(3);
+  });
+
   it("ignores instructions no module handles and an empty registry", () => {
     const [first] = txs();
     const ix = first?.ixs[0];
