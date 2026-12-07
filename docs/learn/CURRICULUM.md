@@ -385,9 +385,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
 | L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
 | L13.10.10 | Gamification And Competitive Systems | Ranking algorithms || [ranking-small-samples](../research/ranking-small-samples.md) (Wilson lower bound); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/ranking.ts` |
-| L13.10.11 | Gamification And Competitive Systems | Tournament management |  |
-| L13.10.12 | Gamification And Competitive Systems | Tournament brackets |  |
-| L13.10.13 | Gamification And Competitive Systems | Tournament scoring |  |
+| L13.10.11 | Gamification And Competitive Systems | Tournament management | [tournament-formats-and-scoring](../research/tournament-formats-and-scoring.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (A scoring, B entry rules, C series and finals); `packages/shared/src/tournament-scoring.ts`, `workers/platform/src/tournaments/job.ts` |
+| L13.10.12 | Gamification And Competitive Systems | Tournament brackets | [tournament-prize-distribution](../research/tournament-prize-distribution.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md); `splitPrizes` in `packages/shared/src/tournament-scoring.ts`; `ops/tournament-score.mjs`, `workers/platform/src/tournaments/prizes.ts` |
+| L13.10.13 | Gamification And Competitive Systems | Tournament scoring | [deterministic-scoring-scripts](../research/deterministic-scoring-scripts.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (`rules_hash`); `ops/tournament-score.test.mjs` (the Worker and the script run one file) |
 | L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
 | L13.10.15 | Gamification And Competitive Systems | Head-to-head systems |  |
 | L13.10.16 | Gamification And Competitive Systems | Player statistics | [player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
@@ -476,7 +476,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.01 | Api And Developer Platform Engineering | API-first architecture |  |
 | L13.13.02 | Api And Developer Platform Engineering | REST API design | [public-api-design.md](../research/public-api-design.md); [routes/public.ts](../../workers/platform/src/routes/public.ts) |
 | L13.13.03 | Api And Developer Platform Engineering | OpenAPI | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); `GET /api/v1/public/openapi.json` ([lib/openapi.ts](../../workers/platform/src/lib/openapi.ts)) |
-| L13.13.04 | Api And Developer Platform Engineering | API documentation |  |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
 | L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
 | L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
 | L13.13.07 | Api And Developer Platform Engineering | API keys | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/keys.ts](../../workers/platform/src/public/keys.ts), [shared/public-api.ts](../../packages/shared/src/public-api.ts) |
@@ -494,10 +494,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.19 | Api And Developer Platform Engineering | Webhook signatures |  |
 | L13.13.20 | Api And Developer Platform Engineering | Webhook retries |  |
 | L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees |  |
-| L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets |  |
+| L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets || [embeddable-widgets](../research/embeddable-widgets.md); [ADR 0029](../adr/0029-embed-widget-frame-policy-portal-scope.md); `workers/platform/src/embed/` (loader, frame policy), `app/src/features/embed/` (the widget) |
 | L13.13.23 | Api And Developer Platform Engineering | Iframes |  |
 | L13.13.24 | Api And Developer Platform Engineering | Cross-origin communication |  |
-| L13.13.25 | Api And Developer Platform Engineering | Developer portals |  |
+| L13.13.25 | Api And Developer Platform Engineering | Developer portals || [developer-portal-patterns](../research/developer-portal-patterns.md); [ADR 0029](../adr/0029-embed-widget-frame-policy-portal-scope.md); `app/src/features/developers/` |
 | L13.13.26 | Api And Developer Platform Engineering | API playgrounds |  |
 | L13.13.27 | Api And Developer Platform Engineering | Sandbox environments |  |
 | L13.13.28 | Api And Developer Platform Engineering | Developer onboarding |  |
