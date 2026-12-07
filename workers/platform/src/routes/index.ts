@@ -13,6 +13,7 @@ import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { notificationRoutes } from "./notifications";
 import { discussions } from "./discussions";
+import { embed } from "./embed";
 import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
@@ -45,3 +46,5 @@ routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
 routes.route("/", discussions);
+// The vault widget's public data (workstream: embed-portal).
+routes.route("/", embed);

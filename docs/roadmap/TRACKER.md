@@ -545,27 +545,27 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | todo |  |  |
 | F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | todo |  |  |
 | F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | todo |  |  |
-| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | todo |  |  |
-| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | todo |  |  |
-| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | todo |  |  |
-| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | todo |  |  |
-| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | todo |  |  |
-| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | todo |  |  |
-| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | todo |  |  |
-| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | todo |  |  |
-| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | todo |  |  |
-| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | todo |  |  |
-| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | todo |  |  |
-| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | todo |  |  |
-| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | todo |  |  |
-| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | todo |  |  |
-| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | todo |  |  |
-| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | todo |  |  |
-| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | todo |  |  |
-| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | todo |  |  |
-| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | todo |  |  |
-| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | todo |  |  |
+| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | building |  |  |
+| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | building |  |  |
+| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | building |  |  |
+| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | building |  |  |
+| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | building |  |  |
+| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | building |  |  |
+| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | building |  |  |
+| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | building |  |  |
+| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | building |  |  |
+| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | building |  |  |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | building |  |  |
+| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | building |  |  |
+| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | building |  |  |
+| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | building |  |  |
+| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | building |  |  |
+| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | building |  |  |
+| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | building |  |  |
+| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | building |  |  |
+| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | building |  |  |
+| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | building |  |  |
+| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | building |  |  |
 | F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
 | F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | todo |  |  |
 | F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | todo |  |  |
@@ -898,16 +898,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | todo |  |  |
 | P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | todo |  |  |
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
-| P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
+| P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | building |  |  |
 | P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | todo |  |  |
-| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
-| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | todo |  |  |
-| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | todo |  |  |
-| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | todo |  |  |
-| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | todo |  |  |
-| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | todo |  |  |
-| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | todo |  |  |
+| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | building |  |  |
+| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | building |  |  |
+| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | building |  |  |
+| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | building |  |  |
+| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | building |  |  |
+| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | building |  |  |
+| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | building |  |  |
+| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | building |  |  |
 | P16.01 | Partner Ecosystem | Partner registration | W6 | partners | todo |  |  |
 | P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | todo |  |  |
 | P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | todo |  |  |
