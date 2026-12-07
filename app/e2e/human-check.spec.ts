@@ -75,7 +75,9 @@ test("a check that never finishes is a plain message with Try again, and a retry
   await setup(page, api, "silent");
   // First attempt: the script is blocked (an ad blocker); the second loads it.
   let blocked = true;
-  await page.route(/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/, (r) => (blocked ? r.abort() : r.fulfill({ contentType: "text/javascript", body: fakeScript("silent") })));
+  await page.route(/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/, (r) =>
+    blocked ? r.abort() : r.fulfill({ contentType: "text/javascript", body: fakeScript("silent") }),
+  );
   await page.goto("/play/");
   const note = page.getByRole("alert").filter({ hasText: "Couldn't fund your wallet" });
   await expect(note).toContainText("The human check didn't finish", { timeout: 15_000 });
