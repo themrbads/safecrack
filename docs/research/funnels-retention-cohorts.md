@@ -1,6 +1,6 @@
 # Funnels, retention and cohorts: how we read who plays and who comes back
 
-Written 2026-12-06 by workstream analytics-data. Code: `workers/platform/src/analytics/` (`rollup.ts` is the job, `read.ts` the dashboard reads, `cells.ts` the small-cell rule), shared names in `packages/shared/src/analytics.ts`, client events in `app/src/lib/analytics.ts`. Decision: [ADR 0027](../adr/0027-analytics-rollups-small-cells-retention-eval.md). Event list: [analytics-events](analytics-events.md). Dashboards as code: `docs/analytics/dashboards.md`. Rows: L13.11.04 to 10, 16 to 24.
+Written 2026-12-06 by workstream analytics-data. Code: `workers/platform/src/analytics/` (`rollup.ts` is the job, `read.ts` the dashboard reads, `cells.ts` the small-cell rule), shared names in `packages/shared/src/analytics.ts`, client events in `app/src/lib/analytics.ts`. Decision: [ADR 0037](../adr/0037-analytics-rollups-small-cells-retention-eval.md). Event list: [analytics-events](analytics-events.md). Dashboards as code: `docs/analytics/dashboards.md`. Rows: L13.11.04 to 10, 16 to 24.
 
 ## The problem
 
@@ -60,7 +60,7 @@ Churn is the opposite of retention for people who were already playing. We call 
 
 ## Small groups and privacy
 
-With 40 players, a cohort of 2 shows what two people did. The rule (ADR 0027): any breakdown with fewer than 5 players is merged into `other`, and `other` is dropped when it still has fewer than 5. The usual name for this is **k-anonymity** with k = 5: nobody is alone in their cell. It does not make the data anonymous in the legal sense (a motivated person with outside knowledge could still narrow it down), which is why the dashboard is admin-only and the totals never break out a person. The same rule drives what we put in PostHog: buckets and counts, never a wallet, handle, post text or question.
+With 40 players, a cohort of 2 shows what two people did. The rule (ADR 0037): any breakdown with fewer than 5 players is merged into `other`, and `other` is dropped when it still has fewer than 5. The usual name for this is **k-anonymity** with k = 5: nobody is alone in their cell. It does not make the data anonymous in the legal sense (a motivated person with outside knowledge could still narrow it down), which is why the dashboard is admin-only and the totals never break out a person. The same rule drives what we put in PostHog: buckets and counts, never a wallet, handle, post text or question.
 
 ## Where the numbers come from, and the free limits
 

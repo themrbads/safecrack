@@ -321,9 +321,9 @@ function AiBody({ a }: { a: AnalyticsAiPanel }) {
       <Card title="Neurons used today">
         <Stack gap={1}>
           {a.neurons.map((n) => (
-            <Meter key={n.bucket} label={n.bucket} value={n.used} max={n.cap} text={neuronText(n.used, n.cap)} />
+            <Meter key={n.bucket} label={n.bucket} value={n.used} max={n.cap} text={neuronText(n.used, n.cap)} warnAt={0.7} />
           ))}
-          <Meter label="All buckets" value={a.totalUsed} max={a.totalCap} text={neuronText(a.totalUsed, a.totalCap)} />
+          <Meter label="All buckets" value={a.totalUsed} max={a.totalCap} text={neuronText(a.totalUsed, a.totalCap)} warnAt={0.7} />
         </Stack>
       </Card>
       <p className="fine">
@@ -366,19 +366,29 @@ export function AnalyticsPage() {
           </Field>
         )}
         <TabPanel idBase="an" id="players" value={tab}>
-          <PlayersPanel days={days} />
+          <Section title="Players">
+            <PlayersPanel days={days} />
+          </Section>
         </TabPanel>
         <TabPanel idBase="an" id="retention" value={tab}>
-          <RetentionPanel />
+          <Section title="Retention and repeat play">
+            <RetentionPanel />
+          </Section>
         </TabPanel>
         <TabPanel idBase="an" id="crowd" value={tab}>
-          <CrowdPanel days={days} />
+          <Section title="Crowd calls">
+            <CrowdPanel days={days} />
+          </Section>
         </TabPanel>
         <TabPanel idBase="an" id="engagement" value={tab}>
-          <EngagementPanel days={days} />
+          <Section title="Communities and tournaments">
+            <EngagementPanel days={days} />
+          </Section>
         </TabPanel>
         <TabPanel idBase="an" id="ai" value={tab}>
-          <AiPanel />
+          <Section title="AI health">
+            <AiPanel />
+          </Section>
         </TabPanel>
       </Stack>
     </Page>

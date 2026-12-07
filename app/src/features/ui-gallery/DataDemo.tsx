@@ -22,7 +22,7 @@ export function DataDemo() {
           ]}
         />
         <Meter label="Assistant" value={3200} max={10000} text="3,200 of 10,000" />
-        <Meter label="Moderation" value={8100} max={10000} text="8,100 of 10,000 (high)" />
+        <Meter label="Moderation" value={8100} max={10000} text="8,100 of 10,000 (high)" warnAt={0.7} />
       </Stack>
     </Section>
   );

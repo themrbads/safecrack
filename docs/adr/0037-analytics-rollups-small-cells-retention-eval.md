@@ -1,4 +1,4 @@
-# 0027. Analytics: rollup design, small-cell rule, retention definition, eval rules
+# 0037. Analytics: rollup design, small-cell rule, retention definition, eval rules
 
 - Status: accepted (2026-12-06)
 - Decides: roadmap Parts 7.5, 10.5 and Project 12 (tracker rows F7.5.*, F10.5.13 to 14, P12.*)

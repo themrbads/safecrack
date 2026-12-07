@@ -65,12 +65,25 @@ export function DataTable<T>({
 
 /**
  * One value against a limit, as a bar with the number written out beside it (never colour alone).
- * `value` and `max` are in the same unit; `text` is what is read out ("3,200 of 10,000").
+ * `value` and `max` are in the same unit; `text` is what is read out ("3,200 of 10,000"). For a budget, pass
+ * `warnAt` (0 to 1): past it the bar is hatched, so the warning never rests on colour.
  */
-export function Meter({ label, value, max, text }: { label: string; value: number; max: number; text: ReactNode }) {
+export function Meter({
+  label,
+  value,
+  max,
+  text,
+  warnAt,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  text: ReactNode;
+  warnAt?: number;
+}) {
   const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   return (
-    <div className="ui-meter" data-high={share >= 0.7 ? "" : undefined}>
+    <div className="ui-meter" data-high={warnAt !== undefined && share >= warnAt ? "" : undefined}>
       <span className="ui-meter-label">{label}</span>
       <span className="ui-meter-bar" aria-hidden="true">
         <span className="ui-meter-fill" style={vars({ "--share": `${(share * 100).toFixed(1)}%` })} />

@@ -1,8 +1,8 @@
-// Analytics contract (workstream: analytics-data, ADR 0027): the names and shapes the rollup job,
+// Analytics contract (workstream: analytics-data, ADR 0037): the names and shapes the rollup job,
 // the admin API and the dashboard agree on. Browser-safe. Everything here is an aggregate: no
 // wallet, handle, post text or question appears in any of these types.
 
-/** A breakdown with fewer players than this is merged into "other" (ADR 0027, decision 3). */
+/** A breakdown with fewer players than this is merged into "other" (ADR 0037, decision 3). */
 export const ANALYTICS_MIN_CELL = 5;
 /** Dim (or day, for cohort rows) of the merged small cells. */
 export const ANALYTICS_OTHER = "other";
@@ -29,7 +29,7 @@ export const DAILY_METRICS = [
   "community_joins", // dim: community id (public ones) or "other"
   "community_posts", // dim: community id (public ones) or "other"
   "public_posts", // posts and replies on the public feed
-  "ai_answers", // counters the assistant reports (ADR 0027, "AI health")
+  "ai_answers", // counters the assistant reports (ADR 0037, "AI health")
   "ai_cached",
   "ai_fallback",
   "ai_up",
@@ -66,7 +66,7 @@ export type AiCounter = (typeof AI_COUNTERS)[number];
 /** Players per vault buckets, label order. */
 export const VAULT_SIZE_BUCKETS = ["1-4", "5-9", "10-24", "25+"] as const;
 
-/** Retention ages (days after the first ticket). Definition in ADR 0027. */
+/** Retention ages (days after the first ticket). Definition in ADR 0037. */
 export const RETENTION_DAYS = [1, 7, 30] as const;
 /** A player with no ticket for this many days counts as churned. */
 export const CHURN_DAYS = 14;

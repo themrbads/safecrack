@@ -10,12 +10,12 @@
   min-width: 100%;
   width: max-content;
 }
-.ui-data th,
-.ui-data td {
+.table.ui-data th,
+.table.ui-data td {
   padding: var(--s-3) var(--s-4);
   white-space: nowrap;
 }
-.ui-data .r {
+.table.ui-data .r {
   text-align: right;
 }
 .ui-data tbody tr:last-child th,
@@ -57,7 +57,7 @@
   height: 100%;
   background: var(--ink-1);
 }
-/* Past 70% the bar gets a hatch as well as a text change, so it never relies on colour. */
+/* Past warnAt the bar gets a hatch as well as a text change, so it never relies on colour. */
 .ui-meter[data-high] .ui-meter-fill {
   background: repeating-linear-gradient(135deg, var(--ink-1) 0 var(--s-1), var(--ink-3) var(--s-1) var(--s-2));
 }

@@ -1,4 +1,4 @@
--- Analytics rollups (workstream: analytics-data, ADR 0027, docs/research/funnels-retention-cohorts.md).
+-- Analytics rollups (workstream: analytics-data, ADR 0037, docs/research/funnels-retention-cohorts.md).
 -- Everything here is derived from the indexer's read model and the app tables by the hourly
 -- `analytics` cron job, so it can be dropped and rebuilt at any time (POST /api/v1/admin/analytics/rebuild).
 -- Only aggregates are ever served. The two player tables hold wallets, as `tickets` already does,

@@ -37,7 +37,9 @@ describe("Meter", () => {
     expect(screen.getByText("3,200 of 10,000")).toBeTruthy();
     expect(container.querySelector<HTMLElement>(".ui-meter-fill")?.style.getPropertyValue("--share")).toBe("32.0%");
     expect(container.querySelector(".ui-meter")?.hasAttribute("data-high")).toBe(false);
-    rerender(<Meter label="Neurons" value={99999} max={10000} text="over" />);
+    rerender(<Meter label="Neurons" value={9000} max={10000} text="busy" />);
+    expect(container.querySelector(".ui-meter")?.hasAttribute("data-high")).toBe(false);
+    rerender(<Meter label="Neurons" value={99999} max={10000} text="over" warnAt={0.7} />);
     expect(container.querySelector<HTMLElement>(".ui-meter-fill")?.style.getPropertyValue("--share")).toBe("100.0%");
     expect(container.querySelector(".ui-meter")?.hasAttribute("data-high")).toBe(true);
     rerender(<Meter label="Neurons" value={5} max={0} text="no cap" />);

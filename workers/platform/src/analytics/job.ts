@@ -1,6 +1,6 @@
 // Owned by workstream: analytics-data. The `analytics` cron job (registered in src/jobs.ts).
 //
-// Budget (ADR 0027, decision 2): no outside requests, and at most MAX_CALLS = 6 D1 calls a tick
+// Budget (ADR 0037, decision 2): no outside requests, and at most MAX_CALLS = 6 D1 calls a tick
 // (a batch is one). A tick is one of three kinds:
 //   minute 23 of every hour   the hourly rhythm: ingest a page, then recompute the last 3 days;
 //   minute % 10 === 3 after   a catch-up tick, only while the state table says work is left (a

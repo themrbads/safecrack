@@ -1,4 +1,4 @@
-// Small-cell suppression (ADR 0027, decision 3). A breakdown cell with fewer than MIN_CELL
+// Small-cell suppression (ADR 0037, decision 3). A breakdown cell with fewer than MIN_CELL
 // players is never written under its own name: it is merged into "other". When the merged
 // group is still under MIN_CELL players it is dropped, so "other" can't single anyone out either.
 // `players` of the merged group is the sum over its cells (a player in two merged cells counts

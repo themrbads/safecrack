@@ -1,6 +1,6 @@
 // Live AI evaluation: runs evals/*.json against a deployed Worker with one test wallet and prints a
 // pass table. Run by hand (it spends neurons from the same daily ledger as players). Never from
-// CI or cron: it refuses when CI is set. Rules and design: docs/adr/0027-*.md (decision 6).
+// CI or cron: it refuses when CI is set. Rules and design: docs/adr/0037-*.md (decision 6).
 //
 //   AI_EVAL_COOKIE='session=…' node scripts/ai-eval.mjs https://safecrack-staging.<account>.workers.dev
 //   node scripts/ai-eval.mjs --dry-run                       (reads and judges nothing live; checks the files)

@@ -43,7 +43,7 @@ Owner of every insight: analytics-data until handed over.
 
 | Panel | Source rows | Definition |
 |---|---|---|
-| Players | `dau`, `wau`, `mau`, `new_players`, `returning_players`, `tickets`, `players_by_mode`, `vaults_by_size` | ADR 0027, decision 2 |
+| Players | `dau`, `wau`, `mau`, `new_players`, `returning_players`, `tickets`, `players_by_mode`, `vaults_by_size` | ADR 0037, decision 2 |
 | Retention | `cohort_size`, `ret_dN`, `ret_dN_base`, `churn_*` | cohorts by first-ticket week; D1, D7, D30; 14-day churn |
 | Funnel | `fn_*` | sign-in week to first ticket to second day to three days |
 | Crowd | `crowd_*` | YES share, consensus share, majority accuracy, vaults with 5 or more tickets only |

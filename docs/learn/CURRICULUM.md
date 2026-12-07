@@ -403,9 +403,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |
 | L13.11.04 | Analytics And Data Engineering / Product Analytics | User segmentation | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md) (segments by first-ticket week); `workers/platform/src/analytics/` |
 | L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels |; [dashboards.md](../analytics/dashboards.md) (funnels as code); `/admin/analytics` Retention tab | [analytics-events](../research/analytics-events.md) (the main funnel) |
-| L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); [ADR 0027](../adr/0027-analytics-rollups-small-cells-retention-eval.md) (D1, D7, D30 definition); `workers/platform/src/analytics/rollup.ts` |
-| L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); ADR 0027 (weekly first-ticket cohorts, small cohorts merged) |
-| L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); ADR 0027 (churn = no ticket in 14 days) |
+| L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); [ADR 0037](../adr/0037-analytics-rollups-small-cells-retention-eval.md) (D1, D7, D30 definition); `workers/platform/src/analytics/rollup.ts` |
+| L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); ADR 0037 (weekly first-ticket cohorts, small cohorts merged) |
+| L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); ADR 0037 (churn = no ticket in 14 days) |
 | L13.11.09 | Analytics And Data Engineering / Product Analytics | Feature adoption | [dashboards.md](../analytics/dashboards.md) (new events `community_joined`, `community_post_created`, `tournament_joined`, `assistant_asked`, `ai_answer_rated`); `packages/shared/src/analytics.ts` |
 | L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys || [analytics-events](../research/analytics-events.md) (the main funnel) |
 | L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay || [analytics-events](../research/analytics-events.md) (privacy: masked inputs) |
@@ -453,12 +453,12 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.07 | Ai Engineering | Embeddings | [embeddings-vector-search-rag](../research/embeddings-vector-search-rag.md) |
 | L13.12.08 | Ai Engineering | Vector databases | [embeddings-vector-search-rag](../research/embeddings-vector-search-rag.md) (Vectorize free limits) |
 | L13.12.09 | Ai Engineering | RAG | [embeddings-vector-search-rag](../research/embeddings-vector-search-rag.md) |
-| L13.12.10 | Ai Engineering | AI evaluation | [ai-evaluation-hallucination](../research/ai-evaluation-hallucination.md); [ADR 0027](../adr/0027-analytics-rollups-small-cells-retention-eval.md) (eval rules); `scripts/ai-eval.mjs`, `scripts/ai-eval.test.mjs`, `evals/seed-analytics.json`; [ai-eval-results](../analytics/ai-eval-results.md) |
+| L13.12.10 | Ai Engineering | AI evaluation | [ai-evaluation-hallucination](../research/ai-evaluation-hallucination.md); [ADR 0037](../adr/0037-analytics-rollups-small-cells-retention-eval.md) (eval rules); `scripts/ai-eval.mjs`, `scripts/ai-eval.test.mjs`, `evals/seed-analytics.json`; [ai-eval-results](../analytics/ai-eval-results.md) |
 | L13.12.11 | Ai Engineering | Hallucination prevention | [ai-evaluation-hallucination](../research/ai-evaluation-hallucination.md); the number validator on `/assistant/how-it-works` (`app/src/features/assistant/trace.ts`) |
 | L13.12.12 | Ai Engineering | Context management | [llm-inference-basics](../research/llm-inference-basics.md) (context window) |
 | L13.12.13 | Ai Engineering | Model selection | [llm-inference-basics](../research/llm-inference-basics.md) (choosing a model, why ids change) |
 | L13.12.14 | Ai Engineering | AI security | [ai-security-data-privacy](../research/ai-security-data-privacy.md); injection and hidden-wallet cases in `evals/seed-analytics.json` |
-| L13.12.15 | Ai Engineering | Data privacy | [ai-security-data-privacy](../research/ai-security-data-privacy.md); no prompts or answers stored (ADR 0027) |
+| L13.12.15 | Ai Engineering | Data privacy | [ai-security-data-privacy](../research/ai-security-data-privacy.md); no prompts or answers stored (ADR 0037) |
 | L13.12.16 | Ai Engineering | Machine learning fundamentals |  |
 | L13.12.17 | Ai Engineering | Classification |  |
 | L13.12.18 | Ai Engineering | Regression |  |

@@ -1,4 +1,4 @@
-// Owned by workstream: analytics-data. Admin analytics (roadmap Project 12, ADR 0027).
+// Owned by workstream: analytics-data. Admin analytics (roadmap Project 12, ADR 0037).
 //   GET  /api/v1/admin/analytics/{players,retention,funnel,crowd,engagement,ai}   ADMIN_WALLETS
 //   POST /api/v1/admin/analytics/rebuild                                           ADMIN_WALLETS
 //   POST /api/v1/admin/analytics/eval-runs                                         ADMIN_WALLETS

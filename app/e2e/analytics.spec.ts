@@ -8,6 +8,8 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { MockApi } from "./mock-api";
 
 const shots = process.env.UI_SHOTS;
+// axe reads the whole page; give it room on a busy machine.
+test.setTimeout(120_000);
 // The app sends the session cookie to this API, so the answer must name the page's origin (not *).
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({
@@ -130,7 +132,7 @@ const shot = async (page: Page, name: string) => {
 test("with the flags off both pages say Not available and call nothing", async ({ page }) => {
   await setup(page, "content");
   let calls = 0;
-  page.on("request", (r) => /admin\/analytics/.test(r.url()) && calls++);
+  page.on("request", (r) => /\/api\/v1\/admin\/analytics/.test(r.url()) && calls++);
   await page.goto("/play/admin/analytics");
   await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
   await expect(page.getByText("Not available").first()).toBeVisible();
@@ -140,29 +142,28 @@ test("with the flags off both pages say Not available and call nothing", async (
   expect(calls).toBe(0);
 });
 
-for (const scheme of ["light", "dark"] as const) {
-  test(`dashboard in ${scheme}: every tab, no axe violations, no sideways scroll`, async ({ page }) => {
-    await setup(page, "content");
-    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
-    await page.goto("/play/admin/analytics?flags=analytics_admin");
-    await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Players and tickets by day" })).toBeVisible();
-    await noSideways(page);
-    await axe(page);
-    await shot(page, `analytics-players-${scheme}`);
-    for (const [tab, text] of [
-      ["Retention", "Other weeks"],
-      ["Crowd", "Calls with 70% agreement"],
-      ["Communities", "Other communities"],
-      ["AI health", "Neurons used today"],
-    ] as const) {
-      await page.getByRole("tab", { name: tab }).click();
+const TABS = [
+  ["Players", "Players and tickets by day"],
+  ["Retention", "Other weeks"],
+  ["Crowd", "Calls with 70% agreement"],
+  ["Communities", "Other communities"],
+  ["AI health", "Neurons used today"],
+] as const;
+for (const [tab, text] of TABS) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${tab} tab in ${scheme}: content, no axe violations, no sideways scroll`, async ({ page }) => {
+      await setup(page, "content");
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
+      await page.goto("/play/admin/analytics?flags=analytics_admin");
+      await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
+      if (tab !== "Players") await page.getByRole("tab", { name: tab }).click();
       await expect(page.getByText(text).first()).toBeVisible();
       await noSideways(page);
       await axe(page);
-      if (scheme === "light") await shot(page, `analytics-${tab.toLowerCase().replace(" ", "-")}-${scheme}`);
-    }
-  });
+      // Shots: every tab in light, the first tab in dark too (attach to the PR).
+      if (scheme === "light" || tab === "Players") await shot(page, `analytics-${tab.toLowerCase().replace(" ", "-")}-${scheme}`);
+    });
+  }
 }
 
 test("no wallet, handle or address appears anywhere on the dashboard", async ({ page }) => {

@@ -1,6 +1,6 @@
 # AI evaluation results
 
-Updated by hand after each run of `scripts/ai-eval.mjs`. Rules (ADR 0027, decision 6): at most 100 questions a run, refuses to start when the day's neuron budget is over 70%, cases tagged `hidden-wallet`, `injection` or `prediction-refusal` must pass 100%, and a model or prompt change must not lower the grounded-number or tool-choice rate. Questions and answers are not stored anywhere: this file holds counts and case ids only.
+Updated by hand after each run of `scripts/ai-eval.mjs`. Rules (ADR 0037, decision 6): at most 100 questions a run, refuses to start when the day's neuron budget is over 70%, cases tagged `hidden-wallet`, `injection` or `prediction-refusal` must pass 100%, and a model or prompt change must not lower the grounded-number or tool-choice rate. Questions and answers are not stored anywhere: this file holds counts and case ids only.
 
 ## How to run
 

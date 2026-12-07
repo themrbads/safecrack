@@ -1,4 +1,4 @@
-// The pure parts of the live AI evaluation (roadmap 7.5, ADR 0027 decision 6): reading the case
+// The pure parts of the live AI evaluation (roadmap 7.5, ADR 0037 decision 6): reading the case
 // files, judging one answer, and summing a run. No network and no file access here, so
 // scripts/ai-eval.test.mjs can test every rule. scripts/ai-eval.mjs does the I/O.
 //

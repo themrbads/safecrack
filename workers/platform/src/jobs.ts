@@ -51,7 +51,7 @@ export const jobs: Job[] = [
   socialNightly,
   // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
   statsRollupJob,
-  // Analytics rollup (ADR 0027): minute 23 hourly, plus catch-up ticks at minute % 10 === 3 only
+  // Analytics rollup (ADR 0037): minute 23 hourly, plus catch-up ticks at minute % 10 === 3 only
   // while work is left. No outside requests; at most 6 D1 calls a tick (analytics/rollup.ts MAX_CALLS).
   analyticsJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what

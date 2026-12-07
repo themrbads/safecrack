@@ -1,4 +1,4 @@
-// The analytics rollup (ADR 0027). One `step()` is one cron tick of work, at most MAX_CALLS D1
+// The analytics rollup (ADR 0037). One `step()` is one cron tick of work, at most MAX_CALLS D1
 // calls and no outside requests, in this order:
 //   1. ingest   page through `tickets` by entry time and record who played on which day;
 //   2. daily    (once ingest has caught up, hourly) recompute the last few UTC days of metrics, and

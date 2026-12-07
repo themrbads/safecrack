@@ -1,4 +1,4 @@
-// Analytics rollups (workstream: analytics-data, ADR 0027): the rollup against a 20-player
+// Analytics rollups (workstream: analytics-data, ADR 0037): the rollup against a 20-player
 // fixture, idempotency, rebuild, small cells, call caps, resume, the job, the admin API.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { ANALYTICS_OTHER, ANALYTICS_MIN_CELL } from "@safecrack/shared";
