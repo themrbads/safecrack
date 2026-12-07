@@ -3,7 +3,18 @@
 // and no risk. Fixed values only: the same call always returns the same body. Nothing here is a
 // real wallet, round or signature: the addresses are hashes of a label, valid in shape only.
 import type { z } from "zod";
-import type { PublicVault, PublicVaultDetail, zVaultCrowd, zVaultResult } from "./public-api";
+import type {
+  PublicPerson,
+  PublicVault,
+  PublicVaultDetail,
+  zBoard,
+  zCommunityDetail,
+  zProfile,
+  zStats,
+  zTournamentDetail,
+  zVaultCrowd,
+  zVaultResult,
+} from "./public-api";
 
 const POOL = "DfzLdCjn8jFGZG5cHCp8sNtTj2z1ATHSy487mF4qVrNo";
 const QUESTIONS = [
@@ -145,3 +156,146 @@ export const sandboxResult = (v: PublicVaultDetail): z.infer<typeof zVaultResult
   closedAt: v.closedAt,
   prices: v.prices,
 });
+
+// ---------------------------------------------------------------------------------------------
+// People, boards, communities, tournaments. Handles start with "sandbox_" so nobody mistakes them
+// for a real player; the avatars are the preset ids the app draws.
+
+export const SANDBOX_PEOPLE: PublicPerson[] = [
+  { handle: "sandbox_ana", displayName: "Ana (sample)", avatar: "ring-3", wallet: null },
+  { handle: "sandbox_bo", displayName: "Bo (sample)", avatar: "ring-7", wallet: null },
+  { handle: "sandbox_cy", displayName: "Cy (sample)", avatar: "ring-1", wallet: null },
+];
+
+const tally = (correct: number, total: number) => ({
+  correct,
+  total,
+  pct: total ? Math.round((correct / total) * 100) : null,
+});
+
+export const sandboxProfile = (handle: string): z.infer<typeof zProfile> | null => {
+  const person = SANDBOX_PEOPLE.find((p) => p.handle === handle);
+  return person
+    ? { person, bio: "A sample player for sandbox keys.", createdAt: T - 86_400 * 30 }
+    : null;
+};
+
+export const sandboxStats = (handle: string): z.infer<typeof zStats> | null => {
+  const i = SANDBOX_PEOPLE.findIndex((p) => p.handle === handle);
+  if (i < 0) return null;
+  const calls = 400 - i * 60;
+  const correct = Math.round(calls * (0.62 - i * 0.04));
+  return {
+    stats: {
+      totals: {
+        vaults: 80 - i * 10,
+        tickets: calls / 5,
+        voided: 1,
+        calls,
+        correct,
+        incorrect: calls - correct,
+        perfect: 3 - i,
+      },
+      accuracy: {
+        overall: tally(correct, calls),
+        wilson: 0.57 - i * 0.04,
+        byAsset: { SOL: tally(correct / 2, calls / 2), BTC: tally(correct / 2, calls / 2) },
+        byMode: { classic: tally(correct, calls) },
+        byCondition: { calm: tally(40, 60), normal: tally(120, 200), wild: tally(70, 140) },
+      },
+      tendencies: { yes: tally(130, 220), no: tally(correct - 130, calls - 220), yesShare: 55 },
+      streak: { current: 2, best: 9 - i },
+      participation: { firstPlayedAt: T - 86_400 * 30, lastPlayedAt: T - 3600, activeWeeks: 5 },
+      weekly: [
+        { week: "2026-W47", ...tally(60, 100) },
+        { week: "2026-W48", ...tally(66, 100) },
+      ],
+    },
+    updatedAt: T,
+  };
+};
+
+export const sandboxBoard = (board: string, metric: string): z.infer<typeof zBoard> => ({
+  board,
+  period: {
+    key: "week:2026-11-30",
+    kind: "week",
+    start: 1_795_000_000 - 4 * 86_400,
+    end: 1_795_000_000 + 3 * 86_400,
+  },
+  metric,
+  minCalls: 50,
+  computedAt: T,
+  stale: false,
+  totals: { players: 3, eligible: 3, tickets: 150, calls: 750, correct: 450, accuracy: 0.6 },
+  data: SANDBOX_PEOPLE.map((person, i) => ({
+    rank: i + 1,
+    person,
+    score: 0.62 - i * 0.04,
+    calls: 300 - i * 50,
+    correct: 186 - i * 40,
+    accuracy: 0.62 - i * 0.04,
+    tickets: 60 - i * 10,
+    perfect: 3 - i,
+    streak: 9 - i,
+  })),
+  next: null,
+});
+
+export const SANDBOX_COMMUNITIES: z.infer<typeof zCommunityDetail>[] = [
+  {
+    id: "sandbox-sol-callers",
+    slug: "sandbox-sol-callers",
+    name: "Sandbox SOL callers",
+    description: "A sample community for sandbox keys.",
+    image: null,
+    joinMode: "open",
+    tags: ["solana"],
+    kind: "player",
+    verifiedCreator: false,
+    memberCount: 128,
+    rules: ["Be kind.", "No financial advice."],
+    createdAt: T - 86_400 * 20,
+    lastActiveAt: T - 600,
+    owner: SANDBOX_PEOPLE[0] as PublicPerson,
+  },
+  {
+    id: "sandbox-starter",
+    slug: "sandbox-starter",
+    name: "Sandbox starter room",
+    description: "A sample starter community run by the team.",
+    image: null,
+    joinMode: "open",
+    tags: ["newcomers"],
+    kind: "starter",
+    verifiedCreator: false,
+    memberCount: 512,
+    rules: ["Ask anything."],
+    createdAt: T - 86_400 * 60,
+    lastActiveAt: T - 60,
+    owner: null,
+  },
+];
+
+export const SANDBOX_TOURNAMENTS: z.infer<typeof zTournamentDetail>[] = [
+  {
+    id: "sandbox-cup-2",
+    name: "Sandbox Cup 2",
+    status: "upcoming",
+    startsAt: T + 86_400,
+    endsAt: T + 86_400 * 8,
+    entrants: 0,
+    description: "A sample tournament that has not started.",
+    board: "tournament:sandbox-cup-2",
+  },
+  {
+    id: "sandbox-cup-1",
+    name: "Sandbox Cup 1",
+    status: "finished",
+    startsAt: T - 86_400 * 14,
+    endsAt: T - 86_400 * 7,
+    entrants: 64,
+    description: "A sample tournament that has finished.",
+    board: "tournament:sandbox-cup-1",
+  },
+];

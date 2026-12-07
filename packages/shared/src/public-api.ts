@@ -326,3 +326,156 @@ export const zVaultCrowd = z.object({
     }),
   ),
 });
+
+// ---------------------------------------------------------------------------------------------
+// People, stats, boards, communities, tournaments
+
+/** A player as the public API shows them. `wallet` is null when the owner hid it or the profile is private. */
+export const zPublicPerson = z.object({
+  handle: z.string().nullable(),
+  displayName: z.string().nullable(),
+  avatar: z.string(),
+  wallet: z.string().nullable(),
+});
+export type PublicPerson = z.infer<typeof zPublicPerson>;
+
+export const zProfile = z.object({
+  person: zPublicPerson,
+  bio: z.string().nullable(),
+  /** Unix seconds. */
+  createdAt: z.number().int().nullable(),
+});
+
+const zTally = z.object({
+  correct: z.number().int(),
+  total: z.number().int(),
+  pct: z.number().nullable(),
+});
+export const zStats = z.object({
+  /** Null when the player's wallet is hidden: chain-derived numbers could be traced back to it. */
+  stats: z
+    .object({
+      totals: z.object({
+        vaults: z.number().int(),
+        tickets: z.number().int(),
+        voided: z.number().int(),
+        calls: z.number().int(),
+        correct: z.number().int(),
+        incorrect: z.number().int(),
+        perfect: z.number().int(),
+      }),
+      accuracy: z.object({
+        overall: zTally,
+        /** Wilson lower bound (0 to 1), the number boards rank by. */
+        wilson: z.number(),
+        byAsset: z.record(z.string(), zTally),
+        byMode: z.record(z.string(), zTally),
+        byCondition: z.record(z.string(), zTally),
+      }),
+      tendencies: z.object({ yes: zTally, no: zTally, yesShare: z.number().nullable() }),
+      streak: z.object({ current: z.number().int(), best: z.number().int() }),
+      participation: z.object({
+        firstPlayedAt: z.number().int().nullable(),
+        lastPlayedAt: z.number().int().nullable(),
+        activeWeeks: z.number().int(),
+      }),
+      weekly: z.array(zTally.extend({ week: z.string() })),
+    })
+    .nullable(),
+  updatedAt: z.number().int().nullable(),
+});
+
+export const BOARD_METRICS = [
+  "accuracy",
+  "perfect",
+  "correct",
+  "tickets",
+  "streak",
+  "improved",
+] as const;
+export const zBoardQuery = zPageQuery.extend({
+  period: z.string().max(20).default("weekly").meta({
+    description:
+      "daily, weekly, monthly, all, or a key: day:YYYY-MM-DD, week:<Monday>, month:YYYY-MM.",
+  }),
+  metric: z.enum(BOARD_METRICS).default("accuracy"),
+});
+export const zBoardRow = z.object({
+  rank: z.number().int(),
+  /** Null when the player's profile is private: only the numbers show. */
+  person: zPublicPerson.nullable(),
+  score: z.number(),
+  calls: z.number().int(),
+  correct: z.number().int(),
+  accuracy: z.number().nullable(),
+  tickets: z.number().int(),
+  perfect: z.number().int(),
+  streak: z.number().int(),
+});
+export const zBoard = z.object({
+  /** global, or community:<id>. */
+  board: z.string(),
+  period: z.object({
+    key: z.string(),
+    kind: z.string(),
+    start: z.number().int(),
+    end: z.number().int(),
+  }),
+  metric: z.string(),
+  minCalls: z.number().int(),
+  computedAt: z.number().int().nullable(),
+  stale: z.boolean(),
+  totals: z.object({
+    players: z.number().int(),
+    eligible: z.number().int(),
+    tickets: z.number().int(),
+    calls: z.number().int(),
+    correct: z.number().int(),
+    accuracy: z.number().nullable(),
+  }),
+  data: z.array(zBoardRow),
+  next: z.string().nullable(),
+});
+
+export const zCommunity = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  image: z.string().nullable(),
+  joinMode: z.enum(["open", "request", "invite"]),
+  tags: z.array(z.string()),
+  kind: z.enum(["starter", "player", "creator"]),
+  verifiedCreator: z.boolean(),
+  memberCount: z.number().int(),
+});
+export const zCommunityDetail = zCommunity.extend({
+  rules: z.array(z.string()),
+  createdAt: z.number().int(),
+  lastActiveAt: z.number().int(),
+  /** Null for starter communities (run by the Safecrack team). */
+  owner: zPublicPerson.nullable(),
+});
+export const zCommunityQuery = z.object({
+  mode: z.enum(["trending", "popular", "creators"]).default("popular"),
+  q: z.string().trim().max(60).optional(),
+  tag: z.string().max(30).optional(),
+  limit: zPageQuery.shape.limit,
+});
+
+export const zTournament = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.enum(["upcoming", "live", "finished"]),
+  startsAt: z.number().int(),
+  endsAt: z.number().int(),
+  entrants: z.number().int(),
+});
+export const zTournamentDetail = zTournament.extend({
+  description: z.string(),
+  /** The board scope to read standings from: /leaderboards/tournament:<id> once tournaments ship. */
+  board: z.string(),
+});
+export const zTournamentQuery = zPageQuery.extend({
+  status: z.enum(["upcoming", "live", "finished"]).optional(),
+});

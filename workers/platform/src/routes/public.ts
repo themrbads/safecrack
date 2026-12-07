@@ -16,6 +16,8 @@ import { developer } from "../public/developer";
 import { publicApiOn } from "../public/flag";
 import { sendJson } from "../public/respond";
 import type { PublicBindings } from "../public/types";
+import { community } from "../public/community";
+import { people } from "../public/people";
 import { vaults } from "../public/vaults";
 import { VERSION } from "./index";
 
@@ -105,3 +107,5 @@ publicApi.route("/", developer);
 publicApi.route("/", pub);
 // Data routes mount after `pub` so its CORS and flag middleware cover them too.
 publicApi.route("/", vaults);
+publicApi.route("/", people);
+publicApi.route("/", community);
