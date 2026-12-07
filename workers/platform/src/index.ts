@@ -4,10 +4,11 @@ import { bodyLimit } from "hono/body-limit";
 // Registers the "community" scope policy with moderation's registry at load (contract 5).
 import "./communities/policy";
 import { handleQueue, scheduled } from "./indexer";
-import { runJobs } from "./jobs";
 import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
+import { runObservedJobs } from "./observability/cron";
+import { reportError } from "./observability/report";
 import { routes } from "./routes";
 
 export { RateLimiter } from "./lib/rate-limit";
@@ -52,12 +53,13 @@ export async function runCron(
   controller: ScheduledController,
   env: Env,
   ctx: ExecutionContext,
-  steps = { indexer: scheduled, jobs: runJobs },
+  steps = { indexer: scheduled, jobs: runObservedJobs },
 ): Promise<void> {
   try {
     await steps.indexer(controller, env, ctx);
   } catch (err) {
     log("error", "cron.indexer_failed", { err: String(err) });
+    void reportError(env, ctx, err, { job: "indexer" });
   }
   await steps.jobs(env, ctx, controller.scheduledTime);
 }

@@ -3,6 +3,7 @@ import { apiError, ERROR_CODES, type ErrorCode, HTTP_STATUS } from "@safecrack/s
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppBindings } from "./env";
+import { reportError } from "../observability/report";
 import { log } from "./log";
 
 export function errorResponse(
@@ -43,5 +44,12 @@ export function handleError(err: Error, c: Context<AppBindings>): Response {
     return errorResponse(c, code, err.message || "Bad request");
   }
   log("error", "unhandled", { requestId: c.get("requestId"), err: String(err), stack: err.stack });
+  let ctx: ExecutionContext | undefined;
+  try {
+    ctx = c.executionCtx; // throws when there is none (some tests)
+  } catch {
+    ctx = undefined;
+  }
+  void reportError(c.env, ctx, err, { route: c.req.routePath, requestId: c.get("requestId") });
   return errorResponse(c, "internal", "Internal error");
 }

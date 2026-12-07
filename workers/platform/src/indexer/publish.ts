@@ -15,6 +15,8 @@ import { type SafecrackEvent, safecrackEventSchema } from "@safecrack/shared";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { notificationsConsumer } from "../notifications/events";
+import { deadLetterIfSpent } from "../observability/job-runs";
+import { reportError } from "../observability/report";
 import { isLivePool } from "../realtime";
 
 const QUEUE_CHUNK = 100;
@@ -125,7 +127,11 @@ export async function handleQueue(
       msg.ack();
     } catch (err) {
       log("error", "indexer.consumer_failed", { err: String(err), attempts: msg.attempts });
-      msg.retry();
+      void reportError(env, undefined, err, { job: "queue" });
+      // After the last retry, write a dead letter and ack: the events stay in chain_events.
+      const ids = (msg.body?.events ?? []).map((e) => String((e as { id?: unknown })?.id ?? ""));
+      if (await deadLetterIfSpent(env, "events", msg.attempts, ids, err)) msg.ack();
+      else msg.retry();
     }
   }
 }
