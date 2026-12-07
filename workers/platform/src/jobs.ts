@@ -2,11 +2,14 @@
 // stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
 import { aiCommunityJob } from "./aicommunity";
 import { aiMarketJob } from "./aimarket";
+import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
+// (public API usage runs on minute % 5 === 0: at most 2 D1 calls, a flush batch and, at minute 0,
+// a prune delete, checked with budget.d1.require(2) before either (public/job.ts).)
 // (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
 import { crowdRollupJob } from "./insights/job";
 import { CronBudget, isSubrequestLimit } from "./lib/cron-budget";
@@ -14,6 +17,8 @@ import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { socialNightly } from "./social/discovery";
 import { notificationsJob } from "./notifications/jobs";
+import { apiUsageJob } from "./public/job";
+import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 import { statsRollupJob } from "./profiles/job";
@@ -49,6 +54,11 @@ export const jobs: Job[] = [
   notificationsJob,
   vaultRoomsJob,
   retentionJob,
+  apiUsageJob,
+  // Minute % 5 === 2 only; 2 subrequests (1 RPC read, 1 D1 batch), see oracle/job.ts.
+  oracleJob,
+  // Minute % 5 === 3 only; at most 6 subrequests (see bots/job.ts). Needs FEATURE_BOTS and a Telegram token.
+  botsJob,
   socialNightly,
   // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
   statsRollupJob,

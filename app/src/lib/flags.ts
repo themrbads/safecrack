@@ -22,6 +22,10 @@
 //   ai_market        the cached SOL and BTC price brief on /insights and the vault page (Worker: FEATURE_AI_MARKET=on)
 //   ai_community     community digests, trending topics and "ask the board" search (Worker: FEATURE_AI_COMMUNITY=on)
 //   ai_moderation    the AI "why held" row for moderators on /mod (Worker: MODERATION_CLASSIFIER=ai)
+//   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
+//   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
+//   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
+//   solana_pay       /connect: the phone QR code (Worker: FEATURE_SOLANA_PAY)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -50,6 +54,10 @@ export type Flag =
   | "ai_market"
   | "ai_community"
   | "ai_moderation"
+  | "oracle_panel"
+  | "credentials"
+  | "bots"
+  | "solana_pay"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {

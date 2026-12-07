@@ -57,12 +57,18 @@
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
     "FEATURE_CHAT_GROUPS": "off",
+    // Solana extras: oracle panel, Token-2022 credentials, Discord and Telegram bots, Solana Pay QR.
+    "FEATURE_ORACLE_PANEL": "off",
+    "FEATURE_CREDENTIALS": "off",
+    "FEATURE_BOTS": "off",
+    "FEATURE_SOLANA_PAY": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "off",
     // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
     "FEATURE_AI_MARKET": "off",
     "FEATURE_AI_COMMUNITY": "off",
-    "MODERATION_CLASSIFIER": "off"
+    "MODERATION_CLASSIFIER": "off",
+    "FEATURE_PUBLIC_API": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // "vectorize": [{ "binding": "VECTORIZE", "index_name": "safecrack-posts" }],  // ai-market-community: see HUMAN-NEEDED.md
@@ -131,12 +137,17 @@
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
+        "FEATURE_ORACLE_PANEL": "off",
+        "FEATURE_CREDENTIALS": "off",
+        "FEATURE_BOTS": "off",
+        "FEATURE_SOLANA_PAY": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "off",
         // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
         "FEATURE_AI_MARKET": "off",
         "FEATURE_AI_COMMUNITY": "off",
-        "MODERATION_CLASSIFIER": "off"
+        "MODERATION_CLASSIFIER": "off",
+        "FEATURE_PUBLIC_API": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
