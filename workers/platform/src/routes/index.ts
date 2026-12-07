@@ -10,6 +10,7 @@ import { chatRoutes } from "./chat";
 import { communities } from "./communities";
 import { extras } from "./extras";
 import { game } from "./game";
+import { healthRoutes } from "./health";
 import { profileRoutes } from "./profiles";
 import { publicApi } from "./public";
 import { leaderboards } from "./leaderboards";
@@ -54,6 +55,8 @@ routes.route("/", challengeRoutes);
 routes.route("/", chatRoutes);
 routes.route("/", communities);
 routes.route("/", game);
+// Deep health, status page data and the operator view (workstream: observability-reliability).
+routes.route("/", healthRoutes);
 // Profiles and player statistics (workstream: profiles-stats).
 routes.route("/", profileRoutes);
 // Inbox, preferences and Web Push (workstream: notifications).

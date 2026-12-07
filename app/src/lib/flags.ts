@@ -21,6 +21,7 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   status_page      /status (health of every part, 24 h strip, SLOs) and the degraded banner (the Worker also needs FEATURE_STATUS=on)
 //   spectator        /watch/:target and /t/:tournament/live: watch a vault without an account (Worker needs FEATURE_SPECTATOR=on)
 //   community_challenges  /challenges/c: community vs community challenges (Worker needs FEATURE_COMMUNITY_CHALLENGES=on)
 //   teams            /teams, team pages, manage and matches (the Worker also needs FEATURE_TEAMS=on)
@@ -63,6 +64,7 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "status_page"
   | "spectator"
   | "community_challenges"
   | "teams"

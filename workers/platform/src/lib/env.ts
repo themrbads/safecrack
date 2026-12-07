@@ -72,6 +72,25 @@ export interface Env {
   FEATURE_CHAT?: string;
   FEATURE_CHAT_DMS?: string;
   FEATURE_CHAT_GROUPS?: string;
+  // Observability (workstream: observability-reliability). Flags are "on" | "off".
+  /** "on": /health/deep, /status, the minute health sampler and load shedding. */
+  FEATURE_STATUS?: string;
+  /** "on": unexpected Worker errors are also sent to Sentry or PostHog (src/observability/report.ts). */
+  FEATURE_ERROR_REPORTING?: string;
+  /** Secret. Sentry DSN (Developer plan). Optional; without it errors go to PostHog or logs only. */
+  SENTRY_DSN?: string;
+  /** Var. PostHog project key and host for `$exception` events when there is no Sentry DSN. */
+  POSTHOG_KEY?: string;
+  POSTHOG_HOST?: string;
+  /** Secret. Discord-style webhook that receives alerts (optional). */
+  ALERT_WEBHOOK_URL?: string;
+  /** Var. https URL of the crank Worker's /status (crank-cloudflare); unset: crank health is "unknown". */
+  CRANK_STATUS_URL?: string;
+  /** Secret and var. Cloudflare API token with Account Analytics Read, and the account id, for the quota meter. */
+  CF_ANALYTICS_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
+  /** Var. 0 to 4: force load shedding to at least this level (src/observability/quota.ts). */
+  SHED_LEVEL?: string;
   // Spectator mode and community challenges (workstream: spectator-events). "on" | "off"; off answers 404.
   /** "on" serves /api/v1/spectate/:target and accepts reaction frames on vault and tournament rooms. */
   FEATURE_SPECTATOR?: string;

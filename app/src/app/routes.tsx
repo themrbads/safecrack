@@ -34,6 +34,7 @@ import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { InviteLanding, InvitesPage } from "../features/share/InvitePages";
 import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
+import { StatusPage } from "../features/status/StatusPage";
 import { TailPage } from "../features/tail/TailPage";
 import { TournamentLive } from "../features/spectate/TournamentLive";
 import { WatchPage } from "../features/spectate/WatchPage";
@@ -76,6 +77,7 @@ export const routes: RouteObject[] = [
         element: <VaultPage />,
       },
       { path: "tail", element: <TailPage /> },
+      { path: "status", element: <StatusPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
       { path: "notifications", element: <InboxPage /> },

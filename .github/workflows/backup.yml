@@ -1,0 +1,67 @@
+name: backup
+
+# Nightly copy of the app data (profiles, social, discussions, communities, moderation,
+# notification settings) out of D1, encrypted with age, kept as a 30-day Actions artifact.
+# Layer one is D1 Time Travel (7 days, nothing to set up). Why this design and what it does not
+# cover (chat history lives in Durable Objects): docs/research/backups-without-r2.md.
+#
+# Needs, all optional until Heris adds them (the job skips cleanly without them):
+#   secret   CF_D1_READ_TOKEN     Cloudflare API token with D1 Read only, one account
+#   secret   CLOUDFLARE_ACCOUNT_ID
+#   variable D1_DATABASE_ID       id of the production database
+#   variable AGE_PUBLIC_KEY       the age public key (age1...). The private key stays offline with Heris.
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_D1_READ_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+      AGE_PUBLIC_KEY: ${{ vars.AGE_PUBLIC_KEY }}
+    steps:
+      - name: Check the setup
+        id: setup
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ] || [ -z "$CF_D1_DATABASE_ID" ] || [ -z "$AGE_PUBLIC_KEY" ]; then
+            echo "Backup is not set up yet (see the header of this file). Skipping."
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == '1'
+      - uses: actions/setup-node@v4
+        if: steps.setup.outputs.ready == '1'
+        with:
+          node-version: 22
+      - name: Install age
+        if: steps.setup.outputs.ready == '1'
+        run: sudo apt-get install -y --no-install-recommends age
+      - name: Back up and encrypt
+        if: steps.setup.outputs.ready == '1'
+        run: node scripts/backup-d1.mjs --out backups --age-recipient "$AGE_PUBLIC_KEY"
+      - name: Upload
+        if: steps.setup.outputs.ready == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: safecrack-d1-backup
+          # The .age file is the data. The manifest holds only row counts and checksums.
+          path: |
+            backups/*.sql.age
+            backups/*.manifest.json
+          retention-days: 30
+          if-no-files-found: error

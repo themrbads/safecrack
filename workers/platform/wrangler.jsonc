@@ -79,6 +79,9 @@
     // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
     "FEATURE_CSP_ENFORCE": "on",
     "FEATURE_ADMIN_FRESH_SIGNIN": "on",
+    // Observability: deep health, /status, the minute sampler; error reporting. Fail closed.
+    "FEATURE_STATUS": "on",
+    "FEATURE_ERROR_REPORTING": "on",
     // Spectator mode (snapshot, reactions) and community challenges. Anything but "on" fails closed.
     "FEATURE_SPECTATOR": "on",
     "FEATURE_COMMUNITY_CHALLENGES": "on",
@@ -196,7 +199,9 @@
         // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
         "FEATURE_AI_MARKET": "on",
         "FEATURE_AI_COMMUNITY": "on",
-        "MODERATION_CLASSIFIER": "off"
+        "MODERATION_CLASSIFIER": "off",
+        "FEATURE_STATUS": "on",
+        "FEATURE_ERROR_REPORTING": "on"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {

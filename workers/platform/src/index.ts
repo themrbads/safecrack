@@ -7,11 +7,13 @@ import { handleEmbedRequest } from "./embed/http";
 import { withStrictFraming } from "./embed/frame";
 import { portalOn } from "./embed/flag";
 import { handleQueue, scheduled } from "./indexer";
-import { jobs, runJobs } from "./jobs";
+import { jobs } from "./jobs";
 import { CronBudget } from "./lib/cron-budget";
 import type { AppBindings, Env } from "./lib/env";
 import { ApiException, errorResponse, handleError } from "./lib/errors";
 import { log, requestLog } from "./lib/log";
+import { runObservedJobs } from "./observability/cron";
+import { reportError } from "./observability/report";
 import { routes } from "./routes";
 import { shareRoute } from "./share/og";
 import { apiHeaders, withSecurityHeaders } from "./security/http";
@@ -61,7 +63,7 @@ export async function runCron(
   controller: ScheduledController,
   env: Env,
   ctx: ExecutionContext,
-  steps = { indexer: scheduled, jobs: runJobs },
+  steps = { indexer: scheduled, jobs: runObservedJobs },
 ): Promise<void> {
   // One budget for the indexer and every job: they share the invocation's request limits.
   const budget = new CronBudget();
@@ -69,6 +71,7 @@ export async function runCron(
     await steps.indexer(controller, env, ctx, budget);
   } catch (err) {
     log("error", "cron.indexer_failed", { err: String(err) });
+    void reportError(env, ctx, err, { job: "indexer" });
   }
   await steps.jobs(env, ctx, controller.scheduledTime, jobs, budget);
 }
