@@ -7,6 +7,7 @@ import { ChatHomePage, ChatRoomPage } from "../features/chat/ChatPage";
 import { GroupPage } from "../features/chat/Groups";
 import { MessagesPage, RequestsPage } from "../features/chat/MessagesPage";
 import { CommunitiesPage } from "../features/communities/CommunitiesPage";
+import { DevelopersRoute } from "../features/developers/routes";
 import { CommunityPage } from "../features/communities/CommunityPage";
 import { CreateCommunity } from "../features/communities/CreateCommunity";
 import { useFlag } from "../lib/flags";
@@ -77,6 +78,10 @@ export const routes: RouteObject[] = [
       { path: "insights", element: <InsightsRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },
+      // Extras (oracle panel, credentials, bots and the phone QR): each loads on demand and sends you home with its flag off.
+      { path: "oracle", lazy: async () => ({ Component: (await import("../features/extras/OraclePage")).OraclePage }) },
+      { path: "me/credentials", lazy: async () => ({ Component: (await import("../features/extras/CredentialsPage")).CredentialsPage }) },
+      { path: "connect", lazy: async () => ({ Component: (await import("../features/extras/ConnectPage")).ConnectPage }) },
       { path: "u/:handle", element: <PlayerRoute /> },
       { path: "me/stats", element: <MeStatsRoute /> },
       {
@@ -103,7 +108,14 @@ export const routes: RouteObject[] = [
           </Flagged>
         ),
       },
-      { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
+      // Lazy: the tournaments screens (and the shared scoring code) load only on these routes.
+      { path: "t", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentsRoute }) },
+      { path: "t/:tournament", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).TournamentRoute }) },
+      {
+        path: "t/:tournament/standings",
+        lazy: async () => ({ Component: (await import("../features/tournaments/routes")).StandingsRoute }),
+      },
+      { path: "t/:tournament/prizes", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).PrizesRoute }) },
       { path: "chat", element: <ChatHomePage /> },
       { path: "chat/:roomId", element: <ChatRoomPage /> },
       { path: "messages", element: <MessagesPage /> },
@@ -116,7 +128,9 @@ export const routes: RouteObject[] = [
       { path: "guidelines", element: later(<GuidelinesPage />) },
       // Dev only: shows every shared UI part. Redirects home unless the ui_gallery flag is on (?flags=ui_gallery).
       { path: "ui", lazy: async () => ({ Component: (await import("../features/ui-gallery/UiGallery")).UiGallery }) },
-      { path: "dev", element: <Placeholder title="Developers" what="The developer portal" /> },
+      { path: "developers", element: <DevelopersRoute /> },
+      { path: "developers/:section", element: <DevelopersRoute /> },
+      { path: "dev", loader: () => redirect("/developers") },
       { path: "*", loader: () => redirect("/") },
     ],
   },

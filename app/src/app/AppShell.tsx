@@ -1,6 +1,7 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
+import { HumanCheck } from "../components/HumanCheck";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
 import { AgeGateDialog, AgeGateExit } from "../features/legal/AgeGate";
@@ -156,6 +157,7 @@ export function AppShell() {
   const discussOn = useFlag("discussions");
   const insights = useFlag("insights");
   const progression = useFlag("progression");
+  const tournaments = useFlag("tournaments");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
 
   if (gate === "declined") return <AgeGateExit />;
@@ -188,6 +190,12 @@ export function AppShell() {
               <NavLink to="/insights" className="tab">
                 <Icon name="Insights" />
                 <span>Insights</span>
+              </NavLink>
+            )}
+            {tournaments && (
+              <NavLink to="/t" className="tab">
+                <Icon name="Trophy" />
+                <span>Compete</span>
               </NavLink>
             )}
           </nav>
@@ -249,6 +257,7 @@ export function AppShell() {
 
       {(s || vaultOpen) && (
         <main className="main">
+          <HumanCheck />
           {funding === "working" && <p className="note">Setting up your wallet with 50.00 play-USDC…</p>}
           {funding?.startsWith("failed") && (
             <div className="note bad" role="alert">

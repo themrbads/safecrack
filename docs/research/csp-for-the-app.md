@@ -26,7 +26,7 @@ The server sends `Content-Security-Policy`. Each directive lists allowed sources
 | Solana RPC from the browser | `*.helius-rpc.com`, `api.devnet.solana.com` | The app talks to our API, not RPC. These are allowed only because `@solana/web3.js` is a dependency and may open a connection; remove them once the report counts show zero hits |
 | Images | `'self'`, `data:`, `blob:` | Avatars are preset ids drawn locally; profile and post images come from our own `/api/v1/media` |
 
-Not allowed at all: `object-src 'none'`, `frame-ancestors 'none'` (no one may embed the app in another page; the embed workstream will add its own policy for its own route), `base-uri 'self'`, `form-action 'self'`.
+Not allowed at all: `object-src 'none'`, `frame-ancestors` other than `'self'` (no other site may embed the app in a page; the embed workstream will add its own policy for its own route), `base-uri 'self'`, `form-action 'self'`.
 
 ## The policy (report-only first)
 
@@ -38,7 +38,7 @@ font-src 'self' https://fonts.gstatic.com;
 img-src 'self' data: blob:;
 connect-src 'self' wss: https://us.i.posthog.com https://us-assets.i.posthog.com https://*.ingest.sentry.io https://*.helius-rpc.com https://api.devnet.solana.com;
 frame-src https://challenges.cloudflare.com;
-worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
+worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';
 report-uri /api/v1/csp-report
 ```
 

@@ -46,7 +46,7 @@ describe("security headers", () => {
     const csp = appCsp();
     const script = csp.split("; ").find((d) => d.startsWith("script-src")) ?? "";
     expect(script).not.toMatch(/\*|unsafe-inline|unsafe-eval/);
-    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("report-uri /api/v1/csp-report");
   });

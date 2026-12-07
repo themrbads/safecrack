@@ -26,7 +26,8 @@ const APP_CSP_DIRECTIVES: readonly string[] = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  // Only Safecrack itself may frame the app (the widget's own frame page has its own rules, ADR 0029).
+  "frame-ancestors 'self'",
 ];
 
 const REPORT_PATH = "/api/v1/csp-report";
