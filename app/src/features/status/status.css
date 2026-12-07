@@ -26,3 +26,6 @@
   color: var(--ink-3);
   font-size: var(--fs-meta);
 }
+.status-banner {
+  margin-bottom: var(--s-4);
+}

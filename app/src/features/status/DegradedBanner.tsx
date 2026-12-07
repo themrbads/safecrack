@@ -11,17 +11,20 @@ export function DegradedBanner() {
   const s = q.data;
   if (!on || !s || s.stale || (s.status !== "degraded" && s.status !== "down")) return null;
   const first = s.components.find((c) => c.status === s.status) ?? s.components.find((c) => c.status !== "ok");
+  const detail = (first?.detail ?? "Some parts are affected").replace(/\.$/, "");
   return (
-    <Notice
-      tone={s.status === "down" ? "danger" : "signal"}
-      title={s.status === "down" ? "Something is broken." : "Safecrack is running slow."}
-      action={
-        <LinkButton to="/status" variant="ghost" size="sm">
-          Details
-        </LinkButton>
-      }
-    >
-      {first?.detail ?? "Some parts are affected."} Your tickets and wallet are safe.
-    </Notice>
+    <div className="status-banner">
+      <Notice
+        tone={s.status === "down" ? "danger" : "signal"}
+        title={s.status === "down" ? "Something is broken." : "Safecrack is running slow."}
+        action={
+          <LinkButton to="/status" variant="ghost" size="sm">
+            Details
+          </LinkButton>
+        }
+      >
+        {detail}. Your tickets and wallet are safe.
+      </Notice>
+    </div>
   );
 }

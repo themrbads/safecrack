@@ -88,7 +88,7 @@ function Content({ s }: { s: StatusBody }) {
   const bad = s.components.filter((c) => c.status === "degraded" || c.status === "down");
   return (
     <Stack gap={6}>
-      <Card tone="raised" title={HEADLINE[s.status]}>
+      <Card tone="raised" title={HEADLINE[s.status]} titleLevel={2}>
         <Stack gap={2}>
           <span>
             {s.status === "ok" && "Every check passed on the last run."}

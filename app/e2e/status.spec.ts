@@ -4,9 +4,11 @@
 // Runs at 400 px (phone) and 1280 px (desktop); the PR screenshots are taken at 1440 and 400.
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect as baseExpect, type Page, test } from "@playwright/test";
 import { MockApi } from "./mock-api";
 
+// Waits are generous: CI is quick, a shared dev machine is not.
+const expect = baseExpect.configure({ timeout: 30_000 });
 const shots = process.env.UI_SHOTS;
 
 // axe and the screenshots are slow on a loaded machine.
