@@ -32,6 +32,17 @@ const ROUND_VOID = 2;
 const POOL_ORACLE = 0;
 /** D1 allows 100 bound parameters per statement. */
 const CHUNK = 90;
+const DERIVE_BATCH_SIZE = 50;
+
+/** Calls made after the indexer write batch, using the same chunk sizes as deriveRounds. */
+export function roundDerivationCalls(
+  rounds: number,
+  outcomeRounds: number,
+  outcomeTickets: number,
+): number {
+  const updates = rounds + Math.ceil(outcomeRounds / CHUNK) + Math.ceil(outcomeTickets / CHUNK);
+  return Math.ceil(rounds / CHUNK) + Math.ceil(updates / DERIVE_BATCH_SIZE);
+}
 
 export interface ApplyResult {
   applied: number;
@@ -69,7 +80,7 @@ export async function applyTransactions(
   db: D1Database,
   input: DecodedTx[],
   source: Source,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; ensureD1?: (calls: number) => void } = {},
 ): Promise<ApplyResult> {
   const unique = [...new Map(input.map((t) => [t.signature, t])).values()].sort(
     (a, b) => a.slot - b.slot,
@@ -93,7 +104,10 @@ export async function applyTransactions(
     touchedRounds: [],
     touchedPools: [],
   };
-  if (!txs.length) return result;
+  if (!txs.length) {
+    opts.ensureD1?.(0);
+    return result;
+  }
 
   const pools = await loadPools(db);
   const rounds = await loadRounds(db, txs);
@@ -124,6 +138,12 @@ export async function applyTransactions(
     }
   }
 
+  // Do not make an indexed transaction visible until every required derivation fits.
+  opts.ensureD1?.(
+    1 +
+      roundDerivationCalls(touched.size, outcome.rounds.size, outcome.tickets.size) +
+      Math.ceil(touchedPools.size / CHUNK),
+  );
   const results = await writer.run();
   result.newEvents = writer.newEvents(results);
   result.touchedRounds = [...touched];
@@ -711,5 +731,5 @@ export async function deriveRounds(
   for (const part of chunks(outcome.tickets)) {
     stmts.push(outcomeUpdate(db, `t.address IN (${marks(part.length)})`, part));
   }
-  for (const part of chunks(stmts, 50)) await db.batch(part);
+  for (const part of chunks(stmts, DERIVE_BATCH_SIZE)) await db.batch(part);
 }
