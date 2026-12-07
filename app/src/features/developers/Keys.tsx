@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   Badge,
@@ -37,8 +37,7 @@ import {
   useRevokeKey,
   useRotateKey,
 } from "./api";
-import { getRegisterToken, humanCheckOn } from "./humanCheck";
-import { getTheme } from "../../lib/theme";
+import { getHumanToken, humanCheckOn, REGISTER_ACTION } from "../../lib/turnstile";
 
 const when = (secs: number | null) =>
   secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never";
@@ -142,7 +141,6 @@ function Register() {
   const [agree, setAgree] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const slot = useRef<HTMLDivElement>(null);
   const reg = useRegister();
   const bad = name.trim().length > 0 && name.trim().length < 2;
   const busy = checking || reg.isPending;
@@ -150,10 +148,10 @@ function Register() {
   const submit = async () => {
     setCheckError(null);
     let turnstileToken: string | undefined;
-    if (humanCheckOn() && slot.current) {
+    if (humanCheckOn()) {
       setChecking(true);
       try {
-        turnstileToken = await getRegisterToken(slot.current, getTheme());
+        turnstileToken = await getHumanToken(REGISTER_ACTION);
       } catch (e) {
         setCheckError(e instanceof Error ? e.message : failure(e));
         return;
@@ -183,8 +181,6 @@ function Register() {
               onChange={(e) => setAgree(e.target.checked)}
               label="I will use the data as the limits page describes, and keep my keys on a server."
             />
-            {/* Cloudflare draws here only if it needs a tap to be sure you are a person. */}
-            <div ref={slot} />
             {(checkError || reg.isError) && (
               <Notice tone="danger">
                 {checkError ??

@@ -555,15 +555,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | review | #55 |  |
 | F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | review | #55 |  |
 | F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | review | #55 |  |
-| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Sends a Turnstile token (action developer_register) when the build has VITE_TURNSTILE_SITE_KEY; needs public-api (#50) on main to work end to end |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Sends a Turnstile token (action developer_register, via lib/turnstile) when the build has VITE_TURNSTILE_SITE_KEY; needs public-api (#50) on main to work end to end |
 | F9.5.02 | Developer Portal | API key management | W6 | embed-portal | review | #55 | Needs public-api (#50) on main to work end to end |
 | F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | review | #55 | Reads the server OpenAPI; shows a not-live state until #50 is on main |
-| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | building |  |  |
+| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | planned |  |  |
 | F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | building |  | Start page only; per-language guides still to write |
-| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | building |  |  |
-| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | building |  |  |
+| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | planned |  |  |
+| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | planned |  |  |
 | F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | review | #55 | Limits page |
-| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | building |  |  |
+| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | planned |  |  |
 | F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | review | #55 | examples/node-vault-watcher, examples/static-embed |
 | F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | review | #55 | Help page |
 | F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
