@@ -120,6 +120,8 @@ export const Citation = z.object({
   tool: z.string().min(1).max(40),
   /** Dot path into that tool's `data`, e.g. "accuracy.SOL". Checked against the real result. */
   path: z.string().max(80),
+  /** Set by the server, never the model: what the chip opens, e.g. the round id of a get_round citation. */
+  ref: z.string().max(20).optional(),
 });
 export type Citation = z.infer<typeof Citation>;
 

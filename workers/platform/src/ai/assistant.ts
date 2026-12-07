@@ -278,7 +278,19 @@ export async function ask(input: AskInput): Promise<AskOutput> {
       const f = filterOutput(`${parsed.answer} ${parsed.caveat ?? ""}`.trim(), wallet);
       if (f.refused) return done(reply("refusal", f.text, q, now));
       const answerText = filterOutput(parsed.answer, wallet).text;
-      const citations: Citation[] = grounded.citations;
+      // A get_round citation carries the round id, so the app can open that vault.
+      const roundRef = String(
+        (
+          outcomes.find((o) => o.tool === "get_round" && o.result.available)?.result as
+            | { data?: { roundId?: unknown } }
+            | undefined
+        )?.data?.roundId ?? "",
+      );
+      const citations: Citation[] = grounded.citations.map((c) =>
+        c.tool === "get_round" && roundRef
+          ? { ...c, ref: roundRef }
+          : { tool: c.tool, path: c.path },
+      );
       const out = done(
         reply("model", answerText, q, now, {
           citations,

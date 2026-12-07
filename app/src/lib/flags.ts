@@ -19,6 +19,7 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   ai_assistant     the /assistant chat and the "Ask" links (the Worker also needs FEATURE_AI=on)
 
 import { useSyncExternalStore } from "react";
 import { isFlagOn, subscribeFlags } from "./analytics";
@@ -42,7 +43,8 @@ export type Flag =
   | "chat"
   | "chat_dms"
   | "chat_groups"
-  | "profiles";
+  | "profiles"
+  | "ai_assistant";
 
 export function useFlag(name: Flag): boolean {
   return useSyncExternalStore(subscribeFlags, () => isFlagOn(name));

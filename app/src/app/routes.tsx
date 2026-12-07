@@ -53,6 +53,7 @@ export const routes: RouteObject[] = [
       { path: "tail", element: <TailPage /> },
       { path: "live", element: <LivePage /> },
       { path: "you", element: <YouPage /> },
+      { path: "assistant", lazy: async () => ({ Component: (await import("../features/assistant/AssistantPage")).AssistantPage }) },
       { path: "notifications", element: <InboxPage /> },
       { path: "settings/notifications", element: <PrefsPage /> },
       // Lazy: the discussions code (and zod, for the shared text rules) loads only on these routes.

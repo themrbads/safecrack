@@ -60,6 +60,7 @@ export function YouPage() {
   const settledRounds = new Set(outs.filter(({ o }) => ["won", "lost", "refund"].includes(o.kind)).map(({ h }) => h.roundId)).size;
   const feedback = !asked && settledRounds >= 3;
   const profilesOn = useFlag("profiles");
+  const assistantOn = useFlag("ai_assistant");
 
   return (
     <section className="page you">
@@ -69,11 +70,18 @@ export function YouPage() {
           <Figure value={usdc(me?.usdc ?? 0)} className="big-num" /> <span className="pot-unit">play-USDC</span>
         </div>
       </header>
-      {communities && (
-        <p>
-          <Link to="/communities" className="btn btn-ghost">
-            Communities
-          </Link>
+      {(communities || assistantOn) && (
+        <p className="row-actions">
+          {communities && (
+            <Link to="/communities" className="btn btn-ghost">
+              Communities
+            </Link>
+          )}
+          {assistantOn && (
+            <Link to="/assistant" className="btn btn-ghost">
+              Ask about your calls
+            </Link>
+          )}
         </p>
       )}
       <dl className="ledger">
