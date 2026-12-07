@@ -680,16 +680,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | todo |  |  |
 | F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | todo |  |  |
 | F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo |  |  |
-| F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | review |  | Not used: Workers static assets serve the app (ADR 0035 d6, cloudflare-extras.md) |
-| F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | review |  | Used as it comes with workers.dev; nothing to configure (cloudflare-extras.md) |
-| F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | review |  | Used as it comes with workers.dev; Terraform manages no DNS yet (cloudflare-extras.md) |
-| F11.9.04 | Additional Cloudflare Services | Turnstile | W7 | observability-reliability | review |  | Used (faucet); widget now declared in infra/terraform |
-| F11.9.05 | Additional Cloudflare Services | Cloudflare Access | W7 | observability-reliability | review |  | Not used: Zero Trust sign-up asks for payment details; admin pages use ADMIN_WALLETS + session |
-| F11.9.06 | Additional Cloudflare Services | Browser Rendering | W7 | observability-reliability | review |  | Decided: later (Wave 5 share cards), within the free allowance; nothing built here |
-| F11.9.07 | Additional Cloudflare Services | Vectorize | W7 | observability-reliability | review |  | Decided: later (Wave 5); nothing built here |
-| F11.9.08 | Additional Cloudflare Services | Hyperdrive | W7 | observability-reliability | review |  | Not needed: no external Postgres |
-| F11.9.09 | Additional Cloudflare Services | Analytics | W7 | observability-reliability | review |  | GraphQL Analytics API feeds the quota meter (needs a read token, HUMAN-NEEDED); meter reads "unknown" without it |
-| F11.9.10 | Additional Cloudflare Services | Wrangler CLI | W7 | observability-reliability | review |  | Used; deploys by hand with the repo-local login, never in agent sessions |
+| F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | review | #63 | Not used: Workers static assets serve the app (ADR 0035 d6, cloudflare-extras.md) |
+| F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; nothing to configure (cloudflare-extras.md) |
+| F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; Terraform manages no DNS yet (cloudflare-extras.md) |
+| F11.9.04 | Additional Cloudflare Services | Turnstile | W7 | observability-reliability | review | #63 | Used (faucet); widget now declared in infra/terraform |
+| F11.9.05 | Additional Cloudflare Services | Cloudflare Access | W7 | observability-reliability | review | #63 | Not used: Zero Trust sign-up asks for payment details; admin pages use ADMIN_WALLETS + session |
+| F11.9.06 | Additional Cloudflare Services | Browser Rendering | W7 | observability-reliability | review | #63 | Decided: later (Wave 5 share cards), within the free allowance; nothing built here |
+| F11.9.07 | Additional Cloudflare Services | Vectorize | W7 | observability-reliability | review | #63 | Decided: later (Wave 5); nothing built here |
+| F11.9.08 | Additional Cloudflare Services | Hyperdrive | W7 | observability-reliability | review | #63 | Not needed: no external Postgres |
+| F11.9.09 | Additional Cloudflare Services | Analytics | W7 | observability-reliability | review | #63 | GraphQL Analytics API feeds the quota meter (needs a read token, HUMAN-NEEDED); meter reads "unknown" without it |
+| F11.9.10 | Additional Cloudflare Services | Wrangler CLI | W7 | observability-reliability | review | #63 | Used; deploys by hand with the repo-local login, never in agent sessions |
 | F12.1.01 | Core Infrastructure | Workers | W0 | adr | evaluate |  |  |
 | F12.1.02 | Core Infrastructure | Durable Objects | W0 | adr | evaluate |  |  |
 | F12.1.03 | Core Infrastructure | D1 | W0 | adr | evaluate |  |  |
@@ -745,12 +745,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.6.03 | Analytics And Observability | Funnels | W0 | adr | evaluate |  |  |
 | F12.6.04 | Analytics And Observability | Feature flags | W0 | adr | evaluate |  |  |
 | F12.6.05 | Analytics And Observability | Experiments | W0 | adr | evaluate |  |  |
-| F12.6.06 | Analytics And Observability | Error monitoring | W0 | adr | review |  | Settled by ADR 0035 d1: Sentry only if DSN, else PostHog $exception, else logs |
-| F12.6.07 | Analytics And Observability | Performance monitoring | W0 | adr | review |  | Settled by ADR 0035 d2: SLIs from the minute sampler; no per-request tracing |
+| F12.6.06 | Analytics And Observability | Error monitoring | W0 | adr | review | #63 | Settled by ADR 0035 d1: Sentry only if DSN, else PostHog $exception, else logs |
+| F12.6.07 | Analytics And Observability | Performance monitoring | W0 | adr | review | #63 | Settled by ADR 0035 d2: SLIs from the minute sampler; no per-request tracing |
 | F12.6.08 | Analytics And Observability | Application tracing | W0 | adr | evaluate |  |  |
 | F12.6.09 | Analytics And Observability | Infrastructure dashboards | W0 | adr | evaluate |  |  |
 | F12.6.10 | Analytics And Observability | Metrics visualization | W0 | adr | evaluate |  |  |
-| F12.6.11 | Analytics And Observability | Monitoring | W0 | adr | review |  | Settled by ADR 0035 d2-d3: sampler + UptimeRobot + GitHub probe |
+| F12.6.11 | Analytics And Observability | Monitoring | W0 | adr | review | #63 | Settled by ADR 0035 d2-d3: sampler + UptimeRobot + GitHub probe |
 | F12.6.12 | Analytics And Observability | Distributed tracing | W0 | adr | evaluate |  |  |
 | F12.6.13 | Analytics And Observability | Metrics | W0 | adr | evaluate |  |  |
 | F12.6.14 | Analytics And Observability | Logs | W0 | adr | evaluate |  |  |
@@ -773,9 +773,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.8.05 | Ai And Data Intelligence | Python | W0 | adr | evaluate |  |  |
 | F12.8.06 | Ai And Data Intelligence | Pandas | W0 | adr | evaluate |  |  |
 | F12.8.07 | Ai And Data Intelligence | Scikit-learn | W0 | adr | evaluate |  |  |
-| F12.9.01 | Deployment And Developer Infrastructure | GitHub Actions | W0 | adr | review |  | Settled by ADR 0035 d5: manual deploy with approval, probes, backups |
+| F12.9.01 | Deployment And Developer Infrastructure | GitHub Actions | W0 | adr | review | #63 | Settled by ADR 0035 d5: manual deploy with approval, probes, backups |
 | F12.9.02 | Deployment And Developer Infrastructure | Docker | W0 | adr | evaluate |  |  |
-| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | review |  | Settled by ADR 0035 d5: Terraform for D1/KV/Queues/Turnstile; plan in Actions only |
+| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | review | #63 | Settled by ADR 0035 d5: Terraform for D1/KV/Queues/Turnstile; plan in Actions only |
 | F12.9.04 | Deployment And Developer Infrastructure | Vercel | W0 | adr | evaluate |  |  |
 | F12.9.05 | Deployment And Developer Infrastructure | Cloudflare Pages | W0 | adr | evaluate |  |  |
 | F12.9.06 | Deployment And Developer Infrastructure | OpenAPI | W0 | adr | evaluate |  |  |
@@ -916,16 +916,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | todo |  |  |
 | P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | todo |  |  |
 | P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | todo |  |  |
-| P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | review |  | deploy.yml (manual + tags, production approval, smoke, rollback hint), uptime.yml, terraform-plan.yml |
-| P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | review |  | Worker, app and e2e tests run in ci.yml; deploy.yml runs them again before db:migrate |
-| P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | partial |  | Waits for security-compliance: its scan jobs join deploy.yml once they land |
-| P17.04 | Production Infrastructure | Monitoring | W7 | observability-reliability | review |  | Behind FEATURE_STATUS: /health/deep, minute sampler, /status, quota meter and shedding, burn alerts; docs/ops/slos.md |
-| P17.05 | Production Infrastructure | Logging | W7 | observability-reliability | review |  | One JSON log shape with requestId; request id on every error response and the app error screen. OTLP export not wired (needs Grafana secrets) |
-| P17.06 | Production Infrastructure | Error tracking | W7 | observability-reliability | review |  | Behind FEATURE_ERROR_REPORTING: redacting, capped reporter to Sentry (if DSN) or PostHog; wired into onError, cron, queue, indexer |
-| P17.07 | Production Infrastructure | Load testing | W7 | observability-reliability | review |  | tests/load/ + scripts/load-*.mjs, localhost or staging only with a 5% quota cap; docs/ops/capacity.md. Staging run not done (HUMAN-NEEDED) |
-| P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | review |  | D1 Time Travel + nightly encrypted app-data export (backup.yml). Needs the read-only token and age key (HUMAN-NEEDED). Chat history not covered |
-| P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | review |  | Runbooks, restore-drill.mjs, drill recorded in docs/ops/drills/. Local drill only until a remote token exists |
-| P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | review |  | deploy.yml with GitHub Environment approval; docs/ops/release.md |
+| P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | review | #63 | deploy.yml (manual + tags, production approval, smoke, rollback hint), uptime.yml, terraform-plan.yml |
+| P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | review | #63 | Worker, app and e2e tests run in ci.yml; deploy.yml runs them again before db:migrate |
+| P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | partial | #63 | Waits for security-compliance: its scan jobs join deploy.yml once they land |
+| P17.04 | Production Infrastructure | Monitoring | W7 | observability-reliability | review | #63 | Behind FEATURE_STATUS: /health/deep, minute sampler, /status, quota meter and shedding, burn alerts; docs/ops/slos.md |
+| P17.05 | Production Infrastructure | Logging | W7 | observability-reliability | review | #63 | One JSON log shape with requestId; request id on every error response and the app error screen. OTLP export not wired (needs Grafana secrets) |
+| P17.06 | Production Infrastructure | Error tracking | W7 | observability-reliability | review | #63 | Behind FEATURE_ERROR_REPORTING: redacting, capped reporter to Sentry (if DSN) or PostHog; wired into onError, cron, queue, indexer |
+| P17.07 | Production Infrastructure | Load testing | W7 | observability-reliability | review | #63 | tests/load/ + scripts/load-*.mjs, localhost or staging only with a 5% quota cap; docs/ops/capacity.md. Staging run not done (HUMAN-NEEDED) |
+| P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | review | #63 | D1 Time Travel + nightly encrypted app-data export (backup.yml). Needs the read-only token and age key (HUMAN-NEEDED). Chat history not covered |
+| P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | review | #63 | Runbooks, restore-drill.mjs, drill recorded in docs/ops/drills/. Local drill only until a remote token exists |
+| P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | review | #63 | deploy.yml with GitHub Environment approval; docs/ops/release.md |
 | F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | review | #11 | chain decides tickets and money; API only reads and relays |
 | F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | review | #11 | D1 holds players, sessions, feedback only |
 | F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | review | #11 | /state 3 s per-isolate cache behind the GameReads seam |
@@ -956,13 +956,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.4.08 | Security | Signature verification | W7 | security-compliance | todo |  |  |
 | F17.4.09 | Security | Rate limiting | W7 | security-compliance | todo |  |  |
 | F17.4.10 | Security | Transaction verification | W7 | security-compliance | todo |  |  |
-| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | review |  | Retry, then offline screen; status banner; runbook api-failing; e2e server-down |
-| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | review |  | Pending ticket state + same answer to a repeat relay; runbook transaction-delayed |
-| F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | review |  | Health degraded, degraded banner, rounds void; test + oracle-stale runbook |
-| F17.5.04 | Reliability | What happens when a WebSocket disconnects? | W7 | observability-reliability | review |  | Reconnect then /state polling (e2e); runbook websocket-disconnect |
-| F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | review |  | job_runs rows + dead-letter view in /admin/ops; test + runbook job-failing |
-| F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | review |  | Idempotency keys on relay, faucet, posts; double-click e2e; runbook duplicate-requests |
-| F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | review |  | Helius, Pyth, PostHog, Turnstile down: app still plays (e2e); runbook dependency-down |
+| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | review | #63 | Retry, then offline screen; status banner; runbook api-failing; e2e server-down |
+| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | review | #63 | Pending ticket state + same answer to a repeat relay; runbook transaction-delayed |
+| F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | review | #63 | Health degraded, degraded banner, rounds void; test + oracle-stale runbook |
+| F17.5.04 | Reliability | What happens when a WebSocket disconnects? | W7 | observability-reliability | review | #63 | Reconnect then /state polling (e2e); runbook websocket-disconnect |
+| F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | review | #63 | job_runs rows + dead-letter view in /admin/ops; test + runbook job-failing |
+| F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | review | #63 | Idempotency keys on relay, faucet, posts; double-click e2e; runbook duplicate-requests |
+| F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | review | #63 | Helius, Pyth, PostHog, Turnstile down: app still plays (e2e); runbook dependency-down |
 | F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | review | #13 | indexed_txs + chain_events with deterministic ids; full rebuild from chain |
 | F17.6.02 | Data Integrity | Ticket records | W1 | indexer | review | #13 | Tickets survive account close (claim closes them); verify vs chain counts |
 | F17.6.03 | Data Integrity | Player records | W1 | indexer | review | #13 | /players/:wallet/tickets and /summary from tickets; profiles workstream adds the rest |
