@@ -291,9 +291,9 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.29 | Cloudflare Engineering / Queues | Message producers | [notification-architecture](../research/notification-architecture.md) (fan-out plans); [events.ts](../../workers/platform/src/notifications/events.ts) `enqueueFanout`; [ADR 0014](../adr/0014-notification-channels.md) |
 | L13.7.30 | Cloudflare Engineering / Queues | Message consumers | [notification-architecture](../research/notification-architecture.md) (at-least-once, idempotent consumer); [events.ts](../../workers/platform/src/notifications/events.ts) `notificationsConsumer`; [notify.test.ts](../../workers/platform/test/notify.test.ts) |
 | L13.7.31 | Cloudflare Engineering / Queues | Message batching | [notification-architecture](../research/notification-architecture.md) (pages of 5 under the shared 50-subrequest limit); [ADR 0014](../adr/0014-notification-channels.md) §8; [jobs.ts](../../workers/platform/src/notifications/jobs.ts) |
-| L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees |  |
-| L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
-| L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
+| L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees | [webhook-delivery.md](../research/webhook-delivery.md) (Queues free limits and at-least-once) |
+| L13.7.33 | Cloudflare Engineering / Queues | Retry policies | [deliver.ts](../../workers/platform/src/webhooks/deliver.ts) (`message.retry({ delaySeconds })`, schedule in ADR 0028) |
+| L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues | [webhook-delivery.md](../research/webhook-delivery.md); `safecrack-webhooks-dlq` in [wrangler.jsonc](../../workers/platform/wrangler.jsonc) |
 | L13.7.35 | Cloudflare Engineering / Queues | Background processing |  |
 | L13.7.36 | Cloudflare Engineering / Workflows | Durable execution |  |
 | L13.7.37 | Cloudflare Engineering / Workflows | Multi-step workflows |  |
@@ -484,16 +484,16 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.09 | Api And Developer Platform Engineering | Rate limiting | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
 | L13.13.10 | Api And Developer Platform Engineering | API metering | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
 | L13.13.11 | Api And Developer Platform Engineering | Usage tracking | [public/meter.ts](../../workers/platform/src/public/meter.ts); `api_usage_daily` in migration 0027 |
-| L13.13.12 | Api And Developer Platform Engineering | SDK development |  |
-| L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs |  |
-| L13.13.14 | Api And Developer Platform Engineering | npm publishing |  |
-| L13.13.15 | Api And Developer Platform Engineering | Semantic versioning |  |
-| L13.13.16 | Api And Developer Platform Engineering | Type definitions |  |
+| L13.13.12 | Api And Developer Platform Engineering | SDK development | [sdk-packaging.md](../research/sdk-packaging.md); [ADR 0028](../adr/0028-webhooks-and-sdk.md); [packages/sdk](../../packages/sdk) |
+| L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs | [packages/sdk/src/client.ts](../../packages/sdk/src/client.ts) (typed client, errors, retries with jitter); [README](../../packages/sdk/README.md) |
+| L13.13.14 | Api And Developer Platform Engineering | npm publishing | [sdk-packaging.md](../research/sdk-packaging.md) (tarball now, `npm publish` is a HUMAN-NEEDED step); [sdk-release.yml](../../.github/workflows/sdk-release.yml) |
+| L13.13.15 | Api And Developer Platform Engineering | Semantic versioning | [sdk-packaging.md](../research/sdk-packaging.md) (versioning section); [ADR 0028](../adr/0028-webhooks-and-sdk.md) section 3 |
+| L13.13.16 | Api And Developer Platform Engineering | Type definitions | [sdk types.ts](../../packages/sdk/src/types.ts) and the drift test [contract.test.ts](../../packages/sdk/test/contract.test.ts) |
 | L13.13.17 | Api And Developer Platform Engineering | API client generation |  |
-| L13.13.18 | Api And Developer Platform Engineering | Webhook architecture |  |
-| L13.13.19 | Api And Developer Platform Engineering | Webhook signatures |  |
-| L13.13.20 | Api And Developer Platform Engineering | Webhook retries |  |
-| L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees |  |
+| L13.13.18 | Api And Developer Platform Engineering | Webhook architecture | [webhook-delivery.md](../research/webhook-delivery.md); [ADR 0028](../adr/0028-webhooks-and-sdk.md); [webhooks/fanout.ts](../../workers/platform/src/webhooks/fanout.ts), [deliver.ts](../../workers/platform/src/webhooks/deliver.ts) |
+| L13.13.19 | Api And Developer Platform Engineering | Webhook signatures | [webhook-delivery.md](../research/webhook-delivery.md) (signing); [shared/webhooks.ts](../../packages/shared/src/webhooks.ts); [sdk webhooks.ts](../../packages/sdk/src/webhooks.ts) |
+| L13.13.20 | Api And Developer Platform Engineering | Webhook retries | [webhook-delivery.md](../research/webhook-delivery.md) (retries on Queues); [deliver.ts](../../workers/platform/src/webhooks/deliver.ts); [webhooks-delivery.test.ts](../../workers/platform/test/webhooks-delivery.test.ts) |
+| L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees | [webhook-delivery.md](../research/webhook-delivery.md) (idempotency, at-least-once); [ADR 0028](../adr/0028-webhooks-and-sdk.md) section 2 |
 | L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets |  |
 | L13.13.23 | Api And Developer Platform Engineering | Iframes |  |
 | L13.13.24 | Api And Developer Platform Engineering | Cross-origin communication |  |

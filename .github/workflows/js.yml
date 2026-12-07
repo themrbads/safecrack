@@ -15,6 +15,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # The SDK tarball must build and stay under 30 KB (ADR 0028); sdk-release.yml attaches it to releases.
+      - run: npm run pack:check -w packages/sdk
       - run: node --test ops/merkle.test.mjs ops/mode-schedule.test.mjs ops/rpc-failover.test.mjs
 
   e2e:

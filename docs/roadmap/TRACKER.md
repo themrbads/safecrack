@@ -526,25 +526,25 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.1.10 | Public Safecrack Api | Retrieve community information | W6 | public-api | todo |  |  |
 | F9.1.11 | Public Safecrack Api | Verify settlement results | W6 | public-api | todo |  |  |
 | F9.1.12 | Public Safecrack Api | Access historical datasets | W6 | public-api | todo |  |  |
-| F9.2.01 | Safecrack Sdk | Fetch vault information | W6 | sdk-webhooks | todo |  |  |
-| F9.2.02 | Safecrack Sdk | Retrieve player statistics | W6 | sdk-webhooks | todo |  |  |
-| F9.2.03 | Safecrack Sdk | Subscribe to vault events | W6 | sdk-webhooks | todo |  |  |
-| F9.2.04 | Safecrack Sdk | Retrieve crowd sentiment | W6 | sdk-webhooks | todo |  |  |
-| F9.2.05 | Safecrack Sdk | Retrieve tournament information | W6 | sdk-webhooks | todo |  |  |
-| F9.2.06 | Safecrack Sdk | Access historical results | W6 | sdk-webhooks | todo |  |  |
-| F9.2.07 | Safecrack Sdk | Verify round information | W6 | sdk-webhooks | todo |  |  |
-| F9.2.08 | Safecrack Sdk | Integrate prediction experiences | W6 | sdk-webhooks | todo |  |  |
-| F9.3.01 | Webhook Infrastructure | Vault created | W6 | sdk-webhooks | todo |  |  |
-| F9.3.02 | Webhook Infrastructure | Vault opened | W6 | sdk-webhooks | todo |  |  |
-| F9.3.03 | Webhook Infrastructure | Vault locked | W6 | sdk-webhooks | todo |  |  |
-| F9.3.04 | Webhook Infrastructure | Ticket submitted | W6 | sdk-webhooks | todo |  |  |
-| F9.3.05 | Webhook Infrastructure | Ticket confirmed | W6 | sdk-webhooks | todo |  |  |
-| F9.3.06 | Webhook Infrastructure | Vault settled | W6 | sdk-webhooks | todo |  |  |
-| F9.3.07 | Webhook Infrastructure | Winner identified | W6 | sdk-webhooks | todo |  |  |
-| F9.3.08 | Webhook Infrastructure | Prize pool updated | W6 | sdk-webhooks | todo |  |  |
-| F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | todo |  |  |
-| F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | todo |  |  |
-| F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | todo |  |  |
+| F9.2.01 | Safecrack Sdk | Fetch vault information | W6 | sdk-webhooks | review |  | `vaults.list/all/get` in packages/sdk; answers once public-api serves `/vaults` (#public-api) |
+| F9.2.02 | Safecrack Sdk | Retrieve player statistics | W6 | sdk-webhooks | review |  | `profiles.get/stats`; hidden wallet gives `stats: null` |
+| F9.2.03 | Safecrack Sdk | Subscribe to vault events | W6 | sdk-webhooks | review |  | `events.poll` (cursor, ETag, backoff), `GET /public/events`, and webhooks with `verifyWebhook` |
+| F9.2.04 | Safecrack Sdk | Retrieve crowd sentiment | W6 | sdk-webhooks | review |  | `vaults.crowd` |
+| F9.2.05 | Safecrack Sdk | Retrieve tournament information | W6 | sdk-webhooks | review |  | `tournaments.list/get`; data wired when tournaments ships |
+| F9.2.06 | Safecrack Sdk | Access historical results | W6 | sdk-webhooks | review |  | `vaults.all`, `vaults.result`, `datasets.stream` |
+| F9.2.07 | Safecrack Sdk | Verify round information | W6 | sdk-webhooks | review |  | `rounds.verify` re-computes winners locally; proof shape in sdk/src/verify.ts, wired when public-api serves `/rounds/:id/verify` |
+| F9.2.08 | Safecrack Sdk | Integrate prediction experiences | W6 | sdk-webhooks | review |  | `PredictionCard` builds the embed URL and snippet; the widget itself is embed-portal |
+| F9.3.01 | Webhook Infrastructure | Vault created | W6 | sdk-webhooks | review |  | VaultCreated webhook, flag `FEATURE_WEBHOOKS` (off) |
+| F9.3.02 | Webhook Infrastructure | Vault opened | W6 | sdk-webhooks | review |  | VaultOpened webhook |
+| F9.3.03 | Webhook Infrastructure | Vault locked | W6 | sdk-webhooks | review |  | VaultLocked webhook |
+| F9.3.04 | Webhook Infrastructure | Ticket submitted | W6 | sdk-webhooks | review |  | TicketSubmitted webhook; ticket address withheld for hidden players |
+| F9.3.05 | Webhook Infrastructure | Ticket confirmed | W6 | sdk-webhooks | review |  | TicketConfirmed webhook |
+| F9.3.06 | Webhook Infrastructure | Vault settled | W6 | sdk-webhooks | review |  | VaultSettled webhook |
+| F9.3.07 | Webhook Infrastructure | Winner identified | W6 | sdk-webhooks | review |  | WinnerIdentified webhook; hidden-wallet winner is "Hidden player" |
+| F9.3.08 | Webhook Infrastructure | Prize pool updated | W6 | sdk-webhooks | review |  | PrizePoolUpdated webhook, coalesced to one per pool per 30 s |
+| F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | partial |  | mapping and fixtures built; wired when tournaments ships |
+| F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | partial |  | mapping and fixtures built; wired when tournaments ships |
+| F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | review |  | AchievementUnlocked webhook; a private profile sends none |
 | F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | todo |  |  |
 | F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | todo |  |  |
 | F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
@@ -893,11 +893,11 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
 | P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | building |  | foundation: publicRoute(), health, CORS; data routes follow |
 | P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | building |  | GET /api/v1/public/openapi.json filtered by tag; examples per route as routes land |
-| P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
+| P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | review |  | built by sdk-webhooks: packages/sdk, tarball via GitHub release until npm publish (HUMAN-NEEDED) |
 | P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
 | P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
 | P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
-| P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
+| P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | review |  | built by sdk-webhooks: /developer/webhooks/*, signing, retries, dead letters (ADR 0028) |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
 | P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |
 | P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
