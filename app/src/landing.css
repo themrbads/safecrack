@@ -55,7 +55,7 @@
 }
 .nav-links {
   display: flex;
-  gap: var(--s-5);
+  gap: var(--s-4);
 }
 .nav-links a {
   color: var(--ink-2);
@@ -74,7 +74,32 @@
 
 /* ---------- hero ---------- */
 .hero {
+  position: relative;
+  overflow: hidden;
   padding-block: clamp(var(--s-7), 8vw, var(--s-9));
+}
+/* The five-arc ring from the logo, very large and quiet, behind the board. */
+.hero-ring {
+  position: absolute;
+  top: 50%;
+  right: -8%;
+  width: min(760px, 62vw);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  fill: var(--bg-3);
+  pointer-events: none;
+}
+.hero-idx {
+  fill: var(--bg-4);
+}
+.hero-grid {
+  position: relative;
+}
+.hero-note {
+  margin-top: var(--s-4);
+  max-width: 54ch;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
 }
 .hero-grid {
   display: grid;
@@ -102,7 +127,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s-4);
-  margin: var(--s-7) 0 0;
+  margin: var(--s-6) 0 0;
   padding-top: var(--s-4);
   border-top: 1px solid var(--line-2);
 }
@@ -287,8 +312,8 @@ h3 {
 /* steps: a scale, one tick per stage */
 .steps {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s-5);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -309,15 +334,22 @@ h3 {
 }
 .step-n {
   font-family: var(--mono);
-  font-size: var(--fs-meta);
-  color: var(--ink-3);
+  font-size: var(--fs-h3);
+  color: var(--brass-ink);
 }
 .steps h3 {
   margin-top: var(--s-3);
+  font-size: var(--fs-h3);
+}
+.steps p {
+  max-width: 38ch;
+  font-size: var(--fs-ui);
 }
 .steps p,
 .facts p,
-.call-list p {
+.call-list p,
+.road-list p,
+.tour-body p {
   margin-top: var(--s-2);
   color: var(--ink-3);
   font-size: var(--fs-meta);
@@ -567,10 +599,136 @@ h3 {
   color: var(--ink-3);
 }
 
+/* product tour: one card per live feature */
+.tour-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tour-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-2);
+  background: var(--bg-1);
+  box-shadow: 0 0 0 1px var(--line-2);
+  overflow: hidden;
+}
+.tour-art {
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  padding: var(--s-4);
+  background: var(--bg-3);
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink-1);
+}
+.tour-idx {
+  fill: var(--brass);
+}
+.tour-art .pins {
+  gap: var(--s-1);
+}
+.tour-art .pins.small {
+  gap: 5px;
+}
+.tour-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+.tour-figure {
+  color: var(--ink-1);
+  font-size: var(--fs-figure);
+  font-weight: var(--w-medium);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.tour-addr {
+  color: var(--ink-1);
+  font-size: var(--fs-h3);
+}
+.tour-arrow {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.tour-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+.tour-body .ui-badge {
+  order: -1;
+}
+.tour-body h3 {
+  font-size: var(--fs-lead);
+}
+.tour-body p {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+/* the pot: the rollover chart beside a worked payout */
+.pot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: clamp(var(--s-6), 6vw, var(--s-8));
+  align-items: start;
+}
+.pot-grid .receipt {
+  max-width: none;
+  background: var(--bg-1);
+}
+
+/* roadmap: what is coming, by area */
+.road-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-6);
+}
+.road-col {
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line-2);
+}
+.road-col h3 {
+  font-size: var(--fs-lead);
+}
+.road-sub {
+  margin-top: var(--s-1);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.road-list {
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.road-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s-2);
+  padding-block: var(--s-3);
+  border-top: 1px solid var(--line-1);
+}
+.road-t {
+  color: var(--ink-1);
+  font-weight: var(--w-medium);
+}
+.road-list p {
+  grid-column: 1 / -1;
+  margin-top: var(--s-1);
+}
+
 /* verify */
 .facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s-6);
 }
 .facts > div {
@@ -676,19 +834,31 @@ h3 {
   .board {
     max-width: 560px;
   }
-  .steps {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    row-gap: var(--s-6);
+  .hero-ring {
+    display: none;
   }
-}
-@media (max-width: 760px) {
   .nav-links {
     display: none;
   }
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .facts,
+  .tour-grid,
+  .road-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
   .spec {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .facts {
+  .facts,
+  .tour-grid,
+  .road-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
   }

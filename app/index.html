@@ -47,8 +47,10 @@
         </a>
         <nav class="nav-links" aria-label="Sections">
           <a href="#how">How it works</a>
+          <a href="#tour">Tour</a>
           <a href="#try">Practice</a>
-          <a href="#verify">Verify</a>
+          <a href="#trust">Trust</a>
+          <a href="#roadmap">Roadmap</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div class="nav-end">
@@ -63,17 +65,19 @@
 
     <main id="main">
       <section class="hero" aria-labelledby="hero-h">
+        <svg class="hero-ring" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M40.5 4.27A29 29 0 0 1 58.3 19.78L48.68 22.9A19 19 0 0 0 40.5 15.01ZM60.46 26.43A29 29 0 0 1 51.75 53.23L45.81 45.05A19 19 0 0 0 50.84 29.56ZM46.09 57.35A29 29 0 0 1 17.91 57.35L23.85 49.17A19 19 0 0 0 40.15 49.17ZM12.25 53.23A29 29 0 0 1 3.54 26.43L13.16 29.56A19 19 0 0 0 18.19 45.05ZM5.7 19.78A29 29 0 0 1 23.5 4.27L23.5 15.01A19 19 0 0 0 15.32 22.9Z" /><path class="hero-idx" d="M26.5 2H37.5L32 15Z" /></svg>
         <div class="wrap hero-grid">
           <div class="hero-copy">
             <p class="label">Solana devnet · play money</p>
             <h1 id="hero-h">Call five price moves. Get all five right and split the pot.</h1>
             <p class="lede">
-              Every 15 minutes a vault opens with five yes-or-no calls on SOL and BTC. There is no house on the other side. Every ticket goes into one pot, and if nobody gets all five, the whole pot carries over to the next vault.
+              Safecrack is a prediction game on Solana. Every 15 minutes a new vault opens with five yes-or-no calls on SOL and BTC. There is no house on the other side: every ticket goes into one pot, and if nobody gets all five, the whole pot carries over to the next vault.
             </p>
             <div class="cta-row">
               <a class="btn btn-primary" href="./play/">Play the next vault</a>
               <a class="btn btn-ghost" href="#how">How it works</a>
             </div>
+            <p class="hero-note">Free to play. It runs on Solana devnet with play-USDC that has no value, so there is nothing to deposit and nothing to lose.</p>
             <dl class="spec">
               <div><dt class="label">Ticket</dt><dd class="num">5.00 play-USDC</dd></div>
               <div><dt class="label">Each vault</dt><dd>15 minutes</dd></div>
@@ -113,15 +117,25 @@
       <section class="section" id="how" aria-labelledby="how-h">
         <div class="wrap">
           <header class="sec-head">
-            <p class="label">How a vault works</p>
-            <h2 id="how-h">Set five calls, then wait 15 minutes for the prices.</h2>
+            <p class="label">How it works</p>
+            <h2 id="how-h">Three steps, fifteen minutes.</h2>
           </header>
           <ol class="steps">
-            <li><span class="step-n num">01</span><h3>Set your calls</h3><p>A vault takes tickets for up to 30 minutes before it locks. One ticket is five yes-or-no calls for 5.00 play-USDC.</p></li>
-            <li><span class="step-n num">02</span><h3>The door locks</h3><p>Tickets close. The first Pyth price for SOL and BTC after the lock becomes the start price.</p></li>
-            <li><span class="step-n num">03</span><h3>Fifteen minutes</h3><p>Watch each call line up or slip as prices move.</p></li>
-            <li><span class="step-n num">04</span><h3>Settled by Pyth</h3><p>The first Pyth price after the end settles every call to a yes or a no.</p></li>
-            <li><span class="step-n num">05</span><h3>Paid or carried</h3><p>Tickets with all five right split the pot, paid straight to their wallets. If none do, the pot carries over to the next vault.</p></li>
+            <li>
+              <span class="step-n num">01</span>
+              <h3>Set five calls</h3>
+              <p>Say YES or NO to five calls on SOL and BTC. One ticket costs 5.00 play-USDC, and a vault takes tickets for up to 30 minutes before it locks.</p>
+            </li>
+            <li>
+              <span class="step-n num">02</span>
+              <h3>Watch fifteen minutes</h3>
+              <p>The door locks and the first Pyth price after the lock becomes the start price. Then you watch each call line up or slip as prices move.</p>
+            </li>
+            <li>
+              <span class="step-n num">03</span>
+              <h3>Settled, then paid or carried</h3>
+              <p>The first Pyth price after the end settles every call. Tickets with all five right split the pot, paid straight to their wallets. If none do, the pot carries over.</p>
+            </li>
           </ol>
         </div>
       </section>
@@ -147,7 +161,19 @@
         </div>
       </section>
 
-      <section class="section band" id="try" aria-labelledby="try-h">
+      <section class="section band" id="tour" aria-labelledby="tour-h">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="label">Product tour</p>
+            <h2 id="tour-h">What you can do today.</h2>
+            <p class="prose">Everything here is live on the site now.</p>
+          </header>
+          <ul class="tour-grid" id="tour-list"></ul>
+          <noscript><p class="prose">This part needs JavaScript. <a href="./play/">Open the app</a> to see it all.</p></noscript>
+        </div>
+      </section>
+
+      <section class="section" id="try" aria-labelledby="try-h">
         <div class="wrap split try">
           <div class="split-copy">
             <p class="label">Practice</p>
@@ -168,57 +194,50 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="roll-h">
-        <div class="wrap split">
-          <div class="split-copy">
-            <p class="label">When nobody gets all five</p>
-            <h2 id="roll-h">The whole pot carries over to the next vault.</h2>
-            <p class="prose">No house cut is taken from the pot. If no ticket gets all five, the whole amount carries into the next vault, on top of that vault's new tickets. After 8 vaults in a row carry over, a safety valve pays the best score, so nothing stays locked forever.</p>
-          </div>
-          <figure class="stack">
-            <div class="bars" role="img" aria-label="Example: vault 209 holds 35.00 and carries over, vault 210 grows to 80.00, vault 211 to 120.00, vault 212 reaches 160.00 and pays out.">
-              <div class="bar" style="--carry: 0; --new: 35"><span class="bar-v num">35.00</span><i class="b-new"></i><span class="bar-l">#209<br />Carried over</span></div>
-              <div class="bar" style="--carry: 35; --new: 45"><span class="bar-v num">80.00</span><i class="b-new"></i><i class="b-carry"></i><span class="bar-l">#210<br />Carried over</span></div>
-              <div class="bar" style="--carry: 80; --new: 40"><span class="bar-v num">120.00</span><i class="b-new"></i><i class="b-carry"></i><span class="bar-l">#211<br />Carried over</span></div>
-              <div class="bar bar-paid" style="--carry: 120; --new: 40"><span class="bar-v num">160.00</span><i class="b-new"></i><i class="b-carry"></i><span class="bar-l">#212<br />Paid out</span></div>
-            </div>
-            <figcaption><span class="sw sw-carry"></span>Carried over <span class="sw sw-new"></span>New tickets <span class="muted">· example numbers</span></figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section class="section" aria-labelledby="ex-h">
-        <div class="wrap split">
-          <div class="split-copy">
-            <p class="label">One vault, worked through</p>
-            <h2 id="ex-h">Ada gets all five, and Ben tailed her ticket, so both get paid.</h2>
-            <p class="prose">Vault #212 had carried over three times. Two tickets got all five right: Ada's, and Ben's one-tap copy of it. They split the pot evenly, and because Ben tailed Ada, 5% of his share goes to her for the call.</p>
-          </div>
-          <div class="receipt" role="group" aria-label="Payout for vault 212">
-            <div class="r-head"><span class="label">Vault</span><b class="num">#212</b></div>
-            <div class="r-row"><span>This vault's tickets (8 × 5.00)</span><b class="num">40.00</b></div>
-            <div class="r-row"><span>Carried over</span><b class="num">120.00</b></div>
-            <div class="r-row r-total"><span>Pot</span><b class="num">160.00</b></div>
-            <div class="r-cut" aria-hidden="true"></div>
-            <div class="r-row"><span>Tickets with all five</span><b class="num">2 × 80.00</b></div>
-            <div class="r-row"><span>Ben's 5% to Ada</span><b class="num">4.00</b></div>
-            <div class="r-row r-total"><span>Ada gets</span><b class="num">84.00</b></div>
-            <div class="r-row r-total"><span>Ben gets</span><b class="num">76.00</b></div>
-            <p class="r-unit">All figures in play-USDC</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="verify" aria-labelledby="verify-h">
+      <section class="section band" aria-labelledby="pot-h">
         <div class="wrap">
           <header class="sec-head">
-            <p class="label">Nobody holds the key</p>
-            <h2 id="verify-h">The vault is a Solana program. Check every piece.</h2>
+            <p class="label">Where the pot goes</p>
+            <h2 id="pot-h">If nobody gets all five, the pot grows.</h2>
+            <p class="prose">No house cut is taken from the pot. If no ticket gets all five, the whole amount carries into the next vault, on top of that vault's new tickets. After 8 vaults in a row carry over, a safety valve pays the best score, so nothing stays locked forever.</p>
+          </header>
+          <div class="pot-grid">
+            <figure class="stack">
+              <div class="bars" role="img" aria-label="Example: vault 209 holds 35.00 and carries over, vault 210 grows to 80.00, vault 211 to 120.00, vault 212 reaches 160.00 and pays out.">
+                <div class="bar" style="--carry: 0; --new: 35"><span class="bar-v num">35.00</span><i class="b-new"></i><span class="bar-l">#209<br />Carried over</span></div>
+                <div class="bar" style="--carry: 35; --new: 45"><span class="bar-v num">80.00</span><i class="b-new"></i><i class="b-carry"></i><span class="bar-l">#210<br />Carried over</span></div>
+                <div class="bar" style="--carry: 80; --new: 40"><span class="bar-v num">120.00</span><i class="b-new"></i><i class="b-carry"></i><span class="bar-l">#211<br />Carried over</span></div>
+                <div class="bar bar-paid" style="--carry: 120; --new: 40"><span class="bar-v num">160.00</span><i class="b-new"></i><i class="b-carry"></i><span class="bar-l">#212<br />Paid out</span></div>
+              </div>
+              <figcaption><span class="sw sw-carry"></span>Carried over <span class="sw sw-new"></span>New tickets <span class="muted">· an example, not real vaults</span></figcaption>
+            </figure>
+            <div class="receipt" role="group" aria-label="Example payout for vault 212">
+              <div class="r-head"><span class="label">Example vault</span><b class="num">#212</b></div>
+              <div class="r-row"><span>This vault's tickets (8 × 5.00)</span><b class="num">40.00</b></div>
+              <div class="r-row"><span>Carried over</span><b class="num">120.00</b></div>
+              <div class="r-row r-total"><span>Pot</span><b class="num">160.00</b></div>
+              <div class="r-cut" aria-hidden="true"></div>
+              <div class="r-row"><span>Tickets with all five</span><b class="num">2 × 80.00</b></div>
+              <div class="r-row"><span>Ben tailed Ada: 5% to Ada</span><b class="num">4.00</b></div>
+              <div class="r-row r-total"><span>Ada gets</span><b class="num">84.00</b></div>
+              <div class="r-row r-total"><span>Ben gets</span><b class="num">76.00</b></div>
+              <p class="r-unit">Made-up players and numbers, in play-USDC, to show how a payout splits.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="trust" aria-labelledby="trust-h">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="label">Trust and fairness</p>
+            <h2 id="trust-h">The rules are on chain. Check every piece.</h2>
           </header>
           <div class="facts">
-            <div><h3>The program holds the money</h3><p>Ticket money sits in an account the program owns. Payouts follow its rules, so even we can't move the money.</p></div>
-            <div><h3>Pyth prices decide</h3><p>The program reads the Pyth price accounts itself. There's no button anyone can press to pick a result.</p></div>
-            <div><h3>Anyone can settle</h3><p>Recording prices, settling and paying out are open to any wallet. Our bot just does it first. If a price is late, the vault is cancelled and every ticket is refunded.</p></div>
+            <div><h3>The rules live on chain</h3><p>Ticket money sits in an account that the Safecrack program owns, and payouts follow its rules. There is no button anyone can press to pick a winner. The program can still be upgraded while we build on devnet.</p></div>
+            <div><h3>Settled by an oracle</h3><p>The program reads Pyth price accounts itself. If a price arrives late, anyone can cancel the vault and every ticket gets its 5.00 back.</p></div>
+            <div><h3>Free play money</h3><p>Safecrack runs on Solana devnet with play-USDC that has no value. Your browser makes a throwaway wallet and Safecrack pays the network fees.</p></div>
+            <div><h3>Verifiable by anyone</h3><p>Recording prices, settling and paying out are open to any wallet. Our bot just does it first. Every vault and ticket can be checked on the explorer, and the code is public.</p></div>
           </div>
           <dl class="ledger">
             <div><dt>Safecrack program</dt><dd><a class="mono" href="https://explorer.solana.com/address/67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n?cluster=devnet">67nw…7S9n</a></dd></div>
@@ -231,6 +250,17 @@
         </div>
       </section>
 
+      <section class="section band" id="roadmap" aria-labelledby="road-h">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="label">Roadmap</p>
+            <h2 id="road-h">Coming soon.</h2>
+            <p class="prose">None of this is on the site yet. It is where Safecrack is going, in no fixed order and with no dates promised.</p>
+          </header>
+          <div class="road-grid" id="roadmap-list"></div>
+        </div>
+      </section>
+
       <section class="section" id="faq" aria-labelledby="faq-h">
         <div class="wrap split faq">
           <header class="split-copy">
@@ -240,6 +270,7 @@
           <div class="faq-list">
             <details><summary>Is this real money?</summary><p>No. Safecrack runs on Solana devnet with play-USDC that has no value. Your browser gets 50.00 play-USDC to start, and you can top up for free.</p></details>
             <details><summary>Do I need a wallet or SOL?</summary><p>No. Your browser makes a throwaway devnet wallet, and Safecrack pays the network fees. Your first ticket takes under a minute.</p></details>
+            <details><summary>What can I do today, and what is coming?</summary><p>Today you can play vaults, lock tickets, tail other players' tickets, top up with free play-USDC and look back at your history. Profiles, leaderboards, chat, tournaments and the rest are in the roadmap above, and none of them is live yet.</p></details>
             <details><summary>Who decides if a call was right?</summary><p>Pyth prices, read by the program on chain. The start price is the first Pyth price after the lock, and the end price is the first one after the end.</p></details>
             <details><summary>What if nobody gets all five?</summary><p>The pot carries over to the next vault. After 8 vaults in a row carry over, the best score in that vault takes it, so the money never gets stuck.</p></details>
             <details><summary>What if a price arrives late?</summary><p>If a price doesn't land within its window, anyone can cancel that vault. Every ticket gets its 5.00 back and the carried amount stays put.</p></details>
@@ -260,7 +291,7 @@
     <footer class="foot">
       <div class="wrap foot-row">
         <span>Safecrack · made for the Solana Perps &amp; Prediction Markets hackathon</span>
-        <span><a href="https://github.com/themrbads/safecrack">GitHub</a> · MIT · Solana devnet only</span>
+        <span><a href="./play/">Play</a> · <a href="#trust">Verify</a> · <a href="https://github.com/themrbads/safecrack">GitHub</a> · MIT · Solana devnet, play money</span>
       </div>
     </footer>
     <script type="module" src="/src/landing.ts"></script>
