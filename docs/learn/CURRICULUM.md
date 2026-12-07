@@ -487,10 +487,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.27 | Ai Engineering / Technologies | pgvector |  |
 | L13.12.28 | Ai Engineering / Technologies | Python |  |
 | L13.12.29 | Ai Engineering / Technologies | Scikit-learn |  |
-| L13.13.01 | Api And Developer Platform Engineering | API-first architecture |  |
+| L13.13.01 | Api And Developer Platform Engineering | API-first architecture | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public-verify.ts](../../packages/shared/src/public-verify.ts) (a proof a caller can re-run) |
 | L13.13.02 | Api And Developer Platform Engineering | REST API design | [public-api-design.md](../research/public-api-design.md); [routes/public.ts](../../workers/platform/src/routes/public.ts) |
 | L13.13.03 | Api And Developer Platform Engineering | OpenAPI | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); `GET /api/v1/public/openapi.json` ([lib/openapi.ts](../../workers/platform/src/lib/openapi.ts)) |
-| L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation | [public/describe.ts](../../workers/platform/src/public/describe.ts) (every route has an example), [public-api-design.md](../research/public-api-design.md), `GET /api/v1/public/openapi.json`; [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
 | L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
 | L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
 | L13.13.07 | Api And Developer Platform Engineering | API keys | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/keys.ts](../../workers/platform/src/public/keys.ts), [shared/public-api.ts](../../packages/shared/src/public-api.ts) |

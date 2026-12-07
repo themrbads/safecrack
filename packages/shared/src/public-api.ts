@@ -219,3 +219,263 @@ export const zUsage = z.object({
     }),
   ),
 });
+
+// ---------------------------------------------------------------------------------------------
+// Vaults (scope vaults:read). A vault is one round of a pool: five calls, a lock time, a result.
+
+export const zVaultStatus = z.enum(["upcoming", "active", "settled", "void"]);
+export type VaultStatus = z.infer<typeof zVaultStatus>;
+
+export const zQuestion = z.object({
+  /** 1 to 5. */
+  n: z.number().int(),
+  label: z.string(),
+  /** SOL, BTC, pair or other. */
+  asset: z.string(),
+});
+
+export const zVault = z.object({
+  /** The round account on chain. Null for an upcoming vault that has not opened yet. */
+  address: z.string().nullable(),
+  pool: z.string(),
+  /** u64 as text. */
+  roundId: z.string().nullable(),
+  /** classic, or the id of a special vault mode. */
+  mode: z.string(),
+  status: zVaultStatus,
+  /** Unix seconds when tickets stop. */
+  lockTs: z.number().int().nullable(),
+  /** Unix seconds when the vault can settle. */
+  endTs: z.number().int().nullable(),
+  /** Price of one ticket, in the smallest unit of play-USDC (text). */
+  stake: z.string(),
+  tickets: z.number().int(),
+  questions: z.array(zQuestion),
+});
+export type PublicVault = z.infer<typeof zVault>;
+
+const zPricePoint = z.object({
+  price: z.string(),
+  expo: z.number().int(),
+  value: z.number(),
+  publishTs: z.number().int(),
+});
+export const zVaultPrice = z.object({
+  asset: z.string(),
+  start: zPricePoint.nullable(),
+  end: zPricePoint.nullable(),
+  moveBps: z.number().int().nullable(),
+});
+
+export const zVaultDetail = zVault.extend({
+  closedAt: z.number().int().nullable(),
+  /** "YNYNY", question 1 first. Null until settled. */
+  result: z.string().nullable(),
+  pot: z.string().nullable(),
+  winners: z.number().int().nullable(),
+  prices: z.array(zVaultPrice),
+});
+export type PublicVaultDetail = z.infer<typeof zVaultDetail>;
+
+export const zVaultResult = z.object({
+  address: z.string(),
+  roundId: z.string().nullable(),
+  status: zVaultStatus,
+  result: z.string().nullable(),
+  answers: z.array(
+    z.object({ n: z.number().int(), label: z.string(), answer: z.enum(["yes", "no"]).nullable() }),
+  ),
+  /** What the perfect tickets split, in the smallest unit (text). */
+  pot: z.string().nullable(),
+  winners: z.number().int().nullable(),
+  /** Paid to each winner (text). */
+  share: z.string().nullable(),
+  /** The best score paid (0 to 5); 255 means nobody was paid and the pot rolled over. */
+  paidScore: z.number().int().nullable(),
+  closedAt: z.number().int().nullable(),
+  prices: z.array(zVaultPrice),
+});
+
+export const zVaultCrowd = z.object({
+  address: z.string(),
+  roundId: z.string().nullable(),
+  status: zVaultStatus,
+  tickets: z.number().int(),
+  legs: z.array(
+    z.object({
+      n: z.number().int(),
+      yes: z.number().int(),
+      no: z.number().int(),
+      yesPct: z.number().nullable(),
+      majority: z.enum(["yes", "no", "tie"]).nullable(),
+      /** At least 70% of tickets agreed. */
+      consensus: z.boolean(),
+      /** Whether the majority was right. Null until settled, or on a tie. */
+      majorityRight: z.boolean().nullable(),
+    }),
+  ),
+  majorityRight: z.number().int().nullable(),
+  calls: z.number().int().nullable(),
+  crowdWrong: z.boolean().nullable(),
+  /** The yes share building up to lock (only where the insights rollup has run). */
+  curve: z.array(
+    z.object({
+      minutesBefore: z.number().int(),
+      tickets: z.number().int(),
+      yesPct: z.array(z.number().nullable()),
+    }),
+  ),
+});
+
+// ---------------------------------------------------------------------------------------------
+// People, stats, boards, communities, tournaments
+
+/** A player as the public API shows them. `wallet` is null when the owner hid it or the profile is private. */
+export const zPublicPerson = z.object({
+  handle: z.string().nullable(),
+  displayName: z.string().nullable(),
+  avatar: z.string(),
+  wallet: z.string().nullable(),
+});
+export type PublicPerson = z.infer<typeof zPublicPerson>;
+
+export const zProfile = z.object({
+  person: zPublicPerson,
+  bio: z.string().nullable(),
+  /** Unix seconds. */
+  createdAt: z.number().int().nullable(),
+});
+
+const zTally = z.object({
+  correct: z.number().int(),
+  total: z.number().int(),
+  pct: z.number().nullable(),
+});
+export const zStats = z.object({
+  /** Null when the player's wallet is hidden: chain-derived numbers could be traced back to it. */
+  stats: z
+    .object({
+      totals: z.object({
+        vaults: z.number().int(),
+        tickets: z.number().int(),
+        voided: z.number().int(),
+        calls: z.number().int(),
+        correct: z.number().int(),
+        incorrect: z.number().int(),
+        perfect: z.number().int(),
+      }),
+      accuracy: z.object({
+        overall: zTally,
+        /** Wilson lower bound (0 to 1), the number boards rank by. */
+        wilson: z.number(),
+        byAsset: z.record(z.string(), zTally),
+        byMode: z.record(z.string(), zTally),
+        byCondition: z.record(z.string(), zTally),
+      }),
+      tendencies: z.object({ yes: zTally, no: zTally, yesShare: z.number().nullable() }),
+      streak: z.object({ current: z.number().int(), best: z.number().int() }),
+      participation: z.object({
+        firstPlayedAt: z.number().int().nullable(),
+        lastPlayedAt: z.number().int().nullable(),
+        activeWeeks: z.number().int(),
+      }),
+      weekly: z.array(zTally.extend({ week: z.string() })),
+    })
+    .nullable(),
+  updatedAt: z.number().int().nullable(),
+});
+
+export const BOARD_METRICS = [
+  "accuracy",
+  "perfect",
+  "correct",
+  "tickets",
+  "streak",
+  "improved",
+] as const;
+export const zBoardQuery = zPageQuery.extend({
+  period: z.string().max(20).default("weekly").meta({
+    description:
+      "daily, weekly, monthly, all, or a key: day:YYYY-MM-DD, week:<Monday>, month:YYYY-MM.",
+  }),
+  metric: z.enum(BOARD_METRICS).default("accuracy"),
+});
+export const zBoardRow = z.object({
+  rank: z.number().int(),
+  /** Null when the player's profile is private: only the numbers show. */
+  person: zPublicPerson.nullable(),
+  score: z.number(),
+  calls: z.number().int(),
+  correct: z.number().int(),
+  accuracy: z.number().nullable(),
+  tickets: z.number().int(),
+  perfect: z.number().int(),
+  streak: z.number().int(),
+});
+export const zBoard = z.object({
+  /** global, or community:<id>. */
+  board: z.string(),
+  period: z.object({
+    key: z.string(),
+    kind: z.string(),
+    start: z.number().int(),
+    end: z.number().int(),
+  }),
+  metric: z.string(),
+  minCalls: z.number().int(),
+  computedAt: z.number().int().nullable(),
+  stale: z.boolean(),
+  totals: z.object({
+    players: z.number().int(),
+    eligible: z.number().int(),
+    tickets: z.number().int(),
+    calls: z.number().int(),
+    correct: z.number().int(),
+    accuracy: z.number().nullable(),
+  }),
+  data: z.array(zBoardRow),
+  next: z.string().nullable(),
+});
+
+export const zCommunity = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  image: z.string().nullable(),
+  joinMode: z.enum(["open", "request", "invite"]),
+  tags: z.array(z.string()),
+  kind: z.enum(["starter", "player", "creator"]),
+  verifiedCreator: z.boolean(),
+  memberCount: z.number().int(),
+});
+export const zCommunityDetail = zCommunity.extend({
+  rules: z.array(z.string()),
+  createdAt: z.number().int(),
+  lastActiveAt: z.number().int(),
+  /** Null for starter communities (run by the Safecrack team). */
+  owner: zPublicPerson.nullable(),
+});
+export const zCommunityQuery = z.object({
+  mode: z.enum(["trending", "popular", "creators"]).default("popular"),
+  q: z.string().trim().max(60).optional(),
+  tag: z.string().max(30).optional(),
+  limit: zPageQuery.shape.limit,
+});
+
+export const zTournament = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.enum(["upcoming", "live", "finished"]),
+  startsAt: z.number().int(),
+  endsAt: z.number().int(),
+  entrants: z.number().int(),
+});
+export const zTournamentDetail = zTournament.extend({
+  description: z.string(),
+  /** The board scope to read standings from: /leaderboards/tournament:<id> once the public tournament routes are wired (they are a stub today). */
+  board: z.string(),
+});
+export const zTournamentQuery = zPageQuery.extend({
+  status: z.enum(["upcoming", "live", "finished"]).optional(),
+});

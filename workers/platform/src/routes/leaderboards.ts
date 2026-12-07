@@ -46,7 +46,7 @@ const ME_PER_MINUTE = 30;
 const ABOVE_CACHE_MS = 60_000;
 const ABOVE_CACHE_MAX = 500;
 
-const nowSecs = () => Math.floor(Date.now() / 1000);
+export const nowSecs = () => Math.floor(Date.now() / 1000);
 
 leaderboards.use("/leaderboards/*", async (c, next) => {
   if (!enabled(c.env)) throw new ApiException("not_found", "Route not found");
@@ -185,7 +185,7 @@ interface Cursor {
 const b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = (s: string) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
 export const encodeCursor = (k: Cursor) => b64(JSON.stringify([k.score, k.tickets, k.skip]));
-function decodeCursor(raw: string | undefined): Cursor | null | undefined {
+export function decodeCursor(raw: string | undefined): Cursor | null | undefined {
   if (raw === undefined || raw === "") return undefined;
   try {
     const v: unknown = JSON.parse(unb64(raw));
@@ -263,7 +263,7 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   return c.json(body);
 });
 
-async function readBoard(
+export async function readBoard(
   db: D1Database,
   scope: string,
   period: ReturnType<typeof boardArgs>["period"],

@@ -16,6 +16,8 @@ export interface RouteDoc {
   auth?: boolean;
   /** Longer text under the summary (public API routes). */
   description?: string;
+  /** Non-JSON 200 content types (CSV, JSON lines): the example is then a string sample. */
+  contentTypes?: string[];
   /** An example 200 response body (public API routes have one each). */
   example?: unknown;
   /** Public API route: needs an API key (Bearer or X-API-Key), or none when `anonymous`. */
@@ -63,14 +65,22 @@ export function openapiDocument(
     if (opts.tags && !r.tags.some((t) => opts.tags?.includes(t))) continue;
     const op: Record<string, unknown> = { summary: r.summary, tags: r.tags };
     if (r.description) op.description = r.description;
-    if (r.query) {
-      op.parameters = Object.entries(r.query.shape).map(([name, s]) => ({
-        name,
-        in: "query",
-        required: !(s as z.ZodType).safeParse(undefined).success,
-        schema: schema(s as z.ZodType),
-      }));
-    }
+    // OpenAPI requires every {placeholder} in the path to be declared as a path parameter.
+    const pathParams = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({
+      name: m[1],
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+    }));
+    const queryParams = r.query
+      ? Object.entries(r.query.shape).map(([name, s]) => ({
+          name,
+          in: "query",
+          required: !(s as z.ZodType).safeParse(undefined).success,
+          schema: schema(s as z.ZodType),
+        }))
+      : [];
+    if (pathParams.length || queryParams.length) op.parameters = [...pathParams, ...queryParams];
     if (r.body) {
       op.requestBody = {
         required: true,
@@ -80,12 +90,15 @@ export function openapiDocument(
     op.responses = {
       "200": {
         description: "OK",
-        content: {
-          "application/json": {
-            schema: r.response ? schema(r.response) : {},
-            ...(r.example === undefined ? {} : { example: r.example }),
-          },
-        },
+        content: Object.fromEntries(
+          (r.contentTypes ?? ["application/json"]).map((type) => [
+            type,
+            {
+              schema: r.contentTypes ? { type: "string" } : r.response ? schema(r.response) : {},
+              ...(r.example === undefined ? {} : { example: r.example }),
+            },
+          ]),
+        ),
       },
       default: {
         description: "Error",

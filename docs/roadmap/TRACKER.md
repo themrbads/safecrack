@@ -519,13 +519,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | todo |  |  |
 | F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | todo |  |  |
 | F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | todo |  |  |
-| F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | todo |  |  |
-| F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | todo |  |  |
-| F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | todo |  |  |
-| F9.1.09 | Public Safecrack Api | Retrieve tournament information | W6 | public-api | todo |  |  |
-| F9.1.10 | Public Safecrack Api | Retrieve community information | W6 | public-api | todo |  |  |
-| F9.1.11 | Public Safecrack Api | Verify settlement results | W6 | public-api | todo |  |  |
-| F9.1.12 | Public Safecrack Api | Access historical datasets | W6 | public-api | todo |  |  |
+| F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | review | #52 | GET /public/profiles/:handle: handle lookup only, getProfileCards (anonymous viewer), private profile is 404 |
+| F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | review | #52 | GET /public/profiles/:handle/stats: null stats when the wallet is hidden |
+| F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | review | #52 | GET /public/leaderboards/:board: global and public community boards, hide_from_boards players left out, cursor |
+| F9.1.09 | Public Safecrack Api | Retrieve tournament information | W6 | public-api | review | #52 | GET /public/tournaments, /tournaments/:id: route, schemas and sandbox data done; live rows wired when tournaments (#51) ships |
+| F9.1.10 | Public Safecrack Api | Retrieve community information | W6 | public-api | review | #52 | GET /public/communities, /communities/:slug: public communities only, owner through getProfileCards |
+| F9.1.11 | Public Safecrack Api | Verify settlement results | W6 | public-api | review | #52 | GET /public/rounds/:roundId/verify: prices, picks per pattern, program numbers and recompute() from packages/shared |
+| F9.1.12 | Public Safecrack Api | Access historical datasets | W6 | public-api | review | #52 | GET /public/datasets, /datasets/:name.csv or .jsonl: reuses insights exports, 30 days and 2,000 rows a request, cursor in x-next-cursor |
 | F9.2.01 | Safecrack Sdk | Fetch vault information | W6 | sdk-webhooks | todo |  |  |
 | F9.2.02 | Safecrack Sdk | Retrieve player statistics | W6 | sdk-webhooks | todo |  |  |
 | F9.2.03 | Safecrack Sdk | Subscribe to vault events | W6 | sdk-webhooks | todo |  |  |
@@ -891,15 +891,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
 | P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
-| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | building |  | foundation: publicRoute(), health, CORS; data routes follow |
-| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | building |  | GET /api/v1/public/openapi.json filtered by tag; examples per route as routes land |
+| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | review | #52 | foundation (#50) plus every data route (#52); behind FEATURE_PUBLIC_API |
+| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | review | #52 | GET /api/v1/public/openapi.json: every route has an example; test checks refs and size |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
 | P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
 | P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
 | P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
 | P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
-| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | building |  | sk_test_ keys: own limits, no DO; fixtures arrive with the data routes |
+| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | review | #52 | sk_test_ keys answer all routes from packages/shared fixtures with no D1 reads |
 | P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | review | #55 |  |
 | P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | review | #55 |  |
 | P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | review | #55 |  |

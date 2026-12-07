@@ -77,8 +77,8 @@
     "FEATURE_AGE_GATE": "on",
     "FEATURE_PLAY_LIMITS": "on",
     // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
-    "FEATURE_CSP_ENFORCE": "off",
-    "FEATURE_ADMIN_FRESH_SIGNIN": "off",
+    "FEATURE_CSP_ENFORCE": "on",
+    "FEATURE_ADMIN_FRESH_SIGNIN": "on",
     // Spectator mode (snapshot, reactions) and community challenges. Anything but "on" fails closed.
     "FEATURE_SPECTATOR": "on",
     "FEATURE_COMMUNITY_CHALLENGES": "on",
@@ -184,8 +184,8 @@
         "FEATURE_AGE_GATE": "on",
         "FEATURE_PLAY_LIMITS": "on",
         // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
-        "FEATURE_CSP_ENFORCE": "off",
-        "FEATURE_ADMIN_FRESH_SIGNIN": "off",
+        "FEATURE_CSP_ENFORCE": "on",
+        "FEATURE_ADMIN_FRESH_SIGNIN": "on",
         "FEATURE_SPECTATOR": "on",
         "FEATURE_COMMUNITY_CHALLENGES": "on",
         "FEATURE_HEAD_TO_HEAD": "on",
