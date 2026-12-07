@@ -16,13 +16,14 @@ Wave 3 adds posts, chat, DMs, follows and communities. Six workstreams write use
 - **A block works both ways.** Neither side can follow, DM, reply to, mention, react to or invite the other. Every block call runs the registered block hooks: social-graph removes follows both ways, chat closes DM requests. They run even when the block already existed, so blocking again repairs a hook that failed the first time; hooks must be idempotent. Unblocking does not bring follows back.
 - **DM privacy** is part of `canInteract(…, "dm")`: it reads social-graph's `getPrivacy(target).dm`. `nobody` refuses, `followers` needs the sender to follow the target, and `requests` and `everyone` pass (chat turns a stranger's first DM into a request). A privacy refusal also reads "Not available".
 - **Nobody learns they were blocked.** A refusal caused by a block answers exactly like a missing user: `404 "Not available"` (`assertAllowed`). `GET /blocks` lists only the people you blocked, never who blocked you.
+- Migration 0024 adds a random reference per block. The list and data export omit hidden wallet addresses and profile names. The block reference is scoped to the caller for unblocking and orders export pages without placing wallet addresses in cursors. Raw wallet writes cannot select or remove a hidden block. Existing blocks are backfilled, and older servers still create a reference through a trigger.
 - **Where it is enforced:**
 
   | Path | Enforced by | Why |
   |---|---|---|
   | Follows, DMs, group invites, mentions, replies, reactions, notifications | **Server** (`canInteract` before the write) | One cheap cached read per pair |
   | Feeds, reply lists, community member lists | **Server** (drop `blockedSet` members from the rows) | The set is small (max 1,000 blocks) |
-  | Public chat rooms (global, vault, asset, community rooms) | **Client** (the app hides senders in `GET /blocks`) | A room broadcasts one frame to thousands of sockets. Filtering per viewer would mean one D1 read per viewer per message. The blocked person's messages still reach the blocker's device but are not shown. |
+  | Public chat rooms (global, vault, asset, community rooms) | **Client** (the app hides listed public wallets and stores the per-room alias beside its block reference when blocking a hidden author) | A room broadcasts one frame to thousands of sockets. Filtering per viewer would mean one D1 read per viewer per message. The blocked person's messages still reach the blocker's device but are not shown. |
 
   So in a public room a blocked person can still *see* the blocker's messages, like on Discord or Telegram. They cannot reply to, mention or DM them, because those go through the server checks.
 

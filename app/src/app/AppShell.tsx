@@ -1,6 +1,7 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../components/Brand";
+import { HumanCheck } from "../components/HumanCheck";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
 import { NotificationBell } from "../features/notifications/NotificationBell";
@@ -12,7 +13,7 @@ import { identify, track } from "../lib/analytics";
 import { API, apiOverridden, clearApiOverride } from "../lib/api";
 import { reportError } from "../lib/errors";
 import { useFlag } from "../lib/flags";
-import { money, usdc } from "../lib/format";
+import { usdc } from "../lib/format";
 import { readJson, writeJson } from "../lib/storage";
 import * as theme from "../lib/theme";
 import { useInstall } from "../lib/useInstall";
@@ -197,7 +198,8 @@ export function AppShell() {
               <span className="visually-hidden">Sound</span>
             </button>
             {progression && <LevelChip />}
-            <button type="button" className="balance" onClick={() => navigate("/you")} aria-label={`Balance ${money(me?.usdc ?? 0)}`}>
+            <button type="button" className="balance" onClick={() => navigate("/you")}>
+              <span className="visually-hidden">Balance </span>
               <span className="num">{usdc(me?.usdc ?? 0)}</span>
               <span className="balance-unit">play-USDC</span>
             </button>
@@ -231,6 +233,7 @@ export function AppShell() {
 
       {(s || vaultOpen) && (
         <main className="main">
+          <HumanCheck />
           {funding === "working" && <p className="note">Setting up your wallet with 50.00 play-USDC…</p>}
           {funding?.startsWith("failed") && (
             <div className="note bad" role="alert">

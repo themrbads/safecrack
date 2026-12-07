@@ -29,6 +29,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build -w app
+        env:
+          VITE_UI_GALLERY: "1"
       # Playwright uses the runner's preinstalled Google Chrome (channel "chrome"): no browser download.
       - run: npx playwright test
         working-directory: app
@@ -40,6 +42,7 @@ jobs:
         env:
           BASE: /safecrack/
           VITE_API_URL: https://api.example.test/api/v1/game
+          VITE_UI_GALLERY: "1"
       - run: npx playwright test
         working-directory: app
         env:

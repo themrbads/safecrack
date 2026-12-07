@@ -15,6 +15,7 @@ export const KIND_LABELS: Record<NotifyKind, string> = {
   tournament_invite: "Tournament invites",
   tournament_announcement: "Tournament news",
   challenge_invite: "Challenges",
+  team_invite: "Team invites",
   friend_activity: "Friend activity",
   followed_activity: "Players you follow",
   new_follower: "New followers",
