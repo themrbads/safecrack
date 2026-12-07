@@ -209,17 +209,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the challenges provider |
 | F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | review | #21 | Verified chip and evidence signatures in the profile; the achievements are written by the progression provider |
-| F4.4.01 | Player Following System | Follow players | W3 | social-graph | todo |  |  |
-| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | todo |  |  |
-| F4.4.03 | Player Following System | Followers list | W3 | social-graph | todo |  |  |
-| F4.4.04 | Player Following System | Following list | W3 | social-graph | todo |  |  |
-| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | todo |  |  |
-| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | todo |  |  |
-| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | todo |  |  |
-| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | todo |  |  |
-| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
-| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
-| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
+| F4.4.01 | Player Following System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.03 | Player Following System | Followers list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.04 | Player Following System | Following list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.02 | Community Discussion System | Community posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
@@ -848,8 +848,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P08.05 | Competitive System | Head-to-head challenges | W4 | tournaments | todo |  |  |
 | P08.06 | Competitive System | Team competitions | W4 | tournaments | todo |  |  |
 | P08.07 | Competitive System | Achievements | W4 | tournaments | todo |  |  |
-| P09.01 | Social System | Follow players | W3 | social-graph | todo |  |  |
-| P09.02 | Social System | Activity feeds | W3 | social-graph | todo |  |  |
+| P09.01 | Social System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| P09.02 | Social System | Activity feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | P09.03 | Social System | Comments | W3 | social-graph | todo |  |  |
 | P09.04 | Social System | Reactions | W3 | social-graph | todo |  |  |
 | P09.05 | Social System | Direct messages | W3 | social-graph | review | #37 | built by chat: DMs and requests (see F5.2.17 to 22) |
