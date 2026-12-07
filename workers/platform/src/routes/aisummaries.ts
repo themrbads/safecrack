@@ -3,6 +3,9 @@
 // Each route is served only when its flag is exactly "on" (anything else answers 404). Every
 // route reads stored rows: a reader never starts a model call (ADR 0026).
 import {
+  AiFeedbackBody,
+  type AiNotesResponse,
+  AskSearchBody,
   isMarketAsset,
   MARKET_ASSETS,
   MARKET_DISCLAIMER,
@@ -13,12 +16,20 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 import { latestBriefs, marketOn } from "../aimarket";
-import { communityAiOn, latestDigest, latestTopics } from "../aicommunity";
+import {
+  aiNotes,
+  askSearch,
+  communityAiOn,
+  latestDigest,
+  latestTopics,
+  recordFeedback,
+} from "../aicommunity";
+import { requireSession } from "../auth/session";
 import type { AppBindings } from "../lib/env";
 import { errorResponse } from "../lib/errors";
 import { describeRoute } from "../lib/openapi";
 import { localLimit } from "../lib/rate-limit";
-import { queryParams } from "../lib/validate";
+import { jsonBody, queryParams } from "../lib/validate";
 
 export const aiSummaries = new Hono<AppBindings>();
 
@@ -110,3 +121,78 @@ aiSummaries.get("/digest/trending", queryParams(TrendingQuery), async (c) => {
   c.header("cache-control", "public, max-age=300");
   return c.json(body);
 });
+
+// ---- Search across discussions (F7.4.07) ---------------------------------------------------------
+
+describeRoute({
+  method: "post",
+  path: "/api/v1/discussions/ask-search",
+  summary:
+    "Search public discussions by meaning (20 a day per player). Falls back to keyword search.",
+  tags: ["ai"],
+  auth: true,
+  body: AskSearchBody,
+});
+aiSummaries.post(
+  "/discussions/ask-search",
+  async (c, next) =>
+    communityAiOn(c.env) ? next() : errorResponse(c, "not_found", "Route not found"),
+  requireSession,
+  jsonBody(AskSearchBody),
+  async (c) => {
+    const me = c.get("wallet") as string;
+    c.header("cache-control", "private, no-store");
+    return c.json(await askSearch(c.env, me, c.req.valid("json")));
+  },
+);
+
+// ---- Moderator helper (F7.4.05, 06) ------------------------------------------------------------
+
+/** Served only while the classifier is on; otherwise the moderator page has nothing to show. */
+const modGate: MiddlewareHandler<AppBindings> = async (c, next) =>
+  c.env.MODERATION_CLASSIFIER === "ai" ? next() : errorResponse(c, "not_found", "Route not found");
+
+const NotesQuery = z.object({ targets: z.string().max(4_000) });
+describeRoute({
+  method: "get",
+  path: "/api/v1/admin/moderation/ai-notes",
+  summary: "Why the AI helper held each of these queue items (moderators only).",
+  tags: ["moderation"],
+  auth: true,
+  query: NotesQuery,
+});
+aiSummaries.get(
+  "/admin/moderation/ai-notes",
+  modGate,
+  requireSession,
+  queryParams(NotesQuery),
+  async (c) => {
+    const me = c.get("wallet") as string;
+    c.header("cache-control", "private, no-store");
+    const body: AiNotesResponse = {
+      notes: await aiNotes(c.env, me, c.req.valid("query").targets),
+    };
+    return c.json(body);
+  },
+);
+
+describeRoute({
+  method: "post",
+  path: "/api/v1/admin/moderation/ai-feedback",
+  summary: "Mark an AI-influenced hold as right or wrong (moderators only).",
+  tags: ["moderation"],
+  auth: true,
+  body: AiFeedbackBody,
+});
+aiSummaries.post(
+  "/admin/moderation/ai-feedback",
+  modGate,
+  requireSession,
+  jsonBody(AiFeedbackBody),
+  async (c) => {
+    const me = c.get("wallet") as string;
+    await recordFeedback(c.env, me, c.req.valid("json"), Math.floor(Date.now() / 1000));
+    c.header("cache-control", "private, no-store");
+    return c.json({ ok: true });
+  },
+);

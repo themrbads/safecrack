@@ -70,7 +70,8 @@ describe("market facts", () => {
     expect(f.change.h1).toBe(2.05); // 199 / 195
     expect(f.change.h24).toBe(93.2); // 199 / 103
     expect(f.change.d7).toBeNull();
-    expect(f.range24h).toEqual({ high: 199, low: 104 });
+    // The range includes the price exactly 24 hours back (103), the same point the 24 h change uses.
+    expect(f.range24h).toEqual({ high: 199, low: 103 });
     expect(f.vault).toBeNull();
     expect(f.volatility.realisedBps).toBeGreaterThan(40);
     expect(f.volatility.label).toBe("wild"); // 50 bps RMS is over twice SOL's typical 25.5

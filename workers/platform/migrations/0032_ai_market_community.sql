@@ -93,19 +93,7 @@ CREATE TABLE IF NOT EXISTS ai_feedback (
   item_id TEXT NOT NULL,
   moderator TEXT NOT NULL,
   labels TEXT NOT NULL DEFAULT '[]',   -- JSON array of AiLabel
-  score REAL,
   verdict TEXT NOT NULL,               -- right | wrong
   created_at INTEGER NOT NULL,
   UNIQUE (item_kind, item_id, moderator)
 );
-
--- What the classifier said about a held item, for the moderator's "why held" line.
-CREATE TABLE IF NOT EXISTS ai_holds (
-  item_kind TEXT NOT NULL,
-  item_id TEXT NOT NULL,
-  labels TEXT NOT NULL DEFAULT '[]',
-  score REAL NOT NULL,
-  why TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (item_kind, item_id)
-) WITHOUT ROWID;

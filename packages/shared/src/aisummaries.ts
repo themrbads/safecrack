@@ -6,6 +6,7 @@
  * the model only writes the words. A reader never starts a model call: it reads a stored row.
  */
 import { z } from "zod";
+import type { PostView } from "./discussions";
 import { TYPICAL_MOVE_BPS } from "./stats";
 
 // ---------------------------------------------------------------------------------------------
@@ -176,20 +177,40 @@ export const AskSearchBody = z.object({
 });
 export type AskSearchBody = z.infer<typeof AskSearchBody>;
 
-export interface SearchHit {
-  postId: string;
-  /** "semantic" when Vectorize found it, "keyword" for the fallback. */
-  via: "semantic" | "keyword";
-}
-
 export interface AskSearchResponse {
+  /** "semantic" when Vectorize answered, "keyword" for the fallback (and when it is resting). */
   mode: "semantic" | "keyword";
-  /** Post ids in rank order; the app loads each post through the discussions API. */
-  hits: SearchHit[];
-  /** Searches left today. */
+  /** Posts in rank order, in the same shape the discussions API returns. Readable ones only. */
+  items: PostView[];
+  /** Searches left today (of `ASK_SEARCH_PER_DAY`). */
   remaining: number;
 }
 
 /** What the moderation helper may say about a held post. */
 export const AI_LABELS = ["spam", "scam", "harassment", "off_topic"] as const;
 export type AiLabel = (typeof AI_LABELS)[number];
+
+/**
+ * The moderator's "why held" row (F7.4.05, 06). Only items the helper influenced have a note.
+ * No post text and no wallet: the item is named by kind and id, the way the queue names it.
+ */
+export interface AiNote {
+  kind: string;
+  id: string;
+  labels: AiLabel[];
+  /** Plain words for the moderator: what it looked like and who decides. */
+  why: string;
+  /** What a moderator said about the hold, if anyone has. */
+  verdict: "right" | "wrong" | null;
+}
+
+export interface AiNotesResponse {
+  notes: AiNote[];
+}
+
+export const AiFeedbackBody = z.object({
+  kind: z.string().trim().min(1).max(20),
+  id: z.string().trim().min(1).max(80),
+  verdict: z.enum(["right", "wrong"]),
+});
+export type AiFeedbackBody = z.infer<typeof AiFeedbackBody>;

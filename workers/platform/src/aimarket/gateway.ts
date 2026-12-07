@@ -26,11 +26,28 @@ export interface RunAiRequest {
 
 export type RunAi = (env: Env, input: RunAiRequest) => Promise<AiResult>;
 
-const unavailable: RunAi = async () => ({ ok: false, reason: "flag_off" });
+/** Embeddings go through the gateway's `embed` bucket too (bge-small, 384 dimensions). */
+export interface EmbedRequest {
+  bucket: "embed";
+  texts: string[];
+  maxNeurons: number;
+}
+export type EmbedResult =
+  | { ok: true; vectors: number[][]; neurons: number; model: string }
+  | { ok: false; reason: "budget" | "user_cap" | "model_error" | "flag_off" };
+export type Embed = (env: Env, input: EmbedRequest) => Promise<EmbedResult>;
 
-export const aiDeps: { runAi: RunAi } = { runAi: unavailable };
+const unavailable: RunAi = async () => ({ ok: false, reason: "flag_off" });
+const noEmbed: Embed = async () => ({ ok: false, reason: "flag_off" });
+
+export const aiDeps: { runAi: RunAi; embed: Embed } = { runAi: unavailable, embed: noEmbed };
 
 /** Tests only: swap the model for a scripted one. */
 export function setRunAi(fn: RunAi | null): void {
   aiDeps.runAi = fn ?? unavailable;
+}
+
+/** Tests only: swap the embedding model for a scripted one. */
+export function setEmbed(fn: Embed | null): void {
+  aiDeps.embed = fn ?? noEmbed;
 }

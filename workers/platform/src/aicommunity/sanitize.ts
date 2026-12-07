@@ -4,8 +4,8 @@
 import { DIGEST_POST_CHARS } from "@safecrack/shared";
 
 const URL_LIKE = /\b(?:https?:\/\/|www\.)\S+/gi;
-const BARE_DOMAIN =
-  /\b[a-z0-9-]+\.(?:com|io|xyz|app|gg|org|net|sol|me|co|ly|link|top|site|click)\b\S*/gi;
+/** Anything shaped like name.tld, whatever the ending ("evil.example", "x.com/path"). */
+const BARE_DOMAIN = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}\b\S*/gi;
 const HANDLE = /@[a-z0-9_]{2,}/gi;
 const WALLET = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
 /** Characters that could close or fake our `<post>` wrapper or a role marker. */

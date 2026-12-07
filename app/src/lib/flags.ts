@@ -19,6 +19,9 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   ai_market        the cached SOL and BTC price brief on /insights and the vault page (Worker: FEATURE_AI_MARKET=on)
+//   ai_community     community digests, trending topics and "ask the board" search (Worker: FEATURE_AI_COMMUNITY=on)
+//   ai_moderation    the AI "why held" row for moderators on /mod (Worker: MODERATION_CLASSIFIER=ai)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -44,6 +47,9 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "ai_market"
+  | "ai_community"
+  | "ai_moderation"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {

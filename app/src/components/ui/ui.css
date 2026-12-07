@@ -210,6 +210,11 @@ button.ui-card {
     height: var(--control-h);
   }
 }
+/* A secondary Button used as a toggle (aria-pressed): seated, like a pressed key. */
+.btn-ghost[aria-pressed="true"] {
+  background: var(--bg-3);
+  box-shadow: var(--edge-seated);
+}
 .ui-iconbtn[aria-pressed="true"],
 .ui-iconbtn[aria-expanded="true"] {
   background: var(--bg-3);

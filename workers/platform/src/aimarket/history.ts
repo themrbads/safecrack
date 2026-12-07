@@ -36,10 +36,14 @@ export function closesFromChart(body: unknown): CloseRow[] {
 }
 
 /** Fetch one asset's daily closes. Null on any failure (never throws). */
-export async function fetchCloses(env: Pick<Env, "COINGECKO_API_KEY">, asset: MarketAsset) {
+export async function fetchCloses(
+  env: Pick<Env, "COINGECKO_API_KEY">,
+  asset: MarketAsset,
+  send: typeof fetch = fetch,
+) {
   const url = `https://api.coingecko.com/api/v3/coins/${COIN_ID[asset]}/market_chart?vs_currency=usd&days=${HISTORY_DAYS}&interval=daily`;
   try {
-    const res = await fetch(url, {
+    const res = await send(url, {
       headers: {
         accept: "application/json",
         ...(env.COINGECKO_API_KEY ? { "x-cg-demo-api-key": env.COINGECKO_API_KEY } : {}),

@@ -76,6 +76,7 @@ export function UiGallery() {
           </Button>
           <Button disabled>Disabled</Button>
           <Button size="sm">Small</Button>
+          <Button aria-pressed>Pressed (toggle)</Button>
           <LinkButton to="/you" variant="secondary">
             Link button
           </LinkButton>

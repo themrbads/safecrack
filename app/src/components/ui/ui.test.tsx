@@ -22,6 +22,10 @@ describe("Button", () => {
     fireEvent.click(b);
     expect(click).not.toHaveBeenCalled();
   });
+  it("a toggle button exposes aria-pressed", () => {
+    wrap(<Button aria-pressed>Hold was right</Button>);
+    expect(screen.getByRole("button", { name: "Hold was right" }).getAttribute("aria-pressed")).toBe("true");
+  });
   it("IconButton takes its name from label", () => {
     wrap(<IconButton icon="Search" label="Search" />);
     expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();

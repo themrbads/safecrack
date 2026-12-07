@@ -250,21 +250,20 @@ export function storeDigest(
        announcements, model, neurons, created_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
      ON CONFLICT (scope, day) DO NOTHING`,
-  )
-    .bind(
-      input.scope,
-      day,
-      input.kind,
-      result.source,
-      JSON.stringify(result.text),
-      input.posts,
-      input.newMembers,
-      input.events,
-      input.announcements,
-      result.model,
-      result.neurons,
-      now,
-    );
+  ).bind(
+    input.scope,
+    day,
+    input.kind,
+    result.source,
+    JSON.stringify(result.text),
+    input.posts,
+    input.newMembers,
+    input.events,
+    input.announcements,
+    result.model,
+    result.neurons,
+    now,
+  );
 }
 
 interface DigestRow {

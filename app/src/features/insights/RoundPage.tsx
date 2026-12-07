@@ -10,6 +10,7 @@ import { plural, two, usdc } from "../../lib/format";
 import { useGame } from "../../state/game";
 import { useAccount } from "./useAccount";
 import { bps, getRound, insightsBase, price, type RoundDetail } from "./api";
+import { MarketPanel } from "../market/MarketPanel";
 import { SentimentCurve, SplitBar } from "./charts";
 import "./insights.css";
 
@@ -50,6 +51,7 @@ export function RoundPage() {
       {q.isError && <p className="note bad">Couldn't load this vault: {(q.error as Error).message}</p>}
       {q.isPending && insightsBase && <p className="fine">Loading…</p>}
       {r && <Detail r={r} />}
+      <MarketPanel roundId={Number(id)} />
       <p>
         <Link to="/insights">All vaults</Link> · <Link to="/">Back to the open vault</Link>
       </p>

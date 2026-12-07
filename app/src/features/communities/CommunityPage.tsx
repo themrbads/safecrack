@@ -9,6 +9,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { currentAccount } from "../../lib/auth";
 import { plural } from "../../lib/format";
 import { announcements, CommunityError, events, type MemberRow, members, type Page, page, req, requests } from "./api";
+import { DigestCard } from "../aicommunity/DigestCard";
 import { TeamPanel } from "./TeamPanel";
 
 const TABS = ["posts", "chat", "events", "leaderboard", "members", "about"] as const;
@@ -275,6 +276,7 @@ export function CommunityPage() {
           </button>
         </div>
       )}
+      {c.visibility === "public" && !c.restricted && !c.archived && <DigestCard slug={c.slug} />}
       <div className="cm-modes" role="tablist" aria-label="Community">
         {tabs.map((t) => (
           <button

@@ -3,7 +3,12 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setRunAi } from "../src/aimarket/gateway";
 import { runCommunityTick } from "../src/aicommunity/job";
-import { latestDigest, templateDigest, validateDigest, type DigestInput } from "../src/aicommunity/digest";
+import {
+  latestDigest,
+  templateDigest,
+  validateDigest,
+  type DigestInput,
+} from "../src/aicommunity/digest";
 import { cleanPostText } from "../src/aicommunity/sanitize";
 import { topTerms } from "../src/aicommunity/terms";
 import { randomAddress } from "./helpers";
@@ -62,9 +67,15 @@ async function seedPost(
 
 async function clear(): Promise<void> {
   await env.DB.batch(
-    ["posts", "communities", "community_members", "ai_digests", "topic_trends", "sanctions", "ai_job_state"].map(
-      (t) => env.DB.prepare(`DELETE FROM ${t}`),
-    ),
+    [
+      "posts",
+      "communities",
+      "community_members",
+      "ai_digests",
+      "topic_trends",
+      "sanctions",
+      "ai_job_state",
+    ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
 }
 
@@ -89,7 +100,8 @@ describe("cleaning post text before anything reads it", () => {
     const t = cleanPostText(
       `Check https://evil.example/a and evil.example @bob <b>hi</b> ${wallet}\u0007 done`,
     );
-    expect(t).not.toMatch(/https?:|evil\.example|@bob|<b>|\u0007/);
+    expect(t).not.toMatch(/https?:|evil\.example|@bob|<b>/);
+    expect(t.includes(String.fromCharCode(7))).toBe(false);
     expect(t).not.toContain(wallet);
     expect(t).toContain("done");
   });
@@ -161,7 +173,9 @@ describe("community job", () => {
     // The second tick has no community left and moves on to the public terms, then rests.
     expect((await runCommunityTick(countingEnv(ON).env, NOW + 60)).did).toBe("topics");
     expect((await runCommunityTick(countingEnv(ON).env, NOW + 120)).did).toBe("none");
-    const rows = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ai_digests`).first<{ n: number }>();
+    const rows = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ai_digests`).first<{
+      n: number;
+    }>();
     expect(rows?.n).toBe(1);
   });
 
@@ -241,7 +255,12 @@ describe("community job", () => {
     let prompt = "";
     setRunAi(async (_e, req) => {
       prompt = req.messages.map((m) => m.content).join("\n");
-      return { ok: true, text: JSON.stringify({ headline: "Calm", bullets: ["3 posts."] }), neurons: 3, model: "m" };
+      return {
+        ok: true,
+        text: JSON.stringify({ headline: "Calm", bullets: ["3 posts."] }),
+        neurons: 3,
+        model: "m",
+      };
     });
     await runCommunityTick(countingEnv(ON).env, NOW);
     expect(prompt).not.toContain(wallet);
@@ -253,7 +272,8 @@ describe("community job", () => {
   it("stores trending terms for the public scope only from public posts", async () => {
     await env.DB.prepare(
       `INSERT INTO posts (seq, id, author, scope_kind, scope_id, root_id, body, created_at)
-       VALUES (1, '01A', ?1, 'public', '', '01A', 'sol dip', ?2), (2, '01B', ?1, 'public', '', '01B', 'sol dip', ?2)`,
+       VALUES (1, '01A', ?1, 'public', '', '01A', 'sol dip', ?2), (2, '01B', ?1, 'public', '', '01B', 'sol dip', ?2),
+         (3, '01C', ?1, 'public', '', '01C', 'sol dip', ?2)`,
     )
       .bind(randomAddress(), NOW - 100)
       .run();
@@ -298,7 +318,8 @@ describe("routes", () => {
     const answers = await Promise.all(
       ["priv", "gone", "nope"].map(async (s) => {
         const r = await getWithEnv(`/api/v1/communities/${s}/digest`, ON);
-        return [r.status, await r.text()];
+        const j = (await r.json()) as { error: { code: string; message: string } };
+        return [r.status, `${j.error.code}:${j.error.message}`];
       }),
     );
     expect(answers.every((a) => a[0] === 404)).toBe(true);
@@ -312,6 +333,86 @@ describe("routes", () => {
       .bind(DAY)
       .run();
     const res = await getWithEnv("/api/v1/digest/trending", ON);
-    expect(await res.json()).toEqual({ scope: "public", day: DAY, topics: [{ term: "sol dip", posts: 4 }] });
+    expect(await res.json()).toEqual({
+      scope: "public",
+      day: DAY,
+      topics: [{ term: "sol dip", posts: 4 }],
+    });
+  });
+});
+
+describe("naming the top trending terms", () => {
+  async function seedTerms() {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM topic_trends"),
+      env.DB.prepare("DELETE FROM ai_job_state"),
+      env.DB.prepare("DELETE FROM ai_digests"),
+      env.DB.prepare(
+        `INSERT INTO ai_job_state (name, value, updated_at) VALUES ('topics:public', ?1, ?2)`,
+      ).bind(DAY, NOW),
+      ...["dip", "bridge", "airdrop", "extra"].map((t, i) =>
+        env.DB.prepare(
+          `INSERT INTO topic_trends (scope, day, term, posts, rank) VALUES ('public', ?1, ?2, ?3, ?4)`,
+        ).bind(DAY, t, 9 - i, i + 1),
+      ),
+    ]);
+  }
+  const names = (list: object[]) => ({
+    ok: true as const,
+    text: JSON.stringify({ topics: list }),
+    neurons: 6,
+    model: "m",
+  });
+
+  it("names only the top three, from the terms alone, and tries once a day", async () => {
+    await seedTerms();
+    let prompt = "";
+    setRunAi(async (_e, req) => {
+      prompt = JSON.stringify(req.messages);
+      return names([
+        { term: "dip", label: "The dip", blurb: "People are talking about the dip." },
+        { term: "bridge", label: "Bridging", blurb: "Questions about moving funds." },
+        { term: "nope", label: "Invented", blurb: "Not one we asked about." },
+        { term: "airdrop", label: "Airdrops", blurb: "Check https://evil.example now" },
+      ]);
+    });
+    const run = countingEnv(ON);
+    expect((await runCommunityTick(run.env, NOW)).did).toBe("named");
+    expect(run.calls()).toBeLessThanOrEqual(8);
+    expect(prompt).toContain("dip");
+    expect(prompt).not.toContain("extra");
+    const topics = (await (await getWithEnv("/api/v1/digest/trending", ON)).json()) as {
+      topics: { term: string; label?: string }[];
+    };
+    expect(topics.topics.map((t) => t.label ?? null)).toEqual(["The dip", "Bridging", null, null]);
+    // Tried: the model is not asked again today, even though one term is still unnamed.
+    setRunAi(async () => {
+      throw new Error("asked twice");
+    });
+    expect((await runCommunityTick(countingEnv(ON).env, NOW + 60)).did).not.toBe("named");
+  });
+
+  it("keeps plain terms when the model is wrong, and retries later when the budget is resting", async () => {
+    await seedTerms();
+    setRunAi(async () => ({ ok: false, reason: "budget" }));
+    await runCommunityTick(countingEnv(ON).env, NOW);
+    const marker = await env.DB.prepare(
+      "SELECT 1 FROM ai_job_state WHERE name = 'topics:named'",
+    ).first();
+    expect(marker).toBeNull();
+    setRunAi(async () => names([{ term: "dip", label: "x", blurb: "y" }]));
+    // Resting: not asked again for 15 minutes.
+    await runCommunityTick(countingEnv(ON).env, NOW + 60);
+    expect(
+      await env.DB.prepare("SELECT 1 FROM ai_job_state WHERE name = 'topics:named'").first(),
+    ).toBeNull();
+    await runCommunityTick(countingEnv(ON).env, NOW + 1000);
+    const row = await env.DB.prepare("SELECT label FROM topic_trends WHERE term = 'dip'").first<{
+      label: string | null;
+    }>();
+    expect(row?.label).toBeNull();
+    expect(
+      await env.DB.prepare("SELECT 1 FROM ai_job_state WHERE name = 'topics:named'").first(),
+    ).not.toBeNull();
   });
 });

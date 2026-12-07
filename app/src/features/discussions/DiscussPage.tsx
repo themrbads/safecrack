@@ -3,6 +3,8 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFlag } from "../../lib/flags";
+import { AskSearch } from "../aicommunity/AskSearch";
+import { TrendingStrip } from "../aicommunity/TrendingStrip";
 import { Placeholder } from "../placeholders/Placeholder";
 import { discuss } from "./api";
 import { Composer, errorMessage } from "./Composer";
@@ -95,6 +97,8 @@ function Board() {
 
       {view.kind === "feed" && (
         <>
+          <TrendingStrip />
+          <AskSearch />
           <div className="seg dz-tabs" role="tablist" aria-label="Feed">
             {TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={view.tab === t.id} className="dz-tab" onClick={() => setTab(t.id)}>

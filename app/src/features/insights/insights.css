@@ -4,6 +4,10 @@
 .page.ins {
   max-width: var(--page-max);
 }
+/* the price brief (market panel) sits between the cards and the history */
+.page.ins > .ui-section {
+  margin-block: var(--s-5);
+}
 .ins-cols {
   display: grid;
   gap: var(--s-5);

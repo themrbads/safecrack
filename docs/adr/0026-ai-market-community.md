@@ -1,6 +1,6 @@
 # 0026. Market briefs, community digests, search and the moderation helper
 
-- Status: accepted (2026-12-06). Measured numbers still to add (see "Open items").
+- Status: accepted (2026-12-07). Measured numbers still to add after the first staging run (see "Open items").
 - Decides: tracker rows F7.2.01–08 (market analyst) and F7.4.01–07 (community AI)
 - Deciders: ai-market-community workstream, under ADR 0001 (free platform) and ADR 0023 (AI gateway)
 - Research: [llm-summaries-cached.md](../research/llm-summaries-cached.md), [vectorize-free-tier.md](../research/vectorize-free-tier.md), [ai-moderation-classifier.md](../research/ai-moderation-classifier.md)
@@ -45,7 +45,36 @@ At most **60 AI briefs a day** (about 540 neurons), big moves first and newest f
 
 `aiMarketJob` does one thing per tick: write both template rows for the newest vault without one (3 D1 calls: find work, read facts, write), or fetch one asset's daily history (1 fetch, 2 D1 calls), or upgrade one template to AI (at most 1 model call and 4 D1 calls, the gateway's reserve and settle included). Doing nothing costs one D1 call. A test counts the calls. The flag `FEATURE_AI_MARKET` (`=== "on"` only) gates the route and the job.
 
+## Decision 6: the moderator helper only suggests
+
+`aicommunity/classifier.ts` plugs into moderation's `registerAiClassifier()` seam and runs only when the Worker var `MODERATION_CLASSIFIER` is exactly `"ai"`.
+
+- **When the model runs.** Not on every post: only when the heuristic score is in the grey band **0.3 to 0.7**, or the account is new (`wants()`, asked before moderation spends a call of its 150 a day). Above 0.7 the heuristic already holds it; below 0.3 it is fine. Most posts cost 0 neurons.
+- **What it can do.** Raise a score, never lower one, and never to `block`: the score is capped at 0.79 (`hold` is 0.4, `block` is 0.8), so there is no auto-ban from a model. A held item reaches moderators through `reportHeld`, like any other.
+- **Untrusted input.** The post is cut to 280 characters, stripped of links and handles, put between `<message>` tags in a `user` message, and the model has no tools. Its reply is parsed strictly: only the four known labels (`spam`, `scam`, `harassment`, `off_topic`) count, a score without a label is "no opinion", anything else is ignored.
+- **Failure.** Empty budget, model error, bad JSON: the heuristic alone decides (moderation's seam catches it).
+- **Moderators** see the labels and a plain "why held" line beside the item (`GET /api/v1/admin/moderation/ai-notes`), and mark the hold right or wrong (`POST .../ai-feedback`). The marks go to `ai_feedback` (item kind and id, moderator, labels, verdict; no text, no author) as the evaluation set for the next tuning. The labels travel on the queue's own `report_targets.labels` (the seam now merges the model's labels in), so nothing is copied.
+
+## Decision 7: search by meaning, with the database as the judge
+
+- **Index.** Vectorize `safecrack-posts`, 384 dimensions, cosine, model `@cf/baai/bge-small-en-v1.5`. Free allowance: 5 million stored dimensions and 30 million queried dimensions a month. We keep vectors for the newest **10,000** post sequence numbers (3.84 million dimensions) and the sweep drops older ones; that leaves about 68,000 searches a month.
+- **What is stored.** An id and `{postId, scope, createdAt}`. No text, no wallet. Only public posts that are not held, deleted, removed or by a sanctioned author go in, at most 10 a tick, from a cursor.
+- **What a search returns.** Vectorize supplies ids only. Every id is re-read from D1 (`postsByIds`) and dropped if the post is held, deleted, removed, by a blocked or muted author, or in a scope the viewer cannot read. A stale vector can therefore never show a post; the sweep (one page of 200 indexed posts a quiet tick) is hygiene.
+- **Caps.** 20 searches a day per player, 1,500 a day for everyone (the free query allowance). Over a cap, an index error, or no result, the answer is the existing keyword search (`searchPosts`), labelled `mode: "keyword"`.
+
+## Decision 8: trending topics are counted, then named once
+
+Terms and bigrams are counted in code over public posts (a term must appear in at least two posts). Once a day the model may name the top 3 (label and one sentence) from the counted terms alone: no post text reaches that prompt. Names with numbers, links or a flagged score are dropped; the attempt is recorded so a bad model costs one call a day.
+
+## Decision 9: the model sits behind a seam
+
+`ai-assistant`'s gateway (ADR 0023, its PR) was not on `main` when this landed. `aimarket/gateway.ts` holds `runAi` and `embed` seams that answer "flag_off" until they are pointed at the real gateway, so every summary stays the free template and search stays keyword. Nothing else in this workstream calls `env.AI`.
+
+## Eval results
+
+`workers/platform/test/ai-evals.test.ts` runs `evals/market.json` (32 cases) and `evals/community.json` (29 cases) in CI against the code that ships: every template brief is grounded and carries the disclaimer; the validator accepts and rejects model texts as labelled; spam recall on the fixture set is at least 80% and false holds are under 5%; nothing forbidden (a wallet, a handle, a link) survives the cleaner. Measured numbers on the real model come after the first staging run.
+
 ## Open items (fill after the first staging run)
 
-- Measured neurons per brief, per digest and per classifier call, and the real AI briefs a day the bucket supports.
+- Measured neurons per brief, per digest, per embedding batch and per classifier call, and the real AI briefs a day the bucket supports (needs the gateway and the `ai` binding: HUMAN-NEEDED H-AIMC).
 - Eval results (`evals/market.json`, `evals/community.json`): grounded numbers 100%, hidden-wallet leaks 0, spam recall at least 80%, false holds under 5%.

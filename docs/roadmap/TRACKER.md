@@ -412,26 +412,26 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | todo |  |  |
 | F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | todo |  |  |
 | F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo |  |  |
-| F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.04 | Ai Market Analyst | Historical price comparisons | W5 | ai-market-community | todo |  |  |
-| F7.2.05 | Ai Market Analyst | Market volatility explanations | W5 | ai-market-community | todo |  |  |
-| F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | todo |  |  |
-| F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | todo |  |  |
+| F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | review | PR | market_summaries: one row per asset per vault, template first, AI replaces it (`aimarket/`) |
+| F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | review | PR | SOL brief from `market_facts` |
+| F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | review | PR | BTC brief from `market_facts` |
+| F7.2.04 | Ai Market Analyst | Historical price comparisons | W5 | ai-market-community | review | PR | 7 and 30 day history from CoinGecko daily closes in `market_history` |
+| F7.2.05 | Ai Market Analyst | Market volatility explanations | W5 | ai-market-community | review | PR | volatility label from realised volatility (RMS of 15 min returns), never from the model |
+| F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | review | PR | facts: price, 15m/1h/24h/7d change, range, vault result, crowd |
+| F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | review | PR | validator rejects any number not in the facts; fixed disclaimer line |
+| F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | review | PR | best and worst day of the last 30 in the facts |
 | F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | todo |  |  |
 | F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | todo |  |  |
 | F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | todo |  |  |
 | F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | todo |  |  |
 | F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | todo |  |  |
-| F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | todo |  |  |
-| F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | todo |  |  |
-| F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | todo |  |  |
-| F7.4.04 | Ai Community Features | Community activity summaries | W5 | ai-market-community | todo |  |  |
-| F7.4.05 | Ai Community Features | Moderation assistance | W5 | ai-market-community | todo |  |  |
-| F7.4.06 | Ai Community Features | Spam detection | W5 | ai-market-community | todo |  |  |
-| F7.4.07 | Ai Community Features | Search across community discussions | W5 | ai-market-community | todo |  |  |
+| F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | review | PR | daily digest per public community (`aicommunity/digest.ts`), flag `FEATURE_AI_COMMUNITY` |
+| F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | partial | PR | shared types and `ai_digests.kind = tournament` are ready; the close hook waits for the tournaments tables to merge (not built yet) |
+| F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | review | PR | top terms counted in code (`topic_trends`), model names the top 3 when budget allows |
+| F7.4.04 | Ai Community Features | Community activity summaries | W5 | ai-market-community | review | PR | digest carries new members, events and announcements counts |
+| F7.4.05 | Ai Community Features | Moderation assistance | W5 | ai-market-community | review | PR | classifier raises to hold only, never block; moderator row with why-held and right/wrong marks (`ai_feedback`); `MODERATION_CLASSIFIER=ai` |
+| F7.4.06 | Ai Community Features | Spam detection | W5 | ai-market-community | review | PR | heuristic signals first, model only in the grey band or for new accounts, 150 calls a day |
+| F7.4.07 | Ai Community Features | Search across community discussions | W5 | ai-market-community | review | PR | Vectorize `safecrack-posts` (needs HUMAN-NEEDED H-AIMC); keyword fallback until then; 20 searches a day per player |
 | F7.5.01 | Ai Engineering Concepts | Large language models | W5 | analytics-data | todo |  |  |
 | F7.5.02 | Ai Engineering Concepts | Prompt engineering | W5 | analytics-data | todo |  |  |
 | F7.5.03 | Ai Engineering Concepts | Structured outputs | W5 | analytics-data | todo |  |  |
