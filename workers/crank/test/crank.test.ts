@@ -1,3 +1,4 @@
+import { CronBudgetExceeded } from "../../platform/src/lib/cron-budget";
 import { env, SELF, runInDurableObject } from "cloudflare:test";
 import { NonRetryableError } from "cloudflare:workflows";
 import { backoffMs, RpcError, RpcUnavailable } from "@safecrack/shared/rpc-failover";
@@ -416,6 +417,25 @@ describe("loopPass", () => {
       failures: 0,
     });
     expect(out.nextAlarmAt).toBe(NOW + 600);
+  });
+
+  it("hands the chain a counted fetch, and a spent budget re-arms soon without a failure", async () => {
+    let given: typeof fetch | undefined;
+    const out = await pass(
+      (() => {
+        throw new CronBudgetExceeded();
+      }) as never,
+      {
+        failures: 2,
+        chain: (f?: typeof fetch) => {
+          given = f;
+          throw new CronBudgetExceeded();
+        },
+      },
+    );
+    expect(typeof given).toBe("function");
+    expect(out.nextAlarmAt).toBe(NOW + 15);
+    expect(out.failures).toBe(2);
   });
 
   it("two loops, one lease: the second does nothing until the first one's lease runs out", async () => {

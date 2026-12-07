@@ -7,6 +7,7 @@
 //     environment bound to the same database, or a bug must not double-send).
 import { DurableObject } from "cloudflare:workers";
 import { backoffMs } from "@safecrack/shared/rpc-failover";
+import { CronBudget, isSubrequestLimit } from "../../platform/src/lib/cron-budget";
 import { MINT, OPS_ADDRESS, POOLS } from "./deployment";
 import { type Env, resolveMode } from "./env";
 import { log } from "./log";
@@ -26,7 +27,8 @@ export interface PassDeps {
   env: Env;
   holder: string;
   now: () => number;
-  chain: () => ChainPort;
+  /** Gets the budget's `fetch`, so every RPC call is counted against the 50 a pass may make. */
+  chain: (fetchFn?: typeof fetch) => ChainPort;
   sleep?: (ms: number) => Promise<void>;
   minSlot?: number;
   failures: number;
@@ -50,8 +52,12 @@ export async function loopPass(p: PassDeps): Promise<PassResult> {
     log("info", "crank off", { reason });
     return { nextAlarmAt: now + OFF_RECHECK_SECS, failures: 0 };
   }
+  // Free plan: 50 subrequests and 50 D1 queries per invocation. The budget throws before a call
+  // would go over, so the pass stops cleanly instead of failing half way through a send.
+  const budget = new CronBudget();
+  const db = budget.d1.bind(env.DB);
   try {
-    const lease = await acquireLease(env.DB, p.holder, now, LEASE_TTL_SECS);
+    const lease = await acquireLease(db, p.holder, now, LEASE_TTL_SECS);
     if (!lease.ok) {
       log("info", "another loop holds the lease", { epoch: lease.epoch });
       return { nextAlarmAt: now + 60, failures: p.failures };
@@ -63,8 +69,8 @@ export async function loopPass(p: PassDeps): Promise<PassResult> {
     if (signer && signer.address !== ops) throw new ConfigError("OPS_KEY is not the ops wallet");
     const deps: TickDeps = {
       mode,
-      db: env.DB,
-      chain: p.chain(),
+      db,
+      chain: p.chain(budget.fetch),
       pools: POOLS,
       opsAddress: ops,
       mint: MINT,
@@ -78,6 +84,11 @@ export async function loopPass(p: PassDeps): Promise<PassResult> {
     const tick = await runTick(deps);
     return { nextAlarmAt: tick.nextWakeAt, failures: 0, slot: tick.slot, tick };
   } catch (e) {
+    if (isSubrequestLimit(e)) {
+      // Not a fault: the pass used its allowance. The next alarm picks up what is left.
+      log("warn", "pass used its subrequest budget", { name: (e as Error)?.name });
+      return { nextAlarmAt: now + 15, failures: p.failures };
+    }
     const failures = p.failures + 1;
     const wait = Math.ceil(backoffMs(failures - 1) / 1000);
     log("error", "pass failed, loop stays armed", {
@@ -123,7 +134,7 @@ export class CrankLoop extends DurableObject<Env> {
         env: this.env,
         holder,
         now: () => Math.floor(Date.now() / 1000),
-        chain: () => chainFor(this.env),
+        chain: (fetchFn) => chainFor(this.env, fetchFn),
         failures,
         minSlot,
       });

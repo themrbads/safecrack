@@ -36,6 +36,7 @@ Where the code settled differently from the numbers above. The decisions stand; 
 - **A key that is not the ops wallet's never signs**: the loop and the Workflow compare the key's address with `deployments/devnet.json` `ops` and refuse otherwise.
 - **Stale reads.** The loop remembers the highest slot it has seen. A `getMultipleAccounts` answer from an older slot (a lagging node after a failover) is ignored for that pass.
 - **Logs.** `log()` redacts base58 strings of 80 or more characters (a secret key or a full signature are 87 to 88) and JSON arrays of 64 numbers. Signatures are logged as their first 12 characters only.
+- **Free-plan budgets.** Each loop pass runs through the platform's `lib/cron-budget.ts`: every RPC call goes through `CronBudget.fetch` (50 subrequests) and every D1 query through `CronBudget.d1.bind` (50 queries). A pass that spends its allowance stops cleanly, does not count as a failure, and the next alarm (15 s later) continues. A test covers it.
 - **Not covered by the Workers test pool**: the real `Workflows` binding. The lifecycle is a plain function over `step` (`runLifecycle`) tested with a fake step that implements the retry policy; the first shadow run on staging is the check that the binding starts instances.
 
 ## Consequences

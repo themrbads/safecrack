@@ -14,11 +14,11 @@ const nowSecs = () => Math.floor(Date.now() / 1000);
 export const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** RPC_URLS first (preferred first), else the platform's RPC_URL. Throws RpcUnavailable when neither is set. */
-export function chainFor(env: Env): ChainPort {
+export function chainFor(env: Env, fetchFn?: typeof fetch): ChainPort {
   const urls = parseRpcUrls(env.RPC_URLS ?? env.RPC_URL);
   if (urls.length === 0)
     throw new RpcUnavailable("no RPC endpoint configured (RPC_URLS or RPC_URL)");
-  return new RpcChain(urls, { log: (m) => log("warn", m) });
+  return new RpcChain(urls, { log: (m) => log("warn", m), fetch: fetchFn as never });
 }
 
 /** Mode is read from env on every pass: flipping a flag takes effect on the next one. */
