@@ -1,6 +1,7 @@
 // Owned by workstream: profiles-stats. Profile sections that later workstreams fill.
 // Each provider is one line in `sectionProviders`, e.g. progression adds level and achievements,
 // tournaments adds tournament history. Until then the profile shows each section's empty state.
+import { challengesSection } from "../challenges/hooks";
 import type { Env } from "../lib/env";
 
 /** One piece of on-chain evidence for an achievement (a transaction signature). */
@@ -39,7 +40,9 @@ export interface ProfileSections {
 export type SectionProvider = (env: Env, wallet: string) => Promise<Partial<ProfileSections>>;
 
 /** Keep sorted by owner; one line per workstream. A provider that throws is skipped. */
-export const sectionProviders: { owner: string; load: SectionProvider }[] = [];
+export const sectionProviders: { owner: string; load: SectionProvider }[] = [
+  { owner: "head-to-head", load: challengesSection },
+];
 
 export const emptySections = (): ProfileSections => ({
   level: null,
