@@ -9,7 +9,7 @@
     "directory": "../../app/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/play/*", "/embed.js", "/embed/vault"]
+    "run_worker_first": ["/api/*", "/play/*", "/embed.js", "/embed/vault", "/og/*", "/actions.json"]
   },
   "d1_databases": [
     {
@@ -69,6 +69,12 @@
     "FEATURE_SOLANA_PAY": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "off",
+    // Head-to-head duels: routes, notifications and the cron job. Anything but "on" fails closed.
+    "FEATURE_HEAD_TO_HEAD": "off",
+    // sharing-growth (docs/adr/0007): "on" turns each on.
+    "FEATURE_SHARE": "off",
+    "FEATURE_REFERRALS": "off",
+    "FEATURE_BLINK_BUY": "off",
     "FEATURE_PUBLIC_API": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
@@ -95,7 +101,14 @@
         "directory": "../../app/dist",
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*", "/play/*", "/embed.js", "/embed/vault"]
+        "run_worker_first": [
+          "/api/*",
+          "/play/*",
+          "/embed.js",
+          "/embed/vault",
+          "/og/*",
+          "/actions.json"
+        ]
       },
       "d1_databases": [
         {
@@ -147,6 +160,10 @@
         "FEATURE_SOLANA_PAY": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "off",
+        "FEATURE_HEAD_TO_HEAD": "off",
+        "FEATURE_SHARE": "off",
+        "FEATURE_REFERRALS": "off",
+        "FEATURE_BLINK_BUY": "off",
         "FEATURE_PUBLIC_API": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests

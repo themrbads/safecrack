@@ -8,6 +8,7 @@ import { NotificationBell } from "../features/notifications/NotificationBell";
 import { LevelChip } from "../features/progression/LevelChip";
 import { UnlockToasts } from "../features/progression/UnlockToasts";
 import { RevealHost } from "../features/reveal/RevealHost";
+import { ShareSheet } from "../features/share/ShareSheet";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
 import { API, apiOverridden, clearApiOverride } from "../lib/api";
@@ -257,6 +258,7 @@ export function AppShell() {
       )}
 
       {s && <RevealHost s={s} />}
+      <ShareSheet />
       <Toasts />
       {progression && <UnlockToasts />}
     </div>

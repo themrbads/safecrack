@@ -1,11 +1,13 @@
 // The minute cron runs the indexer first. Jobs share its external and D1 request budgets and
 // stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
+import { challengesJob } from "./challenges/job";
 import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
+// (referrals runs every 10th minute and spends at most about 15: see CRON_QUALIFY_ROWS and MAX_FLAG_CHECKS.)
 // (public API usage runs on minute % 5 === 0: at most 2 D1 calls, a flush batch and, at minute 0,
 // a prune delete, checked with budget.d1.require(2) before either (public/job.ts).)
 // (notifications spends at most NOTIFY_CALLS = 15 per tick, counted in notifications/budget.ts.)
@@ -13,6 +15,8 @@ import { crowdRollupJob } from "./insights/job";
 import { CronBudget, isSubrequestLimit } from "./lib/cron-budget";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
+import { blinkSweepJob } from "./share/actions";
+import { referralsJob } from "./share/referrals";
 import { socialNightly } from "./social/discovery";
 import { notificationsJob } from "./notifications/jobs";
 import { apiUsageJob } from "./public/job";
@@ -38,6 +42,8 @@ export interface Job {
 }
 
 export const jobs: Job[] = [
+  referralsJob, // sharing-growth: qualify referrals, resend rewards (every 10 min)
+  blinkSweepJob, // sharing-growth: give back the Blink budget for tickets never signed (every 10 min)
   mediaCleanupJob,
   trendingJob,
   // Progression follows settlement. Keep it away from reconciliation (:05, :15, …) and
@@ -54,6 +60,7 @@ export const jobs: Job[] = [
   notificationsJob,
   vaultRoomsJob,
   retentionJob,
+  challengesJob,
   tournamentsJob,
   apiUsageJob,
   // Minute % 5 === 2 only; 2 subrequests (1 RPC read, 1 D1 batch), see oracle/job.ts.

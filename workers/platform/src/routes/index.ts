@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import type { AppBindings } from "../lib/env";
 import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
+import { challengeRoutes } from "./challenges";
 import { chatRoutes } from "./chat";
 import { communities } from "./communities";
 import { extras } from "./extras";
@@ -19,6 +20,7 @@ import { embed } from "./embed";
 import { modes } from "./modes";
 import { progressionRoutes } from "./progression";
 import { realtimeRoutes } from "./realtime";
+import { shareRoutes } from "./share";
 import { social } from "./social";
 import { safety } from "./safety";
 import { teams } from "./teams";
@@ -33,6 +35,7 @@ routes.get("/health", (c) => c.json({ ok: true, version: VERSION }));
 routes.get("/openapi.json", (c) => c.json(openapiDocument(VERSION)));
 
 routes.route("/", auth);
+routes.route("/", challengeRoutes);
 routes.route("/", chatRoutes);
 routes.route("/", communities);
 routes.route("/", game);
@@ -51,6 +54,8 @@ routes.route("/", social);
 routes.route("/", progressionRoutes);
 // Indexer read model + internal endpoints (workstream: indexer).
 routes.route("/", chainRoutes);
+// Share previews, Blinks and referrals (workstream: sharing-growth).
+routes.route("/", shareRoutes);
 routes.route("/", discussions);
 // Teams: rosters, invites, team accuracy, matches (workstream: teams).
 routes.route("/", teams);

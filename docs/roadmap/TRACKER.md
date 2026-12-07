@@ -152,16 +152,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.5.11 | Team Vaults | Team achievements | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
 | F3.5.12 | Team Vaults | Team history | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
 | F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
-| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | todo |  |  |
-| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | todo |  |  |
-| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | todo |  |  |
-| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | todo |  |  |
-| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | todo |  |  |
-| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | todo |  |  |
-| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | todo |  |  |
-| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | todo |  |  |
-| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | todo |  |  |
-| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | todo |  |  |
+| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
+| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | building |  | Backend contract PR 2 (shared types, D1 0030, duel indexer handlers, ADR 0024). Flag head_to_head, off by default. |
 | F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | todo |  |  |
 | F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | todo |  |  |
 | F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | todo |  |  |
@@ -359,19 +359,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.9.08 | Community Notifications | Friend activity | W3 | notifications | review | #33 | 
 | F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | review | #33 | 
 | F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
-| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | todo |  |  |
-| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | todo |  |  |
-| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | todo |  |  |
-| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | todo |  |  |
-| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | todo |  |  |
-| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | todo |  |  |
-| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | todo |  |  |
-| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | todo |  |  |
-| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | todo |  |  |
-| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | todo |  |  |
-| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | todo |  |  |
-| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | todo |  |  |
-| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | todo |  |  |
+| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | ticket card + OG tags, share sheet on the receipt (flag `sharing`) |
+| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | win card (ticket card with result), `/play/vault/N?t=` |
+| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | vault card + tags on `/play/vault/N`, Share this vault |
+| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | profile card on `/play/u/:handle`; hides private profiles and hidden wallets; reads `profiles` when profiles ships |
+| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | card kind and tags ready with sample data; wired when the tournaments workstream ships its tables |
+| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | achievement card `/play/u/:handle/:id`; wired to real badges when progression ships |
+| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | card kind and tags ready with sample data; wired when the communities workstream ships |
+| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | own rasterizer + PNG, rendered once into D1, capped, static fallback (ADR 0007) |
+| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | HTMLRewriter tags on `/play/*` share paths, escaped |
+| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `sharePath()` in shared; `/play/vault`, `/u`, `/t`, `/c`, `/r`; Blinks `actions.json` |
+| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | X intent from the share sheet |
+| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | Telegram share URL from the share sheet |
+| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | copy text + link for Discord (no Discord intent exists); bot is Wave 6 |
 | F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | review | #22 | split per call: `/api/v1/rounds/:id` crowd, `/insights` open vault |
 | F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | review | #22 | yes/no % per call; hidden under 3 tickets in the app |
 | F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | review | #22 | 2-minute buckets before lock, curve on `/vault/:roundId` |
@@ -585,14 +585,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.1.10 | Retention Features | Followed-player activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
 | F10.1.11 | Retention Features | Relevant notifications | W2 | progression | review | #19 | engine done, events from W3/W4 |
 | F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | review | #19 |  |
-| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | todo |  |  |
-| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | todo |  |  |
-| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | todo |  |  |
-| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | todo |  |  |
-| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | todo |  |  |
-| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | todo |  |  |
-| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | todo |  |  |
-| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | todo |  |  |
+| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/play/r/:code`, cookie + localStorage 30 days, first touch |
+| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | 8-char codes, one per wallet per campaign |
+| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/me/invites`: pending, played, didn't count (totals only; reasons stay private) |
+| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | once at first sign-in, never overwritten; qualifies on an indexed ticket |
+| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/referrals/me` counts + `share_clicked` in PostHog |
+| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | campaign table, caps and dates; `scripts/referral-campaign.mjs` |
+| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | self/linked/existing/IP-bucket rejects, per-referrer caps, Turnstile, admin flags. Prod needs the Turnstile widget (HUMAN-NEEDED) |
+| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `ReferralQualified` event; the queue consumer pays the referrer 50 XP once per referred wallet (max 20), keyed in progression's ledger. No badge yet (progression derives badges from play) |
 | F10.3.01 | Notification System | Browser notifications | W3 | notifications | review | #33 | 
 | F10.3.02 | Notification System | PWA push notifications | W3 | notifications | review | #33 | 
 | F10.3.03 | Notification System | New vault notifications | W3 | notifications | review | #33 | 
