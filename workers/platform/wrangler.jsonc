@@ -58,7 +58,9 @@
     // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
-    "FEATURE_CHAT_GROUPS": "off"
+    "FEATURE_CHAT_GROUPS": "off",
+    // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
+    "FEATURE_SOCIAL_GRAPH": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -126,7 +128,9 @@
         "FEATURE_MODES": "off",
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
-        "FEATURE_CHAT_GROUPS": "off"
+        "FEATURE_CHAT_GROUPS": "off",
+        // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
+        "FEATURE_SOCIAL_GRAPH": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {

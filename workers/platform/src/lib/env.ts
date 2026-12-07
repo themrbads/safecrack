@@ -68,6 +68,8 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {

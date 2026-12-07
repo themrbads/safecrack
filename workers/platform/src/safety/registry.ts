@@ -63,6 +63,8 @@ export interface ContentInfo {
 }
 
 export interface ContentAdapter {
+  /** Check access before loading content stored outside D1. */
+  authorizeReport?(env: Env, reporter: string, id: string): Promise<boolean>;
   /** Current content, or null when it doesn't exist (deleted by the author counts). */
   describe(env: Env, id: string): Promise<ContentInfo | null>;
   /** Replace with a tombstone ("removed by a moderator") and hide it. Idempotent. */
