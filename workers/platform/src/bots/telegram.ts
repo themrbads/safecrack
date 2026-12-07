@@ -85,7 +85,7 @@ export async function handleCommand(
     case "subscribe":
       return reply(
         (await deps.setSubscribed(cmd.chatId, true))
-          ? "Done. This chat gets a post when a vault settles (at most one per vault). /stop to turn it off."
+          ? "Done. This chat gets a post when a vault settles, at most one per vault. On the free tier we send to about 9 chats per vault, so a busy bot can miss some. /stop turns it off."
           : "Could not save that, try again in a minute.",
       );
     case "stop":

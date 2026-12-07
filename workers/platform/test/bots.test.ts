@@ -377,6 +377,29 @@ describe("result posts", () => {
       { chat_id: "flaky", subscribed: 1, last_round: null },
     ]);
   });
+  it("marks the chats already sent when a later send throws, so the next tick does not repost", async () => {
+    const round = await settled();
+    for (const id of ["a", "b", "c"]) await sub(id);
+    const sent: string[] = [];
+    const boom = vi.fn<SendFn>(async (_t, chat) => {
+      if (chat === "c") throw new Error("network down");
+      sent.push(chat);
+      return "ok";
+    });
+    const env2 = { DB: env.DB, TELEGRAM_BOT_TOKEN: "t" };
+    // Same tick seed, so the throwing chat is last in a stable order for both runs below.
+    const first = await announceSettled(env2, NOW(), "", boom);
+    expect(first.posted).toBe(sent.length);
+    const marked = await env.DB.prepare(
+      "SELECT chat_id FROM bot_chats WHERE last_round = ? ORDER BY chat_id",
+    )
+      .bind(round)
+      .all<{ chat_id: string }>();
+    expect(marked.results.map((r) => r.chat_id).sort()).toEqual([...sent].sort());
+    const ok = vi.fn<SendFn>(async () => "ok");
+    await announceSettled(env2, NOW(), "", ok);
+    for (const [, chat] of ok.mock.calls) expect(sent).not.toContain(chat);
+  });
   it("sends at most 3 chats a tick, and nothing without a token or for an old vault", async () => {
     await settled();
     for (const id of ["1", "2", "3", "4", "5"]) await sub(id);

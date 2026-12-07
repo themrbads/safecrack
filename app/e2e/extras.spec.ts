@@ -190,6 +190,22 @@ test.describe("credentials", () => {
     await expect(go).toBeEnabled();
     await shoot(page, "credentials-hidden-sheet", false);
   });
+  test("keyboard only: open the sheet, tick the box, close with Escape, focus comes back", async ({ page }, info) => {
+    await setup(page, info.project.name as "desktop" | "phone");
+    await on(page, /\/api\/v1\/credentials\/mine/, (r) => json(r, items(true)));
+    await page.goto("/play/me/credentials?flags=credentials");
+    const open = page.getByRole("button", { name: "Claim credential" }).first();
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const box = page.getByLabel(/My wallet is hidden on Safecrack/);
+    await box.focus();
+    await page.keyboard.press("Space");
+    await expect(box).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(open).toBeFocused();
+  });
   test("a failed claim says nothing was charged and keeps the sheet open", async ({ page }, info) => {
     await setup(page, info.project.name as "desktop" | "phone");
     await on(page, /\/api\/v1\/credentials\/mine/, (r) => json(r, items()));

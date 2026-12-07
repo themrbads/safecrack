@@ -1,13 +1,13 @@
 // Owned by workstream: solana-extras. The `oracle` cron job (src/jobs.ts).
 // Budget: runs on minute % 5 === 2 only (the stats rollup uses 4, the indexer's reconcile 5/0);
-// 1 RPC call + 1 D1 batch = 2 subrequests and 2 row writes per run, about 576 writes a day.
+// 1 D1 read (last good prices) + 1 RPC call + 1 D1 batch = 3 subrequests and 2 row writes per run, about 576 writes a day.
 import type { Job } from "../jobs";
 import { httpRpc } from "../indexer/rpc";
 import { log } from "../lib/log";
 import { oraclePanelOn } from "../solana-extras/flags";
 import { checkOracles } from "./store";
 
-export const ORACLE_SUBREQUESTS = 2;
+export const ORACLE_SUBREQUESTS = 3;
 export const isOracleTick = (at: number) => new Date(at).getUTCMinutes() % 5 === 2;
 
 export const oracleJob: Job = {

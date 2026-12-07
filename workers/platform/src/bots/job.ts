@@ -58,7 +58,13 @@ export async function announceSettled(
       closed_at: number | null;
     }>();
   if (!round || !round.closed_at || now - round.closed_at > ANNOUNCE_MAX_AGE_SECS) return out;
-  const due = await dueSubscribers(env.DB, "telegram", round.address, TELEGRAM_CHATS_PER_TICK);
+  const due = await dueSubscribers(
+    env.DB,
+    "telegram",
+    round.address,
+    TELEGRAM_CHATS_PER_TICK,
+    Math.floor(now / 300),
+  );
   if (!due.length) return out;
   const post: SettledPost = {
     roundId: round.round_id,
@@ -69,18 +75,30 @@ export async function announceSettled(
   };
   const text = settledText(post);
   const writes: D1PreparedStatement[] = [];
-  for (const chat of due) {
-    // 20 posts a minute per chat is far above one per vault; the per-vault mark is the real limit.
-    const r = await send(env.TELEGRAM_BOT_TOKEN, chat.chat_id, text);
-    if (r === "ok") {
-      out.posted++;
-      writes.push(markPosted(env.DB, "telegram", chat.chat_id, round.address, now));
-    } else if (r === "gone") {
-      out.gone++;
-      writes.push(dropChat(env.DB, "telegram", chat.chat_id));
-    } else out.skipped++;
+  try {
+    for (const chat of due) {
+      // 20 posts a minute per chat is far above one per vault; the per-vault mark is the real limit.
+      let r: Awaited<ReturnType<SendFn>>;
+      try {
+        r = await send(env.TELEGRAM_BOT_TOKEN, chat.chat_id, text);
+      } catch (err) {
+        // A network error or an exhausted cron budget: stop here but still mark the chats already
+        // sent, so the next tick does not post to them again.
+        log("warn", "bots.send_failed", { err: String(err) });
+        out.skipped += due.length - out.posted - out.gone - out.skipped;
+        break;
+      }
+      if (r === "ok") {
+        out.posted++;
+        writes.push(markPosted(env.DB, "telegram", chat.chat_id, round.address, now));
+      } else if (r === "gone") {
+        out.gone++;
+        writes.push(dropChat(env.DB, "telegram", chat.chat_id));
+      } else out.skipped++;
+    }
+  } finally {
+    if (writes.length) await env.DB.batch(writes);
   }
-  if (writes.length) await env.DB.batch(writes);
   return out;
 }
 

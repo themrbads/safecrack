@@ -38,20 +38,24 @@ export interface Subscriber {
   last_post_at: number | null;
 }
 
-/** Subscribed chats that have not been told about `round` yet, oldest post first. */
+/**
+ * Subscribed chats that have not been told about `round` yet. The order rotates with `seed` (one
+ * step per tick), so a chat that keeps failing does not hold the first slot on every tick.
+ */
 export async function dueSubscribers(
   db: D1Database,
   platform: "telegram" | "discord",
   round: string,
   limit: number,
+  seed = 0,
 ): Promise<Subscriber[]> {
   const res = await db
     .prepare(
       `SELECT chat_id, last_round, last_post_at FROM bot_chats
        WHERE platform = ? AND subscribed = 1 AND (last_round IS NULL OR last_round != ?)
-       ORDER BY COALESCE(last_post_at, 0) LIMIT ?`,
+       ORDER BY ((rowid + ?) % 9973) LIMIT ?`,
     )
-    .bind(platform, round, limit)
+    .bind(platform, round, seed, limit)
     .all<Subscriber>();
   return res.results;
 }
