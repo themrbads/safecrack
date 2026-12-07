@@ -19,6 +19,7 @@ import { checkRelayTx, cosign, decodeWireTransaction, prepareTicketTx } from "..
 import { rateLimit, refundLimit } from "../lib/rate-limit";
 import { getHotKey } from "../lib/solana/hot-key";
 import { getRpc, latestBlockhash, type Rpc } from "../lib/solana/rpc";
+import type { Job } from "../jobs";
 import { cardRef } from "./og";
 import { modelFor } from "./targets";
 
@@ -119,7 +120,8 @@ export function assertSafeActionTx(b64: string, relayer: string, account: string
 
 /** Blink reservations older than this are settled by the sweep (a transaction lives about 90 s). */
 export const RESERVATION_SETTLE_SECS = 600;
-const SWEEP_BATCH = 10;
+/** Each settled row is a D1 delete and maybe a Durable Object call, so a tick stays well inside the cron budget. */
+const SWEEP_BATCH = 5;
 
 /**
  * Charge the daily Blink count for this account in this vault, once. It is charged when the ticket
@@ -173,11 +175,12 @@ export async function sweepBlinkReservations(env: Env): Promise<number> {
 }
 
 /** Cron job (flag-gated): every 10 minutes, off the tick the referrals job uses. */
-export const blinkSweepJob = {
+export const blinkSweepJob: Job = {
   name: "blink-sweep",
-  async run(env: Env, _ctx: ExecutionContext, scheduledTime: number): Promise<void> {
+  // Minute 5 of every ten: a minute no other job in docs/adr/0019 uses. A missed one waits for the next.
+  due: (minute: number) => minute % 10 === 5,
+  async run(env: Env): Promise<void> {
     if (env.FEATURE_BLINK_BUY !== "on") return;
-    if (Math.floor(scheduledTime / 60_000) % 10 !== 5) return;
     await sweepBlinkReservations(env);
   },
 };
