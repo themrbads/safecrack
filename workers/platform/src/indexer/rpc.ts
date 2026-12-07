@@ -5,6 +5,7 @@
 // Commitment: the live path (forward poll) reads `confirmed` (about 1 s behind the tip). The
 // backfill, reconcile and skipped-signature retries read `finalized` (about 13 s behind), which
 // can never be rolled back. See docs/adr/0003-indexing-strategy.md.
+import { isSubrequestLimit } from "../lib/cron-budget";
 import type { RawTx } from "./decode";
 
 export interface SignatureInfo {
@@ -86,6 +87,7 @@ export function httpRpc(
           body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
         });
       } catch (err) {
+        if (isSubrequestLimit(err)) throw err;
         throw new RpcError(`${method}: network error: ${String(err)}`);
       }
       if (res.status === 429 && attempt < 2) {

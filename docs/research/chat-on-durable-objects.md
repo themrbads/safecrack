@@ -36,7 +36,7 @@ The free plan's 100,000 SQLite rows written per day is shared by every DO in the
 
 - Public rooms (global, vault, asset, tournament, community) keep a ring: `slot = seq % cap` is the primary key and a new message *overwrites* the oldest slot with `INSERT ... ON CONFLICT(slot) DO UPDATE`. Keeping "the last 300 messages" then needs no deletes at all.
 - DM and group rooms are rings too (2,000 and 3,000 messages, one write per message), so storage is bounded; pruning of removed and held messages follows moderation's retention rules. Updated after the PR #37 review: public rooms keep no server-side read marker, and a daily cap per wallet and room lives in the object's storage (see ADR 0015).
-- No secondary indexes. The `cid` used to make retries idempotent is checked against the newest messages the room already holds in memory (and, after a wake-up, against the last 50 rows by `seq`, which are cheap reads).
+- Ordinary messages have no secondary index entries. The retention index includes only tombstones that still hold original text. The `cid` used to make retries idempotent is checked against the newest messages the room already holds in memory (and, after a wake-up, against the last 50 rows by `seq`, which are cheap reads).
 - `head_seq` is not saved per message: it is `MAX(seq)` of the table, read once when the room wakes.
 
 ## Billing at 20:1, worked out
@@ -78,3 +78,5 @@ The alarm is the biggest line. That is why the alarm only runs while at least on
 - WebSockets and hibernation: https://developers.cloudflare.com/durable-objects/best-practices/websockets/
 - SQLite storage API: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/
 - Our own room template: [ADR 0005](../adr/0005-realtime-vault-protocol.md), `workers/platform/src/realtime/vault-room.ts`
+
+Retention follow-up, checked 2026-12-05: Cloudflare's [SQLite storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) supports JSON expressions and counts index updates toward writes. A [SQLite partial index](https://www.sqlite.org/partialindex.html) adds work only for entries that hold original text. The tombstone keeps the expiry inputs alongside that original, so replacing an old ring slot also drops its evidence and index entry. A separate table would need cleanup when its matching ring slot is replaced. The retention query returns a bounded page and reads one extra expiry to schedule the next run.

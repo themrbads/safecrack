@@ -24,6 +24,7 @@ import {
   renderNotification,
 } from "@safecrack/shared";
 import { nowSecs } from "../lib/db";
+import { isSubrequestLimit } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import type { CallBudget } from "./budget";
@@ -108,8 +109,11 @@ export async function deliverNotification(
  * trouble, timeouts. Fan-out retries these without counting an attempt.
  */
 export function isTransientError(err: unknown): boolean {
-  return /too many subrequests|subrequest|network connection lost|network error|timed? ?out|timeout|overloaded|temporarily|try again|reset|ECONN|D1_ERROR: .*(busy|locked)|exceeded/i.test(
-    String(err),
+  return (
+    isSubrequestLimit(err) ||
+    /too many subrequests|subrequest|network connection lost|network error|timed? ?out|timeout|overloaded|temporarily|try again|reset|ECONN|D1_ERROR: .*(busy|locked)|exceeded/i.test(
+      String(err),
+    )
   );
 }
 

@@ -12,13 +12,17 @@ export const isOracleTick = (at: number) => new Date(at).getUTCMinutes() % 5 ===
 
 export const oracleJob: Job = {
   name: "oracle",
-  async run(env, _ctx, at) {
+  async run(env, _ctx, at, budget) {
     if (!oraclePanelOn(env) || !isOracleTick(at)) return;
     if (!env.RPC_URL) {
       log("warn", "oracle.no_rpc");
       return;
     }
-    const r = await checkOracles(env.DB, httpRpc(env.RPC_URL), Math.floor(at / 1000));
+    const r = await checkOracles(
+      env.DB,
+      httpRpc(env.RPC_URL, { fetch: budget?.fetch }),
+      Math.floor(at / 1000),
+    );
     log("info", "oracle.checked", {
       rpcFailed: r.rpcFailed,
       feeds: r.rows.map((x) => `${x.symbol}:${x.read_state}`).join(","),

@@ -20,17 +20,21 @@ export type SendFn = (
   text: string,
 ) => Promise<"ok" | "gone" | "retry">;
 
-export const sendTelegram: SendFn = async (token, chatId, text) => {
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: Number(chatId), text, disable_web_page_preview: true }),
-  });
-  if (res.ok) return "ok";
-  // 403: the bot was blocked or removed. 400 "chat not found": the chat is gone. Never retry those.
-  if (res.status === 403 || res.status === 400) return "gone";
-  return "retry";
-};
+/** `send` is the cron budget's fetch inside a tick, so the sends count against the 50 external requests. */
+export const sendTelegramWith =
+  (send: typeof fetch = fetch): SendFn =>
+  async (token, chatId, text) => {
+    const res = await send(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: Number(chatId), text, disable_web_page_preview: true }),
+    });
+    if (res.ok) return "ok";
+    // 403: the bot was blocked or removed. 400 "chat not found": the chat is gone. Never retry those.
+    if (res.status === 403 || res.status === 400) return "gone";
+    return "retry";
+  };
+export const sendTelegram: SendFn = sendTelegramWith();
 
 export async function announceSettled(
   env: { DB: D1Database; TELEGRAM_BOT_TOKEN?: string },
@@ -82,10 +86,15 @@ export async function announceSettled(
 
 export const botsJob: Job = {
   name: "bots",
-  async run(env, _ctx, at) {
+  async run(env, _ctx, at, budget) {
     if (!botsOn(env) || !env.TELEGRAM_BOT_TOKEN || !isBotsTick(at)) return;
     const link = env.PUBLIC_APP_URL ?? "";
-    const r = await announceSettled(env, Math.floor(at / 1000), link);
+    const r = await announceSettled(
+      env,
+      Math.floor(at / 1000),
+      link,
+      sendTelegramWith(budget?.fetch),
+    );
     if (r.posted || r.gone) log("info", "bots.announce", { ...r });
   },
 };
