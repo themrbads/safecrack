@@ -1,11 +1,31 @@
 // /assistant: ask about your own calls, a past vault or the rules. It calls the stats code as
 // tools and cites what came back; it explains, it never predicts. Behind the `ai_assistant` flag
 // (the Worker also needs FEATURE_AI=on). Words: vault, pot, call, ticket.
+// Built from components/ui; assistant.css only places things (prefix as-).
 
 import { AI_LIMITS } from "@safecrack/shared/ai";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  LinkButton,
+  Notice,
+  Page,
+  PageHeader,
+  Row,
+  Section,
+  Skeleton,
+  SkeletonGroup,
+  SkeletonText,
+  Stack,
+  Textarea,
+} from "../../components/ui";
 import { track } from "../../lib/analytics";
 import { useFlag } from "../../lib/flags";
 import { Placeholder } from "../placeholders/Placeholder";
@@ -64,11 +84,11 @@ function Sources({ reply }: { reply: AskReply }) {
       {chips.map((c) => (
         <li key={c.key}>
           {c.to ? (
-            <Link className="as-chip" to={c.to}>
+            <LinkButton size="sm" to={c.to}>
               {c.label}
-            </Link>
+            </LinkButton>
           ) : (
-            <span className="as-chip as-chip-still">{c.label}</span>
+            <Badge>{c.label}</Badge>
           )}
         </li>
       ))}
@@ -78,37 +98,29 @@ function Sources({ reply }: { reply: AskReply }) {
 
 function Reply({ reply }: { reply: AskReply }) {
   const soft = reply.mode === "resting" || reply.mode === "over_cap";
-  if (reply.mode === "error") {
-    return (
-      <p className="note bad" role="alert">
-        {reply.answer}
-      </p>
-    );
-  }
   return (
-    <div className={`as-card ${soft ? "as-soft" : ""}`}>
-      <p className="as-text">{reply.answer}</p>
-      {reply.caveat && <p className="fine">{reply.caveat}</p>}
-      <Sources reply={reply} />
-      {!soft && reply.mode !== "refusal" && (
-        <p className="fine as-meta">
-          {KIND_NOTE[reply.mode] ? `${KIND_NOTE[reply.mode]} · ` : ""}As of {when(reply.asOf)}
-        </p>
-      )}
-    </div>
+    <Card tone={soft ? "sunken" : "flat"}>
+      <Stack gap={3}>
+        <p className="as-text">{reply.answer}</p>
+        {reply.caveat && <p className="as-fine">{reply.caveat}</p>}
+        <Sources reply={reply} />
+        {!soft && reply.mode !== "refusal" && (
+          <p className="as-fine">
+            {KIND_NOTE[reply.mode] ? `${KIND_NOTE[reply.mode]} · ` : ""}As of {when(reply.asOf)}
+          </p>
+        )}
+      </Stack>
+    </Card>
   );
 }
 
 function Thinking() {
   return (
-    <div className="as-card as-thinking" role="status" aria-label="The assistant is looking at your data">
-      <span className="as-dots" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="fine">Looking at your tickets…</span>
-    </div>
+    <Card>
+      <SkeletonGroup label="The assistant is looking at your data">
+        <SkeletonText lines={3} />
+      </SkeletonGroup>
+    </Card>
   );
 }
 
@@ -122,7 +134,6 @@ function Chat() {
   const [params] = useSearchParams();
   const [log, setLog] = useState<Message[]>(loadLog);
   const [text, setText] = useState(() => (params.get("q") ?? "").slice(0, AI_LIMITS.questionChars));
-  const field = useId();
   const end = useRef<HTMLDivElement>(null);
   const status = useQuery({ queryKey: ["assistant", "status"], queryFn: assistantApi.status, enabled: !!base(), staleTime: 30_000 });
   const [quota, setQuota] = useState<{ used: number; limit: number } | null>(null);
@@ -132,6 +143,7 @@ function Chat() {
   const resting = status.data?.resting ?? false;
 
   useEffect(() => saveLog(log), [log]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when a message is added
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [log.length]);
@@ -158,134 +170,162 @@ function Chat() {
   const left = chars - [...text].length;
   const starters = signedIn ? STARTERS.signedIn : STARTERS.visitor;
   const over = q !== null && q.used >= q.limit;
+  const offline = !base();
 
   return (
-    <section className="page assistant" aria-labelledby="as-h">
-      <header className="page-head">
-        <h2 id="as-h">Ask</h2>
-        <p>Ask about your own calls, a past vault or how the game works. It explains what happened. It can't tell what will happen.</p>
-        <p className="fine as-tag">
-          <span className="label">Experimental</span> Explains data, can't predict.
-        </p>
-      </header>
+    <Page width="wide" className="assistant">
+      <PageHeader
+        title="Ask"
+        badge={<Badge tone="outline">Experimental</Badge>}
+        description="Ask about your own calls, a past vault or how the game works. Explains data, can't predict."
+      />
 
-      {!base() && <p className="note">The assistant needs the Safecrack server, which this build doesn't use.</p>}
-      {status.isError && base() && (
-        <p className="note bad" role="alert">
-          Couldn't reach the assistant.{" "}
-          <button type="button" className="btn-link" onClick={() => void status.refetch()}>
-            Try again
-          </button>
-        </p>
-      )}
-      {resting && (
-        <p className="note signal">
-          <b>Resting.</b> The assistant is resting until 00:00 UTC. The rules answers keep working.
-        </p>
-      )}
-      {status.data && !signedIn && (
-        <p className="note">
-          <Link to="/you">Sign in on the You tab</Link> to ask about your own calls. The rules answers work without signing in.
-        </p>
-      )}
+      <div className="as-layout">
+        <Stack gap={4} className="as-main">
+          {offline && <Notice>The assistant needs the Safecrack server, which this build doesn't use.</Notice>}
+          {status.isError && !offline && <ErrorState title="Couldn't reach the assistant" onRetry={() => void status.refetch()} />}
+          {resting && (
+            <Notice tone="signal" title="Resting.">
+              The assistant is resting until 00:00 UTC. The rules answers keep working.
+            </Notice>
+          )}
+          {status.data && !signedIn && (
+            <Notice
+              action={
+                <LinkButton size="sm" to="/you">
+                  Sign in
+                </LinkButton>
+              }
+            >
+              Sign in to ask about your own calls. The rules answers work without signing in.
+            </Notice>
+          )}
 
-      <div className="as-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation">
-        {log.length === 0 && !ask.isPending && (
-          <div className="as-empty">
-            <h3 className="sub-head">Try asking</h3>
-            <ul className="as-starters">
-              {starters.map((s) => (
-                <li key={s}>
-                  <button type="button" className="as-chip as-start" onClick={() => submit(s)} disabled={ask.isPending}>
-                    {s}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {log.map((m) =>
-          m.role === "you" ? (
-            <div key={m.id} className="as-msg as-you">
-              <span className="label">You</span>
-              <p>{m.text}</p>
+          <Section title="Conversation" level={2}>
+            <div className="as-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation">
+              {log.length === 0 && !ask.isPending && status.isLoading && (
+                <SkeletonGroup label="Loading">
+                  <Skeleton h={44} block />
+                  <Skeleton h={44} block />
+                </SkeletonGroup>
+              )}
+              {log.length === 0 && !ask.isPending && !status.isLoading && (
+                <EmptyState
+                  title="Try asking"
+                  action={
+                    <ul className="as-starters" aria-label="Starter questions">
+                      {starters.map((s) => (
+                        <li key={s}>
+                          <Button wide className="as-start" onClick={() => submit(s)} disabled={ask.isPending}>
+                            {s}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  }
+                >
+                  Pick a question, or write your own below.
+                </EmptyState>
+              )}
+              {log.map((m) =>
+                m.role === "you" ? (
+                  <div key={m.id} className="as-msg as-you">
+                    <span className="label">You</span>
+                    <Card tone="sunken">
+                      <p className="as-text">{m.text}</p>
+                    </Card>
+                  </div>
+                ) : m.role === "assistant" ? (
+                  <div key={m.id} className="as-msg">
+                    <span className="label">Assistant</span>
+                    <Reply reply={m.reply} />
+                  </div>
+                ) : (
+                  <div key={m.id} className="as-msg">
+                    <Notice tone="danger">{m.text}</Notice>
+                  </div>
+                ),
+              )}
+              {ask.isPending && (
+                <div className="as-msg">
+                  <span className="label">Assistant</span>
+                  <Thinking />
+                </div>
+              )}
+              <div ref={end} />
             </div>
-          ) : m.role === "assistant" ? (
-            <div key={m.id} className="as-msg">
-              <span className="label">Assistant</span>
-              <Reply reply={m.reply} />
-            </div>
-          ) : (
-            <div key={m.id} className="as-msg">
-              <p className="note bad" role="alert">
-                {m.text}
-              </p>
-            </div>
-          ),
-        )}
-        {ask.isPending && (
-          <div className="as-msg">
-            <span className="label">Assistant</span>
-            <Thinking />
-          </div>
-        )}
-        <div ref={end} />
-      </div>
+          </Section>
 
-      <form
-        className="as-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(text);
-        }}
-      >
-        <label htmlFor={field} className="as-sr">
-          Your question
-        </label>
-        <textarea
-          id={field}
-          rows={2}
-          value={text}
-          maxLength={chars}
-          placeholder="Ask about your calls, a vault or the rules"
-          disabled={!base()}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          <form
+            onSubmit={(e) => {
               e.preventDefault();
               submit(text);
-            }
-          }}
-        />
-        <div className="as-form-row">
-          <span className={`fine num ${left < 20 ? "as-low" : ""}`}>{left}</span>
-          <button type="submit" className="btn btn-primary" disabled={!base() || ask.isPending || !text.trim()}>
-            Ask
-          </button>
-        </div>
-      </form>
-
-      {q && (
-        <p className={`fine as-quota ${over ? "as-low" : ""}`}>
-          {over
-            ? `You've used all ${q.limit} questions today. They reset at 00:00 UTC. The rules answers still work.`
-            : `${q.limit - q.used} of ${q.limit} questions left today.`}
-        </p>
-      )}
-      {log.length > 0 && (
-        <p>
-          <button
-            type="button"
-            className="btn-link"
-            onClick={() => {
-              setLog([]);
-              ask.reset();
             }}
           >
-            Clear this conversation
-          </button>
-        </p>
-      )}
-    </section>
+            <Stack gap={3}>
+              <Field label="Your question" hint={`${left} characters left`}>
+                {(p) => (
+                  <Textarea
+                    {...p}
+                    rows={2}
+                    value={text}
+                    maxLength={chars}
+                    placeholder="Ask about your calls, a vault or the rules"
+                    disabled={offline}
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        submit(text);
+                      }
+                    }}
+                  />
+                )}
+              </Field>
+              <Row split>
+                {log.length > 0 ? (
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      setLog([]);
+                      ask.reset();
+                    }}
+                  >
+                    Clear this conversation
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Button type="submit" variant="primary" loading={ask.isPending} disabled={offline || !text.trim()}>
+                  Ask
+                </Button>
+              </Row>
+            </Stack>
+          </form>
+        </Stack>
+
+        <Stack gap={4} as="aside" className="as-aside">
+          <Card title="Today">
+            {status.isLoading && !q ? (
+              <Skeleton w="70%" />
+            ) : q ? (
+              <p className="as-quota" data-over={over ? "" : undefined}>
+                {over
+                  ? `You've used all ${q.limit} questions today. They reset at 00:00 UTC. The rules answers still work.`
+                  : `${q.limit - q.used} of ${q.limit} questions left today.`}
+              </p>
+            ) : (
+              <p className="as-fine">Your allowance shows here once the assistant answers.</p>
+            )}
+          </Card>
+          <Card title="What it does">
+            <Stack gap={2}>
+              <p className="as-fine">It reads your stats and past vaults, then cites where each number came from.</p>
+              <p className="as-fine">It never predicts a result or promises a pot. Your conversation stays in this tab.</p>
+            </Stack>
+          </Card>
+        </Stack>
+      </div>
+    </Page>
   );
 }

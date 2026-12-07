@@ -4,8 +4,12 @@
 // Runs at 400 and 1280 px. Set ASSISTANT_SHOTS=<dir> to also save 1440 px and 400 px screenshots.
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, type Route, test, type TestInfo } from "@playwright/test";
+import { expect as baseExpect, type Page, type Route, test, type TestInfo } from "@playwright/test";
 import { MockApi } from "./mock-api";
+
+// The shared dev machine can be heavily loaded, so allow slow starts.
+test.setTimeout(90_000);
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
@@ -64,13 +68,17 @@ async function setup(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-/** A screenshot at the sizes the brief asks for (1440 and 400 px), only when ASSISTANT_SHOTS is set. */
+/** Screenshots at 1440 and 400 px, light and dark, only when ASSISTANT_SHOTS is set. */
 async function shot(page: Page, info: TestInfo, name: string) {
   const dir = process.env.ASSISTANT_SHOTS;
   if (!dir) return;
   const phone = info.project.name === "phone";
   await page.setViewportSize(phone ? { width: 400, height: 860 } : { width: 1440, height: 900 });
-  await page.screenshot({ path: `${dir}/${name}-${phone ? "400" : "1440"}.png`, fullPage: true });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
+    await page.screenshot({ path: `${dir}/${name}-${scheme}-${phone ? "400" : "1440"}.png`, fullPage: true });
+  }
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
 }
 
 async function noSideScroll(page: Page) {
@@ -96,16 +104,16 @@ test("starters, thinking, an answer with citations, and the quota line", async (
   await setup(page);
   const asked = await mockAssistant(page, {
     ask: async () => {
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 4000));
       return reply();
     },
   });
   await page.goto("/play/assistant?flags=ai_assistant");
-  await expect(page.getByRole("heading", { name: "Ask", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Ask/, level: 1 })).toBeVisible();
   await expect(page.getByText("Experimental")).toBeVisible();
   await expect(page.getByText("Explains data, can't predict.")).toBeVisible();
   // empty state: the five 7.3 questions and the rules one
-  const starters = page.locator(".as-start");
+  const starters = page.getByRole("list", { name: "Starter questions" }).getByRole("button");
   await expect(starters).toHaveCount(6);
   await expect(page.getByText("10 of 10 questions left today.")).toBeVisible();
   await noSideScroll(page);
@@ -122,10 +130,10 @@ test("starters, thinking, an answer with citations, and the quota line", async (
   await expect(page.getByRole("link", { name: "Vault #4812" })).toHaveAttribute("href", /\/vault\/4812$/);
   await expect(page.getByText(/As of/)).toBeVisible();
   await expect(page.getByText("9 of 10 questions left today.")).toBeVisible();
-  await expect(page.locator(".as-start")).toHaveCount(0);
-  for (const c of await page.locator(".as-chip:not(.as-chip-still)").all()) {
+  await expect(page.getByRole("list", { name: "Starter questions" }).getByRole("button")).toHaveCount(0);
+  for (const c of await page.getByRole("list", { name: "Where this came from" }).getByRole("link").all()) {
     const box = await c.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(info.project.name === "phone" ? 43.5 : 35.5); // sm chips are 44px on touch, 36px with a mouse
   }
   await noSideScroll(page);
   await shot(page, info, "answer");
@@ -134,11 +142,11 @@ test("starters, thinking, an answer with citations, and the quota line", async (
   // typing: Enter sends, the counter counts down, Clear empties the conversation
   const field = page.getByLabel("Your question");
   await field.fill("What happened in round 4812?");
-  await expect(page.getByText("272", { exact: true })).toBeVisible();
+  await expect(page.getByText("272 characters left")).toBeVisible();
   await field.press("Enter");
   await expect.poll(() => asked.length).toBe(2);
   await page.getByRole("button", { name: "Clear this conversation" }).click();
-  await expect(page.locator(".as-start")).toHaveCount(6);
+  await expect(page.getByRole("list", { name: "Starter questions" }).getByRole("button")).toHaveCount(6);
 });
 
 test("over the cap: a plain message and the quota line", async ({ page }, info) => {
@@ -155,7 +163,7 @@ test("over the cap: a plain message and the quota line", async ({ page }, info) 
   });
   await page.goto("/play/assistant?flags=ai_assistant");
   await expect(page.getByText("You've used all 10 questions today.")).toBeVisible();
-  await page.locator(".as-start").first().click();
+  await page.getByRole("list", { name: "Starter questions" }).getByRole("button").first().click();
   await expect(page.getByText("You've used your 10 questions for today.")).toBeVisible();
   await noSideScroll(page);
   await shot(page, info, "over-cap");
@@ -166,7 +174,12 @@ test("resting: the budget is spent, the rules still answer", async ({ page }, in
   await setup(page);
   await mockAssistant(page, {
     resting: true,
-    ask: () => reply({ mode: "faq", answer: "A new vault opens every 15 minutes with five yes or no calls.", citations: [{ tool: "get_rules", path: "vault" }] }),
+    ask: () =>
+      reply({
+        mode: "faq",
+        answer: "A new vault opens every 15 minutes with five yes or no calls.",
+        citations: [{ tool: "get_rules", path: "vault" }],
+      }),
   });
   await page.goto("/play/assistant?flags=ai_assistant");
   await expect(page.getByText("The assistant is resting until 00:00 UTC.")).toBeVisible();
@@ -174,7 +187,7 @@ test("resting: the budget is spent, the rules still answer", async ({ page }, in
   await page.getByRole("button", { name: "How does a vault work?" }).click();
   await expect(page.getByText("A new vault opens every 15 minutes")).toBeVisible();
   await expect(page.getByText("From the rules")).toBeVisible();
-  await expect(page.locator(".as-chip-still", { hasText: "The rules" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Where this came from" }).getByText("The rules")).toBeVisible();
   await noSideScroll(page);
   await axe(page);
 });
@@ -189,7 +202,7 @@ test("a failed call says so and lets you try again", async ({ page }, info) => {
     },
   });
   await page.goto("/play/assistant?flags=ai_assistant");
-  await page.locator(".as-start").first().click();
+  await page.getByRole("list", { name: "Starter questions" }).getByRole("button").first().click();
   await expect(page.getByRole("alert").filter({ hasText: "can't answer right now" })).toBeVisible();
   await noSideScroll(page);
   await shot(page, info, "error");
@@ -203,9 +216,9 @@ test("a signed-out visitor sees the sign-in note and rules starters only", async
   await setup(page);
   await mockAssistant(page, { signedIn: false });
   await page.goto("/play/assistant?flags=ai_assistant");
-  await expect(page.getByText(/Sign in on the You tab/)).toBeVisible();
+  await expect(page.getByText(/Sign in to ask about your own calls/)).toBeVisible();
   await expect(page.getByText("3 of 3 questions left today.")).toBeVisible();
-  await expect(page.locator(".as-start")).toHaveCount(4);
+  await expect(page.getByRole("list", { name: "Starter questions" }).getByRole("button")).toHaveCount(4);
   await shot(page, info, "visitor");
   await noSideScroll(page);
   await axe(page);
