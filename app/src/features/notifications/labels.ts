@@ -21,6 +21,7 @@ export const KIND_LABELS: Record<NotifyKind, string> = {
   follow_request: "Follow requests",
   new_vault: "A new vault opens",
   result_ready: "Your result is ready",
+  partner_announcement: "Partner announcements",
   moderation_notice: "Moderation notices",
   appeal_result: "Appeal results",
   weekly_summary: "Weekly summary",

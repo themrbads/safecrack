@@ -508,5 +508,8 @@ export const EXTERNAL_EVENT_TYPES = [
   "friend.activity",
   "followed.activity",
   "notification",
+  // Partners (F9.6.07): played or won a sponsored vault; data {campaign, partner, xp, badge}
+  "partner.played",
+  "partner.won",
 ] as const;
 export type ExternalEventType = (typeof EXTERNAL_EVENT_TYPES)[number];

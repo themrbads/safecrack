@@ -15,6 +15,7 @@ import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
 import { notificationsJob } from "./notifications/jobs";
+import { partnersJob } from "./partners";
 import { retentionJob } from "./safety/retention";
 import { progressionTick } from "./progression/evaluate";
 import { statsRollupJob } from "./profiles/job";
@@ -37,6 +38,8 @@ export const jobs: Job[] = [
   retentionJob,
   // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
   statsRollupJob,
+  // minute % 10 === 0 rollup, 5 rewards, odd minutes announcements (see partners/index.ts).
+  partnersJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,

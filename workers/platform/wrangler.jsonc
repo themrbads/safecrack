@@ -53,6 +53,8 @@
     // Communities: the routes and the cron job. Anything but "on" fails closed.
     "FEATURE_COMMUNITIES": "off",
     "FEATURE_MODES": "off",
+    // Partners (sponsored vaults, co-branded pages). Anything but "on" fails closed.
+    "FEATURE_PARTNERS": "off",
     // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
@@ -121,6 +123,7 @@
         "FEATURE_PUSH": "off",
         "FEATURE_COMMUNITIES": "off",
         "FEATURE_MODES": "off",
+        "FEATURE_PARTNERS": "off",
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off"

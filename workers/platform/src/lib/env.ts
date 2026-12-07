@@ -66,6 +66,9 @@ export interface Env {
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;
+  // Partners (workstream: partners)
+  /** Only "on" serves /api/v1/partners, /api/v1/p, /api/v1/admin/partners and runs the cron job. */
+  FEATURE_PARTNERS?: string;
 }
 
 export type AppBindings = {
