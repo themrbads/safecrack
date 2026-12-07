@@ -191,13 +191,18 @@ describe("claimCredential", () => {
     expect(r).toMatchObject({ state: "minted", signature: "sig-1", already: false });
     expect(minted).toEqual([r.mint]);
     // Quests see the mint as one deterministic progression event.
-    const ev = await env.DB.prepare("SELECT id, type, data FROM progression_events WHERE wallet = ?")
+    const ev = await env.DB.prepare(
+      "SELECT id, type, data FROM progression_events WHERE wallet = ?",
+    )
       .bind(w.address)
       .all<{ id: string; type: string; data: string }>();
     expect(ev.results.map((e) => [e.id, e.type])).toEqual([
       [`credential:${ACH}:${w.address}`, "ecosystem.credential.claimed"],
     ]);
-    expect(JSON.parse(ev.results[0]?.data ?? "{}")).toMatchObject({ achievement: ACH, mint: r.mint });
+    expect(JSON.parse(ev.results[0]?.data ?? "{}")).toMatchObject({
+      achievement: ACH,
+      mint: r.mint,
+    });
     expect(
       (
         await env.DB.prepare("SELECT credential_ref FROM achievements_earned WHERE wallet = ?")
