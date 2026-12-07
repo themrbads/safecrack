@@ -3,6 +3,10 @@
 
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
+import { ChallengePage } from "../features/challenges/ChallengePage";
+import { ChallengesPage } from "../features/challenges/ChallengesPage";
+import { ComposePage } from "../features/challenges/ComposePage";
+import { VersusPage } from "../features/challenges/VersusPage";
 import { ChatHomePage, ChatRoomPage } from "../features/chat/ChatPage";
 import { GroupPage } from "../features/chat/Groups";
 import { MessagesPage, RequestsPage } from "../features/chat/MessagesPage";
@@ -128,6 +132,12 @@ export const routes: RouteObject[] = [
       { path: "t/:tournament/prizes", lazy: async () => ({ Component: (await import("../features/tournaments/routes")).PrizesRoute }) },
       { path: "r/:code", element: <InviteLanding /> },
       { path: "me/invites", element: <InvitesPage /> },
+      { path: "challenges", element: <ChallengesPage /> },
+      { path: "challenges/new", element: <ComposePage /> },
+      { path: "challenges/:id", element: <ChallengePage /> },
+      { path: "ch/:id", element: <ChallengePage /> },
+      { path: "vs/:a", element: <VersusPage /> },
+      { path: "vs/:a/:b", element: <VersusPage /> },
       { path: "chat", element: <ChatHomePage /> },
       { path: "chat/:roomId", element: <ChatRoomPage /> },
       { path: "messages", element: <MessagesPage /> },

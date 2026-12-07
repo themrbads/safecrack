@@ -1,0 +1,86 @@
+/* Head-to-head screens. Shared parts do the layout; this only covers the duel-specific pieces. */
+.duel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+.duel-hint {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  margin: 0;
+}
+
+.duel-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
+  color: var(--ink-1);
+  text-decoration: none;
+  min-width: 0;
+}
+.duel-who-name {
+  font-weight: var(--w-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.duel-who:hover .duel-who-name {
+  text-decoration: underline;
+}
+
+.duel-versus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: var(--s-3);
+  align-items: start;
+}
+.duel-versus > .duel-verdict {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: var(--w-medium);
+  color: var(--ink-1);
+}
+.duel-vs {
+  align-self: center;
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.duel-side {
+  min-width: 0;
+}
+.duel-score {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: var(--fs-lead);
+}
+@media (max-width: 639px) {
+  .duel-versus {
+    grid-template-columns: 1fr;
+  }
+  .duel-vs {
+    justify-self: center;
+  }
+}
+
+.duel-yn {
+  display: inline-flex;
+  gap: var(--s-2);
+}
+.duel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+fieldset.duel-yn,
+fieldset.duel-chips {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

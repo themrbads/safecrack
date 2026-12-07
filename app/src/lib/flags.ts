@@ -25,6 +25,7 @@
 //   community_challenges  /challenges/c: community vs community challenges (Worker needs FEATURE_COMMUNITY_CHALLENGES=on)
 //   teams            /teams, team pages, manage and matches (the Worker also needs FEATURE_TEAMS=on)
 //   partners         partner apply form, dashboard (/partners), public page (/p/:slug), admin queue (the Worker also needs FEATURE_PARTNERS=on)
+//   head_to_head     duels: /challenges, /challenges/:id, /vs/:a/:b and the /ch/:id share page (Worker: FEATURE_HEAD_TO_HEAD)
 //   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
 //   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
 //   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
@@ -61,6 +62,7 @@ export type Flag =
   | "community_challenges"
   | "teams"
   | "partners"
+  | "head_to_head"
   | "tournaments"
   | "developer_portal"
   | "embed_widget"
