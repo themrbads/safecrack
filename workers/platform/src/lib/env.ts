@@ -63,6 +63,9 @@ export interface Env {
   FEATURE_CHAT?: string;
   FEATURE_CHAT_DMS?: string;
   FEATURE_CHAT_GROUPS?: string;
+  // Public API (workstream: public-api)
+  /** Var. Only "on" serves /api/v1/public/* and /api/v1/developer/*; anything else answers 404. */
+  FEATURE_PUBLIC_API?: string;
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;

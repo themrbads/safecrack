@@ -63,7 +63,8 @@
     "FEATURE_BOTS": "off",
     "FEATURE_SOLANA_PAY": "off",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
-    "FEATURE_SOCIAL_GRAPH": "off"
+    "FEATURE_SOCIAL_GRAPH": "off",
+    "FEATURE_PUBLIC_API": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
@@ -136,7 +137,8 @@
         "FEATURE_BOTS": "off",
         "FEATURE_SOLANA_PAY": "off",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
-        "FEATURE_SOCIAL_GRAPH": "off"
+        "FEATURE_SOCIAL_GRAPH": "off",
+        "FEATURE_PUBLIC_API": "off"
       },
       // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
       "queues": {
