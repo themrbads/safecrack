@@ -6,6 +6,7 @@ import { describeRoute, openapiDocument } from "../lib/openapi";
 import { auth } from "./auth";
 import { chatRoutes } from "./chat";
 import { communities } from "./communities";
+import { extras } from "./extras";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { publicApi } from "./public";
@@ -53,3 +54,5 @@ routes.route("/", discussions);
 routes.route("/", publicApi);
 // Webhook endpoints and the event poll (workstream: sdk-webhooks).
 routes.route("/", webhooks);
+// Oracle panel, credentials, bots, Solana Pay (workstream: solana-extras).
+routes.route("/", extras);
