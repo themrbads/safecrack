@@ -65,12 +65,14 @@ export class ApiMeter {
   private lastFlush = Date.now();
   /** Used by tests to see how many Durable Object reservations an isolate made. */
   reservations = 0;
+  /** Write budget already taken from the Durable Object for rows a failed flush put back. */
+  private writeCredit = 0;
 
   /** Per-minute window for `id` ("key_..." or "ip:1.2.3.4"). Counts the call when it is allowed. */
   checkMinute(id: string, limit: number, nowMs = Date.now()): Verdict {
     let w = this.minute.get(id);
     if (!w || nowMs - w.start >= 60_000) {
-      if (this.minute.size >= MAX_KEYS) this.minute.clear();
+      if (this.minute.size >= MAX_KEYS) this.evictExpired(nowMs);
       w = { start: nowMs, count: 0 };
       this.minute.set(id, w);
     }
@@ -87,23 +89,35 @@ export class ApiMeter {
     return { ok: true, window: { limit, remaining: limit - w.count, reset } };
   }
 
+  /** Drop finished windows; if every one is still running, drop the oldest tenth. */
+  private evictExpired(nowMs: number): void {
+    for (const [id, w] of this.minute) if (nowMs - w.start >= 60_000) this.minute.delete(id);
+    if (this.minute.size < MAX_KEYS) return;
+    let drop = Math.ceil(MAX_KEYS / 10);
+    for (const id of this.minute.keys()) {
+      if (drop-- <= 0) break;
+      this.minute.delete(id); // Maps iterate oldest-first
+    }
+  }
+
   /**
    * One call against the key's daily cap. Sandbox keys count here in the isolate (no DO, no D1);
    * the others reserve blocks from the Durable Object.
    */
   async checkDay(
     env: Env,
-    keyId: string,
+    /** What the cap is counted for: the developer plus tier, so a developer's keys share one cap. */
+    counterId: string,
     tier: Tier,
     nowMs = Date.now(),
   ): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
     const day = dayOf(nowMs);
     const cap = TIER_LIMITS[tier].perDay;
-    let b = this.blocks.get(keyId);
+    let b = this.blocks.get(counterId);
     if (!b || b.day !== day) {
       if (this.blocks.size >= MAX_KEYS) this.blocks.clear();
       b = { day, left: 0, blockedUntilMs: 0, retryAfter: 0, used: 0 };
-      this.blocks.set(keyId, b);
+      this.blocks.set(counterId, b);
     }
     if (b.left > 0) {
       b.left -= 1;
@@ -120,7 +134,7 @@ export class ApiMeter {
       return { ok: true };
     }
     this.reservations += 1;
-    const r = await takeLimit(env, `apikey:day:${keyId}:${day}`, BLOCK, cap, 86_400);
+    const r = await takeLimit(env, `apikey:day:${counterId}:${day}`, BLOCK, cap, 86_400);
     if (r.granted <= 0) return this.block(b, nowMs, secsToMidnight(nowMs));
     b.left = r.granted - 1;
     return { ok: true };
@@ -165,17 +179,27 @@ export class ApiMeter {
     const taken = [...this.usage.values()];
     this.usage.clear();
     try {
-      const grant = await takeLimit(
-        env,
-        "budget:public-usage-writes",
-        taken.length,
-        USAGE_WRITES_PER_DAY,
-        86_400,
-      );
-      if (grant.granted < taken.length) {
-        log("warn", "public-api usage dropped, daily write budget used up", { rows: taken.length });
-        return 0;
+      // Rows from a failed flush were paid for already: use that credit before asking again, so a
+      // retry never spends the daily write budget twice for the same counts.
+      let paid = this.writeCredit;
+      if (paid < taken.length) {
+        const grant = await takeLimit(
+          env,
+          "budget:public-usage-writes",
+          taken.length - paid,
+          USAGE_WRITES_PER_DAY,
+          86_400,
+        );
+        if (grant.granted < taken.length - paid) {
+          log("warn", "public-api usage dropped, daily write budget used up", {
+            rows: taken.length,
+          });
+          this.writeCredit = 0;
+          return 0;
+        }
+        paid += grant.granted;
       }
+      this.writeCredit = paid;
       const hour = Math.floor(nowMs / 3_600_000) * 3600;
       const seen = new Set<string>();
       const stmts: D1PreparedStatement[] = [];
@@ -198,6 +222,7 @@ export class ApiMeter {
         );
       }
       await env.DB.batch(stmts);
+      this.writeCredit = paid - taken.length;
       return taken.length;
     } catch (err) {
       for (const u of taken) {
@@ -220,6 +245,7 @@ export class ApiMeter {
     this.usage.clear();
     this.lastFlush = Date.now();
     this.reservations = 0;
+    this.writeCredit = 0;
   }
 }
 

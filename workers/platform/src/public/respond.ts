@@ -24,6 +24,20 @@ const CACHE: Record<Freshness, string> = {
   final: "public, max-age=3600, s-maxage=86400, immutable",
   none: "private, no-store",
 };
+/** A call that carried a key is metered and limited per key, so no shared cache may answer it. */
+const CACHE_KEYED: Record<Freshness, string> = {
+  live: "private, max-age=5",
+  warm: "private, max-age=30",
+  final: "private, max-age=3600, immutable",
+  none: "private, no-store",
+};
+/** Headers every public answer carries: what the answer depends on, and how it may be cached. */
+export function cacheHeaders(c: Context<PublicBindings>, freshness: Freshness) {
+  return {
+    "cache-control": (c.get("apiKey") ? CACHE_KEYED : CACHE)[freshness],
+    vary: "Authorization, X-API-Key",
+  };
+}
 
 /**
  * Answer 200 with `data` as JSON, or 304 when the caller already holds this exact body.
@@ -41,7 +55,7 @@ export async function sendJson(
   }
   const headers: Record<string, string> = {
     "content-type": "application/json; charset=utf-8",
-    "cache-control": CACHE[freshness],
+    ...cacheHeaders(c, freshness),
   };
   if (freshness !== "none") {
     const etag = `"${(await sha256Hex(text)).slice(0, 32)}"`;

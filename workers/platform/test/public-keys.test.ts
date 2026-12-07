@@ -226,8 +226,8 @@ describe("limits", () => {
 
   it("cuts a key off at its daily cap, from the Durable Object", async () => {
     const dev = await developerWith();
-    const { key, apiKey } = await makeKey(dev.cookie);
-    await takeLimit(env, `apikey:day:${apiKey.id}:${dayOf(Date.now())}`, 5000, 5000, 86_400);
+    const { key } = await makeKey(dev.cookie);
+    await takeLimit(env, `apikey:day:${dev.wallet}:free:${dayOf(Date.now())}`, 5000, 5000, 86_400);
     const res = await pubGet("/health", key);
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
