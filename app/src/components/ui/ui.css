@@ -152,6 +152,13 @@ button.ui-card {
 }
 
 /* ---------- buttons ---------- */
+/* A button that is one choice of a few (stake, YES or NO): aria-pressed marks the selected one. */
+.btn-ghost[aria-pressed="true"],
+.btn-ghost[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink-1);
+  color: var(--on-ink);
+  box-shadow: none;
+}
 .btn-quiet {
   background: transparent;
   color: var(--ink-1);

@@ -10,8 +10,10 @@ import {
   ListRow,
   Page,
   PageHeader,
+  Section,
   Skeleton,
   SkeletonGroup,
+  Stack,
   TabPanel,
   Tabs,
 } from "../../components/ui";
@@ -30,7 +32,9 @@ export function ChallengesPage() {
 }
 
 function Body({ signedIn }: { signedIn: boolean }) {
-  const [tab, setTab] = useState(signedIn ? "mine" : "board");
+  // The account loads after the first paint, so the default follows it until the person picks a tab.
+  const [picked, setTab] = useState<string | null>(null);
+  const tab = picked ?? (signedIn ? "mine" : "board");
   return (
     <Page>
       <PageHeader
@@ -56,7 +60,7 @@ function Body({ signedIn }: { signedIn: boolean }) {
         {signedIn ? (
           <Mine />
         ) : (
-          <EmptyState icon="You" title="Sign in to see your duels" action={<LinkButton to="/you">Open You</LinkButton>} />
+          <EmptyState level={2} icon="You" title="Sign in to see your duels" action={<LinkButton to="/you">Open You</LinkButton>} />
         )}
       </TabPanel>
       <TabPanel idBase="duels" id="board" value={tab}>
@@ -77,11 +81,12 @@ function Mine() {
         <Skeleton h={64} block />
       </SkeletonGroup>
     );
-  if (q.isError) return <ErrorState onRetry={() => void q.refetch()}>{q.error.message}</ErrorState>;
+  if (q.isError) return <ErrorState level={2} onRetry={() => void q.refetch()} />;
   const items = q.data.items;
   if (!items.length)
     return (
       <EmptyState
+        level={2}
         icon="Live"
         title="No duels yet"
         action={
@@ -96,17 +101,16 @@ function Mine() {
   const todo = items.filter(waiting);
   const rest = items.filter((c) => !waiting(c));
   return (
-    <div className="duel-stack">
+    <Stack gap={6}>
       {todo.length > 0 && <Group title={`Needs you · ${todo.length}`} items={todo} />}
       {rest.length > 0 && <Group title="All duels" items={rest} />}
-    </div>
+    </Stack>
   );
 }
 
 function Group({ title, items }: { title: string; items: ChallengeView[] }) {
   return (
-    <section aria-label={title}>
-      <h2 className="label">{title}</h2>
+    <Section title={title}>
       <List label={title}>
         {items.map((c) => (
           <ListRow
@@ -122,7 +126,7 @@ function Group({ title, items }: { title: string; items: ChallengeView[] }) {
           />
         ))}
       </List>
-    </section>
+    </Section>
   );
 }
 
@@ -136,10 +140,10 @@ function Board() {
         <Skeleton h={48} block />
       </SkeletonGroup>
     );
-  if (q.isError) return <ErrorState onRetry={() => void q.refetch()}>{q.error.message}</ErrorState>;
+  if (q.isError) return <ErrorState level={2} onRetry={() => void q.refetch()} />;
   if (!q.data.length)
     return (
-      <EmptyState icon="Insights" title="Nobody is ranked yet">
+      <EmptyState level={2} icon="Insights" title="Nobody is ranked yet">
         A rank needs 5 settled duels in the last 30 days. Refunded duels don't count.
       </EmptyState>
     );

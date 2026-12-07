@@ -6,6 +6,7 @@ import {
   Badge,
   EmptyState,
   ErrorState,
+  Section,
   List,
   ListRow,
   Page,
@@ -38,13 +39,7 @@ function Pair({ a, b }: { a: string; b: string }) {
   return (
     <Page width="narrow">
       <PageHeader title={`@${a} vs @${b}`} back={{ to: "/challenges", label: "Duels" }} />
-      {q.isPending ? (
-        loading
-      ) : q.isError ? (
-        <ErrorState onRetry={() => void q.refetch()}>{q.error.message}</ErrorState>
-      ) : (
-        <PairBody v={q.data} />
-      )}
+      {q.isPending ? loading : q.isError ? <ErrorState level={2} onRetry={() => void q.refetch()} /> : <PairBody v={q.data} />}
     </Page>
   );
 }
@@ -52,7 +47,7 @@ function Pair({ a, b }: { a: string; b: string }) {
 function PairBody({ v }: { v: VersusView }) {
   if (!v.settled)
     return (
-      <EmptyState icon="Live" title="No settled duels yet">
+      <EmptyState level={2} icon="Live" title="No settled duels yet">
         Refunded duels don't count. Once they have both linked and a vault settles, the record shows here.
       </EmptyState>
     );
@@ -75,18 +70,19 @@ function PairBody({ v }: { v: VersusView }) {
           tone={v.rivalry ? "signal" : undefined}
         />
       </StatGrid>
-      <h2 className="label">Latest</h2>
-      <List label="Latest duels">
-        {v.recent.map((c) => (
-          <ListRow
-            key={c.id}
-            to={challengePath(c.id)}
-            title={`${sideName(c.challenger)} vs ${sideName(c.opponent)}`}
-            meta={stakeText(c.stake)}
-            trailing={<StatusBadge status={c.status} />}
-          />
-        ))}
-      </List>
+      <Section title="Latest duels">
+        <List label="Latest duels">
+          {v.recent.map((c) => (
+            <ListRow
+              key={c.id}
+              to={challengePath(c.id)}
+              title={`${sideName(c.challenger)} vs ${sideName(c.opponent)}`}
+              meta={stakeText(c.stake)}
+              trailing={<StatusBadge status={c.status} />}
+            />
+          ))}
+        </List>
+      </Section>
     </>
   );
 }
@@ -96,13 +92,7 @@ function One({ handle }: { handle: string }) {
   return (
     <Page width="narrow">
       <PageHeader title={`@${handle} in duels`} back={{ to: "/challenges", label: "Duels" }} />
-      {q.isPending ? (
-        loading
-      ) : q.isError ? (
-        <ErrorState onRetry={() => void q.refetch()}>{q.error.message}</ErrorState>
-      ) : (
-        <RecordBody r={q.data} />
-      )}
+      {q.isPending ? loading : q.isError ? <ErrorState level={2} onRetry={() => void q.refetch()} /> : <RecordBody r={q.data} />}
     </Page>
   );
 }
@@ -110,7 +100,7 @@ function One({ handle }: { handle: string }) {
 function RecordBody({ r }: { r: RecordView }) {
   if (!r.settled)
     return (
-      <EmptyState icon="Live" title="No settled duels yet">
+      <EmptyState level={2} icon="Live" title="No settled duels yet">
         Refunded duels aren't counted.
       </EmptyState>
     );

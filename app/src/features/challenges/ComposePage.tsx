@@ -117,14 +117,14 @@ function Form() {
     return (
       <Page width="narrow">
         <PageHeader title="New challenge" back={{ to: "/challenges", label: "Duels" }} />
-        <ErrorState onRetry={() => void opts.refetch()}>{opts.error.message}</ErrorState>
+        <ErrorState level={2} onRetry={() => void opts.refetch()} />
       </Page>
     );
   if (!pools.some((p) => p.rounds.length))
     return (
       <Page width="narrow">
         <PageHeader title="New challenge" back={{ to: "/challenges", label: "Duels" }} />
-        <EmptyState icon="Live" title="No vault is open for duels">
+        <EmptyState level={2} icon="Live" title="No vault is open for duels">
           A duel needs a vault that locks in more than 30 seconds. The next one opens soon.
         </EmptyState>
       </Page>
@@ -139,7 +139,7 @@ function Form() {
         back={{ to: "/challenges", label: "Duels" }}
       />
       <Stack gap={5}>
-        <Card title="Vault">
+        <Card titleLevel={2} title="Vault">
           <Stack gap={4}>
             {pools.length > 1 && (
               <Field label="Vault">
@@ -175,13 +175,13 @@ function Form() {
           </Stack>
         </Card>
 
-        <Card title="Stake">
+        <Card titleLevel={2} title="Stake">
           <fieldset className="duel-chips">
             <legend className="visually-hidden">Stake in play-USDC</legend>
             {(opts.data?.presets ?? []).map((p) => (
-              <button key={p} type="button" aria-pressed={stake === p} className="duel-chip" onClick={() => setStake(p)}>
+              <Button key={p} aria-pressed={stake === p} onClick={() => setStake(p)}>
                 {p}
-              </button>
+              </Button>
             ))}
           </fieldset>
           <Field label="Or another amount" hint={`Whole play-USDC, up to ${STAKE_CAP}. Each side stakes this much.`}>
@@ -196,22 +196,16 @@ function Form() {
           </Field>
         </Card>
 
-        <Card title="Opponent">
+        <Card titleLevel={2} title="Opponent">
           <Stack gap={4}>
             {(suggestions.data?.items.length ?? 0) > 0 && !open && (
               <fieldset className="duel-chips">
                 <legend className="visually-hidden">People you follow</legend>
                 {suggestions.data?.items.map((s) =>
                   s.handle ? (
-                    <button
-                      key={s.handle}
-                      type="button"
-                      className="duel-chip"
-                      aria-pressed={name === s.handle}
-                      onClick={() => setOpponent(s.handle ?? "")}
-                    >
+                    <Button key={s.handle} aria-pressed={name === s.handle} onClick={() => setOpponent(s.handle ?? "")}>
                       <Avatar id={s.avatar} size={20} /> @{s.handle}
-                    </button>
+                    </Button>
                   ) : null,
                 )}
               </fieldset>

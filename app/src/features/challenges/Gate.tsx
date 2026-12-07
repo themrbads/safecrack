@@ -20,7 +20,7 @@ export function Gate({
     return (
       <Page width="narrow">
         <PageHeader title={title} />
-        <EmptyState icon="Live" title="Head to head is coming soon">
+        <EmptyState level={2} icon="Live" title="Head to head is coming soon">
           Challenge a friend to the same vault and the better ticket takes both stakes.
         </EmptyState>
         <p>
@@ -32,7 +32,7 @@ export function Gate({
     return (
       <Page width="narrow">
         <PageHeader title={title} />
-        <EmptyState icon="Alert" tone="error" title="Duels need the Safecrack server">
+        <EmptyState level={2} icon="Alert" tone="error" title="Duels need the Safecrack server">
           This copy of the app doesn't use it.
         </EmptyState>
       </Page>
@@ -52,6 +52,7 @@ export function Gate({
       <Page width="narrow">
         <PageHeader title={title} />
         <EmptyState
+          level={2}
           icon="You"
           title="Sign in to duel"
           action={

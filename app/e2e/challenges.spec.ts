@@ -2,6 +2,7 @@
 // (loading is the skeleton the first paint shows; flag off, empty, error, expired and settled have
 // their own scenario). `DUEL_SHOTS=dir npx playwright test challenges --workers=1` also saves a
 // screenshot of each screen to dir (attach them to the PR; they are not committed).
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { MockApi } from "./mock-api";
 
@@ -9,6 +10,8 @@ const ORIGIN = `http://localhost:${4173 + Number(process.env.WT_PORT_OFFSET ?? 0
 const LINK = (flag = "head_to_head") => `?api=${encodeURIComponent(`${ORIGIN}/api/v1/game`)}&flags=${flag}`;
 const shots = process.env.DUEL_SHOTS;
 const WIDTHS = [400, 1440] as const;
+const slow = { timeout: 20_000 }; // the first paint of a preview build under CI load
+const SCHEMES = ["light", "dark"] as const;
 
 const card = (handle: string, avatar = "ring-1") => ({
   wallet: null,
@@ -91,9 +94,10 @@ const SCREENS: Record<string, { path: string; challenge?: unknown; mine?: unknow
     "flag-off": { path: "/challenges", flag: "chat" },
   };
 
-async function open(page: Page, name: string, width: number) {
+async function open(page: Page, name: string, width: number, scheme: "light" | "dark" = "light") {
   const s = SCREENS[name] as (typeof SCREENS)[string];
   await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await new MockApi({ funded: true }).attach(page);
   await page.route(/\/api\/v1\/me$/, (r) => r.fulfill({ json: { wallet: "me" } }));
@@ -156,19 +160,23 @@ async function open(page: Page, name: string, width: number) {
 
 for (const name of Object.keys(SCREENS)) {
   for (const width of WIDTHS) {
-    test(`${name} at ${width}px: renders, no sideways scroll`, async ({ page }) => {
-      await open(page, name, width);
-      await expect(page.locator("main, #root").first()).toBeVisible();
-      if (name === "flag-off") await expect(page.getByText("Head to head is coming soon")).toBeVisible();
-      else if (name === "list-error") await expect(page.getByRole("alert")).toBeVisible();
-      else if (name === "detail-missing") await expect(page.getByText("This duel isn't available")).toBeVisible();
-      else if (name === "list-empty") await expect(page.getByText("No duels yet")).toBeVisible();
-      else if (name === "compose") await expect(page.getByRole("button", { name: /Stake 10 play-USDC/ })).toBeDisabled();
-      else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
-      if (shots) await page.screenshot({ path: `${shots}/duels-${name}-${width}.png`, fullPage: true });
-    });
+    for (const scheme of SCHEMES) {
+      test(`${name} at ${width}px ${scheme}: renders, no sideways scroll, no axe violations`, async ({ page }) => {
+        await open(page, name, width, scheme);
+        await expect(page.locator("main, #root").first()).toBeVisible(slow);
+        if (name === "flag-off") await expect(page.getByText("Head to head is coming soon")).toBeVisible(slow);
+        else if (name === "list-error") await expect(page.locator("main").getByRole("alert")).toBeVisible(slow);
+        else if (name === "detail-missing") await expect(page.getByText("This duel isn't available")).toBeVisible(slow);
+        else if (name === "list-empty") await expect(page.getByText("No duels yet")).toBeVisible(slow);
+        else if (name === "compose") await expect(page.getByRole("button", { name: /Stake 10 play-USDC/ })).toBeDisabled(slow);
+        else await expect(page.getByRole("heading", { level: 1 })).toBeVisible(slow);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        const axe = await new AxeBuilder({ page }).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+        if (shots) await page.screenshot({ path: `${shots}/duels-${name}-${width}-${scheme}.png`, fullPage: true });
+      });
+    }
   }
 }
 

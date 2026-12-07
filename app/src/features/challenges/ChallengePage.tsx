@@ -61,11 +61,11 @@ function One({ id }: { id: string }) {
       <Page width="narrow">
         <PageHeader title="Duel" back={{ to: "/challenges", label: "Duels" }} />
         {gone ? (
-          <EmptyState icon="Alert" title="This duel isn't available">
+          <EmptyState level={2} icon="Alert" title="This duel isn't available">
             The link may be wrong, or the duel is private to the people in it.
           </EmptyState>
         ) : (
-          <ErrorState onRetry={() => void q.refetch()}>{q.error.message}</ErrorState>
+          <ErrorState level={2} onRetry={() => void q.refetch()} />
         )}
       </Page>
     );
@@ -108,7 +108,7 @@ function Duel({ c }: { c: ChallengeView }) {
   document.title = `${sideName(c.challenger)} vs ${sideName(c.opponent)} · Safecrack`;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={`${sideName(c.challenger)} vs ${sideName(c.opponent)}`}
         badge={<StatusBadge status={c.status} />}
@@ -126,7 +126,7 @@ function Duel({ c }: { c: ChallengeView }) {
 
         {c.status === "settled" && c.you.canRematch && <RematchButton c={c} onError={setError} />}
 
-        <Section title="The steps" level={3}>
+        <Section title="The steps">
           <Steps c={c} />
         </Section>
 
@@ -137,7 +137,7 @@ function Duel({ c }: { c: ChallengeView }) {
         )}
 
         {c.you.canAccept && (
-          <Card title="Accept this duel">
+          <Card titleLevel={2} title="Accept this duel">
             <Stack gap={3}>
               <p className="duel-hint">
                 You stake {stakeText(c.stake)}. If the vault locks before both of you link a ticket, you each get your stake back.
@@ -247,7 +247,7 @@ function Side({
   payout: number | null;
 }) {
   return (
-    <Card tone={win ? "raised" : "flat"} className="duel-side" title={title} titleLevel={3}>
+    <Card tone={win ? "raised" : "flat"} className="duel-side" title={title} titleLevel={2}>
       <Stack gap={3}>
         <Who card={side?.card ?? null} open="Waiting for someone" />
         {win && <span className="duel-win">Winner</span>}
@@ -326,7 +326,7 @@ function LinkPanel({
     }
   }
   return (
-    <Card title="Make your five calls">
+    <Card titleLevel={2} title="Make your five calls">
       <Stack gap={4}>
         <ul className="duel-calls">
           {FIVE.map((i) => {
@@ -336,24 +336,12 @@ function LinkPanel({
                 <span className="duel-pick-label">{legs[i]?.label ?? `Call ${i + 1}`}</span>
                 <fieldset className="duel-yn">
                   <legend className="visually-hidden">{legs[i]?.label ?? `Call ${i + 1}`}</legend>
-                  <button
-                    type="button"
-                    className="duel-chip"
-                    aria-pressed={draft[i] === true}
-                    disabled={disabled}
-                    onClick={() => set(i, true)}
-                  >
+                  <Button aria-pressed={draft[i] === true} disabled={disabled} onClick={() => set(i, true)}>
                     YES
-                  </button>
-                  <button
-                    type="button"
-                    className="duel-chip"
-                    aria-pressed={draft[i] === false || disabled}
-                    disabled={disabled}
-                    onClick={() => set(i, false)}
-                  >
+                  </Button>
+                  <Button aria-pressed={draft[i] === false || disabled} disabled={disabled} onClick={() => set(i, false)}>
                     NO
-                  </button>
+                  </Button>
                 </fieldset>
               </li>
             );

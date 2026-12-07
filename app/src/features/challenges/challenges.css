@@ -88,7 +88,7 @@ a.duel-who:hover .duel-who-name {
   justify-content: space-between;
   align-items: center;
   gap: var(--s-3);
-  min-height: 32px;
+  min-height: var(--s-6);
   border-bottom: 1px solid var(--line-1);
   padding-bottom: var(--s-2);
 }
@@ -123,9 +123,6 @@ a.duel-who:hover .duel-who-name {
 .duel-pick-mark {
   font-weight: var(--w-regular);
 }
-.duel-picks li[data-right="yes"] .duel-pick-mark {
-  color: var(--hit);
-}
 
 .duel-yn {
   display: inline-flex;
@@ -137,41 +134,6 @@ a.duel-who:hover .duel-who-name {
   gap: var(--s-2);
   margin-bottom: var(--s-3);
 }
-.duel-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 var(--s-4);
-  justify-content: center;
-  background: var(--bg-3);
-  color: var(--ink-1);
-  border: 1px solid var(--line-3);
-  border-radius: var(--r-2);
-  font: inherit;
-  font-size: var(--fs-ui);
-  font-weight: var(--w-medium);
-  cursor: pointer;
-}
-.duel-chip:hover:not(:disabled) {
-  background: var(--bg-4);
-}
-.duel-chip[aria-pressed="true"],
-.duel-chip[aria-checked="true"] {
-  background: var(--ink-1);
-  color: var(--on-ink);
-  border-color: var(--ink-1);
-}
-.duel-chip:disabled {
-  color: var(--ink-4);
-  cursor: not-allowed;
-}
-.duel-chip:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: 2px;
-}
-
 .duel-steps {
   list-style: none;
   margin: 0;
@@ -193,8 +155,8 @@ a.duel-who:hover .duel-who-name {
 .duel-step-n {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--s-6);
+  height: var(--s-6);
   flex: none;
   border: 1px solid var(--line-3);
   border-radius: var(--r-round);
