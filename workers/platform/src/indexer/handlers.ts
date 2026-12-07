@@ -3,18 +3,22 @@
 //
 // How it works: `applyTransactions` calls `runChainHandlers` once per decoded instruction, right
 // after its own handler. A module registers per instruction name in `MODULES` below (one line per
-// workstream, keep it sorted). A handler only queues SQL on the same writer as everything else, so
-// its rows land in the same D1 batch (one SQL transaction) as the core rows, and a replay is a
-// no-op as long as the handler's SQL is idempotent. Rules for handlers:
+// workstream, keep it sorted). A handler only queues SQL. Its statements run in a second D1 batch
+// AFTER the core rows have committed (apply.ts `runFeatures`), so a feature whose migration is not
+// applied yet, or a bad statement, is logged and skipped and can never roll back the read model or
+// leave a transaction unindexed. The price: a failed handler batch is not retried by the indexer;
+// it comes back with a force reindex. Apply a feature's migration BEFORE deploying its module
+// (docs/runbooks/deploy.md). A replay is a no-op as long as the handler's SQL is idempotent.
+// Rules for handlers:
 // - no awaits and no reads: everything a handler needs comes from `tx` and `ix`;
 // - every statement must be safe to run twice and in any order (upserts that own their columns);
 // - never write the core tables (pools, rounds, tickets, chain_events).
-// A handler that throws is logged and skipped, so a bug in one feature can never stop the core
-// read model. The missed rows come back with a force reindex (scripts/reindex.mjs).
+// A handler that throws while queueing is logged and skipped (none of its statements are queued).
+// The missed rows come back with a force reindex (scripts/reindex.mjs).
 import type { DecodedTx, ProgramIx } from "./decode";
 import { log } from "../lib/log";
 
-/** The only write surface a handler gets: queue a statement on the transaction's batch. */
+/** The only write surface a handler gets: queue a statement for the feature batch. */
 export interface HandlerWriter {
   add(sql: string, params: unknown[]): void;
 }

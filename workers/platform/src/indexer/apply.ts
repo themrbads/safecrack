@@ -22,6 +22,7 @@ import {
   type SafecrackEvent,
 } from "@safecrack/shared";
 import type { DecodedTx, ProgramIx } from "./decode";
+import { log } from "../lib/log";
 import { runChainHandlers } from "./handlers";
 import type { Value } from "./idl-coder";
 
@@ -115,7 +116,11 @@ export async function applyTransactions(
       const ctx = { tx, ix, pools, rounds, writer, touched, touchedPools, outcome };
       HANDLERS[ix.name]?.(ctx);
       // Competition features (duels, tournaments) index their own instructions here.
-      runChainHandlers({ tx, ix, writer });
+      runChainHandlers({
+        tx,
+        ix,
+        writer: { add: (sql, params) => writer.addFeature(sql, params) },
+      });
       // A truncated log may have lost this instruction's events: read the account instead.
       const round = ix.accounts.round;
       if (!tx.logsComplete && round && ix.accounts.pool) {
@@ -125,6 +130,9 @@ export async function applyTransactions(
   }
 
   const results = await writer.run();
+  // After the core batch has committed: a feature's table that is missing (migration not applied)
+  // or a bad statement can no longer roll back the read model or leave the tx unmarked.
+  await writer.runFeatures();
   result.newEvents = writer.newEvents(results);
   result.touchedRounds = [...touched];
   result.touchedPools = [...touchedPools];
@@ -148,7 +156,40 @@ function flagRefresh(writer: BatchWriter, round: string, pool: string) {
 class BatchWriter {
   private stmts: D1PreparedStatement[] = [];
   private events: { at: number; event: SafecrackEvent }[] = [];
+  /** Competition features' statements (chain handler registry): their own batch, after the core one. */
+  private feature: D1PreparedStatement[] = [];
   constructor(private db: D1Database) {}
+
+  addFeature(sql: string, params: unknown[]) {
+    this.feature.push(this.db.prepare(sql).bind(...params));
+  }
+
+  /**
+   * Run the feature statements as one batch; if that fails, one by one so a single bad statement
+   * (or one feature whose migration is missing) cannot take the others down. Never throws: what
+   * was lost comes back with a force reindex (every handler statement is idempotent).
+   */
+  async runFeatures(): Promise<void> {
+    if (!this.feature.length) return;
+    try {
+      await this.db.batch(this.feature);
+      return;
+    } catch (err) {
+      log("error", "indexer.handler_batch_failed", {
+        statements: this.feature.length,
+        err: String(err),
+      });
+    }
+    let failed = 0;
+    for (const stmt of this.feature) {
+      try {
+        await stmt.run();
+      } catch {
+        failed++;
+      }
+    }
+    log("warn", "indexer.handler_statements_failed", { failed, of: this.feature.length });
+  }
 
   add(sql: string, params: unknown[]) {
     this.stmts.push(this.db.prepare(sql).bind(...params));
