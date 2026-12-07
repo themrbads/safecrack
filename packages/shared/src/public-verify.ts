@@ -70,7 +70,9 @@ export function recompute(input: VerifyInput): Recomputed {
   const start: PricePoint[] = [];
   const end: PricePoint[] = [];
   // Only feeds a call reads must be present; a pool that uses one feed has one.
-  const used = new Set(input.legs.flatMap((l) => (l.kind === 4 ? [] : [l.a, ...(l.kind === 1 ? [l.b] : [])])));
+  const used = new Set(
+    input.legs.flatMap((l) => (l.kind === 4 ? [] : [l.a, ...(l.kind === 1 ? [l.b] : [])])),
+  );
   for (let f = 0; f < MAX_FEEDS; f++) {
     const s = point(input.prices, f, "start");
     const e = point(input.prices, f, "end");

@@ -4,7 +4,7 @@
 // route cannot ship without passing through here.
 import { beforeEach, describe, expect, it } from "vitest";
 import { developerWith, makeKey, pubGet, resetPublicApi } from "./public-helpers";
-import { type PublicSeed, seedVaults } from "./public-seed";
+import { type PublicSeed, seedVaults, T0 } from "./public-seed";
 
 let seed: PublicSeed;
 let key: string;
@@ -43,9 +43,16 @@ const PUBLIC_PATHS = (s: PublicSeed): string[] => {
     "/communities",
     "/communities/ghost-room",
     "/tournaments",
+    `/rounds/${settled}/verify`,
+    `/rounds/${open}/verify`,
+    "/datasets",
+    `/datasets/rounds.csv?from=${T0}&to=${T0 + 14 * 900}&limit=2000`,
+    `/datasets/crowd.jsonl?from=${T0}&to=${T0 + 14 * 900}&limit=2000`,
+    `/datasets/prices.csv?from=${T0}&to=${T0 + 14 * 900}&limit=2000`,
     // Errors must not echo the caller's input or any wallet either.
     `/vaults/${s.hiddenWallet}`,
     `/vaults/${s.privateWallet}/crowd`,
+    `/rounds/${s.hiddenWallet}/verify`,
   ];
 };
 
@@ -73,5 +80,13 @@ describe("public API privacy", () => {
   it("does not echo query strings back", async () => {
     const res = await pubGet(`/vaults?status=settled&pool=${seed.hiddenWallet}`, key);
     expect(await res.text()).not.toContain(seed.hiddenWallet);
+    const bad = await pubGet(
+      `/datasets/rounds.csv?from=${seed.hiddenWallet}&to=${seed.privateWallet}&cursor=${seed.hiddenWallet}`,
+      key,
+    );
+    expect(bad.status).toBe(400);
+    const dump = await bad.text();
+    expect(dump).not.toContain(seed.hiddenWallet);
+    expect(dump).not.toContain(seed.privateWallet);
   });
 });

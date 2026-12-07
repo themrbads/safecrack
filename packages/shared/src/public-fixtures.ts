@@ -191,7 +191,13 @@ export const sandboxVerify = (v: PublicVaultDetail): PublicVerify => {
     picks: SANDBOX_PICK_COUNTS.flatMap((count, mask) =>
       count ? [{ picks: picksPattern(mask), count }] : [],
     ),
-    onChain: { result: onChain.result, winners: onChain.winners, paidScore: onChain.paidScore, share: onChain.share, pot: onChain.pot },
+    onChain: {
+      result: onChain.result,
+      winners: onChain.winners,
+      paidScore: onChain.paidScore,
+      share: onChain.share,
+      pot: onChain.pot,
+    },
     recomputed: re && {
       result: re.result,
       winners: re.winners,

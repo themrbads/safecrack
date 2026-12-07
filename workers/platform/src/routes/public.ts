@@ -18,6 +18,8 @@ import { sendJson } from "../public/respond";
 import type { PublicBindings } from "../public/types";
 import { community } from "../public/community";
 import { people } from "../public/people";
+import { datasets } from "../public/datasets";
+import { verify } from "../public/verify";
 import { vaults } from "../public/vaults";
 import { VERSION } from "./index";
 
@@ -109,3 +111,5 @@ publicApi.route("/", pub);
 publicApi.route("/", vaults);
 publicApi.route("/", people);
 publicApi.route("/", community);
+publicApi.route("/", verify);
+publicApi.route("/", datasets);

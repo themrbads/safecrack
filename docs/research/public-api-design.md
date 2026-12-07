@@ -90,3 +90,21 @@ See ADR 0021, decision 3. In short: one function (`serialize.ts`) turns database
   runs for both key kinds) but belong to nobody.
 - **Cache.** Open vaults and the live list: `s-maxage=5`. Settled and void vaults never change:
   `immutable`, one day at the edge. Everything has an ETag, so a poller pays one tiny 304.
+
+## Settlement proof and datasets (third PR)
+
+- **Proof, not trust.** A caller should not have to believe `/result`. `/rounds/:roundId/verify` returns
+  the inputs of a settlement (the pool's five calls, two Pyth prices per feed with publish time, tickets
+  per pick pattern) next to the program's outputs, and `recompute()` in `packages/shared` runs the same
+  leg math the program was ported from. Cost: 1 D1 query to find the round plus one batch of 3 reads.
+  `verified` is only true when result, winners, paid score and share all match.
+- **What is not stored.** The program checks Pyth's confidence interval on chain (`max_conf_bps`) but the
+  round account keeps only price, exponent and publish time. So `confidenceBps` is null; a caller who wants
+  it reads the price update account from the signature in `prices[].signature`.
+- **Datasets.** CSV and JSON lines, 30 days and 2,000 rows a request, key required. A page is read 500
+  rows at a time by keyset, joined in memory (under 1 MB, the response cap) so the next cursor can ride in
+  a header. Worst case about 4 round trips for the rows (plus 4 for `prices`), far under 50 queries. CPU is
+  the encode loop: 2,000 rows is a few ms, which is why the cap is 2,000 and not the app's 5,000.
+- **Caching keyed calls.** Anything answered for a key is `Cache-Control: private` with `Vary:
+  Authorization, X-API-Key`; otherwise an edge cache could hand a keyed answer to a caller whose key was
+  never checked or metered. Anonymous answers can still be shared.

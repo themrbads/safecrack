@@ -27,7 +27,7 @@ import { queryParams } from "../lib/validate";
 import { publicRoute } from "./auth";
 import { describePublic } from "./describe";
 import { sha256Hex } from "./keys";
-import { MAX_BODY_BYTES, sendJson } from "./respond";
+import { cacheHeaders, MAX_BODY_BYTES, sendJson } from "./respond";
 import type { PublicBindings } from "./types";
 
 export const datasets = new Hono<PublicBindings>();
@@ -144,10 +144,8 @@ datasets.get(
       "content-type": type,
       "x-data-license": DATA_LICENSE,
       // A range that ended long ago can't change; a live one moves with every settled vault.
-      "cache-control":
-        to <= now - FINAL_AFTER_SECS
-          ? "public, max-age=3600, s-maxage=86400"
-          : "public, max-age=0, s-maxage=60",
+      // Datasets need a key, so a shared cache never holds them (see cacheHeaders).
+      ...cacheHeaders(c, to <= now - FINAL_AFTER_SECS ? "final" : "live"),
     };
     let text: string;
     let next: string | null = null;

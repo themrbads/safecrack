@@ -177,7 +177,13 @@ describe("one vault", () => {
     const b = await pubGet(`/vaults/${r.address}`, key, { "if-none-match": etag });
     expect(b.status).toBe(304);
     const o = await pubGet(`/vaults/${open?.address}`, key);
-    expect(o.headers.get("cache-control")).toContain("s-maxage=5");
+    expect(o.headers.get("cache-control")).toContain("private");
+    expect(o.headers.get("vary")?.toLowerCase()).toContain("authorization");
+    // Without a key the answer may sit in a shared cache for a few seconds.
+    const anon = await pubGet(`/vaults/${open?.address}`, undefined, {
+      "cf-connecting-ip": "10.77.0.1",
+    });
+    expect(anon.headers.get("cache-control")).toContain("s-maxage=5");
   });
 
   it("reads a round the rollup has not reached yet from rounds directly", async () => {
