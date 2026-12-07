@@ -63,6 +63,11 @@ export interface Env {
   FEATURE_CHAT?: string;
   FEATURE_CHAT_DMS?: string;
   FEATURE_CHAT_GROUPS?: string;
+  // Spectator mode and community challenges (workstream: spectator-events). "on" | "off"; off answers 404.
+  /** "on" serves /api/v1/spectate/:target and accepts reaction frames on vault and tournament rooms. */
+  FEATURE_SPECTATOR?: string;
+  /** "on" serves /api/v1/community-challenges and runs the tracking job. */
+  FEATURE_COMMUNITY_CHALLENGES?: string;
   // Vault modes (workstream: vault-modes)
   /** "on" shows special vaults in /api/v1/modes; anything else (default "off") shows classic only. */
   FEATURE_MODES?: string;

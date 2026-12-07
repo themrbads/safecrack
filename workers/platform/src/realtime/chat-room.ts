@@ -34,6 +34,7 @@ import {
   type RoomStatus,
   SYSTEM_SENDER,
 } from "@safecrack/shared/chat";
+import { isSpectateEmoji, SPECTATE_LIMITS } from "@safecrack/shared/spectate";
 import { dmPeers } from "../chat/dm-pairs";
 import { notifier, safety } from "../chat/deps";
 import { KIND_RULES, scopeFor } from "../chat/rules";
@@ -114,6 +115,8 @@ interface Att {
   /** Typing frames: window start and count. */
   tw: number;
   tn: number;
+  /** Last accepted reaction (ms). */
+  rl?: number;
   /** Limit hits (ms), last 5 minutes. */
   k: number[];
   /** Read marker: latest seen, latest written to D1. */
@@ -155,6 +158,9 @@ export class ChatRoom extends DurableObject<Env> {
   /** Recent messages in memory: cid dedupe and fast replay. */
   private recent: StoredMessage[] | null = null;
   private typingUntil = new Map<string, number>();
+  /** Reaction counts of the open window (never stored) and when the window closes (ms, 0 = none). */
+  private reactions = new Map<string, number>();
+  private reactionAt = 0;
   private alarmAt: number | null | undefined = undefined;
   private lastPresence = -1;
   /** wallet → how to show them (id and card), looked up through profiles' cards. */
@@ -354,6 +360,9 @@ export class ChatRoom extends DurableObject<Env> {
       case "typing":
         await this.typing(ws, att, now);
         return;
+      case "react":
+        await this.react(ws, att, f.data.emoji, now);
+        return;
       case "send":
         await this.onSend(ws, att, f.data.cid, f.data.text, f.data.reply_to, now);
         return;
@@ -379,6 +388,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.closeIdleSockets(now);
     await this.checkSessions(now);
     this.expireTyping(now);
+    this.flushReactions(now);
     await this.sendPendingReceipts(now);
     const live = this.sockets();
     if (live.length) await this.prime(live.map((s) => this.att(s)?.w ?? ""));
@@ -1019,6 +1029,39 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
+  /**
+   * A spectator reaction (ADR 0025). Signed in, allowed to post, a vault or tournament room that
+   * isn't closed, one of the six emoji, at most one a second per socket (extras are dropped, not
+   * strikes). The count lives in memory; the first of a window moves the alarm to the window's end
+   * and one `reactions` frame goes to everyone then, however many reactions came.
+   */
+  private async react(ws: WebSocket, att: Att, emoji: string, now: number): Promise<void> {
+    if (this.env.FEATURE_SPECTATOR !== "on") return;
+    if (!att.w || att.cw !== "") return;
+    if (this.kind !== "vault" && this.kind !== "tournament") return;
+    if (this.state().status === "closed" || !isSpectateEmoji(emoji)) return;
+    if (now - (att.rl ?? 0) < SPECTATE_LIMITS.reactionEveryMs) return;
+    att.rl = now;
+    ws.serializeAttachment(att);
+    this.reactions.set(
+      emoji,
+      Math.min((this.reactions.get(emoji) ?? 0) + 1, SPECTATE_LIMITS.reactionCountMax),
+    );
+    if (!this.reactionAt) {
+      this.reactionAt = now + SPECTATE_LIMITS.reactionWindowMs;
+      await this.schedule(this.reactionAt);
+    }
+  }
+
+  /** Sends the window's counts once it has closed (called from the alarm). */
+  private flushReactions(now: number): void {
+    if (!this.reactionAt || now < this.reactionAt - 50) return;
+    const counts = Object.fromEntries(this.reactions);
+    this.reactions.clear();
+    this.reactionAt = 0;
+    if (Object.keys(counts).length) this.broadcast({ t: "reactions", counts });
+  }
+
   private broadcastTyping(now: number, except?: WebSocket): void {
     const typers = [...this.typingUntil.entries()].filter(([, t]) => t > now);
     // Per reader: someone they blocked (or who blocked them) never shows as typing.
@@ -1626,6 +1669,7 @@ export class ChatRoom extends DurableObject<Env> {
    * 100,000 requests a day instead of 35. Zombie sockets are reaped up to 2 minutes later.
    */
   private alarmDelay(): number {
+    if (this.reactionAt) return Math.max(250, this.reactionAt - Date.now());
     const m = this.state();
     const pending =
       this.typingUntil.size > 0 ||

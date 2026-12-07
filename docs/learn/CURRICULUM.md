@@ -252,7 +252,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.6.16 | Real-Time Systems | Room-based communication | [chat DO note](../research/chat-on-durable-objects.md); [rooms.ts](../../workers/platform/src/chat/rooms.ts) (`roomIdFor`) |
 | L13.6.17 | Real-Time Systems | Multiplayer architecture |  |
 | L13.6.18 | Real-Time Systems | Shared state |  |
-| L13.6.19 | Real-Time Systems | Spectator systems |  |
+| L13.6.19 | Real-Time Systems | Spectator systems | [ADR 0025](../adr/0025-spectator-and-community-challenges.md); [live-counts note](../research/spectator-experience-and-live-counts.md); [reactions note](../research/reactions-at-scale-on-durable-objects.md); [spectate.ts](../../packages/shared/src/spectate.ts) |
 | L13.6.20 | Real-Time Systems | Live leaderboards |  |
 | L13.6.21 | Real-Time Systems | Real-time chat | [ADR 0015](../adr/0015-chat-room-protocol-persistence-dm-rules.md); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts); [chat-client.ts](../../packages/shared/src/chat-client.ts); [RoomView.tsx](../../app/src/features/chat/RoomView.tsx) |
 | L13.6.22 | Real-Time Systems | Concurrent actions |  |
@@ -380,7 +380,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.03 | Gamification And Competitive Systems | Experience points | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (XP table); [idempotent-ledgers](../research/idempotent-ledgers.md); `XP` in `packages/shared/src/progression.ts` |
 | L13.10.04 | Gamification And Competitive Systems | Achievement systems | [progression-xp-curves](../research/progression-xp-curves.md) (achievement design); `ACHIEVEMENTS` in `packages/shared/src/progression.ts`; `app/src/features/progression/AchievementShelf.tsx` |
 | L13.10.05 | Gamification And Competitive Systems | Streak mechanics | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (streak definitions); `fold.ts`, `liveStreaks` in `workers/platform/src/routes/progression.ts` |
-| L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
+| L13.10.06 | Gamification And Competitive Systems | Challenge systems | [ADR 0025](../adr/0025-spectator-and-community-challenges.md) (community challenges); [design note](../research/community-challenge-design.md); [community-challenges.ts](../../packages/shared/src/community-challenges.ts) (`scoreChallenge`); [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (challenges); `questSet` in `packages/shared/src/progression.ts`; `app/src/features/progression/QuestsPage.tsx` |
 | L13.10.07 | Gamification And Competitive Systems | Player levels | [progression-xp-curves](../research/progression-xp-curves.md) (XP curves); `xpForLevel`/`levelForXp` in `packages/shared/src/progression.ts` |
 | L13.10.08 | Gamification And Competitive Systems | Reward systems | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (rewards are XP and badges only); claim route in `workers/platform/src/routes/progression.ts` |
 | L13.10.09 | Gamification And Competitive Systems | Leaderboard architecture || [leaderboard-architecture-d1](../research/leaderboard-architecture-d1.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md); `workers/platform/src/leaderboards/job.ts`, `rebuild.ts`, `aggregate.ts` (per-day totals) |
