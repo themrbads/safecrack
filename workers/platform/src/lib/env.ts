@@ -85,6 +85,8 @@ export interface Env {
   TELEGRAM_BOT_USERNAME?: string;
   /** Var. Public app URL put in bot posts; the cron job has no request to take it from. */
   PUBLIC_APP_URL?: string;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {

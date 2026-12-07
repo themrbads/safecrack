@@ -15,6 +15,7 @@ import { leaderboardsJob } from "./leaderboards/job";
 import { crowdRollupJob } from "./insights/job";
 import type { Env } from "./lib/env";
 import { log } from "./lib/log";
+import { socialNightly } from "./social/discovery";
 import { notificationsJob } from "./notifications/jobs";
 import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
@@ -41,6 +42,7 @@ export const jobs: Job[] = [
   oracleJob,
   // Minute % 5 === 3 only; at most 6 subrequests (see bots/job.ts). Needs FEATURE_BOTS and a Telegram token.
   botsJob,
+  socialNightly,
   // Runs on minute % 5 === 4 only; at most about 18 subrequests (see profiles/job.ts).
   statsRollupJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
