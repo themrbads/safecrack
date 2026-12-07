@@ -36,6 +36,11 @@ export default defineConfig(async () => ({
           NONCE_SECRET: "test-nonce-secret",
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
+          // Production runs everything on; the suites that test "flag off" start from off and switch on.
+          FEATURE_LEADERBOARDS: "off",
+          FEATURE_MODES: "off",
+          FEATURE_PUSH: "off",
+          FEATURE_BLINK_BUY: "off",
           FEATURE_CHAT: "on",
           FEATURE_CHAT_DMS: "on",
           FEATURE_CHAT_GROUPS: "on",
