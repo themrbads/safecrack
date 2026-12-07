@@ -19,6 +19,8 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
+//   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
 //   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
 //   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
@@ -48,6 +50,8 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "developer_portal"
+  | "embed_widget"
   | "oracle_panel"
   | "credentials"
   | "bots"

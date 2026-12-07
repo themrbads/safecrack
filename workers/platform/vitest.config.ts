@@ -47,6 +47,8 @@ export default defineConfig(async () => ({
           FEATURE_NOTIFICATIONS: "on",
           FEATURE_COMMUNITIES: "on",
           FEATURE_PROGRESSION: "on",
+          FEATURE_EMBED: "on",
+          FEATURE_DEVELOPER_PORTAL: "on",
           FEATURE_PUBLIC_API: "on",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({
