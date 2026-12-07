@@ -9,6 +9,7 @@ import { communities } from "./communities";
 import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { publicApi } from "./public";
+import { webhooks } from "./webhooks";
 import { leaderboards } from "./leaderboards";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
@@ -48,3 +49,5 @@ routes.route("/", chainRoutes);
 routes.route("/", discussions);
 // Public REST API, API keys and developer account (workstream: public-api).
 routes.route("/", publicApi);
+// Webhook endpoints and the event poll (workstream: sdk-webhooks).
+routes.route("/", webhooks);

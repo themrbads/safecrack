@@ -47,6 +47,8 @@ export default defineConfig(async () => ({
           FEATURE_COMMUNITIES: "on",
           FEATURE_PROGRESSION: "on",
           FEATURE_PUBLIC_API: "on",
+          FEATURE_WEBHOOKS: "on",
+          WEBHOOK_MASTER_SECRET: "test-webhook-master-secret",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({
             VAPID_PUBLIC_KEY: k.publicKey,
