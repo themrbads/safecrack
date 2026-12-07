@@ -16,6 +16,8 @@ import { CommunityPage } from "../features/communities/CommunityPage";
 import { CreateCommunity } from "../features/communities/CreateCommunity";
 import { useFlag } from "../lib/flags";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
+import { AnalyticsRoute } from "../features/analytics/routes";
+import { HowItWorksRoute } from "../features/assistant/HowItWorksRoute";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
 import { ChallengePage } from "../features/community-challenges/ChallengePage";
 import { ChallengesPage } from "../features/community-challenges/ChallengesPage";
@@ -79,6 +81,8 @@ export const routes: RouteObject[] = [
       { path: "modes/:pool", element: <ModeVaultPage /> },
       { path: "leaderboard", element: <LeaderboardPage /> },
       { path: "insights", element: <InsightsRoute /> },
+      { path: "admin/analytics", element: <AnalyticsRoute /> },
+      { path: "assistant/how-it-works", element: <HowItWorksRoute /> },
       { path: "vault/:roundId", element: <RoundRoute fallback={<VaultRound />} /> },
       { path: "quests", element: <QuestsPage /> },
       // Extras (oracle panel, credentials, bots and the phone QR): each loads on demand and sends you home with its flag off.

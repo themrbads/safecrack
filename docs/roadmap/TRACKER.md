@@ -432,19 +432,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F7.4.05 | Ai Community Features | Moderation assistance | W5 | ai-market-community | review | #66 | classifier raises to hold only, never block; moderator row with why-held and right/wrong marks (`ai_feedback`); `MODERATION_CLASSIFIER=ai` |
 | F7.4.06 | Ai Community Features | Spam detection | W5 | ai-market-community | review | #66 | heuristic signals first, model only in the grey band or for new accounts, 150 calls a day |
 | F7.4.07 | Ai Community Features | Search across community discussions | W5 | ai-market-community | review | #66 | Vectorize `safecrack-posts` (needs HUMAN-NEEDED H-AIMC); keyword fallback until then; 20 searches a day per player |
-| F7.5.01 | Ai Engineering Concepts | Large language models | W5 | analytics-data | todo |  |  |
-| F7.5.02 | Ai Engineering Concepts | Prompt engineering | W5 | analytics-data | todo |  |  |
-| F7.5.03 | Ai Engineering Concepts | Structured outputs | W5 | analytics-data | todo |  |  |
-| F7.5.04 | Ai Engineering Concepts | Function calling | W5 | analytics-data | todo |  |  |
-| F7.5.05 | Ai Engineering Concepts | Tool calling | W5 | analytics-data | todo |  |  |
-| F7.5.06 | Ai Engineering Concepts | Embeddings | W5 | analytics-data | todo |  |  |
-| F7.5.07 | Ai Engineering Concepts | Vector databases | W5 | analytics-data | todo |  |  |
-| F7.5.08 | Ai Engineering Concepts | Retrieval-Augmented Generation | W5 | analytics-data | todo |  |  |
-| F7.5.09 | Ai Engineering Concepts | AI evaluation | W5 | analytics-data | todo |  |  |
-| F7.5.10 | Ai Engineering Concepts | Hallucination prevention | W5 | analytics-data | todo |  |  |
-| F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | todo |  |  |
-| F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | todo |  |  |
-| F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | todo |  |  |
+| F7.5.01 | Ai Engineering Concepts | Large language models | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.02 | Ai Engineering Concepts | Prompt engineering | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.03 | Ai Engineering Concepts | Structured outputs | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.04 | Ai Engineering Concepts | Function calling | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.05 | Ai Engineering Concepts | Tool calling | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.06 | Ai Engineering Concepts | Embeddings | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.07 | Ai Engineering Concepts | Vector databases | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.08 | Ai Engineering Concepts | Retrieval-Augmented Generation | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.09 | Ai Engineering Concepts | AI evaluation | W5 | analytics-data | review |  | eval harness scripts/ai-eval.mjs built and tested; first run is a dry run (assistant not on main), see docs/analytics/ai-eval-results.md |
+| F7.5.10 | Ai Engineering Concepts | Hallucination prevention | W5 | analytics-data | review |  | grounded-number check in the harness and the validator toggle on /assistant/how-it-works |
+| F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
 | F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag; Lighthouse checks allowed |
 | F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag |
 | F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | review | #12 | `lib/wallets/standard.ts`; docs/research/wallet-standard.md |
@@ -626,8 +626,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | review | #12 | identified persons per month; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.11 | Product Analytics | Retention | W1 | app-foundation | review | #12 | PostHog retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.12 | Product Analytics | Churn | W1 | app-foundation | review | #12 | inverse of retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
-| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  | needs communities first; add events there using analytics-events.md |
-| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  | needs tournaments first; add events there using analytics-events.md |
+| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | review |  | fires `community_joined` and `community_post_created` |
+| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  | event `tournament_joined` is defined and tested (packages/shared/src/analytics.ts) but nothing fires it: tournaments don't exist yet |
 | F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | review | #12 | `share_clicked` → `ticket_tailed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | review | #11 | Hono /api/v1 |
 | F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | review | #11 | request ids, body limit, JSON logs |
@@ -878,13 +878,13 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | review | #33 | 
 | P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | review | #33 | 
 | P11.07 | Notification Infrastructure | Notification history | W3 | notifications | review | #33 | 
-| P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | todo |  |  |
-| P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | todo |  |  |
-| P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | todo |  |  |
-| P12.04 | Analytics Platform | Player analytics | W5 | analytics-data | todo |  |  |
-| P12.05 | Analytics Platform | Crowd sentiment analytics | W5 | analytics-data | todo |  |  |
-| P12.06 | Analytics Platform | Historical performance | W5 | analytics-data | todo |  |  |
-| P12.07 | Analytics Platform | Product dashboards | W5 | analytics-data | todo |  |  |
+| P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | partial |  | `community_joined`, `community_post_created` fire; `assistant_asked`, `ai_answer_rated`, `tournament_joined` are defined and tested but fired by features not on main yet |
+| P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.04 | Analytics Platform | Player analytics | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.05 | Analytics Platform | Crowd sentiment analytics | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.06 | Analytics Platform | Historical performance | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.07 | Analytics Platform | Product dashboards | W5 | analytics-data | review |  | /admin/analytics behind `analytics_admin` and FEATURE_ANALYTICS (both off); ADR 0037 |
 | P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | todo |  |  |
 | P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | todo |  |  |
 | P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | todo |  |  |

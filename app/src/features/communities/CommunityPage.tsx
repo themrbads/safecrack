@@ -6,6 +6,7 @@ import { cardName } from "@safecrack/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { track } from "../../lib/analytics";
 import { currentAccount } from "../../lib/auth";
 import { useFlag } from "../../lib/flags";
 import { plural } from "../../lib/format";
@@ -42,7 +43,10 @@ function JoinBox({ c, signedIn }: { c: Page; signedIn: boolean }) {
         invite,
         rulesVersion: agree ? (needVersion ?? c.rulesVersion) : !c.rules.length && !c.restricted ? c.rulesVersion : undefined,
       }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      track("community_joined", { join_mode: c.joinMode, from: invite ? "invite" : "discover" });
+      refresh();
+    },
     onError: (e) => {
       if (e instanceof CommunityError && e.details?.problem === "rules") {
         setNeedRules(e.details.rules ?? c.rules);

@@ -39,6 +39,7 @@ import {
 } from "../../components/ui";
 import { useFlag } from "../../lib/flags";
 import * as theme from "../../lib/theme";
+import { DataDemo } from "./DataDemo";
 
 /**
  * Every shared part on one page, for checking light and dark at 1440 and 400 px.
@@ -235,6 +236,8 @@ export function UiGallery() {
           </Card>
         </Grid>
       </Section>
+
+      <DataDemo />
 
       <Section title="Code block and table">
         <Grid min={420}>

@@ -47,6 +47,8 @@
     "FEATURE_DISCUSSION_IMAGES": "off",
     "FEATURE_INSIGHTS": "on",
     "FEATURE_PROGRESSION": "on",
+    // Admin analytics dashboards and the rollup job (workstream: analytics-data). Off in both envs.
+    "FEATURE_ANALYTICS": "on",
     // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
     "FEATURE_NOTIFICATIONS": "on",
     "FEATURE_PUSH": "on",
@@ -151,6 +153,7 @@
         "FEATURE_DISCUSSIONS": "on",
         "FEATURE_DISCUSSION_IMAGES": "off",
         "FEATURE_INSIGHTS": "on",
+        "FEATURE_ANALYTICS": "on",
         "FEATURE_PROGRESSION": "on",
         // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
         "FEATURE_NOTIFICATIONS": "on",

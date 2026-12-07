@@ -3,6 +3,7 @@
 import { challengesJob } from "./challenges/job";
 import { aiCommunityJob } from "./aicommunity";
 import { aiMarketJob } from "./aimarket";
+import { analyticsJob } from "./analytics/job";
 import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
@@ -82,6 +83,9 @@ export const jobs: Job[] = [
   aiMarketJob,
   // ai-community: at most 5 subrequests and 8 D1 calls a tick, one thing per tick (aicommunity/job.ts).
   aiCommunityJob,
+  // Analytics rollup (ADR 0037): minute 23 hourly, plus catch-up ticks at minute % 10 === 3 only
+  // while work is left. No outside requests; at most 6 D1 calls a tick (analytics/rollup.ts MAX_CALLS).
+  analyticsJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,

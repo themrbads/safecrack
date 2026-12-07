@@ -13,6 +13,7 @@ import { game } from "./game";
 import { profileRoutes } from "./profiles";
 import { publicApi } from "./public";
 import { leaderboards } from "./leaderboards";
+import { analytics } from "./analytics";
 import { insights } from "./insights";
 import { chainRoutes } from "./chain";
 import { notificationRoutes } from "./notifications";
@@ -54,6 +55,8 @@ routes.route("/", partnerRoutes);
 routes.route("/", modes);
 routes.route("/", leaderboards);
 routes.route("/", insights);
+// Admin analytics dashboards (workstream: analytics-data).
+routes.route("/", analytics);
 routes.route("/", realtimeRoutes);
 routes.route("/", safety);
 // Public vault snapshot for spectators (workstream: spectator-events).
