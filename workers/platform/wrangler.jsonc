@@ -68,6 +68,9 @@
     "FEATURE_SOLANA_PAY": "on",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "on",
+    // Spectator mode (snapshot, reactions) and community challenges. Anything but "on" fails closed.
+    "FEATURE_SPECTATOR": "on",
+    "FEATURE_COMMUNITY_CHALLENGES": "on",
     // Head-to-head duels: routes, notifications and the cron job. Anything but "on" fails closed.
     "FEATURE_HEAD_TO_HEAD": "on",
     // sharing-growth (docs/adr/0007): "on" turns each on.
@@ -158,6 +161,8 @@
         "FEATURE_SOLANA_PAY": "on",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "on",
+        "FEATURE_SPECTATOR": "on",
+        "FEATURE_COMMUNITY_CHALLENGES": "on",
         "FEATURE_HEAD_TO_HEAD": "on",
         "FEATURE_SHARE": "on",
         "FEATURE_REFERRALS": "on",

@@ -4,6 +4,7 @@ import { challengesJob } from "./challenges/job";
 import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
+import { communityChallengesJob } from "./community-challenges";
 import { mediaCleanupJob, trendingJob } from "./discussions";
 import { leaderboardsJob } from "./leaderboards/job";
 // (insights.crowd caps itself at RUN_CALLS = 14 calls for its work, about 25 in all.)
@@ -72,6 +73,7 @@ export const jobs: Job[] = [
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,
+  communityChallengesJob,
 ];
 
 // Deferred minute-keyed jobs wait in KV, as {job name: the scheduled time that was missed}. One

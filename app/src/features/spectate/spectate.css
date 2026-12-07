@@ -1,0 +1,107 @@
+/* Spectator screens: layout and feature-only visuals (lean bar, reaction burst). Parts come from components/ui. */
+.sp-layout {
+  display: grid;
+  gap: var(--s-6);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+}
+.sp-aside {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .sp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sp-lean {
+  display: flex;
+  height: var(--s-2);
+  border-radius: var(--r-1);
+  border: 1px solid var(--line-3);
+  overflow: hidden;
+  background: var(--bg-3);
+}
+.sp-lean > span {
+  background: var(--ink-1);
+  transition: width var(--t-base) var(--ease-out);
+}
+.sp-calls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sp-lean-note {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.sp-leg {
+  display: grid;
+  gap: var(--s-2);
+  padding-block: var(--s-3);
+  border-bottom: 1px solid var(--line-1);
+}
+.sp-leg:last-child {
+  border-bottom: 0;
+}
+.sp-leg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+}
+.sp-verdict {
+  min-width: 4.5rem;
+  text-align: center;
+}
+.sp-flip {
+  animation: sp-flip var(--t-weighty) var(--ease-emph) both;
+}
+@keyframes sp-flip {
+  from {
+    opacity: 0;
+    transform: translateY(var(--s-2));
+  }
+}
+.sp-reactions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.sp-react {
+  min-height: var(--control-h);
+  font-size: var(--fs-h3);
+}
+.sp-burst {
+  margin: var(--s-3) 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.sp-burst > span {
+  animation: sp-pop var(--t-base) var(--ease-out) both;
+}
+@keyframes sp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.sp-chat {
+  min-height: 22rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-flip,
+  .sp-burst > span {
+    animation: none;
+  }
+}

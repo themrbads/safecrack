@@ -21,6 +21,8 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   spectator        /watch/:target and /t/:tournament/live: watch a vault without an account (Worker needs FEATURE_SPECTATOR=on)
+//   community_challenges  /challenges/c: community vs community challenges (Worker needs FEATURE_COMMUNITY_CHALLENGES=on)
 //   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
 //   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
 //   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
@@ -53,6 +55,8 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "spectator"
+  | "community_challenges"
   | "tournaments"
   | "developer_portal"
   | "embed_widget"
