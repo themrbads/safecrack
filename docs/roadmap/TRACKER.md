@@ -469,7 +469,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | review | #11 | 20k µlamports on our txs; relayed priority fee capped at 200k |
 | F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | review | #11 | SetComputeUnitLimit ≤ 400k enforced by the relayer |
 | F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  | indexer workstream's ticket history API |
-| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | building |  | Pyth accounts read by oracleJob (D1). [ADR 0034](../adr/0034-solana-extras.md); behind FEATURE_ORACLE_PANEL |
+| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | review | #56 | Pyth accounts read by oracleJob (D1). [ADR 0034](../adr/0034-solana-extras.md); behind FEATURE_ORACLE_PANEL |
 | F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | partial |  | Researched, not built: Crossbar is dev-only rate limited and unreachable from here. [ADR 0034](../adr/0034-solana-extras.md) D2 |
 | F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | building |  | SOL/USD in /api/v1/oracle/status |
 | F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | building |  | BTC/USD in /api/v1/oracle/status |
@@ -488,9 +488,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | review | #13 | IDL-driven decoder + order-free apply; events → safecrack-events queue + VaultRoom |
 | F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | review | #13 | Cursor backfill in the cron + scripts/reindex.mjs (full rebuild + verify) |
 | F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | review | #13 | POST /api/v1/internal/helius, constant-time secret check, dedupe by signature |
-| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
-| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | building |  | Non-transferable Token-2022 mint, metadata in the mint. Backend done, devnet smoke pending ([HUMAN-NEEDED](HUMAN-NEEDED.md)). [ADR 0034](../adr/0034-solana-extras.md) D4; FEATURE_CREDENTIALS |
-| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | building |  | Claim needs the player's signed message; hidden wallets must confirm the public link. Gallery UI next. FEATURE_CREDENTIALS |
+| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | partial | #56 | QR code on /connect opens the vault (hand-written encoder, no network). Ticket purchase by wallet scan needs the sharing-growth Actions endpoint. FEATURE_SOLANA_PAY. [ADR 0034](../adr/0034-solana-extras.md) D3 |
+| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | review | #56 | Non-transferable Token-2022 mint, metadata in the mint. Backend done, devnet smoke pending ([HUMAN-NEEDED](HUMAN-NEEDED.md)). [ADR 0034](../adr/0034-solana-extras.md) D4; FEATURE_CREDENTIALS |
+| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | review | #56 | Claim needs the player's signed message; hidden wallets must confirm the public link. Gallery UI next. FEATURE_CREDENTIALS |
 | F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | todo |  |  |
 | F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | building |  | Seasonal achievements use the same claim flow (`id@season`). Gallery UI next. FEATURE_CREDENTIALS |
 | F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | todo |  |  |
@@ -605,8 +605,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | review | #33 | 
 | F10.3.11 | Notification System | Notification preferences | W3 | notifications | review | #33 | 
 | F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
-| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | building |  | POST /api/v1/bots/telegram, commands and result posts; needs TELEGRAM_BOT_TOKEN and secret (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D7 |
-| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | building |  | Discord interactions and channel-webhook formatter; needs DISCORD_PUBLIC_KEY (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D6 |
+| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | review | #56 | POST /api/v1/bots/telegram, commands and result posts; needs TELEGRAM_BOT_TOKEN and secret (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D7 |
+| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | review | #56 | Discord interactions and channel-webhook formatter; needs DISCORD_PUBLIC_KEY (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D6 |
 | F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | todo |  |  |
 | F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | todo |  |  |
 | F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | todo |  |  |

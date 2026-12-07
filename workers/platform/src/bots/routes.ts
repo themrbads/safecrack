@@ -45,6 +45,7 @@ botRoutes.get("/bots/status", (c) => {
     telegram: {
       webhook: Boolean(c.env.TELEGRAM_WEBHOOK_SECRET),
       posts: Boolean(c.env.TELEGRAM_BOT_TOKEN),
+      username: c.env.TELEGRAM_BOT_USERNAME ?? null,
     },
   });
 });
