@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { currentAccount } from "../../lib/auth";
+import { useFlag } from "../../lib/flags";
 import { plural } from "../../lib/format";
 import { announcements, CommunityError, events, type MemberRow, members, type Page, page, req, requests } from "./api";
 import { TeamPanel } from "./TeamPanel";
@@ -221,6 +222,7 @@ function Posts({ c }: { c: Page }) {
 
 export function CommunityPage() {
   const slug = useParams().community ?? "";
+  const challenges = useFlag("community_challenges");
   const [params, setParams] = useSearchParams();
   const tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "posts";
   const who = useQuery({ queryKey: ["account"], queryFn: () => currentAccount(), staleTime: 60_000 });
@@ -288,6 +290,11 @@ export function CommunityPage() {
             {LABEL[t]}
           </button>
         ))}
+        {challenges && !c.restricted && (
+          <Link role="tab" aria-selected="false" className="btn btn-ghost" to={`/challenges/c?community=${c.slug}`}>
+            Challenges
+          </Link>
+        )}
         {team && (
           <button
             role="tab"

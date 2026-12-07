@@ -267,6 +267,8 @@ export const chatClientFrame = z.discriminatedUnion("t", [
     reply_to: z.number().int().min(1).optional(),
   }),
   z.object({ t: z.literal("typing") }),
+  /** Spectator reaction (vault and tournament rooms, FEATURE_SPECTATOR). Never stored. */
+  z.object({ t: z.literal("react"), emoji: z.string().max(8) }),
   z.object({ t: z.literal("read"), upto: z.number().int().min(0) }),
   z.object({ t: z.literal("resume"), since_seq: z.number().int().min(0) }),
   z.object({ t: z.literal("ping") }),
@@ -318,6 +320,8 @@ export type ChatServerFrame =
   /** Your message was held for review: only you see it, it has no seq. */
   | { t: "held"; id: string; cid?: string; text: string; at: number }
   | { t: "typing"; who: string[] }
+  /** Reaction counts of the last 5 s window (spectator mode). Counts only, never stored. */
+  | { t: "reactions"; counts: Record<string, number> }
   | { t: "read"; who: string; upto: number }
   | { t: "presence"; count: number }
   | { t: "state"; status: RoomStatus; read_only: boolean }
