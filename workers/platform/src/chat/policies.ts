@@ -5,9 +5,9 @@
 import { parseMessageId, parseRoomId, roomIdFor } from "@safecrack/shared/chat";
 import { type Permission, permissionsFor } from "@safecrack/shared/safety";
 import type { Env } from "../lib/env";
-import { chatRoom, memberOf } from "./access";
+import { chatRoom, kindEnabled, memberOf } from "./access";
 import { safety, type Verdict } from "./deps";
-import { findDmRoom } from "./dm-pairs";
+import { dmRoomFor, findDmRoom, REQUEST_RESERVATION_SECS } from "./dm-pairs";
 import { scopeFor } from "./rules";
 
 const OK: Verdict = { ok: true };
@@ -84,12 +84,30 @@ export const dmPolicy = {
     participantOf(env, reporter, targetId),
 };
 
+async function reportableMessage(env: Env, id: string) {
+  const target = parseMessageId(id);
+  const room = target && parseRoomId(target.roomId);
+  if (!target || !room || !kindEnabled(env, room.kind)) return null;
+  const exists = await env.DB.prepare("SELECT 1 FROM chat_rooms WHERE id = ? AND kind = ?")
+    .bind(target.roomId, room.kind)
+    .first();
+  return exists ? { target, room } : null;
+}
+
 /** Message ids are "<roomId>#<seq>" (or "#h<n>" for a held one). */
 export const messageAdapter = {
+  async authorizeReport(env: Env, reporter: string, id: string): Promise<boolean> {
+    const parsed = await reportableMessage(env, id);
+    if (!parsed) return false;
+    const { room } = parsed;
+    if (room.kind === "dm" || room.kind === "group") return participantOf(env, reporter, id);
+    const scope = scopeFor(room.kind, room.ref);
+    return safety.scopePolicy(scope.kind).canRead(env, reporter, scope.id);
+  },
   async describe(env: Env, id: string) {
-    const p = parseMessageId(id);
-    const room = p && parseRoomId(p.roomId);
-    if (!p || !room) return null;
+    const parsed = await reportableMessage(env, id);
+    if (!parsed) return null;
+    const { target: p, room } = parsed;
     const m = await chatRoom(env, p.roomId).getMessage(p.seq, p.held);
     if (!m) return null;
     return {
@@ -121,18 +139,54 @@ export const messageAdapter = {
   ) {
     // prune_at is "wake me at": the room works out when its next item expires. Each room woken is
     // a Durable Object request, so a tick wakes at most 3 (the rest wait for the next one).
+    const now = nowSecs();
     const { results } = await env.DB.prepare(
-      "SELECT id FROM chat_rooms WHERE prune_at IS NOT NULL AND prune_at < ? ORDER BY prune_at LIMIT ?",
+      `SELECT id, kind, status, closes_at FROM chat_rooms
+        WHERE prune_at IS NOT NULL AND prune_at <= ? ORDER BY prune_at LIMIT ?`,
     )
-      .bind(nowSecs(), Math.min(limit, PRUNE_ROOMS_PER_TICK))
-      .all<{ id: string }>();
+      .bind(now, Math.min(limit, PRUNE_ROOMS_PER_TICK))
+      .all<{ id: string; kind: string; status: string; closes_at: number | null }>();
     let changed = 0;
     for (const r of results) {
-      changed += await chatRoom(env, r.id).prune(cutoffs, limit - changed);
+      const stub = chatRoom(env, r.id);
+      if (r.kind === "dm" && (await retireAbandonedRequest(env, r.id, now))) {
+        await stub.clear();
+        changed++;
+      } else if (
+        r.kind === "dm" &&
+        r.status === "closed" &&
+        r.closes_at !== null &&
+        r.closes_at <= now
+      ) {
+        await stub.clear();
+        changed++;
+      } else {
+        changed += await stub.prune(cutoffs, limit - changed);
+      }
     }
     return changed;
   },
 };
+
+/**
+ * A first DM message that was stored but never published (a lost worker, a failed write) is
+ * dropped once its reservation lapses: the pair moves to a fresh room and gets the attempt back.
+ * True when the old room was retired and should be cleared.
+ */
+async function retireAbandonedRequest(env: Env, room: string, now: number): Promise<boolean> {
+  const stale = await env.DB.prepare(
+    `SELECT sender, recipient FROM chat_requests
+      WHERE room_id = ?1 AND status = 'preparing' AND updated_at <= ?2 LIMIT 1`,
+  )
+    .bind(room, now - REQUEST_RESERVATION_SECS)
+    .first<{ sender: string; recipient: string }>();
+  if (!stale) return false;
+  await dmRoomFor(env, stale.sender, stale.recipient); // rotates the pair off this room
+  const closed = await env.DB.prepare("SELECT 1 FROM chat_rooms WHERE id = ? AND status = 'closed'")
+    .bind(room)
+    .first();
+  return closed !== null;
+}
 
 /**
  * A block between two wallets: their DM is closed for both (its messages are kept out of sight
@@ -151,10 +205,13 @@ export async function onBlock(env: Env, blocker: string, blocked: string): Promi
       ).bind(room, now),
       env.DB.prepare(
         `UPDATE chat_requests SET status = 'declined', updated_at = ?2
-         WHERE room_id = ?1 AND status = 'pending'`,
+         WHERE room_id = ?1 AND status IN ('preparing', 'pending')`,
       ).bind(room, now),
+      env.DB.prepare(
+        "UPDATE chat_rooms SET status = 'closed' WHERE id = ? AND status != 'closed'",
+      ).bind(room),
     ]);
-    if (res[0]?.meta.changes) {
+    if (res.some((r) => r.meta.changes)) {
       const stub = chatRoom(env, room);
       for (const w of [blocker, blocked]) await stub.memberChanged(w, { gone: true });
       // Not clear(): a harasser could erase the evidence before the other side reports. The

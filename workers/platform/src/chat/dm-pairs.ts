@@ -3,6 +3,8 @@
 import { dmRef, roomIdFor } from "@safecrack/shared/chat";
 import type { Env } from "../lib/env";
 
+export const REQUEST_RESERVATION_SECS = 60 * 60;
+
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
 const sorted = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a]);
@@ -34,18 +36,38 @@ export async function dmRoomFor(env: Pick<Env, "DB">, x: string, y: string): Pro
   const found = await findDmRoom(env, x, y);
   const [a, b] = sorted(x, y);
   if (found) {
-    const closed = await env.DB.prepare(
-      "SELECT 1 AS n FROM chat_members WHERE room_id = ? AND status = 'removed' LIMIT 1",
-    )
-      .bind(found)
-      .first();
-    if (!closed) return found;
-    // Only the first of two parallel callers swaps the id; the other reads the new one.
-    await env.DB.prepare(
-      "UPDATE chat_dm_pairs SET room_id = ?1 WHERE a = ?2 AND b = ?3 AND room_id = ?4",
-    )
-      .bind(roomIdFor("dm", newRef()), a, b, found)
-      .run();
+    const now = nowSecs();
+    const before = now - REQUEST_RESERVATION_SECS;
+    const expired = `EXISTS (SELECT 1 FROM chat_requests WHERE room_id = ?1
+      AND ((sender = ?2 AND recipient = ?3) OR (sender = ?3 AND recipient = ?2))
+      AND status = 'preparing' AND updated_at <= ?4)`;
+    const closed = `EXISTS (SELECT 1 FROM chat_rooms WHERE id = ?1 AND status = 'closed')
+      OR EXISTS (SELECT 1 FROM chat_members WHERE room_id = ?1 AND status = 'removed')`;
+    const mayRotate = `(${closed} OR ${expired})`;
+    const old = await env.DB.prepare(`SELECT ${mayRotate} AS rotate`)
+      .bind(found, a, b, before)
+      .first<{ rotate: number }>();
+    if (!old?.rotate) return found;
+
+    // Publication and rotation both check the current room in a D1 transaction. Only
+    // expire an attempt that is still unpublished, give back the attempt it used (nobody
+    // saw it) and mark its old text for cleanup.
+    const obsolete = `NOT EXISTS (SELECT 1 FROM chat_dm_pairs WHERE a = ?2 AND b = ?3 AND room_id = ?1)`;
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE chat_dm_pairs SET room_id = ?5 WHERE a = ?2 AND b = ?3 AND room_id = ?1 AND ${mayRotate}`,
+      ).bind(found, a, b, before, roomIdFor("dm", newRef())),
+      env.DB.prepare(
+        `UPDATE chat_rooms SET status = 'closed', closes_at = ?5,
+          prune_at = MIN(COALESCE(prune_at, ?5), ?5)
+          WHERE id = ?1 AND ${obsolete} AND ${expired}`,
+      ).bind(found, a, b, before, now),
+      env.DB.prepare(
+        `UPDATE chat_requests SET status = 'declined', attempts = MAX(attempts - 1, 0)
+          WHERE room_id = ?1 AND ((sender = ?2 AND recipient = ?3) OR (sender = ?3 AND recipient = ?2))
+            AND status = 'preparing' AND updated_at <= ?4 AND ${obsolete}`,
+      ).bind(found, a, b, before),
+    ]);
     return (await findDmRoom(env, x, y)) as string;
   }
   await env.DB.prepare(

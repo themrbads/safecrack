@@ -12,10 +12,12 @@ interface Fake {
   removed: boolean;
   appeal: { text: string } | null;
   adminCalls: number;
+  blocks: { wallet: string | null; ref: string; createdAt: number }[];
+  unblocked: string[];
 }
 
 async function setup(page: Page, role: string | null = "global_mod"): Promise<Fake> {
-  const f: Fake = { accepted: false, role, reports: [], removed: false, appeal: null, adminCalls: 0 };
+  const f: Fake = { accepted: false, role, reports: [], removed: false, appeal: null, adminCalls: 0, blocks: [], unblocked: [] };
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await new MockApi({ funded: true }).attach(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -89,7 +91,13 @@ async function setup(page: Page, role: string | null = "global_mod"): Promise<Fa
       f.appeal = body;
       return json(route, { id: 1 }, 201);
     }
-    if (path === "/blocks") return json(route, { blocks: [] });
+    if (path === "/blocks") return json(route, { blocks: f.blocks });
+    if (path.startsWith("/blocks/") && req.method() === "DELETE") {
+      const ref = path.slice("/blocks/".length);
+      f.unblocked.push(ref);
+      f.blocks = f.blocks.filter((b) => b.ref !== ref);
+      return json(route, { wallet: null, blocked: false });
+    }
     if (path === "/me/sessions")
       return json(route, { sessions: [{ id: "a", createdAt: 1, lastSeen: 1_700_000_000, expiresAt: 2, current: true }] });
     return json(route, { error: { message: "Not mocked" } }, 404);
@@ -170,4 +178,27 @@ test("a player who isn't a moderator sees no queue even with the flag on", async
   await page.goto("/play/mod?flags=moderation_tools");
   await expect(page.getByText("This page is for moderators.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Reported items" })).toBeHidden();
+});
+
+test("unblocks a hidden wallet from safety settings without showing its reference", async ({ page }) => {
+  const browserErrors: string[] = [];
+  page.on("pageerror", (error) => browserErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() !== "warning" && message.type() !== "error") return;
+    if (message.text() === "Service Worker registration blocked by Playwright") return;
+    if (/fonts\.(googleapis|gstatic)\.com/.test(message.location().url)) return;
+    browserErrors.push(message.text());
+  });
+  const f = await setup(page);
+  const ref = "b_0123456789abcdef0123456789abcdef";
+  f.blocks.push({ wallet: null, ref, createdAt: 1_700_000_000 });
+  await page.goto("/play/settings/safety");
+  const blocked = page.getByRole("region", { name: "Blocked players" });
+  await expect(blocked.getByText("Hidden wallet")).toBeVisible();
+  await expect(blocked).not.toContainText(ref);
+  await blocked.getByRole("button", { name: "Unblock" }).click();
+  await expect(blocked.getByText("You haven't blocked anyone.")).toBeVisible();
+  expect(f.unblocked).toEqual([ref]);
+  expect(browserErrors).toEqual([]);
+  await axe(page);
 });
