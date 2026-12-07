@@ -57,6 +57,8 @@
     "FEATURE_CHAT": "off",
     "FEATURE_CHAT_DMS": "off",
     "FEATURE_CHAT_GROUPS": "off",
+    // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
+    "FEATURE_SOCIAL_GRAPH": "off",
     // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
     "FEATURE_AI_MARKET": "off",
     "FEATURE_AI_COMMUNITY": "off",
@@ -129,6 +131,8 @@
         "FEATURE_CHAT": "off",
         "FEATURE_CHAT_DMS": "off",
         "FEATURE_CHAT_GROUPS": "off",
+        // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
+        "FEATURE_SOCIAL_GRAPH": "off",
         // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
         "FEATURE_AI_MARKET": "off",
         "FEATURE_AI_COMMUNITY": "off",

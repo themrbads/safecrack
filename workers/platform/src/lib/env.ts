@@ -75,6 +75,8 @@ export interface Env {
   COINGECKO_API_KEY?: string;
   /** Vectorize index `safecrack-posts` (384 dimensions, cosine). Unbound: search stays keyword. */
   VECTORIZE?: VectorizeIndex;
+  /** Var. "on" turns on the social-graph routes (follows, feed, discovery, privacy, mutes). */
+  FEATURE_SOCIAL_GRAPH?: string;
 }
 
 export type AppBindings = {

@@ -11,6 +11,7 @@
 // a room object only on a change, so a quiet round costs about four object requests in total.
 import type { RoomStatus } from "@safecrack/shared/chat";
 import { CHAT_LIMITS, roomIdFor } from "@safecrack/shared/chat";
+import type { Job } from "../jobs";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { isLivePool } from "../realtime";
@@ -76,7 +77,11 @@ const rotate = <T>(list: T[], nowSecs: number): T[] => {
   return [...list.slice(at), ...list.slice(0, at)];
 };
 
-export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
+export async function syncVaultRooms(
+  env: Env,
+  nowMs: number,
+  ensureWrite?: () => void,
+): Promise<number> {
   if (!flagOn(env.FEATURE_CHAT)) return 0;
   const now = Math.floor(nowMs / 1000);
   // Open rounds that lock within the next day or locked in the last 2 h, and rounds closed
@@ -128,6 +133,7 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
     }
     if (have.status === want.status && !!have.read_only === want.readOnly) continue;
     if (calls >= MAX_ROOM_CALLS) continue; // D1 keeps the old state: the next tick gets it
+    ensureWrite?.();
     calls++;
     try {
       const stub = chatRoom(env, id);
@@ -153,6 +159,7 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
   for (const room of rotate([...existing.values()], now)) {
     if (seen.has(room.id) || room.closes_at === null || room.closes_at > now) continue;
     if (calls >= MAX_ROOM_CALLS) break;
+    ensureWrite?.();
     calls++;
     try {
       await chatRoom(env, room.id).clear();
@@ -175,9 +182,9 @@ export async function syncVaultRooms(env: Env, nowMs: number): Promise<number> {
   return changed;
 }
 
-export const vaultRoomsJob = {
+export const vaultRoomsJob: Job = {
   name: "chat-vault-rooms",
-  run: async (env: Env, _ctx: ExecutionContext, scheduledTime: number) => {
-    await syncVaultRooms(env, scheduledTime);
+  run: async (env, _ctx, scheduledTime, budget) => {
+    await syncVaultRooms(env, scheduledTime, budget ? () => budget.d1.require(1) : undefined);
   },
 };
