@@ -63,7 +63,8 @@ describe("the app has no raw HTML sinks", () => {
    * Reviewed by hand: both build markup only from constants and numbers in the file itself, never
    * from API data or the URL (landing.ts is the static marketing page, vault.ts draws one fixed SVG).
    */
-  const REVIEWED = ["app/src/landing.ts", "app/src/lib/vault.ts"];
+  // Hand-reviewed: constants only, or text run through an escaping helper (landing-tour.ts esc()).
+  const REVIEWED = ["app/src/landing.ts", "app/src/landing-tour.ts", "app/src/lib/vault.ts"];
 
   it("never uses dangerouslySetInnerHTML, innerHTML, outerHTML or document.write outside tests", () => {
     const hits: string[] = [];

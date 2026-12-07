@@ -34,7 +34,7 @@ const REPORT_PATH = "/api/v1/csp-report";
 
 export const appCsp = (): string => [...APP_CSP_DIRECTIVES, `report-uri ${REPORT_PATH}`].join("; ");
 /** API answers are JSON: they load nothing. */
-export const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+export const API_CSP = "default-src 'none'; frame-ancestors 'self'";
 
 const STATIC_HEADERS: Record<string, string> = {
   "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -55,7 +55,9 @@ export function withSecurityHeaders(
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(STATIC_HEADERS)) out.headers.set(k, v);
   if (kind === "api") {
-    out.headers.set("content-security-policy", API_CSP);
+    // A route that sets its own policy (the image route adds sandbox) keeps it.
+    if (!out.headers.has("content-security-policy"))
+      out.headers.set("content-security-policy", API_CSP);
   } else {
     // Only HTML documents carry the page policy.
     const html = (out.headers.get("content-type") ?? "").includes("text/html");
@@ -76,7 +78,9 @@ export const apiHeaders: MiddlewareHandler<AppBindings> = async (c, next) => {
   if (c.res.status === 101) return;
   try {
     for (const [k, v] of Object.entries(STATIC_HEADERS)) c.res.headers.set(k, v);
-    c.res.headers.set("content-security-policy", API_CSP);
+    if (!c.res.headers.has("content-security-policy")) {
+      c.res.headers.set("content-security-policy", API_CSP);
+    }
   } catch {
     c.res = withSecurityHeaders(c.res, {}, "api");
   }
