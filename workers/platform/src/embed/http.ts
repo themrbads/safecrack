@@ -2,7 +2,6 @@
 // reached before the static files (wrangler.jsonc run_worker_first). Everything else under /embed/
 // is a 404; the widget's script and style are plain static files (/embed/widget.js, .css).
 import { embedDeepLink, type EmbedConfig, parseEmbedConfig } from "@safecrack/shared/embed";
-import type { Env } from "../lib/env";
 import { embedOn } from "./flag";
 import { widgetHeaders } from "./frame";
 import { LOADER_JS } from "./loader";
@@ -41,7 +40,10 @@ export function framePage(cfg: EmbedConfig, origin: string): string {
 `;
 }
 
-export async function handleEmbedRequest(request: Request, env: Env): Promise<Response | null> {
+export async function handleEmbedRequest(
+  request: Request,
+  env: { FEATURE_EMBED?: string },
+): Promise<Response | null> {
   const url = new URL(request.url);
   const isLoader = url.pathname === "/embed.js";
   if (!isLoader && url.pathname !== "/embed" && !url.pathname.startsWith("/embed/")) return null;

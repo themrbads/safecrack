@@ -1,0 +1,343 @@
+/* The vault widget (embed-portal). Runs inside the iframe at /embed/vault, so it shares the
+   design tokens (colours, type, spacing, dark theme) but none of the app's React parts: those would
+   weigh about 60 KB on a stranger's page. Fonts: IBM Plex when installed, system otherwise (no
+   web-font download from a third party's page). Everything here is full-bleed: the host rounds or
+   frames the iframe as it likes. */
+@import "../../tokens.css";
+
+:root {
+  --accent: var(--ink-1);
+  --on-accent: var(--on-ink);
+}
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+body {
+  background: var(--bg-2);
+  color: var(--ink-2);
+  overflow-x: hidden;
+}
+.w {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  min-width: 0;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.w[data-layout="full"] {
+  padding: var(--s-5);
+  gap: var(--s-5);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* head: brand left, state right */
+.w-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.w-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  color: var(--ink-1);
+  font-weight: var(--w-strong);
+  font-size: var(--fs-ui);
+}
+.w-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.w-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-1);
+  object-fit: contain;
+  flex: none;
+}
+.w-mark {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--ink-1);
+}
+.w-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: none;
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 1px var(--line-3);
+  color: var(--ink-1);
+  font-size: var(--fs-label);
+  font-weight: var(--w-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.w-state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-round);
+  background: var(--ink-4);
+}
+.w[data-state="open"] .w-state::before {
+  background: var(--signal);
+  animation: w-pulse 1.8s var(--ease-std) infinite;
+}
+.w[data-state="locked"] .w-state::before {
+  border-radius: 1px;
+  background: var(--ink-1);
+}
+.w[data-state="settled"] .w-state::before {
+  background: var(--hit);
+}
+@keyframes w-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* pot and clock */
+.w-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4) var(--s-5);
+}
+.w-label {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.w-fig {
+  margin: var(--s-1) 0 0;
+  color: var(--ink-1);
+  font-size: var(--fs-h2);
+  font-weight: var(--w-medium);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.w[data-layout="full"] .w-fig {
+  font-size: var(--fs-figure);
+  line-height: 1;
+}
+.w-sub {
+  margin: var(--s-1) 0 0;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.w-count {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--ink-1);
+  font-family: var(--mono);
+  font-size: var(--fs-h3);
+  font-weight: var(--w-medium);
+  line-height: 1.2;
+}
+.w-note {
+  margin: var(--s-1) 0 0;
+  max-width: 28ch;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+
+/* the five calls */
+.w-calls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-call {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-3);
+  align-items: center;
+}
+.w-call-name {
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.w-call-val {
+  color: var(--ink-1);
+  font-size: var(--fs-meta);
+  font-weight: var(--w-medium);
+  text-align: right;
+}
+.w-call-val[data-hit="true"] {
+  color: var(--hit);
+}
+.w-call-val[data-hit="false"] {
+  color: var(--ink-3);
+}
+/* A YES is filled, the rest of the bar is the outlined NO: never two colours for YES and NO. */
+.w-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 1px var(--line-3);
+  overflow: hidden;
+}
+.w-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+/* compact: the five calls as a strip of small meters, names are for screen readers */
+.w[data-layout="compact"] .w-calls {
+  flex-direction: row;
+  gap: var(--s-2);
+}
+.w[data-layout="compact"] .w-call {
+  flex: 1;
+  grid-template-columns: 1fr;
+}
+.w[data-layout="compact"] .w-call-name,
+.w[data-layout="compact"] .w-call-val {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.w[data-layout="compact"] .w-bar {
+  height: 12px;
+  border-radius: var(--r-1);
+}
+.w-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+
+/* tournament card */
+.w-tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+  color: var(--ink-1);
+  font-size: var(--fs-meta);
+}
+.w-tour b {
+  font-weight: var(--w-strong);
+}
+.w-tour span {
+  color: var(--ink-3);
+}
+
+/* the one link out, and the footer */
+.w-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  padding: 0 var(--s-4);
+  border-radius: var(--r-2);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-ui);
+  font-weight: var(--w-strong);
+  text-decoration: none;
+}
+.w-cta:hover {
+  filter: brightness(1.08);
+}
+.w a:focus-visible,
+.w button:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: 2px;
+}
+.w-cta:focus-visible {
+  outline-color: var(--ink-1);
+  box-shadow: 0 0 0 2px var(--bg-2);
+}
+.w-foot {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  text-align: center;
+}
+
+/* messages: loading, empty, error, paused, offline */
+.w-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+  color: var(--ink-1);
+  font-size: var(--fs-meta);
+}
+.w-msg[data-tone="error"] {
+  background: var(--danger-subtle);
+}
+.w-btn {
+  min-height: var(--control-h);
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--bg-1);
+  box-shadow: var(--edge);
+  color: var(--ink-1);
+  font: inherit;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.w-btn:hover {
+  background: var(--bg-4);
+}
+
+/* loading skeleton: shapes, no spinner; still when motion is reduced */
+.w-skel {
+  border-radius: var(--r-1);
+  background: linear-gradient(90deg, var(--bg-3), var(--bg-4), var(--bg-3));
+  background-size: 200% 100%;
+  animation: w-shimmer 1.4s linear infinite;
+}
+@keyframes w-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-skel,
+  .w[data-state="open"] .w-state::before {
+    animation: none;
+  }
+}
+.w[data-stale="true"] .w-top,
+.w[data-stale="true"] .w-calls {
+  opacity: 0.6;
+}

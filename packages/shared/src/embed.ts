@@ -2,7 +2,6 @@
 // read and cleaned, the public payload it shows, and the deep link back to Safecrack.
 // The loader (/embed.js), the frame page, the data route and the portal's widget builder all use
 // parseEmbedConfig, so a hostile value is dropped the same way everywhere.
-import { z } from "zod";
 
 export const EMBED_THEMES = ["light", "dark", "auto"] as const;
 export const EMBED_LAYOUTS = ["compact", "full"] as const;
@@ -173,43 +172,39 @@ export function embedSnippet(origin: string, cfg: Partial<EmbedConfig>): string 
   return `<div ${attrs.join(" ")}>${link}</div>\n<script async src="${origin}/embed.js"></script>`;
 }
 
-// ---- The payload of GET /api/v1/embed/vault. Aggregates only: no wallet, no ticket list. ----
+// ---- The payload of GET /api/v1/embed/vault. Aggregates only: no wallet, no ticket list.
+// The zod schemas are in embed-schema.ts so the widget (which only needs these types) stays small.
 
-export const zEmbedCall = z.object({
-  label: z.string(),
-  /** Share of tickets that called YES, 0 to 100, or null before the first ticket. */
-  yesPct: z.number().nullable(),
+export interface EmbedCall {
+  label: string;
+  /** Share of tickets that called YES, 0 to 100, or null before there are enough tickets. */
+  yesPct: number | null;
   /** After settlement: did this call come right. */
-  hit: z.boolean().nullable(),
-});
-
-export const zEmbedVault = z.object({
-  id: z.number().int(),
-  state: z.enum(["open", "locked", "settled", "void"]),
-  lockTs: z.number().int(),
-  endTs: z.number().int(),
+  hit: boolean | null;
+}
+export interface EmbedVault {
+  id: number;
+  state: "open" | "locked" | "settled" | "void";
+  lockTs: number;
+  endTs: number;
   /** Play-USDC, two decimals. For an unsettled vault: tickets times the ticket price plus the carry. */
-  pot: z.number(),
-  ticketPrice: z.number(),
-  tickets: z.number().int(),
-  calls: z.array(zEmbedCall),
-  winners: z.number().int().nullable(),
-});
-
-export const zEmbedTournament = z.object({
-  name: z.string(),
-  endsTs: z.number().int(),
-  players: z.number().int(),
-});
-
-export const zEmbedPayload = z.object({
+  pot: number;
+  ticketPrice: number;
+  tickets: number;
+  calls: EmbedCall[];
+  winners: number | null;
+}
+export interface EmbedTournament {
+  name: string;
+  endsTs: number;
+  players: number;
+}
+export interface EmbedPayload {
   /** Server time, seconds, so the client can run the countdown without trusting its own clock. */
-  now: z.number().int(),
-  vault: zEmbedVault.nullable(),
-  tournament: zEmbedTournament.nullable(),
-});
-export type EmbedVault = z.infer<typeof zEmbedVault>;
-export type EmbedPayload = z.infer<typeof zEmbedPayload>;
+  now: number;
+  vault: EmbedVault | null;
+  tournament: EmbedTournament | null;
+}
 
 /** Messages the frame sends its parent. The loader checks `origin` and `source` before using one. */
 export const EMBED_MESSAGE = "safecrack:embed";

@@ -1,6 +1,7 @@
 // embed-portal: the widget's loader, frame page, frame rules and public data.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { EMBED_DEFAULTS, zEmbedPayload } from "@safecrack/shared/embed";
+import { EMBED_DEFAULTS } from "@safecrack/shared/embed";
+import { zEmbedPayload } from "@safecrack/shared/embed-schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { EMBED_CACHE_SECS, resetEmbedCache, toEmbedVault } from "../src/embed/vault";
 import { LOADER_JS } from "../src/embed/loader";

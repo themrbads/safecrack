@@ -2,7 +2,8 @@
 // Public, no key, no cookies, aggregates only (src/embed/vault.ts). Behind FEATURE_EMBED.
 // Cost: the answer is built once per 5 s per isolate (a few D1 reads), and the widget asks once
 // per 10 s while visible, so a busy site costs Worker requests, not D1 reads.
-import { cleanHost, zEmbedPayload } from "@safecrack/shared/embed";
+import { cleanHost } from "@safecrack/shared/embed";
+import { zEmbedPayload } from "@safecrack/shared/embed-schema";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
