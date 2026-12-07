@@ -12,6 +12,8 @@ import { CreateCommunity } from "../features/communities/CreateCommunity";
 import { useFlag } from "../lib/flags";
 import { LeaderboardPage } from "../features/leaderboards/LeaderboardPage";
 import { InsightsRoute, RoundRoute } from "../features/insights/routes";
+import { ChallengePage } from "../features/community-challenges/ChallengePage";
+import { ChallengesPage } from "../features/community-challenges/ChallengesPage";
 import { LivePage } from "../features/live/LivePage";
 import { InboxPage } from "../features/notifications/InboxPage";
 import { PrefsPage } from "../features/notifications/PrefsPage";
@@ -21,6 +23,8 @@ import { Placeholder, VaultRound } from "../features/placeholders/Placeholder";
 import { MeStatsRoute, PlayerRoute } from "../features/profiles/routes";
 import { QuestsPage } from "../features/progression/QuestsPage";
 import { TailPage } from "../features/tail/TailPage";
+import { TournamentLive } from "../features/spectate/TournamentLive";
+import { WatchPage } from "../features/spectate/WatchPage";
 import { VaultPage } from "../features/vault/VaultPage";
 import { YouPage } from "../features/you/YouPage";
 import { AppShell } from "./AppShell";
@@ -91,6 +95,10 @@ export const routes: RouteObject[] = [
           </Flagged>
         ),
       },
+      { path: "watch/:target", element: <WatchPage /> },
+      { path: "t/:tournament/live", element: <TournamentLive /> },
+      { path: "challenges/c", element: <ChallengesPage /> },
+      { path: "challenges/c/:id", element: <ChallengePage /> },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
       { path: "chat", element: <ChatHomePage /> },
       { path: "chat/:roomId", element: <ChatRoomPage /> },

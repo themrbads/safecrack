@@ -19,6 +19,8 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   spectator        /watch/:target and /t/:tournament/live: watch a vault without an account (Worker needs FEATURE_SPECTATOR=on)
+//   community_challenges  /challenges/c: community vs community challenges (Worker needs FEATURE_COMMUNITY_CHALLENGES=on)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -44,6 +46,8 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "spectator"
+  | "community_challenges"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {
