@@ -110,47 +110,61 @@ export async function notifyPending(env: Env, limit = NOTIFY_PER_TICK): Promise<
   let sent = 0;
   for (const c of results) {
     if (!c.opp) continue;
-    const url = `/challenges/${c.id}`;
-    if (c.settled_at && !c.result_notified) {
-      const refund = c.winner === null;
-      for (const [to, other] of [
-        [c.challenger, c.opp],
-        [c.opp, c.challenger],
-      ] as const) {
-        const text = refund
-          ? "Your head-to-head ended in a refund"
-          : c.winner === to
-            ? "You won your head-to-head"
-            : "Your head-to-head is settled";
-        await notify(env, {
-          kind: "challenge_invite",
-          to,
-          actor: other,
-          ref: { type: "challenge", id: c.id },
-          dedupeKey: `ch:${c.id}:result:${to === c.challenger ? "c" : "o"}`,
-          data: { url, text },
-        });
-      }
+    try {
+      sent += await notifyOne(env, { ...c, opp: c.opp });
+    } catch (err) {
+      // One bad wallet must not starve the rest: give up on this row, log it, move on.
+      log("error", "challenges.notify_row_failed", { id: c.id, err: String(err) });
       await env.DB.prepare(
-        "UPDATE challenges SET result_notified = 1, accept_notified = 1 WHERE id = ?",
+        "UPDATE challenges SET accept_notified = 1, result_notified = CASE WHEN ? THEN 1 ELSE result_notified END WHERE id = ?",
       )
-        .bind(c.id)
+        .bind(c.settled_at ? 1 : 0, c.id)
         .run();
-      sent++;
-    } else if (c.accepted_at && !c.accept_notified) {
+    }
+  }
+  return sent;
+}
+
+async function notifyOne(env: Env, c: Pending & { opp: string }): Promise<number> {
+  let sent = 0;
+  const url = `/challenges/${c.id}`;
+  if (c.settled_at && !c.result_notified) {
+    const refund = c.winner === null;
+    for (const [to, other] of [
+      [c.challenger, c.opp],
+      [c.opp, c.challenger],
+    ] as const) {
+      const text = refund
+        ? "Your head-to-head ended in a refund"
+        : c.winner === to
+          ? "You won your head-to-head"
+          : "Your head-to-head is settled";
       await notify(env, {
         kind: "challenge_invite",
-        to: c.challenger,
-        actor: c.opp,
+        to,
+        actor: other,
         ref: { type: "challenge", id: c.id },
-        dedupeKey: `ch:${c.id}:accepted`,
-        data: { url, text: "Challenge accepted. Buy a ticket and link it before lock." },
+        dedupeKey: `ch:${c.id}:result:${to === c.challenger ? "c" : "o"}`,
+        data: { url, text },
       });
-      await env.DB.prepare("UPDATE challenges SET accept_notified = 1 WHERE id = ?")
-        .bind(c.id)
-        .run();
-      sent++;
     }
+    await env.DB.prepare(
+      "UPDATE challenges SET result_notified = 1, accept_notified = 1 WHERE id = ?",
+    )
+      .bind(c.id)
+      .run();
+    sent++;
+  } else if (c.accepted_at && !c.accept_notified) {
+    await notify(env, {
+      kind: "challenge_invite",
+      to: c.challenger,
+      actor: c.opp,
+      ref: { type: "challenge", id: c.id },
+      dedupeKey: `ch:${c.id}:accepted`,
+      data: { url, text: "Challenge accepted. Buy a ticket and link it before lock." },
+    });
+    await env.DB.prepare("UPDATE challenges SET accept_notified = 1 WHERE id = ?").bind(c.id).run();
+    sent++;
   }
   return sent;
 }
