@@ -508,5 +508,7 @@ export const EXTERNAL_EVENT_TYPES = [
   "friend.activity",
   "followed.activity",
   "notification",
+  // A credential was minted on chain for the wallet (solana-extras). Data: achievement, mint, signature.
+  "ecosystem.credential.claimed",
 ] as const;
 export type ExternalEventType = (typeof EXTERNAL_EVENT_TYPES)[number];
