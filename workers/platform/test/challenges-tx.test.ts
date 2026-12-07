@@ -35,13 +35,6 @@ describe("relay check", () => {
   it("is exercised end to end by the routes", () => {
     expect(typeof duelTx).toBe("function");
     expect(typeof decodeWireTransaction).toBe("function");
-    void [
-      acceptDuelIx,
-      cancelDuelIx,
-      createDuelIx,
-      linkDuelIx,
-      settleDuelIx,
-      address,
-    ];
+    void [acceptDuelIx, cancelDuelIx, createDuelIx, linkDuelIx, settleDuelIx, address];
   });
 });
