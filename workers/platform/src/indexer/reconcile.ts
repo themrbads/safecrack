@@ -12,7 +12,7 @@
 //   any drift is logged, so a missed transaction shows up instead of hiding.
 // - The pool's next_round is compared with the rounds D1 knows, to spot missing rounds.
 import { log } from "../lib/log";
-import { chunks, deriveRounds } from "./apply";
+import { chunks, deriveRounds, roundDerivationCalls } from "./apply";
 import { decodeAccount, type Value } from "./idl-coder";
 import type { Rpc } from "./rpc";
 
@@ -83,7 +83,7 @@ async function selectIn<T>(db: D1Database, sql: string, keys: string[]): Promise
 export async function reconcile(
   db: D1Database,
   rpc: Rpc,
-  opts: { all?: boolean; addresses?: string[] } = {},
+  opts: { all?: boolean; addresses?: string[]; ensureD1?: (calls: number) => void } = {},
 ): Promise<ReconcileReport> {
   const poolSql = `SELECT p.address, p.carry, p.carry_slot,
       (SELECT MAX(round_id) FROM rounds r WHERE r.pool = p.address) AS max_round FROM pools p`;
@@ -263,7 +263,10 @@ export async function reconcile(
       });
     }
   }
-  for (const part of chunks(stmts, 50)) await db.batch(part);
+  const repairs = chunks(stmts, 50);
+  // If the local ceiling is near, leave repairs untouched for the next reconcile tick.
+  opts.ensureD1?.(repairs.length + roundDerivationCalls(0, stateChanged.length, 0) + 1);
+  for (const part of repairs) await db.batch(part);
   report.repairedRounds = repaired.length;
   await deriveRounds(db, [], { rounds: stateChanged, tickets: [] });
 

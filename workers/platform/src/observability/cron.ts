@@ -3,6 +3,7 @@
 // paused (quota.ts), and runs the health sampler first so it always has its share of the tick's
 // budget. With both flags off this is exactly runJobs(): nothing is wrapped or added.
 import { type Job, jobs, runJobs } from "../jobs";
+import { CronBudget } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { flushJobRuns, type JobResult, observe } from "./job-runs";
 import { isShed, type Shed } from "./quota";
@@ -19,9 +20,10 @@ export async function runObservedJobs(
   ctx: ExecutionContext,
   scheduledTime: number,
   list: readonly Job[] = jobs,
+  budget = new CronBudget(),
 ): Promise<void> {
   if (env.FEATURE_STATUS !== "on" && env.FEATURE_ERROR_REPORTING !== "on") {
-    return runJobs(env, ctx, scheduledTime, list);
+    return runJobs(env, ctx, scheduledTime, list, budget);
   }
   const results: JobResult[] = [];
   const skip = async (name: string) => {
@@ -30,7 +32,7 @@ export async function runObservedJobs(
   };
   const wrapped = list.map((job) => observe(job, results, env, skip));
   try {
-    await runJobs(env, ctx, scheduledTime, [healthSamplerJob as Job, ...wrapped]);
+    await runJobs(env, ctx, scheduledTime, [healthSamplerJob as Job, ...wrapped], budget);
   } finally {
     if (env.FEATURE_STATUS === "on") await flushJobRuns(env, results, scheduledTime);
   }
