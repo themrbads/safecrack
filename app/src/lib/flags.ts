@@ -19,6 +19,7 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   teams            /teams, team pages, manage and matches (the Worker also needs FEATURE_TEAMS=on)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -44,6 +45,7 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "teams"
   | "ui_gallery";
 
 export function useFlag(name: Flag): boolean {

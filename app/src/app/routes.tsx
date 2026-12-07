@@ -91,6 +91,13 @@ export const routes: RouteObject[] = [
           </Flagged>
         ),
       },
+      // Teams: lazy, and each screen is behind the `teams` flag (features/teams/routes.tsx).
+      { path: "teams", lazy: async () => ({ Component: (await import("../features/teams/routes")).TeamsRoute }) },
+      { path: "teams/new", lazy: async () => ({ Component: (await import("../features/teams/routes")).NewTeamRoute }) },
+      { path: "team/:slug", lazy: async () => ({ Component: (await import("../features/teams/routes")).TeamRoute }) },
+      { path: "team/:slug/manage", lazy: async () => ({ Component: (await import("../features/teams/routes")).ManageRoute }) },
+      { path: "team/:slug/matches", lazy: async () => ({ Component: (await import("../features/teams/routes")).MatchesRoute }) },
+      { path: "team/:slug/matches/:id", lazy: async () => ({ Component: (await import("../features/teams/routes")).MatchRoute }) },
       { path: "t/:tournament", element: <Placeholder title="Tournament" what="Tournaments" /> },
       { path: "chat", element: <ChatHomePage /> },
       { path: "chat/:roomId", element: <ChatRoomPage /> },
