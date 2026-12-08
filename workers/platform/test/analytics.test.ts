@@ -543,11 +543,18 @@ describe("AI health panel", () => {
   });
 
   it("says the assistant's tables are missing instead of failing", async () => {
-    const p = await aiPanel(env.DB, NOW);
-    expect(p.available).toBe(false);
-    expect(p.totalUsed).toBe(0);
-    expect(p.cacheHitRate).toBeNull();
-    expect(p.neurons.map((n) => n.bucket)).toContain("chat");
+    // The assistant's migration is applied in this suite, so hide its table to see the fallback.
+    await env.DB.prepare("ALTER TABLE ai_budget RENAME TO ai_budget_hidden").run();
+    try {
+      const p = await aiPanel(env.DB, NOW);
+      expect(p.available).toBe(false);
+      expect(p.totalUsed).toBe(0);
+      expect(p.cacheHitRate).toBeNull();
+      expect(p.neurons.map((n) => n.bucket)).toContain("chat");
+    } finally {
+      await env.DB.prepare("ALTER TABLE ai_budget_hidden RENAME TO ai_budget").run();
+      clearPanelCache();
+    }
   });
 
   it("reads the counters the assistant reports", async () => {

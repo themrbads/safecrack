@@ -424,6 +424,230 @@ const TABLE: Record<string, { kind: Kind; note: string }> = {
     note: "per-session write backstop (FEATURE_ABUSE_RULES); content routes also pass canPostIn",
   },
   "PUT /profiles/me": { kind: "limit", note: "rateLimit or localLimit in the handler" },
+  "DELETE /developer/webhooks/:id": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "DELETE /p/:slug/follow": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "DELETE /teams/:slug/invites/:id": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "PATCH /developer/webhooks/:id": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "PATCH /teams/:slug": {
+    kind: "limit",
+    note: "rateLimit in teams.ts",
+  },
+  "POST /actions/vault/:roundId": {
+    kind: "limit",
+    note: "rateLimit per address and per account in share/actions.ts (own Blink budget)",
+  },
+  "POST /admin/analytics/eval-runs": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /admin/analytics/rebuild": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /admin/moderation/ai-feedback": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /admin/ops/dead-letters/:id/resolve": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /admin/partners/:slug/decision": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /admin/partners/announcements/:id/decision": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /admin/partners/campaigns/:id/decision": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /assistant/ask": {
+    kind: "limit",
+    note: "localLimit in assistant.ts",
+  },
+  "POST /challenges": {
+    kind: "limit",
+    note: "rateLimit in challenges.ts",
+  },
+  "POST /challenges/:id/cancel": {
+    kind: "limit",
+    note: "rateLimit in challenges.ts",
+  },
+  "POST /challenges/:id/decline": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /challenges/:id/refresh": {
+    kind: "limit",
+    note: "rateLimit in challenges.ts",
+  },
+  "POST /challenges/:id/rematch": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /challenges/:id/settle": {
+    kind: "limit",
+    note: "rateLimit in challenges.ts",
+  },
+  "POST /challenges/tx/prepare": {
+    kind: "limit",
+    note: "checkLimits in challenges.ts",
+  },
+  "POST /challenges/tx/relay": {
+    kind: "limit",
+    note: "rateLimit in challenges.ts",
+  },
+  "POST /community-challenges": {
+    kind: "limit",
+    note: "rateLimit in community-challenges.ts",
+  },
+  "POST /community-challenges/:id/accept": {
+    kind: "limit",
+    note: "rateLimit in community-challenges.ts",
+  },
+  "POST /community-challenges/:id/cancel": {
+    kind: "limit",
+    note: "rateLimit in community-challenges.ts",
+  },
+  "POST /community-challenges/:id/decline": {
+    kind: "limit",
+    note: "rateLimit in community-challenges.ts",
+  },
+  "POST /community-challenges/:id/join": {
+    kind: "limit",
+    note: "rateLimit in community-challenges.ts",
+  },
+  "POST /developer/webhooks": {
+    kind: "limit",
+    note: "rateLimit in webhooks.ts",
+  },
+  "POST /developer/webhooks/:id/rotate": {
+    kind: "limit",
+    note: "rateLimit in webhooks.ts",
+  },
+  "POST /developer/webhooks/:id/test": {
+    kind: "limit",
+    note: "rateLimit in webhooks.ts",
+  },
+  "POST /developer/webhooks/deliveries/:id/replay": {
+    kind: "limit",
+    note: "rateLimit in webhooks.ts",
+  },
+  "POST /discussions/ask-search": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /p/:slug/follow": {
+    kind: "limit",
+    note: "rateLimit in partners.ts",
+  },
+  "POST /partners": {
+    kind: "limit",
+    note: "rateLimit in partners.ts",
+  },
+  "POST /partners/:slug/announcements": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /partners/:slug/campaigns": {
+    kind: "limit",
+    note: "rateLimit in partners.ts",
+  },
+  "POST /partners/:slug/campaigns/:id/cancel": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /partners/:slug/members": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /referrals/admin/flags/:referrer": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "POST /referrals/claim": {
+    kind: "limit",
+    note: "rateLimit in share.ts",
+  },
+  "POST /referrals/code": {
+    kind: "limit",
+    note: "rateLimit in share.ts",
+  },
+  "POST /teams": {
+    kind: "limit",
+    note: "checkCreateLimits in teams.ts",
+  },
+  "POST /teams/:slug/disband": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /teams/:slug/invites": {
+    kind: "limit",
+    note: "rateLimit in teams.ts",
+  },
+  "POST /teams/:slug/join": {
+    kind: "limit",
+    note: "rateLimit in teams.ts",
+  },
+  "POST /teams/:slug/leave": {
+    kind: "limit",
+    note: "rateLimit in teams.ts",
+  },
+  "POST /teams/:slug/links": {
+    kind: "limit",
+    note: "rateLimit in teams.ts",
+  },
+  "POST /teams/:slug/matches": {
+    kind: "limit",
+    note: "rateLimit in teams.ts",
+  },
+  "POST /teams/:slug/matches/:id/answer": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /teams/:slug/members/remove": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /teams/:slug/members/role": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "POST /teams/:slug/transfer": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "PUT /admin/partners/:slug/keys": {
+    kind: "admin",
+    note: "staff only (ADMIN_WALLETS or moderator), under the write backstop",
+  },
+  "PUT /partners/:slug/brand": {
+    kind: "limit",
+    note: "rateLimit in partners.ts",
+  },
+  "PUT /partners/:slug/campaigns/:id/rewards": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
+  "PUT /partners/:slug/logo": {
+    kind: "backstop",
+    note: "signed-in write; per-session write backstop (FEATURE_ABUSE_RULES)",
+  },
 };
 
 describe("rate-limit table", () => {

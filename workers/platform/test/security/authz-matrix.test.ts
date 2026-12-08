@@ -13,24 +13,47 @@ import { concrete, inventory, WRITES } from "./route-inventory";
 
 const ALL_ON = Object.fromEntries(
   [
-    "FEATURE_LEADERBOARDS",
-    "FEATURE_PROFILES",
-    "FEATURE_DISCUSSIONS",
-    "FEATURE_DISCUSSION_IMAGES",
-    "FEATURE_INSIGHTS",
-    "FEATURE_PROGRESSION",
-    "FEATURE_NOTIFICATIONS",
-    "FEATURE_PUSH",
-    "FEATURE_COMMUNITIES",
-    "FEATURE_MODES",
+    "FEATURE_ABUSE_RULES",
+    "FEATURE_ADMIN_FRESH_SIGNIN",
+    "FEATURE_AGE_GATE",
+    "FEATURE_AI",
+    "FEATURE_AI_COMMUNITY",
+    "FEATURE_AI_MARKET",
+    "FEATURE_ANALYTICS",
+    "FEATURE_BLINK_BUY",
+    "FEATURE_BOTS",
     "FEATURE_CHAT",
     "FEATURE_CHAT_DMS",
     "FEATURE_CHAT_GROUPS",
-    "FEATURE_SOCIAL_GRAPH",
+    "FEATURE_COMMUNITIES",
+    "FEATURE_COMMUNITY_CHALLENGES",
+    "FEATURE_CREDENTIALS",
+    "FEATURE_DEVELOPER_PORTAL",
+    "FEATURE_DISCUSSIONS",
+    "FEATURE_DISCUSSION_IMAGES",
+    "FEATURE_EMBED",
+    "FEATURE_ERROR_REPORTING",
+    "FEATURE_HEAD_TO_HEAD",
+    "FEATURE_INSIGHTS",
+    "FEATURE_LEADERBOARDS",
+    "FEATURE_MODES",
+    "FEATURE_NOTIFICATIONS",
+    "FEATURE_ORACLE_PANEL",
+    "FEATURE_PARTNERS",
     "FEATURE_PLAY_LIMITS",
-    "FEATURE_AGE_GATE",
-    "FEATURE_ABUSE_RULES",
-    "FEATURE_ADMIN_FRESH_SIGNIN",
+    "FEATURE_PROFILES",
+    "FEATURE_PROGRESSION",
+    "FEATURE_PUBLIC_API",
+    "FEATURE_PUSH",
+    "FEATURE_REFERRALS",
+    "FEATURE_SHARE",
+    "FEATURE_SOCIAL_GRAPH",
+    "FEATURE_SOLANA_PAY",
+    "FEATURE_SPECTATOR",
+    "FEATURE_STATUS",
+    "FEATURE_TEAMS",
+    "FEATURE_TOURNAMENTS",
+    "FEATURE_WEBHOOKS",
   ].map((k) => [k, "on"]),
 );
 
@@ -44,10 +67,6 @@ const PUBLIC: Record<string, string> = {
     "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
   "GET /credentials/:file\\.(json|svg)}":
     "public credential file by id (flag off: 404); no private data",
-  "GET /credentials/message":
-    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
-  "GET /credentials/mine":
-    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on (mine answers 404 here, session required when on)",
   "GET /embed/vault": "the widget frame page: public by design, own locked-down policy (ADR 0029)",
   "GET /oracle/history":
     "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
@@ -61,8 +80,6 @@ const PUBLIC: Record<string, string> = {
   "GET /tournaments/:id/standings": "public standings (profile cards respect privacy)",
   "POST /bots/discord": "bot webhook: signature checked in the handler (404 while off)",
   "POST /bots/telegram": "bot webhook: secret checked in the handler (404 while off)",
-  "POST /credentials/claim":
-    "module is off by default and answers 404 until its flag is on; sign-in or its own secret is checked when on",
   "GET /achievements": "public read of chain-derived or published content; nothing private",
   "GET /chat/rooms":
     "room reads: public rooms only, hidden rooms answer 404 (privacy rules in chat module)",
@@ -159,6 +176,98 @@ const PUBLIC: Record<string, string> = {
   "POST /game/relay":
     "cookie-free game endpoint: checks the owner wallet signature on the transaction (or is public config/state)",
   "POST /vaults/:pool/event": "bearer-token publish endpoint (404 while the token is unset)",
+  "GET /actions/vault/:roundId":
+    "Solana Action (Blink): public by design; POST only returns an unsigned transaction the wallet signs",
+  "GET /admin/analytics/ai":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "GET /admin/analytics/crowd":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "GET /admin/analytics/engagement":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "GET /admin/analytics/funnel":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "GET /admin/analytics/players":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "GET /admin/analytics/retention":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "GET /admin/moderation/ai-notes":
+    "404 unless the AI classifier is on; then a session and moderator role are required",
+  "GET /assistant/status":
+    "assistant: visitors may ask a few questions a day (quota by visitor key); own stats need a session",
+  "GET /challenges/:id": "public challenge pages, records and leaderboard; writes need a session",
+  "GET /challenges/leaderboard":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /challenges/options":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /challenges/record/:handle":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /challenges/vs/:a/:b":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /communities/:slug/digest":
+    "public read of chain-derived or published content; nothing private",
+  "GET /community-challenges":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /community-challenges/:id":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /community-challenges/presets":
+    "public challenge pages, records and leaderboard; writes need a session",
+  "GET /digest/trending": "public AI market brief and trending digest (cached, no player data)",
+  "GET /health/deep": "public status: component health, no player data",
+  "GET /market/brief": "public AI market brief and trending digest (cached, no player data)",
+  "GET /p/:slug":
+    "partner public page, logo and outbound link (only the partner's own listed links)",
+  "GET /p/:slug/follow":
+    "partner public page, logo and outbound link (only the partner's own listed links)",
+  "GET /p/:slug/go":
+    "partner public page, logo and outbound link (only the partner's own listed links)",
+  "GET /p/:slug/logo":
+    "partner public page, logo and outbound link (only the partner's own listed links)",
+  "GET /public/communities":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/communities/:slug":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/datasets/:file":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/leaderboards/:board":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/profiles/:handle":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/profiles/:handle/stats":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/rounds/:roundId/verify":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/tournaments":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/tournaments/:id":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/vaults":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/vaults/:roundId":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/vaults/:roundId/crowd":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /public/vaults/:roundId/result":
+    "public API: anonymous reads by design (lower limits than a key), public data only",
+  "GET /referrals/code/:code": "checks a referral code exists; no player data",
+  "GET /share/preview": "share card preview for link unfurls; public data only",
+  "GET /spectate/:target": "spectator view of public play; hidden wallets answer 404",
+  "GET /status": "public status: component health, no player data",
+  "GET /teams": "public team pages, matches and leaderboard; writes need a session",
+  "GET /teams/:slug": "public team pages, matches and leaderboard; writes need a session",
+  "GET /teams/:slug/matches": "public team pages, matches and leaderboard; writes need a session",
+  "GET /teams/:slug/matches/:id":
+    "public team pages, matches and leaderboard; writes need a session",
+  "GET /teams/leaderboard": "public team pages, matches and leaderboard; writes need a session",
+  "POST /actions/vault/:roundId":
+    "Solana Action (Blink): public by design; POST only returns an unsigned transaction the wallet signs",
+  "POST /admin/analytics/eval-runs":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "POST /admin/analytics/rebuild":
+    "admin analytics: answers a plain 404 to anyone who is not a signed-in admin (hides that it exists)",
+  "POST /admin/moderation/ai-feedback":
+    "404 unless the AI classifier is on; then a session and moderator role are required",
+  "POST /assistant/ask":
+    "assistant: visitors may ask a few questions a day (quota by visitor key); own stats need a session",
 };
 
 /** Admin-area routes a non-admin may open: they only say whether the caller is a moderator. */
@@ -168,8 +277,13 @@ describe("authorization matrix (no session)", () => {
   it("every route answers 401/403 unless it is listed as public", async () => {
     const open: string[] = [];
     const seen: Record<string, number> = {};
+    let i = 0;
     for (const r of inventory()) {
-      const init = WRITES.has(r.method) ? { method: r.method, body: {} } : { method: r.method };
+      // A fresh address per call, so the per-address limiter never hides a route's real answer.
+      const ip = `10.77.${Math.floor(i / 250)}.${(i++ % 250) + 1}`;
+      const init = WRITES.has(r.method)
+        ? { method: r.method, body: {}, ip }
+        : { method: r.method, ip };
       const res = await callWith(concrete(r.raw), ALL_ON, init as never);
       seen[r.key] = res.status;
       if (res.status !== 401 && res.status !== 403 && !(r.key in PUBLIC)) {
@@ -189,8 +303,12 @@ describe("a signed-in player who is not an admin", () => {
   it("never gets a 2xx from an admin or internal route", async () => {
     const p = await player();
     const bad: string[] = [];
+    let i = 0;
     for (const r of inventory().filter((x) => /^\/(admin|internal)\//.test(x.path))) {
-      const init = WRITES.has(r.method) ? { method: r.method, body: {} } : { method: r.method };
+      const ip = `10.78.${Math.floor(i / 250)}.${(i++ % 250) + 1}`;
+      const init = WRITES.has(r.method)
+        ? { method: r.method, body: {}, ip }
+        : { method: r.method, ip };
       const res = await callWith(concrete(r.raw), { ...ALL_ON, ADMIN_WALLETS: "someone-else" }, {
         ...init,
         cookie: p.cookie,

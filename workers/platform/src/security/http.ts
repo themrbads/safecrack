@@ -46,6 +46,16 @@ const STATIC_HEADERS: Record<string, string> = {
   "cross-origin-opener-policy": "same-origin-allow-popups",
 };
 
+/** A route may tighten these (the partner outbound link sends no referrer at all); keep its value. */
+const ROUTE_MAY_TIGHTEN = new Set(["referrer-policy"]);
+
+function setStatic(headers: Headers): void {
+  for (const [k, v] of Object.entries(STATIC_HEADERS)) {
+    if (ROUTE_MAY_TIGHTEN.has(k) && headers.get(k) === "no-referrer") continue;
+    headers.set(k, v);
+  }
+}
+
 /** Set the headers on a response (a copy when the original is immutable). */
 export function withSecurityHeaders(
   res: Response,
@@ -53,7 +63,7 @@ export function withSecurityHeaders(
   kind: "api" | "app",
 ): Response {
   const out = new Response(res.body, res);
-  for (const [k, v] of Object.entries(STATIC_HEADERS)) out.headers.set(k, v);
+  setStatic(out.headers);
   if (kind === "api") {
     // A route that sets its own policy (the image route adds sandbox) keeps it.
     if (!out.headers.has("content-security-policy"))
@@ -77,7 +87,7 @@ export const apiHeaders: MiddlewareHandler<AppBindings> = async (c, next) => {
   // A WebSocket upgrade (101) answer has immutable headers and isn't a document.
   if (c.res.status === 101) return;
   try {
-    for (const [k, v] of Object.entries(STATIC_HEADERS)) c.res.headers.set(k, v);
+    setStatic(c.res.headers);
     if (!c.res.headers.has("content-security-policy")) {
       c.res.headers.set("content-security-policy", API_CSP);
     }

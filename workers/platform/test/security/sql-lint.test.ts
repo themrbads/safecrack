@@ -23,10 +23,22 @@ const REVIEWED: { file: string; expr: string; why: string }[] = [];
 /**
  * Dynamic .prepare() sites that existed on 2026-12-07 (placeholder runs, fixed column lists, fixed
  * WHERE fragments, all with bound values). Spot-checked by hand: routes/chain.ts, communities.ts,
- * leaderboards.ts, chat.ts. A file may not gain a site; add one only after a human look and a
- * bump here with a note in the PR. Lowering a number is always welcome.
+ * leaderboards.ts, chat.ts. Reviewed by hand on 2026-12-08 for the final integration (ai, aicommunity,
+ * aimarket, analytics, community-challenges, partners, public, share, teams, webhooks): every
+ * interpolation is a typed union ("views" | "embed_views" | "link_clicks", "a" | "b"), a constant
+ * SQL fragment, a "?" run, or a server-computed number; none holds request data. A file may not
+ * gain a site; add one only after a human look and a bump here with a note in the PR. Lowering a
+ * number is always welcome.
  */
 const BASELINE: Record<string, number> = {
+  "src/ai/budget.ts": 2,
+  "src/aicommunity/digest.ts": 2,
+  "src/aicommunity/job.ts": 2,
+  "src/aicommunity/modnotes.ts": 2,
+  "src/aimarket/facts.ts": 1,
+  "src/aimarket/job.ts": 1,
+  "src/analytics/read.ts": 3,
+  "src/analytics/rollup.ts": 10,
   "src/chat/dm-pairs.ts": 5,
   "src/chat/dm.ts": 2,
   "src/communities/discovery.ts": 5,
@@ -35,6 +47,8 @@ const BASELINE: Record<string, number> = {
   "src/communities/policy.ts": 1,
   "src/communities/stats.ts": 4,
   "src/communities/store.ts": 2,
+  "src/community-challenges/store.ts": 2,
+  "src/community-challenges/view.ts": 4,
   "src/discussions/engage.ts": 9,
   "src/discussions/feed.ts": 1,
   "src/discussions/posts.ts": 1,
@@ -53,26 +67,39 @@ const BASELINE: Record<string, number> = {
   "src/notifications/events.ts": 1,
   "src/notifications/inbox.ts": 2,
   "src/notifications/notify.ts": 1,
+  "src/partners/analytics.ts": 4,
+  "src/partners/campaigns.ts": 4,
   "src/profiles/rollup.ts": 15,
   "src/progression/evaluate.ts": 10,
+  "src/public/vaults.ts": 2,
   "src/routes/chain.ts": 2,
   "src/routes/chat.ts": 1,
   "src/routes/communities.ts": 6,
+  "src/routes/community-challenges.ts": 1,
   "src/routes/leaderboards.ts": 7,
+  "src/routes/partners.ts": 1,
   "src/routes/profiles.ts": 1,
   "src/routes/progression.ts": 3,
-  "src/routes/tournaments.ts": 1,
+  "src/routes/share.ts": 1,
   "src/routes/social.ts": 3,
+  "src/routes/teams.ts": 1,
+  "src/routes/tournaments.ts": 1,
   "src/safety/actions.ts": 8,
   "src/safety/appeals.ts": 2,
   "src/safety/export.ts": 1,
   "src/safety/reports.ts": 3,
-  "src/tournaments/job.ts": 2,
-  "src/tournaments/scoring.ts": 7,
+  "src/share/referrals.ts": 8,
+  "src/share/targets.ts": 1,
   "src/social/discovery.ts": 4,
   "src/social/feed.ts": 3,
   "src/social/follows.ts": 9,
   "src/social/graph.ts": 4,
+  "src/teams/matches.ts": 3,
+  "src/teams/rounds.ts": 1,
+  "src/tournaments/job.ts": 2,
+  "src/tournaments/scoring.ts": 7,
+  "src/webhooks/deliver.ts": 1,
+  "src/webhooks/store.ts": 2,
 };
 
 function skipString(src: string, i: number): number {
