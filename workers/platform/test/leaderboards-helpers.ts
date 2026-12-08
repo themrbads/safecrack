@@ -63,7 +63,7 @@ const PADDING: SeedTicket[] = [
 export async function settledVault(
   closedAt: number,
   tickets: SeedTicket[],
-  opts: { lockTs?: number; feed?: boolean; pad?: boolean } = {},
+  opts: { lockTs?: number; feed?: boolean; pad?: boolean; pool?: string } = {},
 ) {
   const round = id("round");
   const closeSig = id("settle");
@@ -79,10 +79,11 @@ export async function settledVault(
     stmts.push(
       env.DB.prepare(
         `INSERT INTO tickets (address, round, pool, owner, picks, poster, entry_sig, entry_slot, entry_at)
-         VALUES (?, ?, 'pool1', ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         t.address,
         round,
+        opts.pool ?? "pool1",
         t.owner,
         t.picks === undefined ? picksWith(t.right) : t.picks,
         t.poster ?? null,
@@ -102,8 +103,18 @@ export async function settledVault(
   stmts.push(
     env.DB.prepare(
       `INSERT INTO rounds (address, pool, round_id, lock_ts, end_ts, state, has_result, result_mask,
-         closed_sig, closed_slot, closed_at) VALUES (?, 'pool1', ?, ?, ?, 1, 1, ?, ?, ?, ?)`,
-    ).bind(round, seq, lock, closedAt, RESULT, closeSig, closedAt * 10 + 99, closedAt),
+         closed_sig, closed_slot, closed_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?)`,
+    ).bind(
+      round,
+      opts.pool ?? "pool1",
+      seq,
+      lock,
+      closedAt,
+      RESULT,
+      closeSig,
+      closedAt * 10 + 99,
+      closedAt,
+    ),
   );
   if (opts.feed !== false) {
     stmts.push(

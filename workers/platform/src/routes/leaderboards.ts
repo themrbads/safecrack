@@ -18,6 +18,7 @@ import { z } from "zod";
 import { requireSession } from "../auth/session";
 import { canReadAccess, communityAccess } from "../communities/policy";
 import { viewerOf } from "../communities/viewer";
+import { canUseRoom, teamAccess } from "../teams/policy";
 import { walletStatement } from "../leaderboards/aggregate";
 import { daysOfPairs } from "../leaderboards/flags";
 import { enabled } from "../leaderboards/job";
@@ -45,7 +46,7 @@ const ME_PER_MINUTE = 30;
 const ABOVE_CACHE_MS = 60_000;
 const ABOVE_CACHE_MAX = 500;
 
-const nowSecs = () => Math.floor(Date.now() / 1000);
+export const nowSecs = () => Math.floor(Date.now() / 1000);
 
 leaderboards.use("/leaderboards/*", async (c, next) => {
   if (!enabled(c.env)) throw new ApiException("not_found", "Route not found");
@@ -98,6 +99,15 @@ async function assertBoardReadable(
   scope: string,
   wallet: string | null,
 ): Promise<void> {
+  if (scope.startsWith("team:")) {
+    // A team's board is for its active roster only (teams workstream); with the flag off it is gone.
+    const ok =
+      c.env.FEATURE_TEAMS === "on" &&
+      canUseRoom(await teamAccess(c.env, scope.slice("team:".length), wallet, { fresh: true }));
+    if (!ok) throw new ApiException("not_found", "Not available");
+    c.header("cache-control", "private, no-store");
+    return;
+  }
   if (!scope.startsWith("community:")) return;
   const access = await communityAccess(c.env, scope.slice("community:".length), wallet, {
     fresh: true,
@@ -175,7 +185,7 @@ interface Cursor {
 const b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = (s: string) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
 export const encodeCursor = (k: Cursor) => b64(JSON.stringify([k.score, k.tickets, k.skip]));
-function decodeCursor(raw: string | undefined): Cursor | null | undefined {
+export function decodeCursor(raw: string | undefined): Cursor | null | undefined {
   if (raw === undefined || raw === "") return undefined;
   try {
     const v: unknown = JSON.parse(unb64(raw));
@@ -211,7 +221,11 @@ describeRoute({
 });
 leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   const { scope, period, metric } = boardArgs(c);
-  await assertBoardReadable(c, scope, scope.startsWith("community:") ? await viewerOf(c) : null);
+  await assertBoardReadable(
+    c,
+    scope,
+    scope.startsWith("community:") || scope.startsWith("team:") ? await viewerOf(c) : null,
+  );
   const limit = Number(c.req.query("limit") ?? 50);
   const after = decodeCursor(c.req.query("cursor"));
   if (!Number.isInteger(limit) || limit < 1 || limit > TOP_N || after === null) {
@@ -224,7 +238,7 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   if (!c.res.headers.has("cache-control")) {
     c.header("cache-control", `public, max-age=${PRIVACY_LAG_MS / 1000}`);
   }
-  const communityBoard = scope.startsWith("community:");
+  const communityBoard = scope.startsWith("community:") || scope.startsWith("team:");
   let got = communityBoard ? undefined : cache.get(key);
   if (!got || Date.now() - got.at >= got.ttl) {
     got = await readBoard(c.env.DB, scope, period, metric, limit, after, now);
@@ -249,7 +263,7 @@ leaderboards.get("/leaderboards/:scope/:period", async (c) => {
   return c.json(body);
 });
 
-async function readBoard(
+export async function readBoard(
   db: D1Database,
   scope: string,
   period: ReturnType<typeof boardArgs>["period"],

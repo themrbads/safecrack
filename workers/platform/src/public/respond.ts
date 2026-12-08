@@ -61,7 +61,7 @@ export async function sendJson(
     const etag = `"${(await sha256Hex(text)).slice(0, 32)}"`;
     headers.etag = etag;
     const sent = c.req.header("if-none-match");
-    if (sent && sent.split(",").some((t) => t.trim().replace(/^W\//, "") === etag)) {
+    if (sent?.split(",").some((t) => t.trim().replace(/^W\//, "") === etag)) {
       return c.body(null, 304, headers);
     }
   }

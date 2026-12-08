@@ -28,6 +28,9 @@ export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
+      // The AI binding in wrangler.jsonc is remote-only and needs a logged-in account. Tests
+      // never call it: they put a scripted fake on env.AI (test/ai/mock-ai.ts).
+      remoteBindings: false,
       miniflare: {
         bindings: {
           ENVIRONMENT: "test",
@@ -37,10 +40,30 @@ export default defineConfig(async () => ({
           HELIUS_WEBHOOK_SECRET: "test-webhook-secret",
           INDEXER_ADMIN_SECRET: "test-admin-secret",
           // Production runs everything on; the suites that test "flag off" start from off and switch on.
+          FEATURE_ERROR_REPORTING: "off",
+          FEATURE_STATUS: "off",
+          FEATURE_ABUSE_RULES: "off",
+          FEATURE_ADMIN_FRESH_SIGNIN: "off",
+          FEATURE_AGE_GATE: "off",
+          FEATURE_AI_COMMUNITY: "off",
+          FEATURE_AI_MARKET: "off",
+          FEATURE_ANALYTICS: "off",
+          FEATURE_BOTS: "off",
+          FEATURE_CREDENTIALS: "off",
+          FEATURE_CSP_ENFORCE: "off",
+          FEATURE_HEAD_TO_HEAD: "off",
+          FEATURE_ORACLE_PANEL: "off",
+          FEATURE_PARTNERS: "off",
+          FEATURE_PLAY_LIMITS: "off",
+          FEATURE_REFERRALS: "off",
+          FEATURE_SHARE: "off",
+          FEATURE_SOLANA_PAY: "off",
           FEATURE_LEADERBOARDS: "off",
           FEATURE_MODES: "off",
           FEATURE_PUSH: "off",
           FEATURE_BLINK_BUY: "off",
+          // The wrangler value is "on"; the assistant suites switch it on, the flag-off tests rely on this.
+          FEATURE_AI: "off",
           FEATURE_CHAT: "on",
           FEATURE_CHAT_DMS: "on",
           FEATURE_CHAT_GROUPS: "on",
@@ -51,6 +74,7 @@ export default defineConfig(async () => ({
           FEATURE_SOCIAL_GRAPH: "on",
           FEATURE_NOTIFICATIONS: "on",
           FEATURE_COMMUNITIES: "on",
+          FEATURE_TEAMS: "on",
           FEATURE_TOURNAMENTS: "on",
           FEATURE_PROGRESSION: "on",
           FEATURE_SPECTATOR: "on",
@@ -58,6 +82,8 @@ export default defineConfig(async () => ({
           FEATURE_EMBED: "on",
           FEATURE_DEVELOPER_PORTAL: "on",
           FEATURE_PUBLIC_API: "on",
+          FEATURE_WEBHOOKS: "on",
+          WEBHOOK_MASTER_SECRET: "test-webhook-master-secret",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           ...(await testVapid().then((k) => ({
             VAPID_PUBLIC_KEY: k.publicKey,

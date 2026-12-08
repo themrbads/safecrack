@@ -58,6 +58,11 @@ export class RateLimiter extends DurableObject<Env> {
   }
 
   /** Give back one hit (the work it paid for failed), within the same window. */
+  /** Health probe (src/observability): proves the namespace answers. Touches no storage. */
+  async ping(): Promise<true> {
+    return true;
+  }
+
   async refund(): Promise<void> {
     const w = this.ctx.storage.kv.get<Window>("w");
     if (w && w.count > 0) this.ctx.storage.kv.put("w", { ...w, count: w.count - 1 });

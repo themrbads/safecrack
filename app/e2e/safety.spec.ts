@@ -27,6 +27,7 @@ async function setup(page: Page, role: string | null = "global_mod"): Promise<Fa
     const req = route.request();
     const path = new URL(req.url()).pathname.replace("/api/v1", "");
     const body = req.postData() ? JSON.parse(req.postData() as string) : {};
+    if (path === "/security/config") return json(route, { ageGate: false, playLimits: false, legalVersion: "test" });
     if (path === "/me") return json(route, { wallet: "Me11111111111111111111111111111111111111111" });
     if (path === "/safety/guidelines" && req.method() === "GET") return json(route, { version: 1, accepted: f.accepted });
     if (path === "/safety/guidelines") {

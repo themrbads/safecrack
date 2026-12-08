@@ -139,7 +139,10 @@ describe("D1 write cost", () => {
     const claims = stats.written - enters - settleCost;
     console.log(`rows written: enters ${enters}, settle ${settleCost}, claims ${claims}`);
     // Before the fix: ~5,050 outcome rewrites for the enters alone (1 + 2 + ... + 100).
-    expect(enters).toBeLessThan(100 * 15);
+    // 15 rows an enter today: tickets (table + 6 indexes, two of them for partner and analytics
+    // time scans), chain_events (5), indexed_txs (2), rounds (1). D1 counts index writes, and
+    // 100k free writes a day still covers ~6,600 tickets a day. A new index must raise this on purpose.
+    expect(enters).toBeLessThanOrEqual(100 * 15);
     expect(settleCost).toBeLessThan(100 + 30); // one outcome per ticket + the round
     expect(claims).toBeLessThan(100 * 15);
   });

@@ -8,42 +8,24 @@
 import { zPublicHealth } from "@safecrack/shared/public-api";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { z } from "zod";
 import { errorResponse } from "../lib/errors";
-import { describeRoute, openapiDocument } from "../lib/openapi";
+import { openapiDocument } from "../lib/openapi";
 import { publicRoute } from "../public/auth";
+import { describePublic } from "../public/describe";
 import { developer } from "../public/developer";
 import { publicApiOn } from "../public/flag";
 import { sendJson } from "../public/respond";
 import type { PublicBindings } from "../public/types";
+import { community } from "../public/community";
+import { people } from "../public/people";
+import { datasets } from "../public/datasets";
+import { verify } from "../public/verify";
+import { vaults } from "../public/vaults";
 import { VERSION } from "./index";
 
+export { describePublic };
 export const pub = new Hono<PublicBindings>();
 export const publicApi = new Hono<PublicBindings>();
-
-/** Describe a public route (OpenAPI tag `public`). `example` is required: embed-portal shows it. */
-export function describePublic(doc: {
-  path: string;
-  summary: string;
-  description?: string;
-  scope: Parameters<typeof publicRoute>[0]["scope"];
-  anonymous?: boolean;
-  query?: z.ZodObject;
-  response: z.ZodType;
-  example: unknown;
-}): void {
-  describeRoute({
-    method: "get",
-    path: `/api/v1/public${doc.path}`,
-    summary: doc.summary,
-    description: doc.description,
-    tags: ["public"],
-    query: doc.query,
-    response: doc.response,
-    example: doc.example,
-    publicApi: { scope: doc.scope, anonymous: doc.anonymous },
-  });
-}
 
 // Browsers may call the API with a key: allow the headers a key travels in and expose the
 // limit headers. Wildcard origin is safe because the API has no cookies: a key is only ever sent
@@ -125,3 +107,9 @@ pub.get("/public/openapi.json", async (c) => {
 
 publicApi.route("/", developer);
 publicApi.route("/", pub);
+// Data routes mount after `pub` so its CORS and flag middleware cover them too.
+publicApi.route("/", vaults);
+publicApi.route("/", people);
+publicApi.route("/", community);
+publicApi.route("/", verify);
+publicApi.route("/", datasets);

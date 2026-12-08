@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { checkNonce, makeNonce } from "../auth/nonce";
+import { checkWithEither } from "../security/rotation";
 import { createSession, endSession, pruneExpired, requireSession } from "../auth/session";
 import { formatSignInMessage, parseSignInMessage, verifyEd25519 } from "../auth/siws";
 import { getDb, nowSecs, schema } from "../lib/db";
@@ -152,7 +153,11 @@ auth.post("/auth/verify", jsonBody(VerifyBody), async (c) => {
     throw new ApiException("unauthorized", "Message is not the one we asked you to sign");
   }
   const issued = { address: body.address, domain: host, uri: url.origin, issuedAt, expirationTime };
-  if (!(await checkNonce(c.env.NONCE_SECRET, nonce, issued))) {
+  if (
+    !(await checkWithEither(c.env.NONCE_SECRET, c.env.NONCE_SECRET_PREVIOUS, (secret) =>
+      checkNonce(secret, nonce, issued),
+    ))
+  ) {
     throw new ApiException("unauthorized", "Unknown nonce");
   }
   const now = nowSecs();

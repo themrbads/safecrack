@@ -152,6 +152,13 @@ button.ui-card {
 }
 
 /* ---------- buttons ---------- */
+/* A button that is one choice of a few (stake, YES or NO): aria-pressed marks the selected one. */
+.btn-ghost[aria-pressed="true"],
+.btn-ghost[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink-1);
+  color: var(--on-ink);
+  box-shadow: none;
+}
 .btn-quiet {
   background: transparent;
   color: var(--ink-1);
@@ -773,6 +780,33 @@ button.ui-listrow-in:hover {
   .ui-spin {
     animation-duration: 2s;
   }
+}
+
+/* ---------- prose ---------- */
+.ui-prose {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 68ch;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ui-prose h3 {
+  margin-top: var(--s-2);
+  color: var(--ink-1);
+  font-size: var(--fs-lead);
+}
+.ui-prose ul,
+.ui-prose ol {
+  display: grid;
+  gap: var(--s-2);
+  padding-left: var(--s-5);
+}
+.ui-prose a {
+  color: var(--ink-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---------- code block and reference table ---------- */

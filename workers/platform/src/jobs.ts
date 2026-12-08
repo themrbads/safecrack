@@ -1,6 +1,9 @@
 // The minute cron runs the indexer first. Jobs share its external and D1 request budgets and
 // stagger heavier database and CPU work across the hour. Each job resumes from its own cursor.
 import { challengesJob } from "./challenges/job";
+import { aiCommunityJob } from "./aicommunity";
+import { aiMarketJob } from "./aimarket";
+import { analyticsJob } from "./analytics/job";
 import { botsJob } from "./bots/job";
 import { vaultRoomsJob } from "./chat/vault";
 import { communitiesJob } from "./communities";
@@ -20,12 +23,15 @@ import { blinkSweepJob } from "./share/actions";
 import { referralsJob } from "./share/referrals";
 import { socialNightly } from "./social/discovery";
 import { notificationsJob } from "./notifications/jobs";
+import { partnersJob } from "./partners";
 import { apiUsageJob } from "./public/job";
 import { oracleJob } from "./oracle/job";
 import { retentionJob } from "./safety/retention";
+import { webhooksJob } from "./webhooks/job";
 import { progressionTick } from "./progression/evaluate";
 import { tournamentsJob } from "./tournaments/job";
 import { statsRollupJob } from "./profiles/job";
+import { teamsJob } from "./teams";
 
 export interface Job {
   /** Short stable name, used in logs. */
@@ -70,6 +76,19 @@ export const jobs: Job[] = [
   socialNightly,
   // Runs on minute % 5 === 4 only; reserves 10 D1 calls (see profiles/job.ts).
   statsRollupJob,
+  // Minutes 3, 13, 23, ...: team round scoring, matches and rollup (about 12 D1 calls).
+  teamsJob,
+  // minute % 10 === 0 rollup, 5 rewards, odd minutes announcements (see partners/index.ts).
+  partnersJob,
+  // ai-market: at most 1 external fetch (CoinGecko, daily) and 4 D1 calls a tick (aimarket/job.ts).
+  aiMarketJob,
+  // ai-community: at most 5 subrequests and 8 D1 calls a tick, one thing per tick (aicommunity/job.ts).
+  aiCommunityJob,
+  // Analytics rollup (ADR 0037): minute 23 hourly, plus catch-up ticks at minute % 10 === 3 only
+  // while work is left. No outside requests; at most 6 D1 calls a tick (analytics/rollup.ts MAX_CALLS).
+  analyticsJob,
+  // Webhooks: 0 D1 calls most ticks; 1 on tick % 5 === 0 and 1 batch on tick % 60 === 1 (webhooks/job.ts).
+  webhooksJob,
   // Last: its notifications are the one part of a tick whose size varies, so they only use what
   // the others left of the 50 subrequests.
   communitiesJob,

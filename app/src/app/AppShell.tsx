@@ -4,6 +4,11 @@ import { Brand } from "../components/Brand";
 import { HumanCheck } from "../components/HumanCheck";
 import { Icon } from "../components/Icon";
 import { Vault } from "../components/Vault";
+import { AgeGateDialog, AgeGateExit } from "../features/legal/AgeGate";
+import { LegalFooter } from "../features/legal/LegalFooter";
+import { onSignedIn, syncAcceptance, useGateStatus } from "../features/legal/security";
+import { PlayLockHost } from "../features/play-limits/PlayLockHost";
+import { ReminderHost } from "../features/play-limits/ReminderHost";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { LevelChip } from "../features/progression/LevelChip";
 import { UnlockToasts } from "../features/progression/UnlockToasts";
@@ -11,7 +16,7 @@ import { RevealHost } from "../features/reveal/RevealHost";
 import { ShareSheet } from "../features/share/ShareSheet";
 import { useTheme } from "../features/settings/useTheme";
 import { identify, track } from "../lib/analytics";
-import { API, apiOverridden, clearApiOverride } from "../lib/api";
+import { API, apiOverridden, clearApiOverride, requestIdOf } from "../lib/api";
 import { reportError } from "../lib/errors";
 import { useFlag } from "../lib/flags";
 import { usdc } from "../lib/format";
@@ -21,6 +26,7 @@ import { useInstall } from "../lib/useInstall";
 import { claimFaucet, undoBuy } from "../state/actions";
 import { startClock } from "../state/clock";
 import { useVaultPool } from "../features/modes/store";
+import { DegradedBanner } from "../features/status/DegradedBanner";
 import { useGameState, usePlayer } from "../state/game";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
@@ -32,16 +38,16 @@ const LiveLink = lazy(() => import("./LiveLink"));
 const liveOrigin = API.endsWith("/api/v1/game") ? new URL(API, location.href).origin : null;
 
 /** A screen that throws shows this instead of a blank page, and the error is reported. */
-class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean; requestId?: string }> {
+  state: { failed: boolean; requestId?: string } = { failed: false };
+  static getDerivedStateFromError(err: unknown) {
+    return { failed: true, requestId: requestIdOf(err) };
   }
   componentDidCatch(err: unknown) {
     reportError(err, "screen");
   }
   componentDidUpdate(prev: { path: string }) {
-    if (prev.path !== this.props.path && this.state.failed) this.setState({ failed: false });
+    if (prev.path !== this.props.path && this.state.failed) this.setState({ failed: false, requestId: undefined });
   }
   render() {
     if (!this.state.failed) return this.props.children;
@@ -49,6 +55,7 @@ class ScreenBoundary extends Component<{ children: ReactNode; path: string }, { 
       <div className="offline" role="alert">
         <Vault />
         <p>Something went wrong on this screen. Your tickets and wallet are safe.</p>
+        {this.state.requestId && <p className="fine">Quote this code if you report it: {this.state.requestId}</p>}
         <button type="button" className="btn btn-ghost" onClick={() => location.reload()}>
           Reload
         </button>
@@ -89,9 +96,10 @@ function Toasts() {
 }
 
 /** Runs once for the whole app: the clock, wallet reconnect, Escape to undo, analytics identity. */
-function useAppEffects(owner: string) {
+function useAppEffects(owner: string, paused: boolean) {
   useEffect(() => startClock(), []);
   useEffect(() => {
+    if (paused) return;
     void useWalletStore.getState().reconnect();
     // A brand-new burner counts as a connect; reopening the app with the same one doesn't.
     if (useWalletStore.getState().burnerNew) track("wallet_connected", { kind: "burner", new: true });
@@ -103,24 +111,25 @@ function useAppEffects(owner: string) {
     };
     addEventListener("keydown", esc);
     return () => removeEventListener("keydown", esc);
-  }, []);
+  }, [paused]);
   useEffect(() => {
+    if (paused) return;
     identify(owner, { wallet_kind: useWalletStore.getState().connected ? "standard" : "burner" });
-  }, [owner]);
+  }, [owner, paused]);
 }
 
 /** First visit: fund the new burner without asking, so the first ticket is one screen away.
  *  A connected wallet is the player's own; they claim play-USDC with the button if they want it. */
-function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number } | null) {
+function useAutoFund(owner: string, me: { hasTokenAccount: boolean; usdc: number } | null, paused: boolean) {
   const funding = useUi((u) => u.funding);
   const burner = useWalletStore((w) => !w.connected);
   useEffect(() => {
-    if (!burner || !me || me.hasTokenAccount || funding) return;
+    if (paused || !burner || !me || me.hasTokenAccount || funding) return;
     const key = `safecrack.funded.${owner}`;
     if (readJson(key, false)) return;
     writeJson(key, true);
     void claimFaucet(true);
-  }, [me, owner, funding, burner]);
+  }, [me, owner, funding, burner, paused]);
   useEffect(() => {
     if (funding === "done" && (me?.usdc ?? 0) > 0) useUi.getState().set({ funding: null });
   }, [me, funding]);
@@ -138,17 +147,28 @@ export function AppShell() {
   const { canInstall, install } = useInstall();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  useAppEffects(owner);
-  useAutoFund(owner, me);
+  const gate = useGateStatus();
+  // The 18+ question comes before any wallet is set up: no funding until it is answered.
+  useAppEffects(owner, gate !== "open");
+  useAutoFund(owner, me, gate !== "open");
+  useEffect(() => {
+    if (gate !== "open") return;
+    void syncAcceptance();
+    return onSignedIn(() => void syncAcceptance());
+  }, [gate]);
   const realtime = useFlag("realtime_vaults") && liveOrigin && s;
   const discussOn = useFlag("discussions");
   const insights = useFlag("insights");
   const progression = useFlag("progression");
   const tournaments = useFlag("tournaments");
+  const assistantOn = useFlag("ai_assistant");
   const tab = pathname === "/" ? "play" : (pathname.split("/")[1] ?? "play");
+
+  if (gate === "declined") return <AgeGateExit />;
 
   return (
     <div className={`app tab-${tab}`}>
+      {gate === "ask" && <AgeGateDialog />}
       {realtime && (
         <Suspense fallback={null}>
           <LiveLink pool={s.pool.address} apiOrigin={liveOrigin} />
@@ -190,6 +210,11 @@ export function AppShell() {
               </button>
             )}
             <NotificationBell />
+            {assistantOn && (
+              <NavLink to="/assistant" className="icon-btn" aria-label="Ask the assistant" title="Ask the assistant">
+                <Icon name="Ask" />
+              </NavLink>
+            )}
             <button
               type="button"
               className="icon-btn theme-btn"
@@ -251,15 +276,20 @@ export function AppShell() {
               </button>
             </div>
           )}
+          <DegradedBanner />
           <ScreenBoundary path={pathname}>
-            <Outlet />
+            <PlayLockHost>
+              <Outlet />
+            </PlayLockHost>
           </ScreenBoundary>
+          <LegalFooter />
         </main>
       )}
 
       {s && <RevealHost s={s} />}
       <ShareSheet />
       <Toasts />
+      <ReminderHost />
       {progression && <UnlockToasts />}
     </div>
   );

@@ -289,3 +289,43 @@ export async function bookmarkPage(
 }
 
 export const SEARCH_LIMIT = L.searchPerMinute;
+
+// ---------------------------------------------------------------------------------------------
+// Posts by id (for AI search: Vectorize answers with ids, D1 decides what the viewer may read)
+
+/**
+ * The readable posts among `ids`, in the order given. Held, deleted and removed posts, blocked
+ * and muted authors and scopes the viewer can't read are dropped, whatever an index remembers.
+ */
+export async function postsByIds(
+  env: DiscussionEnv,
+  ids: string[],
+  viewer: string | undefined,
+): Promise<PostPage["items"]> {
+  const unique = [...new Set(ids)].slice(0, 40);
+  if (!unique.length) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT ${COLS} FROM posts
+     WHERE id IN (${unique.map(() => "?").join(",")})
+       AND held = 0 AND deleted_at IS NULL AND removed_at IS NULL`,
+  )
+    .bind(...unique)
+    .all<PostRow>();
+  const order = new Map(unique.map((id, i) => [id, i]));
+  const rows = results.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  const visible = await filterForViewer(env, rows, viewer);
+  const allowed = new Map<string, boolean>();
+  for (const r of visible) {
+    const k = `${r.scope_kind}:${r.scope_id}`;
+    if (r.scope_kind !== "public" && !allowed.has(k)) {
+      allowed.set(
+        k,
+        await deps.canRead(env, viewer, { kind: r.scope_kind as "community", id: r.scope_id }),
+      );
+    }
+  }
+  const readable = visible.filter(
+    (r) => r.scope_kind === "public" || allowed.get(`${r.scope_kind}:${r.scope_id}`),
+  );
+  return toViews(env, readable, viewer);
+}

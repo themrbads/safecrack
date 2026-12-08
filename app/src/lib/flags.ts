@@ -21,9 +21,19 @@
 //   chat_dms         direct messages and message requests (/messages)
 //   chat_groups      private groups (/groups/:id)
 //   profiles         player profiles (/u/:handle), your stats (/me/stats) and the edit sheet
+//   status_page      /status (health of every part, 24 h strip, SLOs) and the degraded banner (the Worker also needs FEATURE_STATUS=on)
+//   ai_assistant     the /assistant chat and the "Ask" links (the Worker also needs FEATURE_AI=on)
 //   spectator        /watch/:target and /t/:tournament/live: watch a vault without an account (Worker needs FEATURE_SPECTATOR=on)
 //   community_challenges  /challenges/c: community vs community challenges (Worker needs FEATURE_COMMUNITY_CHALLENGES=on)
+//   teams            /teams, team pages, manage and matches (the Worker also needs FEATURE_TEAMS=on)
+//   partners         partner apply form, dashboard (/partners), public page (/p/:slug), admin queue (the Worker also needs FEATURE_PARTNERS=on)
+//   head_to_head     duels: /challenges, /challenges/:id, /vs/:a/:b and the /ch/:id share page (Worker: FEATURE_HEAD_TO_HEAD)
 //   tournaments      /t: tournament list, detail, standings and prizes (the Worker also needs FEATURE_TOURNAMENTS=on)
+//   ai_market        the cached SOL and BTC price brief on /insights and the vault page (Worker: FEATURE_AI_MARKET=on)
+//   ai_community     community digests, trending topics and "ask the board" search (Worker: FEATURE_AI_COMMUNITY=on)
+//   ai_moderation    the AI "why held" row for moderators on /mod (Worker: MODERATION_CLASSIFIER=ai)
+//   analytics_admin  /admin/analytics for the team (the Worker also needs FEATURE_ANALYTICS=on and an ADMIN_WALLETS wallet)
+//   how_it_works     /assistant/how-it-works, the explainer with a recorded assistant trace
 //   developer_portal the /developers portal: keys, docs, limits, examples (the Worker also needs FEATURE_DEVELOPER_PORTAL=on)
 //   embed_widget    the widget builder in the portal (the Worker also needs FEATURE_EMBED=on)
 //   oracle_panel     /oracle: the prices a vault settles on and whether the feeds are alive (Worker: FEATURE_ORACLE_PANEL)
@@ -55,9 +65,19 @@ export type Flag =
   | "chat_dms"
   | "chat_groups"
   | "profiles"
+  | "status_page"
+  | "ai_assistant"
   | "spectator"
   | "community_challenges"
+  | "teams"
+  | "partners"
+  | "head_to_head"
   | "tournaments"
+  | "ai_market"
+  | "ai_community"
+  | "ai_moderation"
+  | "analytics_admin"
+  | "how_it_works"
   | "developer_portal"
   | "embed_widget"
   | "oracle_panel"

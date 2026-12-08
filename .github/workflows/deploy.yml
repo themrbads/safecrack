@@ -1,0 +1,107 @@
+name: deploy
+
+# Manual or on a version tag. Agents never run this; the orchestrator or Heris does.
+# Order: tests, then migrate the database, deploy, smoke test. A failure prints the rollback
+# steps (docs/ops/release.md); it does not roll back by itself.
+#
+# GitHub setup (Settings > Environments): `production` with a required reviewer, `staging` with
+# none. Each has the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Heris's own
+# account; never Isaac's default wrangler login) and the variable BASE_URL (the Worker's URL).
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    # A tag always means production. The production environment holds the approval.
+    environment: ${{ inputs.target || 'production' }}
+    env:
+      TARGET: ${{ inputs.target || 'production' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BASE_URL: ${{ vars.BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check the setup before touching anything
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to the $TARGET environment."; exit 1; }
+          [ -n "$BASE_URL" ] || { echo "::error::Add the BASE_URL variable to the $TARGET environment."; exit 1; }
+      - run: npm ci --prefer-offline
+      - run: npm run build -w app
+        env:
+          VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
+
+      - name: Note the rollback points
+        id: before
+        working-directory: workers/platform
+        run: |
+          db=safecrack; flag=""
+          if [ "$TARGET" = "staging" ]; then db=safecrack-staging; flag="--env staging"; fi
+          {
+            echo "### Rollback points before this deploy ($TARGET)"
+            echo '```'
+            npx wrangler deployments list $flag 2>&1 | tail -n 12 || true
+            npx wrangler d1 time-travel info "$db" 2>&1 | tail -n 6 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Migrate the database
+        run: npm run "db:migrate:$TARGET" -w @safecrack/platform
+      - name: Deploy the Worker
+        run: npm run "deploy:$TARGET" -w @safecrack/platform
+
+      - name: Smoke test
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS --max-time 10 "$BASE_URL/api/v1/health" && ok=1 && break
+            sleep 10
+          done
+          [ "${ok:-0}" = 1 ] || { echo "::error::/api/v1/health did not answer after the deploy"; exit 1; }
+          node scripts/smoke.mjs "$BASE_URL"
+        env:
+          RPC_URL: ${{ secrets.SMOKE_RPC_URL }}
+
+      - name: Rollback hint
+        if: failure()
+        run: |
+          flag=""; db=safecrack
+          if [ "$TARGET" = "staging" ]; then flag="--env staging"; db=safecrack-staging; fi
+          {
+            echo "### This deploy failed ($TARGET). Nothing was rolled back."
+            echo "1. Worker code: \`cd workers/platform && npx wrangler rollback $flag\` (previous version), then re-run the smoke test."
+            echo "2. Database: migrations do not roll back. Only if one corrupted data, restore with D1 Time Travel to the bookmark above (\`npx wrangler d1 time-travel restore $db --bookmark=<id>\`). Read docs/ops/runbooks/restore.md first."
+            echo "3. Write down what happened (docs/ops/runbooks/postmortem-template.md)."
+          } >> "$GITHUB_STEP_SUMMARY"

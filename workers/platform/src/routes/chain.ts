@@ -4,6 +4,7 @@
 // Response: `{ items: [...], nextCursor: string | null }`. Pass `nextCursor` back as `cursor`
 // to get the next page; null means there are no more. Cursors are opaque base64url strings.
 // u64 amounts (base units of play-USDC, 6 decimals) are decimal strings.
+import { matchesEither } from "../security/rotation";
 import { type Context, Hono } from "hono";
 import { applyTransactions, chunks } from "../indexer/apply";
 import { decodeTransaction, isRawTx, type RawTx, touchesProgram } from "../indexer/decode";
@@ -364,7 +365,13 @@ async function sameSecret(
 // limit. If a delivery holds more, the rest is left for Helius's retry (503): the applied
 // ones are skipped then, so each retry gets further, and the cron poll catches what's left.
 chainRoutes.post("/internal/helius", async (c) => {
-  if (!(await sameSecret(c.req.header("authorization"), c.env.HELIUS_WEBHOOK_SECRET))) {
+  if (
+    !(await matchesEither(
+      c.req.header("authorization"),
+      c.env.HELIUS_WEBHOOK_SECRET,
+      c.env.HELIUS_WEBHOOK_SECRET_PREVIOUS,
+    ))
+  ) {
     return errorResponse(c, "unauthorized", "Bad webhook secret");
   }
   const parsed = await jsonBody(c, WEBHOOK_MAX_BYTES);

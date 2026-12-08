@@ -142,6 +142,7 @@ export function EmptyState({
   title,
   tone = "empty",
   compact,
+  level = 3,
   action,
   children,
 }: {
@@ -149,6 +150,9 @@ export function EmptyState({
   title: ReactNode;
   tone?: "empty" | "error";
   compact?: boolean;
+  /** Heading level of the title: 2 when it sits straight under the page title, 3 inside a section. */
+  /** Heading level of the title. 3 sits under a Section; use 2 when the state is the whole screen. */
+  level?: 2 | 3;
   action?: ReactNode;
   children?: ReactNode;
 }) {
@@ -164,7 +168,7 @@ export function EmptyState({
           <Icon name={icon ?? "Alert"} />
         </span>
       )}
-      <h3>{title}</h3>
+      {level === 2 ? <h2>{title}</h2> : <h3>{title}</h3>}
       {children && <p>{children}</p>}
       {action}
     </div>
@@ -174,15 +178,17 @@ export function EmptyState({
 /** A failed load: what happened in plain words, and a Try again button. Never show raw error text. */
 export function ErrorState({
   title = "Couldn't load this",
+  level,
   onRetry,
   children = "Check your connection and try again. Your tickets and wallet are safe.",
 }: {
   title?: ReactNode;
+  level?: 2 | 3;
   onRetry?: () => void;
   children?: ReactNode;
 }) {
   return (
-    <EmptyState tone="error" title={title} action={onRetry && <Button onClick={onRetry}>Try again</Button>}>
+    <EmptyState tone="error" title={title} level={level} action={onRetry && <Button onClick={onRetry}>Try again</Button>}>
       {children}
     </EmptyState>
   );

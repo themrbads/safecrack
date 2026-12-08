@@ -9,6 +9,7 @@ test-ledger/
 !package.json
 !tsconfig*.json
 !idl/*.json
+!evals/*.json
 .env
 .env.*
 !deployments/*.json
@@ -19,6 +20,7 @@ ops/logs/
 !app/package-lock.json
 dist/
 !ops/slates/*.json
+!evals/*.json
 
 # JS workspaces (wave 0)
 !package-lock.json
@@ -30,8 +32,17 @@ dist/
 workers/**/node_modules
 # Recorded public devnet data for tests (no keys).
 !workers/platform/test/fixtures/*.json
+!workers/crank/test/fixtures/*.json
 
 # app tests
 app/test-results/
 app/playwright-report/
+
+# Terraform: no state or real variables in git (infra/terraform/README.md)
+infra/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+infra/terraform/terraform.tfvars
+# Eval sets are checked in (not secrets).
+!evals/*.json
 *.tsbuildinfo

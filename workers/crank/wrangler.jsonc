@@ -1,0 +1,71 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The crank (ADR 0022): opens rounds, records prices, settles, pays tickets. Separate from the
+  // platform Worker so the signing key never sits in the Worker that serves requests.
+  // Secrets (wrangler secret put, set by the orchestrator only, never an agent):
+  //   OPS_KEY    the ops wallet as a JSON array of 64 bytes (live mode only; shadow mode needs none)
+  //   RPC_URLS   comma list, preferred first (Helius, then any free fallback)
+  // Flags are "on" | "off". Anything but "on" is off. Both are off in every environment until the
+  // runbook (docs/ops/crank-runbook.md) turns them on, in this order: shadow, then live.
+  "name": "safecrack-crank",
+  "account_id": "a833b375e06c4f7b994928f8a9752935",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "safecrack",
+      "database_id": "f8967074-8e8e-40e4-9a35-b41988f134ac",
+      "migrations_dir": "../platform/migrations"
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "CRANK_LOOP", "class_name": "CrankLoop" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CrankLoop"] }],
+  "workflows": [
+    {
+      "name": "safecrack-crank-round",
+      "binding": "ROUND_LIFECYCLE",
+      "class_name": "RoundLifecycle"
+    }
+  ],
+  // Dead-man revival: re-arms the loop's alarm if it ever stopped.
+  "triggers": { "crons": ["*/1 * * * *"] },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+    "FEATURE_CRANK_SHADOW": "off",
+    "FEATURE_CRANK_LIVE": "off"
+  },
+  "observability": { "enabled": true },
+  "env": {
+    "staging": {
+      "name": "safecrack-crank-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "safecrack-staging",
+          "database_id": "b6311c3b-2c54-43b3-bd61-031d8396d6d5",
+          "migrations_dir": "../platform/migrations"
+        }
+      ],
+      "durable_objects": { "bindings": [{ "name": "CRANK_LOOP", "class_name": "CrankLoop" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CrankLoop"] }],
+      "workflows": [
+        {
+          "name": "safecrack-crank-round-staging",
+          "binding": "ROUND_LIFECYCLE",
+          "class_name": "RoundLifecycle"
+        }
+      ],
+      "triggers": { "crons": ["*/1 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "PROGRAM_ID": "67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n",
+        "FEATURE_CRANK_SHADOW": "off",
+        "FEATURE_CRANK_LIVE": "off"
+      },
+      "observability": { "enabled": true }
+    }
+  }
+}

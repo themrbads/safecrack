@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git-ignored) or paste into the TF_VARS repo variable. Placeholders only.
+account_id = "00000000000000000000000000000000"
+
+environments = {
+  production = {
+    d1_name         = "safecrack"
+    kv_title        = "<title of the production KV namespace>"
+    queue_name      = "safecrack-events"
+    turnstile_name  = "<widget name>"
+    turnstile_hosts = ["<production host>"]
+  }
+  staging = {
+    d1_name    = "safecrack-staging"
+    kv_title   = "<title of the staging KV namespace>"
+    queue_name = "safecrack-events-staging"
+  }
+}

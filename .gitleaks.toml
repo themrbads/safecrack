@@ -1,0 +1,49 @@
+# gitleaks config for Safecrack. `gitleaks git` and the pre-commit hook read this file.
+# It keeps every default rule and adds two Solana-specific ones. Known public test vectors are
+# listed in .gitleaksignore by fingerprint; do not widen the path allowlists below without a reason.
+title = "Safecrack"
+
+[extend]
+useDefault = true
+
+# A Solana keypair file: a JSON array of exactly 64 numbers from 0 to 255 (32 secret bytes then
+# 32 public bytes). ~/.config/solana/*.json and HOT_KEY look like this.
+[[rules]]
+id = "solana-keypair-json"
+description = "Solana keypair as a JSON array of 64 bytes"
+regex = '''\[\s*(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\s*,\s*){63}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\s*\]'''
+keywords = ["["]
+tags = ["solana", "key"]
+
+  [[rules.allowlists]]
+  description = "Test fixtures and docs that show the shape with fake bytes"
+  paths = [
+    '''(^|/)test/fixtures/''',
+    '''(^|/)[^/]+\.test\.(ts|tsx|mjs)$''',
+    '''^docs/.*\.md$''',
+  ]
+
+# A base58 secret key (87 or 88 characters) next to a name that says key, secret or private.
+# Transaction signatures are the same length and alphabet, so the name is part of the match.
+[[rules]]
+id = "solana-base58-secret-key"
+description = "Base58 Solana secret key assigned to a key, secret or private name"
+regex = '''(?i)(?:private|secret|key)[a-z0-9_.-]*["'`]?\s*[:=]\s*["'`]?([1-9A-HJ-NP-Za-km-z]{87,88})["'`]?'''
+secretGroup = 1
+keywords = ["private", "secret", "key"]
+tags = ["solana", "key"]
+
+  [[rules.allowlists]]
+  description = "Test fixtures and docs that show the shape with fake keys"
+  paths = [
+    '''(^|/)test/fixtures/''',
+    '''(^|/)[^/]+\.test\.(ts|tsx|mjs)$''',
+    '''^docs/.*\.md$''',
+  ]
+
+[allowlist]
+description = "Lockfiles hold integrity hashes, not secrets"
+paths = [
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)Cargo\.lock$''',
+]

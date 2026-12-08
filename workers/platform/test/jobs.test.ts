@@ -80,7 +80,7 @@ describe("scheduled budget", () => {
     ];
     await runJobs(env, createExecutionContext(), 0, list, budget);
     expect(finished).toBe(true);
-    expect(redirects).toEqual([...Array(CRON_EXTERNAL_LIMIT - 1).fill("error"), "manual"]);
+    expect(redirects).toEqual(Array(CRON_EXTERNAL_LIMIT).fill("manual"));
     expect(new CronBudget(send).remaining).toBe(CRON_EXTERNAL_LIMIT);
   });
 
@@ -282,5 +282,24 @@ describe("minute-keyed jobs that were deferred", () => {
     const crowd = jobs.find((job) => job.name === "insights.crowd") as Job;
     expect([7, 27, 37, 47, 57].every((m) => crowd.due?.(m) && crowd.catchUp?.(m))).toBe(true);
     expect(crowd.due?.(17)).toBe(false);
+  });
+});
+
+describe("cron budget fetch", () => {
+  // Workers reject redirect: "error" ("Use follow or manual"); miniflare accepted it, which
+  // stopped the production indexer for days while every test passed.
+  it("only ever sends redirect values Workers accept, and refuses an unasked-for redirect", async () => {
+    const seen: (RequestInit["redirect"] | undefined)[] = [];
+    let status = 200;
+    const send = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(init?.redirect);
+      return new Response("{}", { status, headers: status === 302 ? { location: "/x" } : {} });
+    }) as typeof fetch;
+    const budget = new CronBudget(send);
+    expect((await budget.fetch("https://rpc.example", { method: "POST" })).status).toBe(200);
+    status = 302;
+    await expect(budget.fetch("https://rpc.example")).rejects.toThrow(/redirect 302/);
+    expect((await budget.fetch("https://rpc.example", { redirect: "manual" })).status).toBe(302);
+    expect(seen.every((r) => r === "manual" || r === "follow")).toBe(true);
   });
 });

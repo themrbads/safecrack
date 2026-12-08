@@ -31,6 +31,9 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
   return j as T;
 }
 
+/** Called after every successful sign-in (the age gate uses it to record the player's acceptance). */
+export const signInListeners = new Set<() => void>();
+
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
 /** Sign in; resolves to the address the server now knows this browser as. */
@@ -44,6 +47,7 @@ export async function signInWithServer(signer: SignInSigner, base = accountBase(
     ? { address: siws.address, message: new TextDecoder().decode(siws.message), signature: b64(siws.signature) }
     : { address: signer.address, message, signature: b64(await signer.sign(new TextEncoder().encode(message))) };
   await post(`${base}/auth/verify`, signed);
+  for (const fn of signInListeners) fn();
   return signed.address;
 }
 

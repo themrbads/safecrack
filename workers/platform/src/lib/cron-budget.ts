@@ -20,12 +20,16 @@ export class CronBudget {
   fetch: typeof fetch = async (input, init) => {
     if (this.remaining === 0) throw new CronBudgetExceeded();
     this.spent++;
-    // A followed redirect would spend an additional request outside the counter.
+    // A followed redirect would spend an additional request outside the counter, so redirects
+    // are never followed. Workers only accept "follow" or "manual" (miniflare also takes "error",
+    // which hid this in tests), so ask for "manual" and turn an unasked-for 3xx into an error.
     const send = this.send;
-    return send(input, {
-      ...init,
-      redirect: init?.redirect === "manual" ? "manual" : "error",
-    });
+    const res = await send(input, { ...init, redirect: "manual" });
+    if (init?.redirect !== "manual" && res.status >= 300 && res.status < 400) {
+      await res.body?.cancel();
+      throw new TypeError(`redirect ${res.status} refused by the cron budget`);
+    }
+    return res;
   };
 }
 

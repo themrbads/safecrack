@@ -78,7 +78,7 @@ export const REFUSAL_MESSAGES: Record<RefusalReason, string> = {
 // ---------- content checks ----------
 
 /** Content kinds that have an adapter (who owns them: discussions, chat, communities, profiles-stats). */
-export const CONTENT_KINDS = ["post", "message", "community", "profile"] as const;
+export const CONTENT_KINDS = ["post", "message", "community", "profile", "team"] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 /** What is being checked by checkContent (a reply is a post kind for adapters). */

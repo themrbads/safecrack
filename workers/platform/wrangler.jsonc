@@ -47,20 +47,29 @@
     "FEATURE_DISCUSSION_IMAGES": "off",
     "FEATURE_INSIGHTS": "on",
     "FEATURE_PROGRESSION": "on",
+    // Admin analytics dashboards and the rollup job (workstream: analytics-data). Off in both envs.
+    "FEATURE_ANALYTICS": "on",
     // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
     "FEATURE_NOTIFICATIONS": "on",
     "FEATURE_PUSH": "on",
     // Communities: the routes and the cron job. Anything but "on" fails closed.
     "FEATURE_COMMUNITIES": "on",
     "FEATURE_MODES": "on",
+    // Partners (sponsored vaults, co-branded pages). Anything but "on" fails closed.
+    "FEATURE_PARTNERS": "on",
     // Chat ("on" | "off"): the rooms and sockets, then DMs and groups on top of it.
     "FEATURE_CHAT": "on",
     "FEATURE_CHAT_DMS": "on",
     "FEATURE_CHAT_GROUPS": "on",
     "FEATURE_TOURNAMENTS": "on",
+    "FEATURE_TEAMS": "on",
+    // Webhooks ("on" | "off"). Secret: WEBHOOK_MASTER_SECRET (wrangler secret put).
+    "FEATURE_WEBHOOKS": "on",
     // Vault widget (/embed.js, /embed/vault, /api/v1/embed/vault) and the developer portal screens.
     "FEATURE_EMBED": "on",
     "FEATURE_DEVELOPER_PORTAL": "on",
+    // AI assistant: only "on" serves /api/v1/assistant. Workers AI is free (10,000 neurons a day); the FAQ answers without it.
+    "FEATURE_AI": "on",
     // Solana extras: oracle panel, Token-2022 credentials, Discord and Telegram bots, Solana Pay QR.
     "FEATURE_ORACLE_PANEL": "on",
     "FEATURE_CREDENTIALS": "on",
@@ -68,6 +77,15 @@
     "FEATURE_SOLANA_PAY": "on",
     // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
     "FEATURE_SOCIAL_GRAPH": "on",
+    "FEATURE_ABUSE_RULES": "on",
+    "FEATURE_AGE_GATE": "on",
+    "FEATURE_PLAY_LIMITS": "on",
+    // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
+    "FEATURE_CSP_ENFORCE": "on",
+    "FEATURE_ADMIN_FRESH_SIGNIN": "on",
+    // Observability: deep health, /status, the minute sampler; error reporting. Fail closed.
+    "FEATURE_STATUS": "on",
+    "FEATURE_ERROR_REPORTING": "on",
     // Spectator mode (snapshot, reactions) and community challenges. Anything but "on" fails closed.
     "FEATURE_SPECTATOR": "on",
     "FEATURE_COMMUNITY_CHALLENGES": "on",
@@ -77,18 +95,40 @@
     "FEATURE_SHARE": "on",
     "FEATURE_REFERRALS": "on",
     "FEATURE_BLINK_BUY": "on",
-    "FEATURE_PUBLIC_API": "on"
+    "FEATURE_PUBLIC_API": "on",
+    // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
+    "FEATURE_AI_MARKET": "on",
+    "FEATURE_AI_COMMUNITY": "on",
+    "MODERATION_CLASSIFIER": "off"
   },
   // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+  // "vectorize": [{ "binding": "VECTORIZE", "index_name": "safecrack-posts" }],  // ai-market-community: see HUMAN-NEEDED.md
+  // Workers AI (free: 10,000 neurons a day, reset 00:00 UTC). Only src/ai/gateway.ts touches it.
+  "ai": { "binding": "AI" },
   // Indexer: shared-envelope events for downstream consumers (one message per batch of events).
   "queues": {
-    "producers": [{ "binding": "EVENTS", "queue": "safecrack-events" }],
+    "producers": [
+      { "binding": "EVENTS", "queue": "safecrack-events" },
+      { "binding": "WEBHOOKS", "queue": "safecrack-webhooks" },
+      { "binding": "WEBHOOKS_DLQ", "queue": "safecrack-webhooks-dlq" }
+    ],
     "consumers": [
       {
         "queue": "safecrack-events",
         "max_batch_size": 50,
         "max_batch_timeout": 5,
         "max_retries": 3
+      },
+      // Webhook deliveries: small batches and low concurrency so one slow receiver cannot hold
+      // the rest; max_retries covers our 6 attempts (ADR 0028).
+      {
+        "queue": "safecrack-webhooks",
+        "max_batch_size": 10,
+        "max_batch_timeout": 2,
+        "max_concurrency": 2,
+        "max_retries": 6,
+        "retry_delay": 30,
+        "dead_letter_queue": "safecrack-webhooks-dlq"
       }
     ]
   },
@@ -143,6 +183,7 @@
         "FEATURE_DISCUSSIONS": "on",
         "FEATURE_DISCUSSION_IMAGES": "off",
         "FEATURE_INSIGHTS": "on",
+        "FEATURE_ANALYTICS": "on",
         "FEATURE_PROGRESSION": "on",
         // Notifications flags ("on" | "off"). Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
         "FEATURE_NOTIFICATIONS": "on",
@@ -155,29 +196,58 @@
         "FEATURE_TOURNAMENTS": "on",
         "FEATURE_EMBED": "on",
         "FEATURE_DEVELOPER_PORTAL": "on",
+        "FEATURE_AI": "on",
         "FEATURE_ORACLE_PANEL": "on",
         "FEATURE_CREDENTIALS": "on",
         "FEATURE_BOTS": "on",
         "FEATURE_SOLANA_PAY": "on",
+        "FEATURE_TEAMS": "on",
+        "FEATURE_PARTNERS": "on",
+        "FEATURE_WEBHOOKS": "on",
         // Social graph: follows, feed, discovery, privacy, mutes, and the nightly job. Fails closed.
         "FEATURE_SOCIAL_GRAPH": "on",
+        "FEATURE_ABUSE_RULES": "on",
+        "FEATURE_AGE_GATE": "on",
+        "FEATURE_PLAY_LIMITS": "on",
+        // Stay off: CSP enforce needs a report-only soak first; fresh sign-in breaks the AI eval script.
+        "FEATURE_CSP_ENFORCE": "on",
+        "FEATURE_ADMIN_FRESH_SIGNIN": "on",
         "FEATURE_SPECTATOR": "on",
         "FEATURE_COMMUNITY_CHALLENGES": "on",
         "FEATURE_HEAD_TO_HEAD": "on",
         "FEATURE_SHARE": "on",
         "FEATURE_REFERRALS": "on",
         "FEATURE_BLINK_BUY": "on",
-        "FEATURE_PUBLIC_API": "on"
+        "FEATURE_PUBLIC_API": "on",
+        // AI summaries (workstream: ai-market-community, ADR 0026). Each is served and run only when "on".
+        "FEATURE_AI_MARKET": "on",
+        "FEATURE_AI_COMMUNITY": "on",
+        "MODERATION_CLASSIFIER": "off",
+        "FEATURE_STATUS": "on",
+        "FEATURE_ERROR_REPORTING": "on"
       },
-      // "ai": { "binding": "AI" },  // Wave 5 enables this; it needs a logged-in account even in tests
+      "ai": { "binding": "AI" },
       "queues": {
-        "producers": [{ "binding": "EVENTS", "queue": "safecrack-events-staging" }],
+        "producers": [
+          { "binding": "EVENTS", "queue": "safecrack-events-staging" },
+          { "binding": "WEBHOOKS", "queue": "safecrack-webhooks-staging" },
+          { "binding": "WEBHOOKS_DLQ", "queue": "safecrack-webhooks-dlq-staging" }
+        ],
         "consumers": [
           {
             "queue": "safecrack-events-staging",
             "max_batch_size": 50,
             "max_batch_timeout": 5,
             "max_retries": 3
+          },
+          {
+            "queue": "safecrack-webhooks-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 2,
+            "max_concurrency": 2,
+            "max_retries": 6,
+            "retry_delay": 30,
+            "dead_letter_queue": "safecrack-webhooks-dlq-staging"
           }
         ]
       },

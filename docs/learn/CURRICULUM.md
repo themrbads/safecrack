@@ -38,7 +38,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.1.31 | Advanced Frontend Engineering | PWA architecture | [web-push-vapid](../research/web-push-vapid.md) (service worker `push` and `notificationclick`, permission flow, iOS install rule); [sw.js](../../app/public/sw.js); [usePush.ts](../../app/src/features/notifications/usePush.ts) |
 | L13.1.32 | Advanced Frontend Engineering | Offline-first design |  |
 | L13.1.33 | Advanced Frontend Engineering | Data visualization |  |
-| L13.1.34 | Advanced Frontend Engineering | Dashboard design |  |
+| L13.1.34 | Advanced Frontend Engineering | Dashboard design || [ADR 0032](../adr/0032-partner-analytics-privacy.md) (counts, small-number rule); `app/src/features/partners/DashboardPage.tsx`, `AnalyticsTab.tsx` |
 | L13.1.35 | Advanced Frontend Engineering | Optimistic UI || [react-architecture-state](../research/react-architecture-state.md) (expectations); `app/src/lib/game.ts` (`withExpected`) |
 | L13.1.36 | Advanced Frontend Engineering | Loading states || `app/src/app/AppShell.tsx` (skeleton), `app/src/features/ticket-builder/BuyTrack.tsx` |
 | L13.1.37 | Advanced Frontend Engineering | Error states || `app/src/app/AppShell.tsx` (offline, `ScreenBoundary`), `app/src/state/actions.ts` (`buyErrorText`) |
@@ -117,8 +117,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.3.23 | Database Engineering | Database replication |  |
 | L13.3.24 | Database Engineering | Read replicas |  |
 | L13.3.25 | Database Engineering | Database partitioning |  |
-| L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel) |
-| L13.3.27 | Database Engineering | Disaster recovery |  |
+| L13.3.26 | Database Engineering | Backups | `docs/research/d1-drizzle.md` (Time Travel); [backups-without-r2](../research/backups-without-r2.md); [ADR 0035](../adr/0035-observability-and-reliability.md) d4; `scripts/backup-d1.mjs` |
+| L13.3.27 | Database Engineering | Disaster recovery | [restore runbook](../ops/runbooks/restore.md); [drills](../ops/drills/); `scripts/restore-drill.mjs` |
 | L13.3.28 | Database Engineering | Data retention | `docs/research/siws-sessions.md` (expired nonces and sessions pruned); [ADR 0013](../adr/0013-safety-model.md) decision 6 and `workers/platform/src/safety/retention.ts` (reports, removed text, log); [Chat SQLite retention](../research/chat-on-durable-objects.md) and [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (author-deleted text) |
 | L13.3.29 | Database Engineering | Audit logs |  |
 | L13.3.30 | Database Engineering | Data modeling | `docs/adr/0002-platform-core.md` section 1 (conventions) |
@@ -285,22 +285,22 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.7.23 | Cloudflare Engineering / Durable Objects | Strong consistency | [DO note](../research/durable-objects-realtime.md) (single-threaded object, re-read state after network awaits) |
 | L13.7.24 | Cloudflare Engineering / Durable Objects | WebSocket hibernation | [DO note](../research/durable-objects-realtime.md); [transports](../research/realtime-transports.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts); [chat-room.ts](../../workers/platform/src/realtime/chat-room.ts) (tags, `serializeAttachment`, alarm) |
 | L13.7.25 | Cloudflare Engineering / Durable Objects | Real-time coordination | [ADR 0005](../adr/0005-realtime-vault-protocol.md); [vault-room.ts](../../workers/platform/src/realtime/vault-room.ts) |
-| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms) |
+| L13.7.26 | Cloudflare Engineering / Durable Objects | Object lifecycle | [DO note](../research/durable-objects-realtime.md) (wake, hibernate after 10 s, alarms); [loop.ts](../../workers/crank/src/loop.ts) (alarm that re-arms itself) |
 | L13.7.27 | Cloudflare Engineering / Durable Objects | Concurrency control | [DO note](../research/durable-objects-realtime.md) (input/output gates, shared in-flight poll) |
 | L13.7.28 | Cloudflare Engineering / Durable Objects | Multiplayer architecture | [ADR 0005](../adr/0005-realtime-vault-protocol.md) (room-per-vault template for chat and tournaments) |
 | L13.7.29 | Cloudflare Engineering / Queues | Message producers | [notification-architecture](../research/notification-architecture.md) (fan-out plans); [events.ts](../../workers/platform/src/notifications/events.ts) `enqueueFanout`; [ADR 0014](../adr/0014-notification-channels.md) |
 | L13.7.30 | Cloudflare Engineering / Queues | Message consumers | [notification-architecture](../research/notification-architecture.md) (at-least-once, idempotent consumer); [events.ts](../../workers/platform/src/notifications/events.ts) `notificationsConsumer`; [notify.test.ts](../../workers/platform/test/notify.test.ts) |
 | L13.7.31 | Cloudflare Engineering / Queues | Message batching | [notification-architecture](../research/notification-architecture.md) (pages of 5 under the shared 50-subrequest limit); [ADR 0014](../adr/0014-notification-channels.md) §8; [jobs.ts](../../workers/platform/src/notifications/jobs.ts) |
-| L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees |  |
-| L13.7.33 | Cloudflare Engineering / Queues | Retry policies |  |
-| L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues |  |
+| L13.7.32 | Cloudflare Engineering / Queues | Delivery guarantees | [webhook-delivery.md](../research/webhook-delivery.md) (Queues free limits and at-least-once) |
+| L13.7.33 | Cloudflare Engineering / Queues | Retry policies | [deliver.ts](../../workers/platform/src/webhooks/deliver.ts) (`message.retry({ delaySeconds })`, schedule in ADR 0028) |
+| L13.7.34 | Cloudflare Engineering / Queues | Dead-letter queues | [webhook-delivery.md](../research/webhook-delivery.md); `safecrack-webhooks-dlq` in [wrangler.jsonc](../../workers/platform/wrangler.jsonc) |
 | L13.7.35 | Cloudflare Engineering / Queues | Background processing |  |
-| L13.7.36 | Cloudflare Engineering / Workflows | Durable execution |  |
-| L13.7.37 | Cloudflare Engineering / Workflows | Multi-step workflows |  |
-| L13.7.38 | Cloudflare Engineering / Workflows | Workflow persistence |  |
-| L13.7.39 | Cloudflare Engineering / Workflows | Retry handling |  |
-| L13.7.40 | Cloudflare Engineering / Workflows | Scheduled execution |  |
-| L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery |  |
+| L13.7.36 | Cloudflare Engineering / Workflows | Durable execution | [Workflows note](../research/crank-on-workers.md); [ADR 0022](../adr/0022-crank-on-workers.md); [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (durable steps) |
+| L13.7.37 | Cloudflare Engineering / Workflows | Multi-step workflows | [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (lock, prices, close, pay) |
+| L13.7.38 | Cloudflare Engineering / Workflows | Workflow persistence | [ADR 0022](../adr/0022-crank-on-workers.md) (what is stored per step, and why clock reads live inside steps) |
+| L13.7.39 | Cloudflare Engineering / Workflows | Retry handling | [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (retry policy, `NonRetryableError`); [crank.test.ts](../../workers/crank/test/crank.test.ts) |
+| L13.7.40 | Cloudflare Engineering / Workflows | Scheduled execution | [lifecycle.ts](../../workers/crank/src/lifecycle.ts) (`step.sleepUntil`); [loop.ts](../../workers/crank/src/loop.ts) (DO alarm) |
+| L13.7.41 | Cloudflare Engineering / Workflows | Failure recovery | [ADR 0022](../adr/0022-crank-on-workers.md) (backstop, sweep, single-writer guard); [crank-runbook](../ops/crank-runbook.md) |
 | L13.7.42 | Cloudflare Engineering / Storage And Ai | D1 |  |
 | L13.7.43 | Cloudflare Engineering / Storage And Ai | KV |  |
 | L13.7.44 | Cloudflare Engineering / Storage And Ai | R2 | [r2-media-safety](../research/r2-media-safety.md) · [media.ts](../../workers/platform/src/discussions/media.ts) (R2 `FILES`, behind a flag) |
@@ -388,9 +388,8 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.10.11 | Gamification And Competitive Systems | Tournament management | [tournament-formats-and-scoring](../research/tournament-formats-and-scoring.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (A scoring, B entry rules, C series and finals); `packages/shared/src/tournament-scoring.ts`, `workers/platform/src/tournaments/job.ts` |
 | L13.10.12 | Gamification And Competitive Systems | Tournament brackets | [tournament-prize-distribution](../research/tournament-prize-distribution.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md); `splitPrizes` in `packages/shared/src/tournament-scoring.ts`; `ops/tournament-score.mjs`, `workers/platform/src/tournaments/prizes.ts` |
 | L13.10.13 | Gamification And Competitive Systems | Tournament scoring | [deterministic-scoring-scripts](../research/deterministic-scoring-scripts.md); [ADR 0020](../adr/0020-tournaments-scoring-entry-series-indexing.md) (`rules_hash`); `ops/tournament-score.test.mjs` (the Worker and the script run one file) |
-| L13.10.14 | Gamification And Competitive Systems | Team competitions |  |
-| L13.10.15 | Gamification And Competitive Systems | Head-to-head systems | [matchmaking and rivalries](../research/head-to-head-matchmaking-and-rivalries.md); [duel transaction flows](../research/duel-transaction-flows.md); [ADR 0024](../adr/0024-head-to-head-challenges.md); `workers/platform/src/challenges/`, `packages/shared/src/challenges.ts` |
-| L13.10.16 | Gamification And Competitive Systems | Player statistics | [player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
+| L13.10.14 | Gamification And Competitive Systems | Team competitions | [team-competition-design](../research/team-competition-design.md), [roles-and-invites-patterns](../research/roles-and-invites-patterns.md); [ADR 0033](../adr/0033-teams-scoring-scope-limits.md) (mean of the whole roster, `team` scope, limits); `packages/shared/src/teams.ts` (`scoreTeam`, `canDo`), `workers/platform/src/teams/rounds.ts`, `matches.ts`, `members.ts` |
+| L13.10.15 | Gamification And Competitive Systems | Head-to-head systems | [matchmaking and rivalries](../research/head-to-head-matchmaking-and-rivalries.md); [duel transaction flows](../research/duel-transaction-flows.md); [ADR 0024](../adr/0024-head-to-head-challenges.md); `workers/platform/src/challenges/`, `packages/shared/src/challenges.ts` || L13.10.16 | Gamification And Competitive Systems | Player statistics | [player-statistics](../research/player-statistics.md); `packages/shared/src/stats.ts`, `workers/platform/src/profiles/rollup.ts`, `app/src/features/profiles/MeStatsPage.tsx` |
 | L13.10.17 | Gamification And Competitive Systems | Competitive balance || [game-mode-design](../research/game-mode-design.md) (difficulty from leg thresholds, live yes-rates); [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) |
 | L13.10.18 | Gamification And Competitive Systems | Anti-cheat systems || [anti-cheat-sybil](../research/anti-cheat-sybil.md); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) (wash-tail rules); `workers/platform/src/leaderboards/flags.ts` |
 | L13.10.19 | Gamification And Competitive Systems | Reward fairness | [ADR 0009](../adr/0009-streaks-and-xp-rules.md) (daily ticket XP cap, versioned rules); [idempotent-ledgers](../research/idempotent-ledgers.md) (anyone can recompute) |
@@ -401,12 +400,12 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.11.01 | Analytics And Data Engineering / Product Analytics | Event tracking || [analytics-events](../research/analytics-events.md); `app/src/lib/analytics.ts` |
 | L13.11.02 | Analytics And Data Engineering / Product Analytics | Event schemas || [analytics-events](../research/analytics-events.md) (event table) |
 | L13.11.03 | Analytics And Data Engineering / Product Analytics | User identification || [analytics-events](../research/analytics-events.md) (Identity) |
-| L13.11.04 | Analytics And Data Engineering / Product Analytics | User segmentation |  |
-| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels || [analytics-events](../research/analytics-events.md) (the main funnel) |
-| L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis |  |
-| L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis |  |
-| L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis |  |
-| L13.11.09 | Analytics And Data Engineering / Product Analytics | Feature adoption |  |
+| L13.11.04 | Analytics And Data Engineering / Product Analytics | User segmentation | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md) (segments by first-ticket week); `workers/platform/src/analytics/` |
+| L13.11.05 | Analytics And Data Engineering / Product Analytics | Conversion funnels |; [dashboards.md](../analytics/dashboards.md) (funnels as code); `/admin/analytics` Retention tab | [analytics-events](../research/analytics-events.md) (the main funnel) |
+| L13.11.06 | Analytics And Data Engineering / Product Analytics | Retention analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); [ADR 0037](../adr/0037-analytics-rollups-small-cells-retention-eval.md) (D1, D7, D30 definition); `workers/platform/src/analytics/rollup.ts` |
+| L13.11.07 | Analytics And Data Engineering / Product Analytics | Cohort analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); ADR 0037 (weekly first-ticket cohorts, small cohorts merged) |
+| L13.11.08 | Analytics And Data Engineering / Product Analytics | Churn analysis | [funnels-retention-cohorts](../research/funnels-retention-cohorts.md); ADR 0037 (churn = no ticket in 14 days) |
+| L13.11.09 | Analytics And Data Engineering / Product Analytics | Feature adoption | [dashboards.md](../analytics/dashboards.md) (new events `community_joined`, `community_post_created`, `tournament_joined`, `assistant_asked`, `ai_answer_rated`); `packages/shared/src/analytics.ts` |
 | L13.11.10 | Analytics And Data Engineering / Product Analytics | User journeys || [analytics-events](../research/analytics-events.md) (the main funnel) |
 | L13.11.11 | Analytics And Data Engineering / Product Analytics | Session replay || [analytics-events](../research/analytics-events.md) (privacy: masked inputs) |
 | L13.11.12 | Analytics And Data Engineering / Product Analytics | Heatmaps |  |
@@ -450,15 +449,40 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.04 | Ai Engineering | Structured outputs |  |
 | L13.12.05 | Ai Engineering | Function calling |  |
 | L13.12.06 | Ai Engineering | Tool calling |  |
-| L13.12.07 | Ai Engineering | Embeddings |  |
-| L13.12.08 | Ai Engineering | Vector databases |  |
-| L13.12.09 | Ai Engineering | RAG |  |
-| L13.12.10 | Ai Engineering | AI evaluation |  |
-| L13.12.11 | Ai Engineering | Hallucination prevention |  |
+| L13.12.07 | Ai Engineering | Embeddings || [vectorize-free-tier](../research/vectorize-free-tier.md) (bge-small, 384 dimensions); `workers/platform/src/aicommunity/embed.ts` |
+| L13.12.08 | Ai Engineering | Vector databases || [vectorize-free-tier](../research/vectorize-free-tier.md) (limits, what fits); [ADR 0026](../adr/0026-ai-market-community.md) decision 7; `aicommunity/search.ts` |
+| L13.12.09 | Ai Engineering | RAG || [llm-summaries-cached](../research/llm-summaries-cached.md); digests read stored posts and write a summary: `aicommunity/digest.ts`, `search.ts` (retrieve from D1, never from the index) |
+| L13.12.10 | Ai Engineering | AI evaluation || [ADR 0026](../adr/0026-ai-market-community.md) (results); `evals/market.json`, `evals/community.json`; `workers/platform/test/ai-evals.test.ts` |
+| L13.12.11 | Ai Engineering | Hallucination prevention || [llm-summaries-cached](../research/llm-summaries-cached.md); `aimarket/validate.ts` (every number must come from the facts); `aicommunity/classifier.ts` (untrusted text) |
+| L13.12.01 | Ai Engineering | Large language models || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md) |
+| L13.12.02 | Ai Engineering | Model inference || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/gateway.ts` |
+| L13.12.03 | Ai Engineering | Prompt engineering || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `workers/platform/src/ai/assistant/prompt.ts` (assistant PR) |
+| L13.12.04 | Ai Engineering | Structured outputs || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `packages/shared/src/ai.ts` (`ModelAnswer`) |
+| L13.12.05 | Ai Engineering | Function calling || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/gateway.ts` |
+| L13.12.06 | Ai Engineering | Tool calling || [workers-ai-tool-calling](../research/workers-ai-tool-calling.md); `workers/platform/src/ai/tools/registry.ts` |
+| L13.12.10 | Ai Engineering | AI evaluation || [ADR 0023](../adr/0023-ai-gateway-budget-grounding.md); `evals/assistant.json` (assistant PR) |
+| L13.12.11 | Ai Engineering | Hallucination prevention || [prompt-injection-defences](../research/prompt-injection-defences.md); `workers/platform/src/ai/guard.ts` (assistant PR) |
 | L13.12.12 | Ai Engineering | Context management |  |
 | L13.12.13 | Ai Engineering | Model selection |  |
 | L13.12.14 | Ai Engineering | AI security |  |
 | L13.12.15 | Ai Engineering | Data privacy |  |
+| L13.12.01 | Ai Engineering | Large language models | [llm-inference-basics](../research/llm-inference-basics.md); `/assistant/how-it-works` (flag `how_it_works`) |
+| L13.12.02 | Ai Engineering | Model inference | [llm-inference-basics](../research/llm-inference-basics.md) (tokens, neurons, latency) |
+| L13.12.03 | Ai Engineering | Prompt engineering | [prompt-engineering-structured-outputs](../research/prompt-engineering-structured-outputs.md); the recorded prompt on `/assistant/how-it-works` |
+| L13.12.04 | Ai Engineering | Structured outputs | [prompt-engineering-structured-outputs](../research/prompt-engineering-structured-outputs.md) |
+| L13.12.05 | Ai Engineering | Function calling | [tool-calling-function-calling](../research/tool-calling-function-calling.md) |
+| L13.12.06 | Ai Engineering | Tool calling | [tool-calling-function-calling](../research/tool-calling-function-calling.md); the tool call and result on `/assistant/how-it-works` |
+| L13.12.07 | Ai Engineering | Embeddings | [embeddings-vector-search-rag](../research/embeddings-vector-search-rag.md) |
+| L13.12.08 | Ai Engineering | Vector databases | [embeddings-vector-search-rag](../research/embeddings-vector-search-rag.md) (Vectorize free limits) |
+| L13.12.09 | Ai Engineering | RAG | [embeddings-vector-search-rag](../research/embeddings-vector-search-rag.md) |
+| L13.12.10 | Ai Engineering | AI evaluation | [ai-evaluation-hallucination](../research/ai-evaluation-hallucination.md); [ADR 0037](../adr/0037-analytics-rollups-small-cells-retention-eval.md) (eval rules); `scripts/ai-eval.mjs`, `scripts/ai-eval.test.mjs`, `evals/seed-analytics.json`; [ai-eval-results](../analytics/ai-eval-results.md) |
+| L13.12.11 | Ai Engineering | Hallucination prevention | [ai-evaluation-hallucination](../research/ai-evaluation-hallucination.md); the number validator on `/assistant/how-it-works` (`app/src/features/assistant/trace.ts`) |
+| L13.12.12 | Ai Engineering | Context management | [llm-inference-basics](../research/llm-inference-basics.md) (context window) |
+| L13.12.13 | Ai Engineering | Model selection | [llm-inference-basics](../research/llm-inference-basics.md) (choosing a model, why ids change) |
+| L13.12.14 | Ai Engineering | AI security | [ai-security-data-privacy](../research/ai-security-data-privacy.md); injection and hidden-wallet cases in `evals/seed-analytics.json` |
+| L13.12.15 | Ai Engineering | Data privacy | [ai-security-data-privacy](../research/ai-security-data-privacy.md); no prompts or answers stored (ADR 0037) |
+| L13.12.14 | Ai Engineering | AI security || [prompt-injection-defences](../research/prompt-injection-defences.md) |
+| L13.12.15 | Ai Engineering | Data privacy || [prompt-injection-defences](../research/prompt-injection-defences.md); `migrations/0029_ai.sql` (counts only, no text stored) |
 | L13.12.16 | Ai Engineering | Machine learning fundamentals |  |
 | L13.12.17 | Ai Engineering | Classification |  |
 | L13.12.18 | Ai Engineering | Regression |  |
@@ -473,9 +497,12 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.12.27 | Ai Engineering / Technologies | pgvector |  |
 | L13.12.28 | Ai Engineering / Technologies | Python |  |
 | L13.12.29 | Ai Engineering / Technologies | Scikit-learn |  |
-| L13.13.01 | Api And Developer Platform Engineering | API-first architecture |  |
+| L13.13.01 | Api And Developer Platform Engineering | API-first architecture | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public-verify.ts](../../packages/shared/src/public-verify.ts) (a proof a caller can re-run) |
 | L13.13.02 | Api And Developer Platform Engineering | REST API design | [public-api-design.md](../research/public-api-design.md); [routes/public.ts](../../workers/platform/src/routes/public.ts) |
 | L13.13.03 | Api And Developer Platform Engineering | OpenAPI | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); `GET /api/v1/public/openapi.json` ([lib/openapi.ts](../../workers/platform/src/lib/openapi.ts)) |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation | [public/describe.ts](../../workers/platform/src/public/describe.ts) (every route has an example), [public-api-design.md](../research/public-api-design.md), `GET /api/v1/public/openapi.json`; [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
+| L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
+>>=======
 | L13.13.04 | Api And Developer Platform Engineering | API documentation | [developer-portal-patterns](../research/developer-portal-patterns.md) (docs rendered from OpenAPI); `app/src/features/developers/Docs.tsx` |
 | L13.13.05 | Api And Developer Platform Engineering | API versioning | [public-api-design.md](../research/public-api-design.md) (what may change inside v1) |
 | L13.13.06 | Api And Developer Platform Engineering | API authentication | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/auth.ts](../../workers/platform/src/public/auth.ts) |
@@ -484,16 +511,16 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.09 | Api And Developer Platform Engineering | Rate limiting | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
 | L13.13.10 | Api And Developer Platform Engineering | API metering | [ADR 0021](../adr/0021-public-api-keys-metering-privacy.md); [public/meter.ts](../../workers/platform/src/public/meter.ts) |
 | L13.13.11 | Api And Developer Platform Engineering | Usage tracking | [public/meter.ts](../../workers/platform/src/public/meter.ts); `api_usage_daily` in migration 0027 |
-| L13.13.12 | Api And Developer Platform Engineering | SDK development |  |
-| L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs |  |
-| L13.13.14 | Api And Developer Platform Engineering | npm publishing |  |
-| L13.13.15 | Api And Developer Platform Engineering | Semantic versioning |  |
-| L13.13.16 | Api And Developer Platform Engineering | Type definitions |  |
+| L13.13.12 | Api And Developer Platform Engineering | SDK development | [sdk-packaging.md](../research/sdk-packaging.md); [ADR 0028](../adr/0028-webhooks-and-sdk.md); [packages/sdk](../../packages/sdk) |
+| L13.13.13 | Api And Developer Platform Engineering | TypeScript SDKs | [packages/sdk/src/client.ts](../../packages/sdk/src/client.ts) (typed client, errors, retries with jitter); [README](../../packages/sdk/README.md) |
+| L13.13.14 | Api And Developer Platform Engineering | npm publishing | [sdk-packaging.md](../research/sdk-packaging.md) (tarball now, `npm publish` is a HUMAN-NEEDED step); [sdk-release.yml](../../.github/workflows/sdk-release.yml) |
+| L13.13.15 | Api And Developer Platform Engineering | Semantic versioning | [sdk-packaging.md](../research/sdk-packaging.md) (versioning section); [ADR 0028](../adr/0028-webhooks-and-sdk.md) section 3 |
+| L13.13.16 | Api And Developer Platform Engineering | Type definitions | [sdk types.ts](../../packages/sdk/src/types.ts) and the drift test [contract.test.ts](../../packages/sdk/test/contract.test.ts) |
 | L13.13.17 | Api And Developer Platform Engineering | API client generation |  |
-| L13.13.18 | Api And Developer Platform Engineering | Webhook architecture |  |
-| L13.13.19 | Api And Developer Platform Engineering | Webhook signatures |  |
-| L13.13.20 | Api And Developer Platform Engineering | Webhook retries |  |
-| L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees |  |
+| L13.13.18 | Api And Developer Platform Engineering | Webhook architecture | [webhook-delivery.md](../research/webhook-delivery.md); [ADR 0028](../adr/0028-webhooks-and-sdk.md); [webhooks/fanout.ts](../../workers/platform/src/webhooks/fanout.ts), [deliver.ts](../../workers/platform/src/webhooks/deliver.ts) |
+| L13.13.19 | Api And Developer Platform Engineering | Webhook signatures | [webhook-delivery.md](../research/webhook-delivery.md) (signing); [shared/webhooks.ts](../../packages/shared/src/webhooks.ts); [sdk webhooks.ts](../../packages/sdk/src/webhooks.ts) |
+| L13.13.20 | Api And Developer Platform Engineering | Webhook retries | [webhook-delivery.md](../research/webhook-delivery.md) (retries on Queues); [deliver.ts](../../workers/platform/src/webhooks/deliver.ts); [webhooks-delivery.test.ts](../../workers/platform/test/webhooks-delivery.test.ts) |
+| L13.13.21 | Api And Developer Platform Engineering | Event delivery guarantees | [webhook-delivery.md](../research/webhook-delivery.md) (idempotency, at-least-once); [ADR 0028](../adr/0028-webhooks-and-sdk.md) section 2 |
 | L13.13.22 | Api And Developer Platform Engineering | Embeddable widgets || [embeddable-widgets](../research/embeddable-widgets.md); [ADR 0029](../adr/0029-embed-widget-frame-policy-portal-scope.md); `workers/platform/src/embed/` (loader, frame policy), `app/src/features/embed/` (the widget) |
 | L13.13.23 | Api And Developer Platform Engineering | Iframes |  |
 | L13.13.24 | Api And Developer Platform Engineering | Cross-origin communication |  |
@@ -501,40 +528,42 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.13.26 | Api And Developer Platform Engineering | API playgrounds |  |
 | L13.13.27 | Api And Developer Platform Engineering | Sandbox environments |  |
 | L13.13.28 | Api And Developer Platform Engineering | Developer onboarding |  |
-| L13.14.01 | Security And Reliability Engineering / Web Security | OWASP Top 10 |  |
-| L13.14.02 | Security And Reliability Engineering / Web Security | XSS |  |
-| L13.14.03 | Security And Reliability Engineering / Web Security | CSRF |  |
-| L13.14.04 | Security And Reliability Engineering / Web Security | SQL injection |  |
-| L13.14.05 | Security And Reliability Engineering / Web Security | SSRF |  |
-| L13.14.06 | Security And Reliability Engineering / Web Security | Broken access control |  |
-| L13.14.07 | Security And Reliability Engineering / Web Security | Session hijacking |  |
-| L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies |  |
-| L13.14.09 | Security And Reliability Engineering / Web Security | CSP |  |
-| L13.14.10 | Security And Reliability Engineering / Web Security | CORS |  |
+| L13.14.01 | Security And Reliability Engineering / Web Security | OWASP Top 10 | [owasp-review](../research/owasp-review.md); [threat-notes](../security/threat-notes.md); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) |
+| L13.14.02 | Security And Reliability Engineering / Web Security | XSS | [owasp-review](../research/owasp-review.md) (A05); [xss-corpus.test.ts](../../workers/platform/test/security/xss-corpus.test.ts); [csp-for-the-app](../research/csp-for-the-app.md) |
+| L13.14.03 | Security And Reliability Engineering / Web Security | CSRF | [owasp-review](../research/owasp-review.md) (A07); [http.ts](../../workers/platform/src/security/http.ts) (`sameOriginWrites`); [csrf-origin.test.ts](../../workers/platform/test/security/csrf-origin.test.ts) |
+| L13.14.04 | Security And Reliability Engineering / Web Security | SQL injection | [owasp-review](../research/owasp-review.md) (A05); [sql-lint.test.ts](../../workers/platform/test/security/sql-lint.test.ts) |
+| L13.14.05 | Security And Reliability Engineering / Web Security | SSRF | [owasp-review](../research/owasp-review.md) (A01); [ssrf.ts](../../workers/platform/src/security/ssrf.ts); [ssrf.test.ts](../../workers/platform/test/security/ssrf.test.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) F |
+| L13.14.06 | Security And Reliability Engineering / Web Security | Broken access control | [owasp-review](../research/owasp-review.md) (A01); [authz-matrix.test.ts](../../workers/platform/test/security/authz-matrix.test.ts); [admin-guard.ts](../../workers/platform/src/security/admin-guard.ts) |
+| L13.14.07 | Security And Reliability Engineering / Web Security | Session hijacking | [owasp-review](../research/owasp-review.md) (A07); [admin-guard.ts](../../workers/platform/src/security/admin-guard.ts) (sign-in under 10 minutes for admin writes); [siws-sessions](../research/siws-sessions.md) |
+| L13.14.08 | Security And Reliability Engineering / Web Security | Secure cookies | [owasp-review](../research/owasp-review.md) (A07); `__Host-sc_session` in [session.ts](../../workers/platform/src/auth/session.ts); [siws-sessions](../research/siws-sessions.md) |
+| L13.14.09 | Security And Reliability Engineering / Web Security | CSP | [csp-for-the-app](../research/csp-for-the-app.md); [http.ts](../../workers/platform/src/security/http.ts); [headers.test.ts](../../workers/platform/test/security/headers.test.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) D |
+| L13.14.10 | Security And Reliability Engineering / Web Security | CORS | [owasp-review](../research/owasp-review.md) (A02: CORS open only on the cookie-free `/game/*` routes); [http.ts](../../workers/platform/src/security/http.ts) |
 | L13.14.11 | Security And Reliability Engineering / Web Security | Input validation | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) (limits, link rules) · [discussions.ts](../../packages/shared/src/discussions.ts) `checkBody`, zod schemas · [r2-media-safety](../research/r2-media-safety.md) (magic bytes) |
 | L13.14.12 | Security And Reliability Engineering / Web Security | Output encoding | [ADR 0016](../adr/0016-discussions-post-model-trending-images.md) · [Body.tsx](../../app/src/features/discussions/Body.tsx) (escaped text, `rel="noopener noreferrer nofollow ugc"`) · [r2-media-safety](../research/r2-media-safety.md) (nosniff, sandbox CSP) |
-| L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities |  |
-| L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security |  |
-| L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security |  |
-| L13.14.16 | Security And Reliability Engineering / Blockchain Security | Smart contract vulnerabilities |  |
+| L13.14.13 | Security And Reliability Engineering / Web Security | Dependency vulnerabilities | [owasp-review](../research/owasp-review.md) (A03); [security.yml](../../.github/workflows/security.yml); [waivers](../security/waivers.md); [deny.toml](../../deny.toml) |
+| L13.14.14 | Security And Reliability Engineering / Blockchain Security | Private key security | [secrets](../security/secrets.md); [.gitleaks.toml](../../.gitleaks.toml); [program-security-checklist](../research/program-security-checklist.md) row 9 |
+| L13.14.15 | Security And Reliability Engineering / Blockchain Security | Wallet signing security | [siws-sessions](../research/siws-sessions.md); [wallet-standard](../research/wallet-standard.md); [owasp-review](../research/owasp-review.md) (A04, A08) |
+| L13.14.16 | Security And Reliability Engineering / Blockchain Security | Smart contract vulnerabilities | [program-audit](../security/program-audit.md); [invariants.rs](../../programs/safecrack/tests/invariants.rs); [fuzz.rs](../../programs/safecrack/tests/fuzz.rs) |
 | L13.14.17 | Security And Reliability Engineering / Blockchain Security | Oracle manipulation |  |
-| L13.14.18 | Security And Reliability Engineering / Blockchain Security | Replay attacks |  |
-| L13.14.19 | Security And Reliability Engineering / Blockchain Security | Treasury security |  |
-| L13.14.20 | Security And Reliability Engineering / Blockchain Security | Access control |  |
-| L13.14.21 | Security And Reliability Engineering / Blockchain Security | Economic exploits |  |
-| L13.14.22 | Security And Reliability Engineering / Blockchain Security | Sybil attacks |  |
+| L13.14.18 | Security And Reliability Engineering / Blockchain Security | Replay attacks | [relay-tamper.test.ts](../../workers/platform/test/security/relay-tamper.test.ts) (replayed signature); nonces in [nonce.ts](../../workers/platform/src/auth/nonce.ts) |
+| L13.14.19 | Security And Reliability Engineering / Blockchain Security | Treasury security | [program-audit](../security/program-audit.md); [secrets](../security/secrets.md) (`HOT_KEY` blast radius) |
+| L13.14.20 | Security And Reliability Engineering / Blockchain Security | Access control | [authz-matrix.test.ts](../../workers/platform/test/security/authz-matrix.test.ts); [program-audit](../security/program-audit.md) row 5; [admin-guard.ts](../../workers/platform/src/security/admin-guard.ts) |
+| L13.14.21 | Security And Reliability Engineering / Blockchain Security | Economic exploits | [abuse-economics](../research/abuse-economics.md); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) A; [invariants.rs](../../programs/safecrack/tests/invariants.rs) |
+| L13.14.22 | Security And Reliability Engineering / Blockchain Security | Sybil attacks | [abuse-economics](../research/abuse-economics.md); [abuse.ts](../../workers/platform/src/security/abuse.ts); [abuse-sim.test.ts](../../workers/platform/test/security/abuse-sim.test.ts) |
 | L13.14.23 | Security And Reliability Engineering / Blockchain Security | Front-running |  |
 | L13.14.24 | Security And Reliability Engineering / Blockchain Security | MEV fundamentals |  |
-| L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits |  |
+| L13.14.25 | Security And Reliability Engineering / Blockchain Security | Program security audits | [program-audit](../security/program-audit.md); [program-audit-method](../research/program-audit-method.md) |
 | L13.14.26 | Security And Reliability Engineering / Abuse Prevention | Bot detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md) (new-account limits); `workers/platform/src/safety/accounts.ts` |
 | L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting |  |
 | L13.14.28 | Security And Reliability Engineering / Abuse Prevention | Sybil resistance | [referral-sybil-abuse](../research/referral-sybil-abuse.md); [ADR 0007](../adr/0007-sharing-and-referrals.md) (decision 2); `workers/platform/src/share/referrals.ts` (`flagIfSuspicious`, IP buckets); [anti-cheat-sybil](../research/anti-cheat-sybil.md); `workers/platform/src/leaderboards/flags.ts` |
+| L13.14.27 | Security And Reliability Engineering / Abuse Prevention | Rate limiting | [rate-limit-table.test.ts](../../workers/platform/test/security/rate-limit-table.test.ts); [rate-limit.ts](../../workers/platform/src/lib/rate-limit.ts); [turnstile-rate-limits](../research/turnstile-rate-limits.md) |
 | L13.14.29 | Security And Reliability Engineering / Abuse Prevention | Multi-account abuse || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (faucet network buckets, single-poster share; burner links are noted, not built); [ADR 0011](../adr/0011-leaderboard-ranking-and-wash-tails.md) |
 | L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse | [referral-sybil-abuse](../research/referral-sybil-abuse.md); `workers/platform/src/share/referrals.ts` (`claimReferral`), `workers/platform/test/referrals.test.ts` |
+| L13.14.30 | Security And Reliability Engineering / Abuse Prevention | Referral abuse | [abuse-economics](../research/abuse-economics.md); `judgeReferral` in [abuse.ts](../../workers/platform/src/security/abuse.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) A |
 | L13.14.31 | Security And Reliability Engineering / Abuse Prevention | Reward farming || [anti-cheat-sybil](../research/anti-cheat-sybil.md) (boards never pay); [ranking-small-samples](../research/ranking-small-samples.md) (lucky-ticket farming) |
 | L13.14.32 | Security And Reliability Engineering / Abuse Prevention | Spam detection | [spam-and-bot-heuristics](../research/spam-and-bot-heuristics.md); `workers/platform/src/safety/heuristics.ts` |
 | L13.14.33 | Security And Reliability Engineering / Abuse Prevention | API abuse | `workers/platform/src/safety/index.ts` (`canPostIn` rate and new-account limits), report and appeal caps in `reports.ts` / `appeals.ts` |
-| L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection |  |
+| L13.14.34 | Security And Reliability Engineering / Abuse Prevention | Fraud detection | [abuse-economics](../research/abuse-economics.md) (hold, never silent ban); `riskOf` in [abuse.ts](../../workers/platform/src/security/abuse.ts) |
 | L13.14.35 | Security And Reliability Engineering / Reliability | Observability |  |
 | L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging |  |
 | L13.14.37 | Security And Reliability Engineering / Reliability | Metrics |  |
@@ -544,6 +573,15 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.14.41 | Security And Reliability Engineering / Reliability | Incident response |  |
 | L13.14.42 | Security And Reliability Engineering / Reliability | Disaster recovery |  |
 | L13.14.43 | Security And Reliability Engineering / Reliability | Backups |  |
+| L13.14.35 | Security And Reliability Engineering / Reliability | Observability | [ADR 0035](../adr/0035-observability-and-reliability.md); [slos](../ops/slos.md); [observability/](../../workers/platform/src/observability/) |
+| L13.14.36 | Security And Reliability Engineering / Reliability | Structured logging | [log.ts](../../workers/platform/src/lib/log.ts) (one JSON shape, requestId); [error-tracking-free](../research/error-tracking-free.md) |
+| L13.14.37 | Security And Reliability Engineering / Reliability | Metrics | [sampler.ts](../../workers/platform/src/observability/sampler.ts) (one `health_samples` row a minute); [quota.ts](../../workers/platform/src/observability/quota.ts) |
+| L13.14.38 | Security And Reliability Engineering / Reliability | Distributed tracing | [otel-grafana](../research/otel-grafana.md) (not wired: needs Grafana secrets) |
+| L13.14.39 | Security And Reliability Engineering / Reliability | Health checks | [health.ts](../../workers/platform/src/observability/health.ts) (`/health/deep`); [probes.ts](../../workers/platform/src/observability/probes.ts) |
+| L13.14.40 | Security And Reliability Engineering / Reliability | Uptime monitoring | [uptime-and-status](../research/uptime-and-status.md); `.github/workflows/uptime.yml` |
+| L13.14.41 | Security And Reliability Engineering / Reliability | Incident response | [runbooks](../ops/runbooks/README.md); [incident template](../ops/runbooks/incident-template.md); [postmortem template](../ops/runbooks/postmortem-template.md) |
+| L13.14.42 | Security And Reliability Engineering / Reliability | Disaster recovery | [restore runbook](../ops/runbooks/restore.md); [drills](../ops/drills/) |
+| L13.14.43 | Security And Reliability Engineering / Reliability | Backups | [backups-without-r2](../research/backups-without-r2.md); `.github/workflows/backup.yml` |
 | L13.14.44 | Security And Reliability Engineering / Reliability | Fault tolerance |  |
 | L13.14.45 | Security And Reliability Engineering / Reliability | Load testing |  |
 | L13.14.46 | Security And Reliability Engineering / Reliability | Stress testing |  |
@@ -572,13 +610,13 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.15.20 | Devops And Production Engineering | Load balancing |  |
 | L13.15.21 | Devops And Production Engineering | Horizontal scaling |  |
 | L13.15.22 | Devops And Production Engineering | Infrastructure as Code |  |
-| L13.15.23 | Devops And Production Engineering | Terraform |  |
+| L13.15.23 | Devops And Production Engineering | Terraform | [terraform-free-state](../research/terraform-free-state.md); `infra/terraform/` |
 | L13.15.24 | Devops And Production Engineering | Automated testing |  |
 | L13.15.25 | Devops And Production Engineering | Security testing |  |
 | L13.15.26 | Devops And Production Engineering | Performance monitoring |  |
 | L13.15.27 | Devops And Production Engineering / Technologies | GitHub Actions |  |
 | L13.15.28 | Devops And Production Engineering / Technologies | Docker |  |
-| L13.15.29 | Devops And Production Engineering / Technologies | Terraform |  |
+| L13.15.29 | Devops And Production Engineering / Technologies | Terraform | [ADR 0035](../adr/0035-observability-and-reliability.md) d5; `infra/terraform/` |
 | L13.15.30 | Devops And Production Engineering / Technologies | Cloudflare |  |
 | L13.15.31 | Devops And Production Engineering / Technologies | Sentry |  |
 | L13.15.32 | Devops And Production Engineering / Technologies | Grafana |  |
@@ -608,20 +646,20 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures |  |
 | L13.16.22 | Product Management And Game Economics / Game Economics | Revenue models |  |
 | L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions || [game-mode-design](../research/game-mode-design.md) (sponsor shown only with an indexed `PotFunded`); `workers/platform/src/modes/registry.ts` |
-| L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics |  |
+| L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics || [partner-sponsorship-models](../research/partner-sponsorship-models.md); [ADR 0030](../adr/0030-partner-sponsorship-money-flow.md); `workers/platform/src/partners/campaigns.ts` (`fundingProof`) |
 | L13.16.25 | Product Management And Game Economics / Game Economics | Game theory |  |
 | L13.16.26 | Product Management And Game Economics / Game Economics | Probability || [game-mode-design](../research/game-mode-design.md) (win chance per ticket from observed yes-rates, nested move bands) |
 | L13.16.27 | Product Management And Game Economics / Game Economics | Expected value || [game-mode-design](../research/game-mode-design.md) (best-ticket win chance per mode) |
 | L13.16.28 | Product Management And Game Economics / Game Economics | Risk management |  |
 | L13.16.29 | Product Management And Game Economics / Game Economics | Token economics fundamentals |  |
-| L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation |  |
-| L13.16.31 | Product Management And Game Economics / Legal And Compliance | Prediction market regulation |  |
-| L13.16.32 | Product Management And Game Economics / Legal And Compliance | Jurisdictional restrictions |  |
-| L13.16.33 | Product Management And Game Economics / Legal And Compliance | Consumer protection |  |
-| L13.16.34 | Product Management And Game Economics / Legal And Compliance | AML/KYC considerations |  |
-| L13.16.35 | Product Management And Game Economics / Legal And Compliance | Privacy regulations |  |
-| L13.16.36 | Product Management And Game Economics / Legal And Compliance | Data protection |  |
-| L13.16.37 | Product Management And Game Economics / Legal And Compliance | Digital asset regulation |  |
+| L13.16.30 | Product Management And Game Economics / Legal And Compliance | Gambling regulation | [legal-notes](../research/legal-notes.md) (DRAFT, not legal advice); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) C |
+| L13.16.31 | Product Management And Game Economics / Legal And Compliance | Prediction market regulation | [legal-notes](../research/legal-notes.md) (prediction markets) |
+| L13.16.32 | Product Management And Game Economics / Legal And Compliance | Jurisdictional restrictions | [legal-notes](../research/legal-notes.md) (questions for a lawyer, item 9) |
+| L13.16.33 | Product Management And Game Economics / Legal And Compliance | Consumer protection | [legal-notes](../research/legal-notes.md); Terms in `app/src/features/legal/content/` |
+| L13.16.34 | Product Management And Game Economics / Legal And Compliance | AML/KYC considerations | [legal-notes](../research/legal-notes.md): no KYC by design; 18+ is self-declared ([ADR 0036](../adr/0036-security-abuse-limits-legal.md) C) |
+| L13.16.35 | Product Management And Game Economics / Legal And Compliance | Privacy regulations | [legal-notes](../research/legal-notes.md) (NDPA 2023, GDPR, CCPA); privacy page in `app/src/features/legal/` |
+| L13.16.36 | Product Management And Game Economics / Legal And Compliance | Data protection | [legal-notes](../research/legal-notes.md); [retention.ts](../../workers/platform/src/safety/retention.ts); [export.ts](../../workers/platform/src/safety/export.ts) |
+| L13.16.37 | Product Management And Game Economics / Legal And Compliance | Digital asset regulation | [legal-notes](../research/legal-notes.md) (play-USDC has no value, devnet only) |
 | L13.16.38 | Product Management And Game Economics / Legal And Compliance | Advertising restrictions |  |
-| L13.16.39 | Product Management And Game Economics / Legal And Compliance | Terms of service |  |
-| L13.16.40 | Product Management And Game Economics / Legal And Compliance | Responsible gaming |  |
+| L13.16.39 | Product Management And Game Economics / Legal And Compliance | Terms of service | [legal-notes](../research/legal-notes.md); `app/src/features/legal/`; `LEGAL_VERSION` in [security.ts](../../packages/shared/src/security.ts) |
+| L13.16.40 | Product Management And Game Economics / Legal And Compliance | Responsible gaming | [streak-mechanics-ethics](../research/streak-mechanics-ethics.md); [play-limits.ts](../../workers/platform/src/security/play-limits.ts); `app/src/features/play-limits/`; [play-limits.test.ts](../../workers/platform/test/security/play-limits.test.ts); [ADR 0036](../adr/0036-security-abuse-limits-legal.md) B |

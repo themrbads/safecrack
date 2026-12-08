@@ -1,6 +1,7 @@
 // Server address and JSON calls, shared by the landing page and the app.
 // Kept free of Solana code so the landing page stays tiny.
 
+import { reportPlayRefusal } from "./play-refusal";
 import type { GameState } from "./types";
 
 const API_KEY = "safecrack.api.v1";
@@ -65,13 +66,35 @@ export function errorText(body: unknown, status: number): string {
   return `Server error ${status}`;
 }
 
+/** A failed call that keeps the Worker's request id, so a player can quote it (error screen). */
+export class ApiCallError extends Error {
+  constructor(
+    message: string,
+    readonly requestId?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The request id in an error body ({error: {requestId}}), if the Worker sent one. */
+export function requestIdFrom(body: unknown): string | undefined {
+  const id = (body as { error?: { requestId?: unknown } } | null)?.error?.requestId;
+  return typeof id === "string" ? id : undefined;
+}
+
+export const requestIdOf = (err: unknown): string | undefined => (err instanceof ApiCallError ? err.requestId : undefined);
+
 export async function call<T = Record<string, unknown>>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(
     API + path,
     body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {},
   );
   const j: unknown = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(errorText(j, r.status));
+  if (!r.ok) {
+    if (r.status === 403) reportPlayRefusal(j);
+    throw new Error(errorText(j, r.status));
+  }
+  if (!r.ok) throw new ApiCallError(errorText(j, r.status), requestIdFrom(j));
   return j as T;
 }
 
