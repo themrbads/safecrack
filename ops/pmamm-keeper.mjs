@@ -11,7 +11,7 @@
 // Restarting never double-creates, and every step is retried on the next tick after an error.
 //
 // Env: SAFECRACK_API (default production /api/v1/game), PMAMM_RPC (default rpcUrl()),
-// PMAMM_EVERY (open markets on every Nth vault, default 2), PMAMM_CALLS (calls per vault, default 5),
+// PMAMM_EVERY (open markets on every Nth vault, default 4; run with PMAMM_EVERY=2 while SOL allows), PMAMM_CALLS (calls per vault, default 5),
 // PMAMM_LIQUIDITY (mUSDC per market, default 40), PMAMM_STATE (state file path).
 
 import { createRequire } from "node:module";
