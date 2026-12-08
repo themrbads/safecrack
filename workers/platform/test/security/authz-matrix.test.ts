@@ -104,6 +104,8 @@ const PUBLIC: Record<string, string> = {
   "GET /exports/me/:file": "public read of chain-derived or published content; nothing private",
   "GET /exports/schema": "public status or schema, no player data",
   "GET /feed/public": "public read of chain-derived or published content; nothing private",
+  "GET /game/calls/config":
+    "public config: the relayer address for call-market trades (404 while the flag is off)",
   "GET /game/config":
     "cookie-free game endpoint: checks the owner wallet signature on the transaction (or is public config/state)",
   "GET /game/state":
@@ -167,6 +169,8 @@ const PUBLIC: Record<string, string> = {
   "POST /auth/nonce": "sign-in itself (logout only clears the caller's own cookie)",
   "POST /auth/verify": "sign-in itself (logout only clears the caller's own cookie)",
   "POST /csp-report": "browser beacon: counts per directive, capped per isolate and per day",
+  "POST /game/calls/relay":
+    "cookie-free game endpoint: checks the player's wallet signature and that the transaction is only a pm-AMM call trade",
   "POST /game/faucet":
     "cookie-free game endpoint: checks the owner wallet signature on the transaction (or is public config/state)",
   "POST /game/feedback":

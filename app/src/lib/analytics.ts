@@ -35,6 +35,9 @@ export const EVENTS = [
   "ai_answer_rated",
   "assistant_question",
   "assistant_answer",
+  // Call prices (ADR 0038): side, amount bucket, vault and call index only.
+  "call_trade",
+  "call_claim",
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 export type Props = Record<string, string | number | boolean | null | undefined>;
