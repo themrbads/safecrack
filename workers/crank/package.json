@@ -1,0 +1,24 @@
+{
+  "name": "@safecrack/crank",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "deploy:staging": "wrangler deploy --env staging",
+    "deploy:production": "wrangler deploy"
+  },
+  "dependencies": {
+    "@safecrack/shared": "*",
+    "@solana-program/compute-budget": "0.20.0",
+    "@solana-program/token": "0.18.0",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.0.0",
+    "@cloudflare/workers-types": "5.20260819.1",
+    "wrangler": "4.125.0"
+  }
+}

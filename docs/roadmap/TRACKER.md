@@ -669,12 +669,6 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
 | F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
 | F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
-| F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | todo |  |  |
-| F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | todo |  |  |
-| F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | todo |  |  |
-| F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | todo |  |  |
-| F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | todo |  |  |
-| F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | todo |  |  |
 | F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | review | #63 | Not used: Workers static assets serve the app (ADR 0035 d6, cloudflare-extras.md) |
 | F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; nothing to configure (cloudflare-extras.md) |
 | F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; Terraform manages no DNS yet (cloudflare-extras.md) |
@@ -690,6 +684,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | review | #47 | `RoundLifecycle` Workflow per round (`workers/crank/src/lifecycle.ts`) (shadow and live flags off) |
+| F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | review | #47 | steps: lock, start price, end price, close, pay in batches (shadow and live flags off) |
+| F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | review | #47 | `step.sleepUntil` lock and end; loop alarm from `nextDueAt` (shadow and live flags off) |
+| F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | review | #47 | step retries (5, exponential), fatal errors do not retry (shadow and live flags off) |
+| F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | review | #47 | close and pay steps, loop backstop after 40 s (shadow and live flags off) |
+| F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | review | #47 | replay-safe steps, cron revives the loop; tests cover it (shadow and live flags off) |
 | F12.1.01 | Core Infrastructure | Workers | W0 | adr | evaluate |  |  |
 | F12.1.02 | Core Infrastructure | Durable Objects | W0 | adr | evaluate |  |  |
 | F12.1.03 | Core Infrastructure | D1 | W0 | adr | evaluate |  |  |
@@ -825,15 +825,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P05.05 | Price Oracle Infrastructure | Price snapshots | W1 | chain-v2 | review | #9 | start/end snapshots stored on Round; `PriceRecorded` event kept by name (ADR 0004 D) |
 | P05.06 | Price Oracle Infrastructure | Settlement calculations | W1 | chain-v2 | review | #9 | result mask in math.rs (now with switched-off legs); fuzz tests vs reference; money conservation test |
 | P05.07 | Price Oracle Infrastructure | Oracle failure handling | W1 | chain-v2 | review | #9 | missing price after the window → anyone can void, tickets refunded, carry kept; void exercised on devnet canary round 2 |
-| P06.01 | Vault Lifecycle Engine | Round creation | W7 | crank-cloudflare | todo |  |  |
-| P06.02 | Vault Lifecycle Engine | Round scheduling | W7 | crank-cloudflare | todo |  |  |
-| P06.03 | Vault Lifecycle Engine | Ticket locking | W7 | crank-cloudflare | todo |  |  |
-| P06.04 | Vault Lifecycle Engine | Round transitions | W7 | crank-cloudflare | todo |  |  |
-| P06.05 | Vault Lifecycle Engine | Outcome verification | W7 | crank-cloudflare | todo |  |  |
-| P06.06 | Vault Lifecycle Engine | Settlement | W7 | crank-cloudflare | todo |  |  |
-| P06.07 | Vault Lifecycle Engine | Results recording | W7 | crank-cloudflare | todo |  |  |
-| P06.08 | Vault Lifecycle Engine | Failure recovery | W7 | crank-cloudflare | todo |  |  |
-| P06.09 | Vault Lifecycle Engine | Event notifications | W7 | crank-cloudflare | todo |  |  |
+| P06.01 | Vault Lifecycle Engine | Round creation | W7 | crank-cloudflare | review | #47 | `open_round` by the loop (`tick.ts`, `exec.ts`) (shadow and live flags off) |
+| P06.02 | Vault Lifecycle Engine | Round scheduling | W7 | crank-cloudflare | review | #47 | planner `crank-plan.ts` and `nextDueAt` (shadow and live flags off) |
+| P06.03 | Vault Lifecycle Engine | Ticket locking | W7 | crank-cloudflare | review | #47 | lock price recorded at lock time (Workflow step) (shadow and live flags off) |
+| P06.04 | Vault Lifecycle Engine | Round transitions | W7 | crank-cloudflare | review | #47 | oldest round closes first, others wait (shadow and live flags off) |
+| P06.05 | Vault Lifecycle Engine | Outcome verification | W7 | crank-cloudflare | review | #47 | settle only with both prices on chain; void after the window (shadow and live flags off) |
+| P06.06 | Vault Lifecycle Engine | Settlement | W7 | crank-cloudflare | review | #47 | `settle` and claims (`exec.ts`) (shadow and live flags off) |
+| P06.07 | Vault Lifecycle Engine | Results recording | W7 | crank-cloudflare | review | #47 | `crank_runs`, `crank_shadow_log`, `/status` (shadow and live flags off) |
+| P06.08 | Vault Lifecycle Engine | Failure recovery | W7 | crank-cloudflare | review | #47 | retry, backstop, sweep, single-writer guard (shadow and live flags off) |
+| P06.09 | Vault Lifecycle Engine | Event notifications | W7 | crank-cloudflare | review | #47 | indexer emits the events from the crank's transactions (ADR 0022 decision 6) (shadow and live flags off) |
 | P07.01 | Player Performance System | Prediction history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | P07.02 | Player Performance System | Accuracy calculations | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | P07.03 | Player Performance System | Player statistics | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
