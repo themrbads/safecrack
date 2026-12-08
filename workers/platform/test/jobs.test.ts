@@ -289,7 +289,7 @@ describe("cron budget fetch", () => {
   // Workers reject redirect: "error" ("Use follow or manual"); miniflare accepted it, which
   // stopped the production indexer for days while every test passed.
   it("only ever sends redirect values Workers accept, and refuses an unasked-for redirect", async () => {
-    const seen: (RequestRedirect | undefined)[] = [];
+    const seen: (RequestInit["redirect"] | undefined)[] = [];
     let status = 200;
     const send = (async (_input: RequestInfo | URL, init?: RequestInit) => {
       seen.push(init?.redirect);
