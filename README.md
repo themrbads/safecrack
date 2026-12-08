@@ -1,15 +1,41 @@
 # Safecrack
 
-A carryover combo pot on Solana. It works like horse racing's Pick 6, but for five quick yes/no calls.
+**Every 15 minutes a vault locks on Solana. Make five yes/no calls on SOL and BTC. Get all five right and you crack the pot. Nobody cracks it? It rolls over and grows.**
 
-- Every 15 minutes a round asks five questions about SOL and BTC. For example: "Does SOL beat BTC?" or "Does BTC move more than 0.13%?"
-- A ticket is five picks and costs 5 play-USDC.
-- Tickets that get all five right split the pot.
-- If nobody gets all five, the **whole pot rolls into the next round**. There is no house cut on the pot.
-- You can tail someone else's ticket in one tap. If the tail wins, the original poster gets 5% of its share.
-- After 8 rounds in a row with no perfect ticket, a safety valve pays the round's best score.
+- **Play now (devnet, play money):** https://safecrack.playsafecrack.workers.dev/play/ (no sign-up: a burner wallet and 50 play-USDC are made for you, and we pay the network fees)
+- **Landing page:** https://safecrack.playsafecrack.workers.dev/
+- **Program (devnet):** [`67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`](https://explorer.solana.com/address/67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n?cluster=devnet)
+- **Status page:** https://safecrack.playsafecrack.workers.dev/play/status
 
-**Devnet and play money only.** There is no real-money betting.
+Built for the Solana *Perps and Prediction Markets* hackathon (3 to 8 Dec 2026). Everything in this repo was written during the hackathon.
+
+## What it is
+
+A carryover combo pot, like horse racing's Pick 6, for five quick calls:
+
+- Every 15 minutes a **vault** asks five **calls**: SOL ends higher? BTC ends higher? SOL beats BTC? SOL moves more than 0.17%? BTC moves more than 0.13%?
+- A **ticket** is five picks and costs 5 play-USDC. Tickets that get all five right split the **pot**.
+- If nobody gets all five, the **whole pot rolls into the next vault**. There is no house cut on the pot. After 8 held vaults a safety valve pays the best score.
+- **Call prices (PREDICT pm-AMM).** Every other vault opens a [pm-AMM](https://predict-pm-amm.dev) market for each of its five calls. The price is the crowd's chance of YES; use it to build your ticket, or trade a single call. Markets resolve from the same on-chain Pyth result the vault settles with. See [docs/research/pm-amm.md](docs/research/pm-amm.md) and [ADR 0038](docs/adr/0038-call-markets-pm-amm.md).
+- Around the game: tail someone's ticket in one tap (the poster earns 5%), head-to-head duels with on-chain escrow, teams, tournaments, communities and chat, Blinks to buy a ticket from a post, an AI assistant and AI market briefs.
+
+## Why it's fair
+
+No server decides who wins. The program reads Pyth's price accounts on chain (owner, discriminator, full verification, feed id, confidence within 0.5%), stores the first price in each window, scores every ticket and pays winners from the vault. Anyone can check any vault in the explorer, and the app's indexer rebuilds its read model from chain and verifies it round by round (`scripts/reindex.mjs`).
+
+## Stack
+
+| Part | What |
+|---|---|
+| `programs/safecrack` | Anchor 1.2 program: pools, rounds, tickets, Pyth reader, carry and valve maths, duel and tournament escrows. LiteSVM tests. |
+| `workers/platform` | Cloudflare Worker (free tier): API, fee relayer, indexer, Durable Objects for live vaults and chat, D1 read model, Queues, Workers AI. |
+| `app` | React PWA, light and dark, 400 px to 1440 px, one shared UI system. |
+| `ops` | Node crank (opens, prices, settles and pays every vault) and the pm-AMM call-market keeper. |
+| `packages/shared` | Types, zod schemas, event names and leg maths shared by all of the above. |
+
+Tests: 93 on-chain (LiteSVM), 1,800+ Worker, 300+ app unit, 560+ end-to-end (Playwright). Everything runs on free tiers.
+
+**Devnet and play money only.** Play-USDC has no cash value. Still to do: an audit, mainnet with real USDC, and moving the call-market keeper off a laptop.
 
 ## How a round settles
 
