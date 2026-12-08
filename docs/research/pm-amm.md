@@ -66,7 +66,22 @@ The time-decay is the key fit: our calls go from 50/50 at the lock to near-certa
 | Wallet B buys 2 YES on call 2 (50% → 57.4%) | `51zF1u49LhfGj1a6dkJVZwgqt6NRXN6qcAQozDSg96HafGnYRNU8VyEZDoutAp7P1SmHRjUVhDqjZDQW4UwHfrmz` |
 | Wallet C `FXggMY…`, a burner in the app UI, buys 2 YES on call 1 (51.7% → 60.4%) | `5PgBYxQ41Q2DvwKatn9upMafSLn6knZZdgjCzUnYh86w627zZgt8mAFPYZyrMvCQAH4R3rahf3oVffCrpVESxhGs` |
 
-Resolution and claims are added below as they land.
+Vault 440 settled at 09:30 UTC with `result_mask` 27 (0b11011: calls 1, 2, 4, 5 YES, call 3 NO), read by the keeper from the Safecrack `Round` account:
+
+| What | Signature |
+|---|---|
+| Keeper resolves call 1 YES | `4sBC2tvxw5mcTkwYeXvttT1fxP7swJtsBzfwp6g4bBCpVL21iiH5AKAcFwzfXp3fJzFqqb2YeaYYwQXmNezDGDSv` |
+| Keeper resolves call 2 YES | `fEgP5oLLSyft3uPL1bmrHypNZECSJPP56HQ5SEqvt8j54JrVTjJ4QTeAcuRQLimRY8oe5t9dWtL3sT6sH3Rrn6c` |
+| Keeper resolves call 3 NO | `5wZSM2dN9iiv2ANy8sVASgcStK4NAQLas2P3cEyruiucxyCsFGuMJhNvJBtF8Xmpkp6pm7iGPxDgdtEJwh8Crfuv` |
+| Keeper resolves call 4 YES | `hAp2gMdMmEPBqPE7tCdwyoNWeqgh14KYi6FTBUnSL2avASXATnwxecwWUGjPAnM4PNFr5WAcrAZ2vbqmumXjvoq` |
+| Keeper resolves call 5 YES | `271j2vyg3AN9mLPZLjK4wH7Nz7CTDPrGta3sEy7UoF6nSfxKpti5u8oXSjCxjnqLZa5AfhzCpYAEQSCUqUqxyKjH` |
+| Keeper takes back call 1 liquidity (LP residuals, then winnings) | `WDLW1vV7Kwu6GfFS7pt74tL96cg3GsPMNDxjhDzmCXkfCtmLYx8tUVUrFkJy2EWx3KDvc9RAycdSPzFCFbHFQwS`, `3cV9CbscKv9pWmZop6WAVKJWU2sGL5CtzvKPtdJ3KaNQFkMhDn4EDMf793CR1HNnxgMb3s9Aic5jkKFHCDc8avGo` |
+| (calls 2 to 5 the same; see `~/.config/safecrack/pmamm-keeper-state.json`) | |
+| Wallet A claims its call 1 YES winnings | `3eYf9A79fvJHw3oxcwCHzvSRfErSYdPuuMDrK5gP1fxVYvDyqmwBGj7JvVq9hiC51KmjK23PWoMraYHpJohdWoyY` |
+| Wallet B claims its call 2 YES winnings (its call 1 NO lost) | `5uQsL1LH8Sx8wykABy6jSsZzLUeRW6ET86MiHF7Uaa4eDMBzWiU2R8G6cKpx8xPuttv8a2bhQ2TKfKeEHCqCHwGM` |
+| Wallet C claims 3.50 play-USDC with the app's Claim button | `3A8qC1fShYhL3aJVF2nMyXuQEsAkCrdTPRm2LK26cENiYZaS9cEs6RxCKVS4tQL3gQ7J97XcbZfE7BAvzqFNY6ku` |
+
+The app's buy and claim above paid their own fee (the test burner had 0.02 SOL) because the sponsored relay is not deployed yet; the relay's rules are covered by `workers/platform/test/call-markets.test.ts`.
 
 ## Alternatives considered for the integration
 
