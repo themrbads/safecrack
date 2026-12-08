@@ -105,7 +105,7 @@ export function CallPrices({ s, now }: { s: GameState; now: number }) {
         <Stack gap={4}>
           <Row split align="baseline">
             <span className="label">
-              Vault {roundId} · closes in {mmss((featured[0]?.m.endTs ?? now) - now)}
+              Vault {roundId} · settles in {mmss((featured[0]?.m.endTs ?? now) - now)}
             </span>
             <span className="label">You have {money(s.me?.usdc ?? 0)}</span>
           </Row>
