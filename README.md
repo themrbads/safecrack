@@ -3,6 +3,8 @@
 **Every 15 minutes a vault locks on Solana. Make five yes/no calls on SOL and BTC. Get all five right and you crack the pot. Nobody cracks it? It rolls over and grows.**
 
 - **Play now (devnet, play money):** https://safecrack.playsafecrack.workers.dev/play/ (no sign-up: a burner wallet and 50 play-USDC are made for you, and we pay the network fees)
+- **Demo video (2:32):** https://youtu.be/Up4UjDsVO7w
+- **Technical walkthrough (2:13):** https://youtu.be/zDBbAUrBpfo
 - **Landing page:** https://safecrack.playsafecrack.workers.dev/
 - **Program (devnet):** [`67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n`](https://explorer.solana.com/address/67nwVm5dXGVisTGkMoNLTa1wNu8uPeciFGuCe8mF7S9n?cluster=devnet)
 - **Status page:** https://safecrack.playsafecrack.workers.dev/play/status
