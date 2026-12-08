@@ -80,7 +80,7 @@ export function CallPrices({ s, now }: { s: GameState; now: number }) {
     >
       {q.isPending && (
         <SkeletonGroup label="Loading call prices">
-          <Grid min={220}>
+          <Grid min={300}>
             {[0, 1, 2, 3, 4].map((i) => (
               <Card key={i}>
                 <Skeleton w={140} h={20} />
@@ -109,7 +109,7 @@ export function CallPrices({ s, now }: { s: GameState; now: number }) {
             </span>
             <span className="label">You have {money(s.me?.usdc ?? 0)}</span>
           </Row>
-          <Grid min={220}>
+          <Grid min={300}>
             {featured.map((v) => (
               <CallCard
                 key={v.address}
