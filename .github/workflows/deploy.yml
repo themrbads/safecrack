@@ -64,6 +64,8 @@ jobs:
       - run: npm run build -w app
         env:
           VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
+          # Flags this build turns on for everyone: call prices on the pm-AMM (ADR 0038), for the hackathon judges.
+          VITE_DEFAULT_FLAGS: call_markets,${{ vars.VITE_DEFAULT_FLAGS }}
 
       - name: Note the rollback points
         id: before

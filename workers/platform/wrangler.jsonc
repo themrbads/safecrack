@@ -72,6 +72,8 @@
     "FEATURE_AI": "on",
     // Solana extras: oracle panel, Token-2022 credentials, Discord and Telegram bots, Solana Pay QR.
     "FEATURE_ORACLE_PANEL": "on",
+    // Call markets (ADR 0038): the hot key pays the fee and token-account rent of pm-AMM call trades.
+    "FEATURE_CALL_MARKETS": "on",
     "FEATURE_CREDENTIALS": "on",
     "FEATURE_BOTS": "on",
     "FEATURE_SOLANA_PAY": "on",
@@ -198,6 +200,7 @@
         "FEATURE_DEVELOPER_PORTAL": "on",
         "FEATURE_AI": "on",
         "FEATURE_ORACLE_PANEL": "on",
+        "FEATURE_CALL_MARKETS": "on",
         "FEATURE_CREDENTIALS": "on",
         "FEATURE_BOTS": "on",
         "FEATURE_SOLANA_PAY": "on",

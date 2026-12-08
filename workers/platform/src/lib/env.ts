@@ -149,6 +149,8 @@ export interface Env {
   // Solana extras (workstream: solana-extras). Flags are "on" | "off"; anything else is off.
   /** "on": /api/v1/oracle/* and the oracle cron job. */
   FEATURE_ORACLE_PANEL?: string;
+  /** "on": /api/v1/game/calls/* (sponsored relay for call-market trades, ADR 0038). */
+  FEATURE_CALL_MARKETS?: string;
   /** "on": /api/v1/credentials/*. */
   FEATURE_CREDENTIALS?: string;
   /** "on": /api/v1/bots/* (Discord and Telegram). */

@@ -6,6 +6,7 @@ import { useGame } from "../../state/game";
 import { useHistory } from "../../state/history";
 import { useUi } from "../../state/ui";
 import { activeSigner, useWalletStore } from "../../state/wallet";
+import { CallPrices } from "../call-markets/CallPrices";
 import { VaultChatDock } from "../chat/VaultChatDock";
 import { ModeBar } from "../modes/ModeBar";
 import { useProfile } from "../profiles/api";
@@ -62,6 +63,7 @@ export function VaultPage() {
         />
         <Rail s={s} now={now} draft={ui.draft} />
       </div>
+      <CallPrices s={s} now={now} />
       <VaultChatDock />
     </>
   );

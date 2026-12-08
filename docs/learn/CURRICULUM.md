@@ -152,7 +152,7 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.4.18 | Solana Blockchain Development / Solana Fundamentals | Transaction fees |  |
 | L13.4.19 | Solana Blockchain Development / Solana Fundamentals | Compute units |  |
 | L13.4.20 | Solana Blockchain Development / Solana Fundamentals | SPL tokens |  |
-| L13.4.21 | Solana Blockchain Development / Solana Fundamentals | Associated token accounts |  |
+| L13.4.21 | Solana Blockchain Development / Solana Fundamentals | Associated token accounts | [pm-amm](../research/pm-amm.md) (a buy needs the YES, NO and collateral accounts; the relayer pays their rent); `buyInstructions` in [pmamm.ts](../../app/src/features/call-markets/pmamm.ts) |
 | L13.4.22 | Solana Blockchain Development / Solana Fundamentals | USDC |  |
 | L13.4.23 | Solana Blockchain Development / Solana Fundamentals | Token decimals |  |
 | L13.4.24 | Solana Blockchain Development / Rust | Rust syntax |  |
@@ -640,10 +640,10 @@ Agents fill **Where to learn it** when their research note or code covers an ite
 | L13.16.15 | Product Management And Game Economics / Game Economics | Prize pool mechanics || [game-mode-design](../research/game-mode-design.md); `programs/safecrack` pots per pool; [ADR 0012](../adr/0012-vault-modes-mapping-and-pool-cap.md) A |
 | L13.16.16 | Product Management And Game Economics / Game Economics | Shared reward calculations |  |
 | L13.16.17 | Product Management And Game Economics / Game Economics | Rollover mechanics || [game-mode-design](../research/game-mode-design.md) (harder vaults roll over more; valve per pool) |
-| L13.16.18 | Product Management And Game Economics / Game Economics | Economic incentives |  |
+| L13.16.18 | Product Management And Game Economics / Game Economics | Economic incentives | [pm-amm](../research/pm-amm.md) (why an LP seeds a 15-minute market, uniform LVR, who pays); `ops/pmamm-keeper.mjs` |
 | L13.16.19 | Product Management And Game Economics / Game Economics | Reward sustainability |  |
 | L13.16.20 | Product Management And Game Economics / Game Economics | Treasury accounting |  |
-| L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures |  |
+| L13.16.21 | Product Management And Game Economics / Game Economics | Fee structures | [pm-amm](../research/pm-amm.md) (2% fee on the collateral leg, split DAO and creator); [ADR 0038](../adr/0038-call-markets-pm-amm.md) |
 | L13.16.22 | Product Management And Game Economics / Game Economics | Revenue models |  |
 | L13.16.23 | Product Management And Game Economics / Game Economics | Sponsored competitions || [game-mode-design](../research/game-mode-design.md) (sponsor shown only with an indexed `PotFunded`); `workers/platform/src/modes/registry.ts` |
 | L13.16.24 | Product Management And Game Economics / Game Economics | Partner economics || [partner-sponsorship-models](../research/partner-sponsorship-models.md); [ADR 0030](../adr/0030-partner-sponsorship-money-flow.md); `workers/platform/src/partners/campaigns.ts` (`fundingProof`) |

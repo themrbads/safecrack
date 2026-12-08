@@ -16,6 +16,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node --test ops/merkle.test.mjs ops/mode-schedule.test.mjs ops/rpc-failover.test.mjs ops/duel-settle.test.mjs scripts/ai-eval.test.mjs scripts/lib/ops.test.mjs tests/load/lib.test.mjs scripts/crank-parity.test.mjs
+      # The call markets keeper (ADR 0038) needs the ops packages (@pm-amm/sdk, Anchor).
+      - run: npm ci --prefix ops && node --test ops/pmamm-keeper.test.mjs
       # The SDK tarball must build and stay under 30 KB (ADR 0028); sdk-release.yml attaches it to releases.
       - run: npm run pack:check -w packages/sdk
 

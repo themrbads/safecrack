@@ -6,6 +6,7 @@ import { describeRoute, openapiDocument } from "../lib/openapi";
 import { aiSummaries } from "./aisummaries";
 import { assistant } from "./assistant";
 import { auth } from "./auth";
+import { callMarkets } from "./call-markets";
 import { challengeRoutes } from "./challenges";
 import { chatRoutes } from "./chat";
 import { communities } from "./communities";
@@ -58,6 +59,8 @@ routes.route("/", challengeRoutes);
 routes.route("/", chatRoutes);
 routes.route("/", communities);
 routes.route("/", game);
+// Call markets: sponsored relay for pm-AMM trades on a vault's calls (ADR 0038).
+routes.route("/", callMarkets);
 // Deep health, status page data and the operator view (workstream: observability-reliability).
 routes.route("/", healthRoutes);
 // Profiles and player statistics (workstream: profiles-stats).

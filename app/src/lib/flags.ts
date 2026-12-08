@@ -40,6 +40,8 @@
 //   credentials      /me/credentials: claim a non-transferable badge on Solana (Worker: FEATURE_CREDENTIALS)
 //   bots             /connect: Telegram and Discord (Worker: FEATURE_BOTS)
 //   solana_pay       /connect: the phone QR code (Worker: FEATURE_SOLANA_PAY)
+//   call_markets     live call prices on the vault page: each call of a featured vault trades on the
+//                    PREDICT pm-AMM (ADR 0038; the Worker's FEATURE_CALL_MARKETS pays the fees)
 //   ui_gallery       dev only: /ui, the page that shows every shared UI part (never on in production)
 
 import { useSyncExternalStore } from "react";
@@ -85,6 +87,7 @@ export type Flag =
   | "bots"
   | "solana_pay"
   | "ui_gallery"
+  | "call_markets"
   | "sharing"
   | "referrals";
 

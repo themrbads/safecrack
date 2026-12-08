@@ -35,7 +35,7 @@ jobs:
           VITE_API_URL: ${{ vars.API_URL }}
           VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
           # Flags this build turns on for everyone (the assistant is on; more can come from the repo variable).
-          VITE_DEFAULT_FLAGS: ai_assistant,${{ vars.VITE_DEFAULT_FLAGS }}
+          VITE_DEFAULT_FLAGS: ai_assistant,call_markets,${{ vars.VITE_DEFAULT_FLAGS }}
       # Pages has no rewrites: copy the app to play/{tail,you,live}.html (deep links answer 200)
       # and 404.html (every other path). Its asset URLs are absolute, so it loads from any path.
       - run: node app/scripts/pages-dist.mjs

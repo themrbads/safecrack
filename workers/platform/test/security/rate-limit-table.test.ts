@@ -323,6 +323,10 @@ const TABLE: Record<string, { kind: Kind; note: string }> = {
     kind: "backstop",
     note: "per-session write backstop (FEATURE_ABUSE_RULES); content routes also pass canPostIn",
   },
+  "POST /game/calls/relay": {
+    kind: "limit",
+    note: "per wallet and per IP rateLimit plus the relay budget (see call-markets.ts)",
+  },
   "POST /game/faucet": {
     kind: "limit",
     note: "exact limiter in the route or runFaucet (see game.ts, faucet.ts)",
