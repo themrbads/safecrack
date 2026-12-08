@@ -49,6 +49,9 @@
   width: auto;
   height: 18px;
 }
+.brand .brand-mark {
+  display: none;
+}
 .lockup .idx {
   fill: var(--brass);
 }
@@ -1643,12 +1646,22 @@ a.tab {
     grid-column: 1 / -1;
   }
 }
-/* With the bell there are four buttons in the header; keep them inside a 360 px screen. */
+/* With every feature on, the header holds up to four icon buttons (bell, assistant, theme,
+   sound), the level and the balance. On a narrow phone show only the mark and seat the icon
+   buttons closer, so it all stays inside 360 to 400 px without sideways scroll. */
 @media (max-width: 480px) {
-  .top-end:has(.bell) {
+  .brand .lockup:not(.brand-mark) {
+    display: none;
+  }
+  .brand .brand-mark {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+  .top-end:has(.icon-btn ~ .icon-btn ~ .icon-btn) {
     gap: 0;
   }
-  .top-end:has(.bell) .icon-btn {
+  .top-end:has(.icon-btn ~ .icon-btn ~ .icon-btn) .icon-btn {
     width: 34px;
   }
 }
