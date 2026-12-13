@@ -94,13 +94,18 @@ export class VaultRoom extends DurableObject<RealtimeEnv> {
     sql.exec("CREATE TABLE IF NOT EXISTS pdas (k TEXT PRIMARY KEY, addr TEXT NOT NULL)");
     // Heartbeats are answered by the runtime without waking the room (no duration, no request).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING_TEXT, PONG_TEXT));
-    this.chain = rpcChainSource(env.RPC_URL || DEFAULT_RPC_URL, PROGRAM_ID, {
-      get: (k) =>
-        sql.exec<{ addr: string }>("SELECT addr FROM pdas WHERE k = ?", k).toArray()[0]?.addr,
-      set: (k, addr) => {
-        sql.exec("INSERT OR REPLACE INTO pdas (k, addr) VALUES (?, ?)", k, addr);
+    this.chain = rpcChainSource(
+      env.RPC_URL || DEFAULT_RPC_URL,
+      PROGRAM_ID,
+      {
+        get: (k) =>
+          sql.exec<{ addr: string }>("SELECT addr FROM pdas WHERE k = ?", k).toArray()[0]?.addr,
+        set: (k, addr) => {
+          sql.exec("INSERT OR REPLACE INTO pdas (k, addr) VALUES (?, ?)", k, addr);
+        },
       },
-    });
+      env.DB,
+    );
   }
 
   // ------------------------------------------------------------------ entry points

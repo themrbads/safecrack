@@ -1,6 +1,7 @@
 // Owned by workstream: platform-core. Game read model for GET /api/v1/game/state, ported from
 // ops/state.mjs with the same response shape. It reads the chain over RPC today; when the
 // indexer's D1 read model lands, add a second GameReads implementation and switch getGameReads.
+// Ticket lists use getProgramAccounts; when the RPC refuses it, they come from D1 (open-tickets.ts).
 import {
   ACCOUNT_DISCRIMINATORS,
   decodePool,
@@ -29,6 +30,7 @@ import { log } from "../log";
 import { memoAsync } from "../memo";
 import { getRpc, type Rpc } from "../solana/rpc";
 import { CRYPTO_POOL, deployment, MINT, NONE, PROGRAM_ID, PYTH } from "./deployment";
+import { openTicketsOf, scanOrD1 } from "./open-tickets";
 
 const CACHE_MS = 3_000;
 const RECENT = 8;
@@ -167,17 +169,36 @@ const ticketView = (address: string, t: Ticket): TicketView => ({
 
 const TICKET_DISC_B58 = getBase58Decoder().decode(Uint8Array.from(ACCOUNT_DISCRIMINATORS.Ticket));
 
-async function ticketsWhere(rpc: Rpc, offset: number, key: Address): Promise<TicketView[]> {
-  const accounts = await rpc
-    .getProgramAccounts(PROGRAM_ID, {
-      encoding: "base64",
-      filters: [
-        { memcmp: { offset: 0n, bytes: TICKET_DISC_B58 as never, encoding: "base58" } },
-        { memcmp: { offset: BigInt(offset), bytes: key as never, encoding: "base58" } },
-      ],
-    })
-    .send();
-  return accounts.map((a) => ticketView(a.pubkey, decodeTicket(b64(a.account.data[0]))));
+async function ticketsWhere(
+  rpc: Rpc,
+  db: D1Database | undefined,
+  offset: typeof TICKET_ROUND_OFFSET | typeof TICKET_OWNER_OFFSET,
+  key: Address,
+): Promise<TicketView[]> {
+  const scan = async () => {
+    const accounts = await rpc
+      .getProgramAccounts(PROGRAM_ID, {
+        encoding: "base64",
+        filters: [
+          { memcmp: { offset: 0n, bytes: TICKET_DISC_B58 as never, encoding: "base58" } },
+          { memcmp: { offset: BigInt(offset), bytes: key as never, encoding: "base58" } },
+        ],
+      })
+      .send();
+    return accounts.map((a) => ticketView(a.pubkey, decodeTicket(b64(a.account.data[0]))));
+  };
+  const by = offset === TICKET_ROUND_OFFSET ? "round" : "owner";
+  const fromD1 = db
+    ? async (): Promise<TicketView[]> =>
+        (await openTicketsOf(db, by, key)).map(({ address, round, owner, picks, poster }) => ({
+          address,
+          round,
+          owner,
+          picks,
+          poster,
+        }))
+    : undefined;
+  return scanOrD1(scan, fromD1);
 }
 
 /** Ids of rounds that may still be open: (lastClosed, lastOpened], newest first, at most 8. */
@@ -200,7 +221,7 @@ export function recentRoundIds(lastClosed: bigint): number[] {
 /** Feed account -> asset name, for pools whose feeds aren't SOL then BTC (single-asset vaults). */
 const ASSET_OF: Record<string, string> = { [PYTH.SOL]: "SOL", [PYTH.BTC]: "BTC" };
 
-async function readGlobal(rpc: Rpc, poolAddr: Address): Promise<GlobalState> {
+async function readGlobal(rpc: Rpc, poolAddr: Address, db?: D1Database): Promise<GlobalState> {
   const poolInfo = await rpc.getAccountInfo(poolAddr, { encoding: "base64" }).send();
   if (!poolInfo.value) throw new ApiException("upstream_unavailable", "Pool account not found");
   const pool = decodePool(b64(poolInfo.value.data[0]));
@@ -255,7 +276,7 @@ async function readGlobal(rpc: Rpc, poolAddr: Address): Promise<GlobalState> {
   const ticketAddrs = await Promise.all(ticketRounds.map((r) => roundAt$(r.id)));
   const roundIdByKey = Object.fromEntries(ticketAddrs.map((a, i) => [a, ticketRounds[i]?.id]));
   const tickets = (
-    await Promise.all(ticketAddrs.map((a) => ticketsWhere(rpc, TICKET_ROUND_OFFSET, a)))
+    await Promise.all(ticketAddrs.map((a) => ticketsWhere(rpc, db, TICKET_ROUND_OFFSET, a)))
   ).flat();
   for (const tk of tickets) tk.roundId = roundIdByKey[tk.round];
 
@@ -299,11 +320,11 @@ export const ownerTokenAccount = memoAsync(
     (await findAssociatedTokenPda({ mint: MINT, owner, tokenProgram: TOKEN_PROGRAM_ADDRESS }))[0],
 );
 
-async function readMine(rpc: Rpc, owner: Address): Promise<MyState> {
+async function readMine(rpc: Rpc, owner: Address, db?: D1Database): Promise<MyState> {
   const ata = await ownerTokenAccount(owner);
   const [amount, openTickets] = await Promise.all([
     tokenAmount(rpc, ata),
-    ticketsWhere(rpc, TICKET_OWNER_OFFSET, owner),
+    ticketsWhere(rpc, db, TICKET_OWNER_OFFSET, owner),
   ]);
   return { usdc: Number(amount ?? 0n), hasTokenAccount: amount !== null, openTickets };
 }
@@ -318,13 +339,15 @@ export function resetReadsCache(): void {
   caches.clear();
 }
 
-export function chainReads(env: Pick<Env, "RPC_URL">): GameReads {
+/** `DB` is optional: with it, ticket lists fall back to D1 when the RPC refuses the scan. */
+export function chainReads(env: Pick<Env, "RPC_URL"> & Partial<Pick<Env, "DB">>): GameReads {
   const rpc = getRpc(env);
+  const db = env.DB;
   return {
     async state(owner, pool = CRYPTO_POOL) {
       let cache = caches.get(pool);
       if (!cache || Date.now() - cache.at >= CACHE_MS) {
-        const value = readGlobal(rpc, pool);
+        const value = readGlobal(rpc, pool, db);
         cache = { at: Date.now(), value };
         caches.set(pool, cache);
         value.catch((err) => {
@@ -333,7 +356,7 @@ export function chainReads(env: Pick<Env, "RPC_URL">): GameReads {
         });
       }
       const global = await cache.value;
-      return owner ? { ...global, me: await readMine(rpc, owner) } : global;
+      return owner ? { ...global, me: await readMine(rpc, owner, db) } : global;
     },
   };
 }

@@ -5,6 +5,7 @@
 // the decoders, base58 and PDA helpers from there and keep only the RPC/polling code here.
 import { NONE, ROUND_SETTLED, ROUND_VOID } from "@safecrack/shared/domain";
 import deployment from "../../../../deployments/devnet.json";
+import { openTicketsOf, scanOrD1 } from "../lib/game/open-tickets";
 
 export const PROGRAM_ID: string = deployment.programId;
 export const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
@@ -333,6 +334,8 @@ export function rpcChainSource(
   rpcUrl: string,
   programId = PROGRAM_ID,
   store?: PdaStore,
+  /** With it, a refused ticket scan falls back to the indexer's D1 tickets (open-tickets.ts). */
+  db?: D1Database,
 ): ChainSource {
   return {
     async readVault(pool, extraRoundIds) {
@@ -366,22 +369,34 @@ export function rpcChainSource(
     },
     async ticketsOfRound(pool, roundId) {
       const round = await roundPda(pool, BigInt(roundId), programId, store);
-      const res = await rpc<{ pubkey: string; account: { data: [string, string] } }[]>(
-        rpcUrl,
-        "getProgramAccounts",
-        [
-          programId,
-          {
-            encoding: "base64",
-            commitment: "confirmed",
-            filters: [
-              { memcmp: { offset: 0, bytes: base58Encode(Uint8Array.from(DISC.Ticket)) } },
-              { memcmp: { offset: 8, bytes: round } },
-            ],
-          },
-        ],
-      );
-      return res.map((a) => decodeTicket(a.pubkey, fromBase64(a.account.data[0])));
+      const scan = async () => {
+        const res = await rpc<{ pubkey: string; account: { data: [string, string] } }[]>(
+          rpcUrl,
+          "getProgramAccounts",
+          [
+            programId,
+            {
+              encoding: "base64",
+              commitment: "confirmed",
+              filters: [
+                { memcmp: { offset: 0, bytes: base58Encode(Uint8Array.from(DISC.Ticket)) } },
+                { memcmp: { offset: 8, bytes: round } },
+              ],
+            },
+          ],
+        );
+        return res.map((a) => decodeTicket(a.pubkey, fromBase64(a.account.data[0])));
+      };
+      const fromD1 = db
+        ? async (): Promise<ChainTicket[]> =>
+            (await openTicketsOf(db, "round", round)).map((t) => ({
+              ticket: t.address,
+              round: t.round,
+              owner: t.owner,
+              picks: t.picks,
+            }))
+        : undefined;
+      return scanOrD1(scan, fromD1);
     },
   };
 }
