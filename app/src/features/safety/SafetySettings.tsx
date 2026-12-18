@@ -1,5 +1,6 @@
 // /settings/safety: who you blocked, actions taken against you (and appeals), your sessions,
 // the guidelines you accepted, and a download of your data.
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { APPEAL_TEXT_MAX, APPEAL_WINDOW_DAYS } from "../../../../packages/shared/src/safety";
@@ -27,11 +28,18 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
+interface BlockEntry {
+  wallet: string | null;
+  ref?: string;
+  createdAt: number;
+}
+
 function Blocks() {
-  const [list, setList] = useState<{ wallet: string }[] | null>(null);
+  const queryClient = useQueryClient();
+  const [list, setList] = useState<BlockEntry[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    sapi<{ blocks: { wallet: string }[] }>("/blocks")
+    sapi<{ blocks: BlockEntry[] }>("/blocks")
       .then((r) => setList(r.blocks))
       .catch((e) => setError(errText(e)));
   }, []);
@@ -40,12 +48,24 @@ function Blocks() {
   if (!list.length) return <p className="empty">You haven't blocked anyone.</p>;
   return (
     <ul className="plain-list">
-      {list.map((b) => (
-        <li key={b.wallet} className="setting">
-          <span className="num">{short(b.wallet)}</span>
-          <BlockButton wallet={b.wallet} blocked onChange={(on) => !on && setList((l) => l && l.filter((x) => x.wallet !== b.wallet))} />
-        </li>
-      ))}
+      {list.map((b) => {
+        const target = b.ref ?? b.wallet;
+        if (!target) return null;
+        return (
+          <li key={target} className="setting">
+            <span className="num">{b.wallet ? short(b.wallet) : "Hidden wallet"}</span>
+            <BlockButton
+              target={target}
+              blocked
+              onChange={(on) => {
+                if (on) return;
+                setList((l) => l?.filter((x) => x !== b) ?? null);
+                void queryClient.invalidateQueries({ queryKey: ["chat", "blocks"] });
+              }}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
 }

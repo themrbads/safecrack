@@ -9,6 +9,7 @@ import {
   type TextProblem,
 } from "./chat";
 import type { LiveStatus, SocketFactory, StaleReason } from "./realtime-client";
+import { SPECTATE_LIMITS } from "./spectate";
 
 /**
  * Framework-free client for one chat room (ADR 0015). Same connection rules as the vault
@@ -87,6 +88,8 @@ export interface ChatRoomClientOptions {
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (id: unknown) => void;
   onStale?: (reason: StaleReason) => void;
+  /** Spectator reactions: the counts of the last 5 s window (never stored, never replayed). */
+  onReactions?: (counts: Record<string, number>) => void;
   /** Makes a client message id (tests pass a counter). */
   makeCid?: () => string;
 }
@@ -158,10 +161,15 @@ export class ChatRoomClient {
   private pollTimer: unknown = null;
   private retryTimer: unknown = null;
   private typingTimer: unknown = null;
+  private lastReactSent = 0;
   private polling = false;
   private stopped = false;
-  private readonly o: Required<Omit<ChatRoomClientOptions, "historyUrl" | "onStale" | "network">> &
-    Pick<ChatRoomClientOptions, "historyUrl" | "onStale"> & { network: NetworkLike | null };
+  private readonly o: Required<
+    Omit<ChatRoomClientOptions, "historyUrl" | "onStale" | "onReactions" | "network">
+  > &
+    Pick<ChatRoomClientOptions, "historyUrl" | "onStale" | "onReactions"> & {
+      network: NetworkLike | null;
+    };
 
   constructor(opts: ChatRoomClientOptions) {
     const g = globalThis as unknown as {
@@ -197,6 +205,7 @@ export class ChatRoomClient {
       url: opts.url,
       historyUrl: opts.historyUrl,
       onStale: opts.onStale,
+      onReactions: opts.onReactions,
     };
   }
 
@@ -262,6 +271,15 @@ export class ChatRoomClient {
     const now = this.o.now();
     if (now - this.lastTypingSent < CHAT_LIMITS.typingEveryMs) return;
     if (this.raw(JSON.stringify({ t: "typing" }))) this.lastTypingSent = now;
+  }
+
+  /** Sends one spectator reaction; at most one per second per client (the room enforces it too). */
+  react(emoji: string): boolean {
+    const now = this.o.now();
+    if (now - this.lastReactSent < SPECTATE_LIMITS.reactionEveryMs) return false;
+    if (!this.raw(JSON.stringify({ t: "react", emoji }))) return false;
+    this.lastReactSent = now;
+    return true;
   }
 
   /** Tells the room you've read up to `upto` (only ever forwards). */
@@ -446,6 +464,9 @@ export class ChatRoomClient {
       case "typing":
         this.set({ typing: (f.who ?? []).filter((w) => w !== this.state.you) });
         this.expireTyping();
+        return;
+      case "reactions":
+        this.o.onReactions?.(f.counts);
         return;
       case "read":
         this.set({ reads: { ...this.state.reads, [f.who]: f.upto } });

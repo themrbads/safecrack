@@ -24,6 +24,7 @@ export const requestLog: MiddlewareHandler<AppBindings> = async (c, next) => {
     requestId,
     method: c.req.method,
     path: c.req.path,
+    route: c.req.routePath,
     status,
     ms: Date.now() - started,
   });

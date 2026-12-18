@@ -1,6 +1,6 @@
 // One chat room over its socket (ADR 0015). Wraps ChatRoomClient the way useVaultRoom wraps
 // VaultRoomClient: it starts on mount, stops on unmount, and hands back the client's state.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChatRoomClient, type ChatState, chatRoomUrls } from "../../../../packages/shared/src/chat-client";
 import { chatOrigin } from "./api";
 
@@ -32,15 +32,26 @@ export interface ChatRoomHandle extends ChatState {
   keystroke(): void;
   markRead(upto?: number): void;
   loadOlder(): Promise<number>;
+  /** Spectator reaction (rooms with FEATURE_SPECTATOR). False when it was not sent. */
+  react(emoji: string): boolean;
 }
 
 const credentialed = (url: string) => fetch(url, { credentials: "include" });
 
-export function useChatRoom(roomId: string | null | undefined): ChatRoomHandle {
+export function useChatRoom(
+  roomId: string | null | undefined,
+  opts: { onReactions?: (counts: Record<string, number>) => void } = {},
+): ChatRoomHandle {
   const [client, setClient] = useState<ChatRoomClient | null>(null);
+  const onReactions = useRef(opts.onReactions);
+  onReactions.current = opts.onReactions;
   useEffect(() => {
     if (!roomId || chatOrigin === null) return;
-    const c = new ChatRoomClient({ ...chatRoomUrls(chatOrigin, roomId), fetch: credentialed });
+    const c = new ChatRoomClient({
+      ...chatRoomUrls(chatOrigin, roomId),
+      fetch: credentialed,
+      onReactions: (counts) => onReactions.current?.(counts),
+    });
     c.start();
     setClient(c);
     return () => {
@@ -56,5 +67,6 @@ export function useChatRoom(roomId: string | null | undefined): ChatRoomHandle {
     keystroke: () => client?.typing(),
     markRead: (upto) => client?.markRead(upto),
     loadOlder: () => client?.loadOlder() ?? Promise.resolve(0),
+    react: (emoji) => client?.react(emoji) ?? false,
   };
 }

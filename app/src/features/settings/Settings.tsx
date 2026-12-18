@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import * as theme from "../../lib/theme";
 import { useSettings } from "../../state/settings";
+import { useSecurityConfig } from "../legal/security";
 import { useTheme } from "./useTheme";
 
 const THEMES = [
@@ -45,6 +46,7 @@ function Switch({ id, title, help, on, onToggle }: { id: string; title: string; 
 /** Appearance, sound and vibration: each its own switch. */
 export function Settings() {
   const { sound, vibration, toggleSound, toggleVibration } = useSettings();
+  const playLimits = useSecurityConfig().data?.playLimits === true;
   return (
     <>
       <h3 className="sub-head">Settings</h3>
@@ -70,6 +72,15 @@ export function Settings() {
         </div>
         <Link to="/settings/safety">Open</Link>
       </div>
+      {playLimits && (
+        <div className="setting">
+          <div>
+            <b>Responsible play</b>
+            <p className="fine">A daily ticket limit, a session reminder and a cool-off, all set by you.</p>
+          </div>
+          <Link to="/settings/play-limits">Open</Link>
+        </div>
+      )}
     </>
   );
 }

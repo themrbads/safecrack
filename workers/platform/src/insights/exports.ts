@@ -21,7 +21,8 @@ export const DATA_NOTE =
 
 export const DATASETS = ["rounds", "crowd", "prices"] as const;
 export type Dataset = (typeof DATASETS)[number];
-export type Format = "csv" | "json";
+/** `jsonl` (one object per line, no envelope) is used by the public API's datasets. */
+export type Format = "csv" | "json" | "jsonl";
 
 type Cell = string | number | boolean | null;
 interface Column {
@@ -376,13 +377,16 @@ export function streamExport(
       try {
         if (!started) {
           started = true;
-          push(
-            ctrl,
-            format === "csv"
-              ? csvLine(cols.map((c) => c.name))
-              : `{"meta":${JSON.stringify({ ...meta, license: DATA_LICENSE, licenseUrl: LICENSE_URL, note: DATA_NOTE, columns: cols.map((c) => c.name) })},"items":[`,
-          );
-          return;
+          // jsonl has no header: the first pull reads rows straight away.
+          if (format !== "jsonl") {
+            push(
+              ctrl,
+              format === "csv"
+                ? csvLine(cols.map((c) => c.name))
+                : `{"meta":${JSON.stringify({ ...meta, license: DATA_LICENSE, licenseUrl: LICENSE_URL, note: DATA_NOTE, columns: cols.map((c) => c.name) })},"items":[`,
+            );
+            return;
+          }
         }
         const want = Math.min(EXPORT_CHUNK, q.limit - sent);
         // One extra row tells whether anything follows this chunk (and so whether a full
@@ -396,7 +400,9 @@ export function streamExport(
           out +=
             format === "csv"
               ? csvLine(cells)
-              : `${sent > 0 ? "," : ""}${JSON.stringify(objectOf(cols, cells))}`;
+              : format === "jsonl"
+                ? `${JSON.stringify(objectOf(cols, cells))}\n`
+                : `${sent > 0 ? "," : ""}${JSON.stringify(objectOf(cols, cells))}`;
           sent++;
         }
         const last = page[page.length - 1];

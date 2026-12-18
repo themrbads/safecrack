@@ -362,24 +362,23 @@ export async function transfer(
   const { room } = await actor(env, groupId, by, ["owner"]);
   const t = await memberOf(env, room, target);
   if (t?.status !== "active") throw new GroupRefused("not_found", "Not in the group");
-  const owned = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_groups WHERE owner = ?")
-    .bind(target)
-    .first<{ n: number }>();
-  if ((owned?.n ?? 0) >= CHAT_LIMITS.groupsOwnedMax)
-    throw new GroupRefused("limit", "They already own the most groups allowed");
   const now = nowSecs();
+  // The owned-count check, the hand-over and both role changes are one batch (one
+  // transaction), so two parallel transfers can't push the target past the cap.
   const role = env.DB.prepare(
-    "UPDATE chat_members SET role = ?, updated_at = ? WHERE room_id = ? AND wallet = ?",
+    `UPDATE chat_members SET role = ?1, updated_at = ?2 WHERE room_id = ?5 AND wallet = ?6
+      AND EXISTS (SELECT 1 FROM chat_groups WHERE id = ?3 AND owner = ?4)`,
   );
-  await env.DB.batch([
-    role.bind("owner", now, room, target),
-    role.bind("admin", now, room, by),
-    env.DB.prepare("UPDATE chat_groups SET owner = ?, updated_at = ? WHERE id = ?").bind(
-      target,
-      now,
-      groupId,
-    ),
+  const [moved] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE chat_groups SET owner = ?4, updated_at = ?2 WHERE id = ?3 AND owner = ?1
+         AND (SELECT COUNT(*) FROM chat_groups WHERE owner = ?4) < ?5`,
+    ).bind(by, now, groupId, target, CHAT_LIMITS.groupsOwnedMax),
+    role.bind("owner", now, groupId, target, room, target),
+    role.bind("admin", now, groupId, target, room, by),
   ]);
+  if (!moved?.meta.changes)
+    throw new GroupRefused("limit", "They already own the most groups allowed");
   const stub = chatRoom(env, room);
   await stub.memberChanged(target, { staff: true });
   await postSystemMessage(env, room, `${await labelFor(env, target)} is the new owner`, {

@@ -248,21 +248,30 @@ export interface RoomViewProps {
   compact?: boolean;
   /** Called with a refusal note when the room can't be read. */
   onRefused?: () => void;
+  /** Spectator view: receives each 5 s window of reaction counts, and the handle that sends one. */
+  spectator?: { onReactions: (counts: Record<string, number>) => void; sender: { current: ((emoji: string) => boolean) | null } };
+  /** Replaces "Sign in to join the chat." for signed-out viewers. */
+  signInText?: string;
 }
 
-export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
-  const room = useChatRoom(roomId);
+export function RoomView({ roomId, title, header, compact, spectator, signInText }: RoomViewProps) {
+  const room = useChatRoom(roomId, { onReactions: spectator?.onReactions });
+  if (spectator) spectator.sender.current = room.react;
   const session = useSession();
-  const me = room.you ?? session.data ?? null;
-  const blocked = useBlocked(session.data ?? null);
-  const [aliases, setAliases] = useState<string[]>(() => readAliasBlocks(roomId));
+  const viewer = session.data ?? null;
+  const me = room.you ?? viewer;
+  const blocked = useBlocked(viewer);
+  const [aliases, setAliases] = useState(() => readAliasBlocks(viewer, roomId));
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [fault, setFault] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const stick = useRef(true);
   const [more, setMore] = useState(false);
 
-  const visible = room.messages.filter((m) => !blocked.has(m.from) && !aliases.includes(m.from));
+  useEffect(() => setAliases(readAliasBlocks(viewer, roomId)), [viewer, roomId]);
+
+  const hidden = new Set(aliases.filter(({ ref }) => !blocked.activeRefs || blocked.activeRefs.has(ref)).map(({ alias }) => alias));
+  const visible = room.messages.filter((m) => !blocked.wallets.has(m.from) && !hidden.has(m.from));
   const bySeq = new Map(room.messages.map((m) => [m.seq, m]));
   const lastSeen = Math.max(
     0,
@@ -307,8 +316,11 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
   async function block(m: ChatMessage) {
     setFault(null);
     try {
-      await chatCall(`/rooms/${encodeURIComponent(roomId)}/messages/${m.seq}/block`, "POST", {});
-      setAliases(addAliasBlock(roomId, m.from));
+      const { ref } = await chatCall<{ ref?: string }>(`/rooms/${encodeURIComponent(roomId)}/messages/${m.seq}/block`, "POST", {});
+      if (viewer && ref) {
+        blocked.remember({ wallet: m.from.startsWith("~") ? null : m.from, ref });
+        setAliases(addAliasBlock(viewer, roomId, { alias: m.from, ref }));
+      }
     } catch (e) {
       setFault(e instanceof ChatError ? e.message : "Couldn't block them.");
     }
@@ -320,7 +332,7 @@ export function RoomView({ roomId, title, header, compact }: RoomViewProps) {
   if (!me)
     note = (
       <>
-        Sign in to join the chat. <Link to="/you">Open You</Link>
+        {signInText ?? "Sign in to join the chat."} <Link to="/you">Open You</Link>
       </>
     );
   else if (closed) note = "This room is closed.";

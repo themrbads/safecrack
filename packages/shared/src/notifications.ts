@@ -39,6 +39,7 @@ export const NOTIFY_KINDS = [
   "tournament_invite",
   "tournament_announcement",
   "challenge_invite",
+  "team_invite",
   // Social graph (F5.9.08, 09, F10.3.05, 06)
   "friend_activity",
   "followed_activity",
@@ -47,6 +48,8 @@ export const NOTIFY_KINDS = [
   // Game (F10.3.03)
   "new_vault",
   "result_ready",
+  // Partners (F8.6.12): an approved announcement, sent only to people who follow the partner
+  "partner_announcement",
   // Safety
   "moderation_notice",
   "appeal_result",
@@ -211,6 +214,13 @@ export const KIND_SPECS: Record<NotifyKind, KindSpec> = {
     body: (v) => s(v.data.text, "Head to head on the next vault"),
     link: (v) => s(v.data.url, "/"),
   },
+  team_invite: {
+    section: "competition",
+    defaults: on,
+    title: (v) => `${v.actor} invited you to ${s(v.data.team, "a team")}`,
+    body: () => "Tap to join or decline",
+    link: (v) => s(v.data.url, s(v.data.slug) ? `/team/${s(v.data.slug)}` : "/teams"),
+  },
   friend_activity: {
     section: "social",
     defaults: quiet,
@@ -262,6 +272,14 @@ export const KIND_SPECS: Record<NotifyKind, KindSpec> = {
     title: (v) => s(v.data.title, "Your vault settled"),
     body: (v) => s(v.data.text, "See how your ticket did"),
     link: (v) => (s(v.data.roundId) ? `/vault/${s(v.data.roundId)}` : "/you"),
+  },
+  partner_announcement: {
+    section: "game",
+    defaults: on,
+    inappOptional: true,
+    title: (v) => s(v.data.name, "A partner"),
+    body: (v) => s(v.data.title, "Tap to read their announcement"),
+    link: (v) => (s(v.data.partner) ? `/p/${s(v.data.partner)}` : "/"),
   },
   moderation_notice: {
     section: "account",

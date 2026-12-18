@@ -152,6 +152,13 @@ button.ui-card {
 }
 
 /* ---------- buttons ---------- */
+/* A button that is one choice of a few (stake, YES or NO): aria-pressed marks the selected one. */
+.btn-ghost[aria-pressed="true"],
+.btn-ghost[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink-1);
+  color: var(--on-ink);
+  box-shadow: none;
+}
 .btn-quiet {
   background: transparent;
   color: var(--ink-1);
@@ -776,4 +783,105 @@ button.ui-listrow-in:hover {
   .ui-spin {
     animation-duration: 2s;
   }
+}
+
+/* ---------- prose ---------- */
+.ui-prose {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 68ch;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ui-prose h3 {
+  margin-top: var(--s-2);
+  color: var(--ink-1);
+  font-size: var(--fs-lead);
+}
+.ui-prose ul,
+.ui-prose ol {
+  display: grid;
+  gap: var(--s-2);
+  padding-left: var(--s-5);
+}
+.ui-prose a {
+  color: var(--ink-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- code block and reference table ---------- */
+.ui-codewrap {
+  min-width: 0;
+  max-width: 100%;
+}
+.ui-code {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+}
+.ui-code pre {
+  margin: 0;
+  padding: var(--s-4);
+  padding-right: var(--s-8);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  color: var(--ink-1);
+  tab-size: 2;
+}
+.ui-code-copy {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+}
+.ui-code-label {
+  display: block;
+  margin-bottom: var(--s-2);
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ui-tablewrap {
+  overflow-x: auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+}
+.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-meta);
+}
+.ui-table th,
+.ui-table td {
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line-1);
+  text-align: left;
+  vertical-align: top;
+}
+.ui-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.ui-table thead th {
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ui-table td {
+  color: var(--ink-2);
+}
+.ui-table tbody th {
+  color: var(--ink-1);
+  font-weight: var(--w-medium);
 }

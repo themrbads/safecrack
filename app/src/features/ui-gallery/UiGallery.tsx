@@ -19,6 +19,7 @@ import {
   Notice,
   Page,
   PageHeader,
+  Prose,
   Row,
   Section,
   Select,
@@ -29,6 +30,8 @@ import {
   Stack,
   Stat,
   StatGrid,
+  CodeBlock,
+  Table,
   Switch,
   TabPanel,
   Tabs,
@@ -37,6 +40,7 @@ import {
 } from "../../components/ui";
 import { useFlag } from "../../lib/flags";
 import * as theme from "../../lib/theme";
+import { DataDemo } from "./DataDemo";
 
 /**
  * Every shared part on one page, for checking light and dark at 1440 and 400 px.
@@ -50,6 +54,7 @@ export function UiGallery() {
   const on = BUILT_IN && flag;
   const [tab, setTab] = useState("day");
   const [sheet, setSheet] = useState(false);
+  const [ask, setAsk] = useState(false);
   const [sw, setSw] = useState(true);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
@@ -76,6 +81,9 @@ export function UiGallery() {
           </Button>
           <Button disabled>Disabled</Button>
           <Button size="sm">Small</Button>
+          <Button aria-pressed>Selected choice</Button>
+          <Button aria-pressed={false}>Other choice</Button>
+          <Button aria-pressed>Pressed (toggle)</Button>
           <LinkButton to="/you" variant="secondary">
             Link button
           </LinkButton>
@@ -219,6 +227,11 @@ export function UiGallery() {
             </EmptyState>
           </Card>
           <Card>
+            <EmptyState level={2} icon="Info" title="Whole-screen state (h2)">
+              Use level 2 when the state is the page itself, so the heading order stays h1 then h2.
+            </EmptyState>
+          </Card>
+          <Card>
             <ErrorState onRetry={() => undefined} />
           </Card>
           <Card>
@@ -228,6 +241,26 @@ export function UiGallery() {
               <Skeleton h={80} block />
             </SkeletonGroup>
           </Card>
+        </Grid>
+      </Section>
+
+      <DataDemo />
+
+      <Section title="Code block and table">
+        <Grid min={420}>
+          <CodeBlock
+            label="Terminal"
+            code={'curl https://example.com/api/v1/public/health \\\n  -H "Authorization: Bearer $SAFECRACK_KEY"'}
+          />
+          <Table
+            label="Example table"
+            head={["Who", "Per minute", "Notes"]}
+            rows={[
+              ["No key", "20", "A small read-only part."],
+              ["Test key", "30", "Sample data only."],
+              ["Free key", "60", "Up to 3 live keys."],
+            ]}
+          />
         </Grid>
       </Section>
 
@@ -253,6 +286,38 @@ export function UiGallery() {
         >
           <Field label="What happened?">{(p) => <Textarea {...p} />}</Field>
         </Sheet>
+      </Section>
+
+      <Section title="Sheet that needs an answer">
+        <Row>
+          <Button onClick={() => setAsk(true)}>Open question</Button>
+        </Row>
+        <Sheet
+          open={ask}
+          dismissible={false}
+          onClose={() => setAsk(false)}
+          title="Before you play"
+          footer={
+            <Button variant="primary" onClick={() => setAsk(false)}>
+              Continue
+            </Button>
+          }
+        >
+          <p>With dismissible false there is no close button, and Escape and a tap outside do nothing.</p>
+        </Sheet>
+      </Section>
+
+      <Section title="Prose">
+        <Prose>
+          <p>Long reading text keeps to a readable line length, with space between paragraphs.</p>
+          <h3>A sub-heading</h3>
+          <ul>
+            <li>Lists stay compact.</li>
+            <li>
+              Links are underlined: <a href="/play/legal/terms">Terms</a>.
+            </li>
+          </ul>
+        </Prose>
       </Section>
     </Page>
   );

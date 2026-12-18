@@ -24,6 +24,11 @@ export interface ClassifierResult {
 
 export interface ContentClassifier {
   name: string;
+  /**
+   * Optional. Asked before the daily budget is spent: false skips the model for this text, so a
+   * clearly fine (or clearly bad) message never costs a call. `base` is the heuristic score.
+   */
+  wants?(input: ClassifierInput, ctx: HeuristicContext, base: ClassifierResult): boolean;
   classify(env: Env, input: ClassifierInput, ctx: HeuristicContext): Promise<ClassifierResult>;
 }
 
@@ -66,6 +71,7 @@ export async function classify(
   if (env.MODERATION_CLASSIFIER !== "ai" || !aiClassifier) return base;
   if (base.score >= SAFETY_THRESHOLDS.block) return base;
   if (Date.now() < exhaustedUntil) return base;
+  if (aiClassifier.wants && !aiClassifier.wants(input, ctx, base)) return base;
   try {
     try {
       await spendBudget(env, "moderation-ai", AI_CALLS_PER_DAY);
@@ -79,7 +85,7 @@ export async function classify(
     const ai = await aiClassifier.classify(env, input, ctx);
     const aiScore = Math.min(Math.max(0, Number(ai.score) || 0), AI_MAX_SCORE);
     if (aiScore <= base.score) return base;
-    return { score: aiScore, labels: [...base.labels, "classifier"] };
+    return { score: aiScore, labels: [...new Set([...base.labels, ...ai.labels, "classifier"])] };
   } catch (err) {
     log("warn", "safety.classifier_fallback", { classifier: aiClassifier.name, err: String(err) });
     return base;

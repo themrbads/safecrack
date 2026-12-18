@@ -12,6 +12,7 @@ import { useHistory } from "../../state/history";
 import { useUi } from "../../state/ui";
 import { ProfileSection } from "../profiles/ProfileSection";
 import { Settings } from "../settings/Settings";
+import { InvitesEntry } from "../share/InvitePages";
 import { WalletSection } from "./WalletSection";
 
 const RESULT = {
@@ -60,6 +61,7 @@ export function YouPage() {
   const settledRounds = new Set(outs.filter(({ o }) => ["won", "lost", "refund"].includes(o.kind)).map(({ h }) => h.roundId)).size;
   const feedback = !asked && settledRounds >= 3;
   const profilesOn = useFlag("profiles");
+  const assistantOn = useFlag("ai_assistant");
 
   return (
     <section className="page you">
@@ -69,11 +71,18 @@ export function YouPage() {
           <Figure value={usdc(me?.usdc ?? 0)} className="big-num" /> <span className="pot-unit">play-USDC</span>
         </div>
       </header>
-      {communities && (
-        <p>
-          <Link to="/communities" className="btn btn-ghost">
-            Communities
-          </Link>
+      {(communities || assistantOn) && (
+        <p className="row-actions">
+          {communities && (
+            <Link to="/communities" className="btn btn-ghost">
+              Communities
+            </Link>
+          )}
+          {assistantOn && (
+            <Link to="/assistant" className="btn btn-ghost">
+              Ask about your calls
+            </Link>
+          )}
         </p>
       )}
       <dl className="ledger">
@@ -143,6 +152,7 @@ export function YouPage() {
       {profilesOn && <ProfileSection />}
       <Settings />
       <WalletSection />
+      <InvitesEntry />
       {(canInstall || iosHint) && (
         <>
           <h3 className="sub-head">Put it on your phone</h3>

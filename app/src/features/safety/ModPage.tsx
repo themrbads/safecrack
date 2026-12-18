@@ -1,9 +1,11 @@
 // /mod: the moderator console, behind the `moderation_tools` flag. The flag only hides the page;
 // every action is checked again by the server against the moderators table and scope roles.
+import type { AiNote } from "@safecrack/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { REASON_CODES } from "../../../../packages/shared/src/safety";
 import { useFlag } from "../../lib/flags";
+import { ModAiRow, useAiNotes } from "../aicommunity/ModAiRow";
 import { type AppealQueueItem, type LogEntry, type QueueItem, REASON_LABELS, sapi, short, when } from "./api";
 import "./safety.css";
 
@@ -12,7 +14,17 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : "Something wen
 
 type Tab = "queue" | "appeals" | "log";
 
-function QueueCard({ item, onDone, onUndo }: { item: QueueItem; onDone: () => void; onUndo: (logId: number) => void }) {
+function QueueCard({
+  item,
+  aiNote,
+  onDone,
+  onUndo,
+}: {
+  item: QueueItem;
+  aiNote?: AiNote;
+  onDone: () => void;
+  onUndo: (logId: number) => void;
+}) {
   const [reason, setReason] = useState(Object.keys(item.reasons)[0] ?? "spam");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +62,7 @@ function QueueCard({ item, onDone, onUndo }: { item: QueueItem; onDone: () => vo
           “{n}”
         </p>
       ))}
+      <ModAiRow note={aiNote} />
       <div className="mod-actions">
         <label className="visually-hidden" htmlFor={`r-${item.targetId}`}>
           Reason
@@ -175,6 +188,7 @@ function ModConsole() {
   const [log, setLog] = useState<LogEntry[] | null>(null);
   const [error, setError] = useState("");
   const [undo, setUndo] = useState<{ logId: number; at: number } | null>(null);
+  const aiNotes = useAiNotes(queue);
 
   useEffect(() => {
     sapi<{ role: string | null }>("/admin/moderation/me")
@@ -244,6 +258,7 @@ function ModConsole() {
               <QueueCard
                 key={`${i.targetKind}:${i.targetId}`}
                 item={i}
+                aiNote={aiNotes.get(`${i.targetKind}:${i.targetId}`)}
                 onDone={() => load("queue")}
                 onUndo={(logId) => setUndo({ logId, at: Date.now() })}
               />

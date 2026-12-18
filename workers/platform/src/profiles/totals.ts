@@ -51,14 +51,15 @@ interface TotalsRow {
   first_played_at: number | null;
   last_played_at: number | null;
   private: number | null;
+  hidden: number | null;
 }
 
 /** The most wallets one call takes (D1 binds at most 100 parameters per statement). */
 export const TOTALS_MAX_WALLETS = 90;
 
 /**
- * Totals for up to 90 wallets. Wallets with no settled tickets, and private profiles (unless the
- * viewer owns them), are missing from the Map.
+ * Totals for up to 90 wallets. Wallets with no settled tickets, and private profiles and hidden
+ * wallets (unless the viewer owns them), are missing from the Map.
  */
 export async function getPlayerTotals(
   env: Pick<Env, "DB">,
@@ -75,14 +76,15 @@ export async function getPlayerTotals(
     `SELECT s.wallet, s.vaults, s.tickets, s.voided, s.calls, s.correct, s.perfect,
        s.sol_calls, s.sol_correct, s.btc_calls, s.btc_correct, s.yes_calls, s.no_calls,
        s.current_streak, s.best_streak, s.payout, s.first_played_at, s.last_played_at,
-       p.profile_visibility = 'private' AS private
+       p.profile_visibility = 'private' AS private, p.wallet_visibility = 'hidden' AS hidden
      FROM player_stats s LEFT JOIN profiles p ON p.wallet = s.wallet
      WHERE s.wallet IN (${unique.map(() => "?").join(",")})`,
   )
     .bind(...unique)
     .all<TotalsRow>();
   for (const r of results) {
-    if (r.private === 1 && r.wallet !== viewer) continue;
+    // A hidden wallet's numbers would tie it to a handle, so only its owner gets them.
+    if ((r.private === 1 || r.hidden === 1) && r.wallet !== viewer) continue;
     out.set(r.wallet, {
       vaults: r.vaults,
       tickets: r.tickets,

@@ -897,6 +897,8 @@ export async function progressionTick(env: Env, scheduledTime: number): Promise<
   const db = env.DB;
   const dirty = await findDirtyRounds(db, now);
   const res = await evaluateRounds(db, dirty.rounds, now);
+  // The completed rounds are already recorded together. Send before the optional crawl cursor.
+  if (res.unlocked.length) await sendUnlocked(env, res.unlocked);
   const next = nextCursor(dirty, res.done, now);
   if (JSON.stringify(next) !== JSON.stringify(dirty.cursor)) {
     await db
@@ -907,7 +909,6 @@ export async function progressionTick(env: Env, scheduledTime: number): Promise<
       .bind(next ? JSON.stringify(next) : null, now)
       .run();
   }
-  if (res.unlocked.length) await sendUnlocked(env, res.unlocked);
   if (res.rounds)
     log("info", "progression.tick", { rounds: res.rounds, wallets: res.wallets, full: res.full });
   return res;

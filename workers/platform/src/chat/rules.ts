@@ -16,7 +16,7 @@ export interface KindRules {
   /** Read receipts can be on (DMs, and groups up to 20 members). */
   receipts: boolean;
   /** The scope moderation's canPostIn, sanctions and policies use. */
-  scope: "public" | "community" | "group" | "tournament" | "dm";
+  scope: "public" | "community" | "group" | "tournament" | "dm" | "team";
 }
 
 export const KIND_RULES: Record<RoomKind, KindRules> = {
@@ -73,6 +73,17 @@ export const KIND_RULES: Record<RoomKind, KindRules> = {
     maxMembers: CHAT_LIMITS.groupMembersMax,
     receipts: true,
     scope: "group",
+  },
+  // Team chat: only the team's active members read or write, decided by the `team` scope policy
+  // (closed until teams registers it). The roster is the membership, so no chat_members rows.
+  team: {
+    readPublic: false,
+    membersOnly: false,
+    keep: CHAT_LIMITS.groupKeep,
+    slowModeMs: 0,
+    maxMembers: null,
+    receipts: false,
+    scope: "team",
   },
   dm: {
     readPublic: false,

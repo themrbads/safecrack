@@ -1,0 +1,19 @@
+/* Position only: the notice is the shared Notice, the widget is Cloudflare's. The container is
+   never display:none, because a hidden iframe can stall the check. Idle and quiet it has no height. */
+.hc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-width: 100%;
+}
+.hc[data-phase="idle"] {
+  block-size: 0;
+  overflow: hidden;
+}
+.hc:not([data-phase="idle"]) {
+  margin-block-end: var(--s-4);
+}
+.hc[data-phase="checking"] .hc-slot {
+  block-size: 0;
+  overflow: hidden;
+}

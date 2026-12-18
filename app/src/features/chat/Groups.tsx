@@ -127,12 +127,7 @@ function Manage({ id, info, me, onChange }: { id: string; info: GroupInfo; me: N
             }, "Invite sent.");
           }}
         >
-          <input
-            aria-label="Wallet or handle to invite"
-            placeholder="Wallet or handle"
-            value={who}
-            onChange={(e) => setWho(e.target.value)}
-          />
+          <input aria-label="Handle to invite" placeholder="@handle" value={who} onChange={(e) => setWho(e.target.value)} />
           <button type="submit" className="btn btn-ghost btn-small" disabled={who.trim().length < 3}>
             Invite
           </button>

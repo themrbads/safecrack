@@ -1,0 +1,26 @@
+name: sdk-release
+# Push a tag like `sdk-v0.1.0` to build @safecrack/sdk and attach the tarball to a GitHub release.
+# This is the install path until `npm publish --access public` is done (HUMAN-NEEDED, npm account).
+on:
+  push:
+    tags: ["sdk-v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -w packages/sdk
+      - run: npm run pack:check -w packages/sdk
+      - name: Pack
+        run: npm pack -w packages/sdk --pack-destination "$RUNNER_TEMP"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/safecrack-sdk-*.tgz --generate-notes --title "SDK ${GITHUB_REF_NAME#sdk-v}"

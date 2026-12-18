@@ -2,6 +2,8 @@
 // One job in src/jobs.ts. It runs once an hour (minute 17 of the minute cron) and deletes in
 // pages of PAGE rows per table, so a tick stays to about 8 D1 calls. It is idempotent: a second
 // run finds nothing new.
+import type { Job } from "../jobs";
+import type { CronBudget } from "../lib/cron-budget";
 import type { Env } from "../lib/env";
 import { log } from "../lib/log";
 import { contentAdapters } from "./registry";
@@ -97,11 +99,22 @@ export async function runRetention(
   return out;
 }
 
-export const retentionJob = {
+/** The delete batch, the adapter pages and the held-item queue around them. */
+const RETENTION_CALLS = 8;
+
+export const retentionJob: Job = {
   name: "safety-retention",
-  async run(env: Env, _ctx: ExecutionContext, scheduledTime: number): Promise<void> {
+  // The held retry runs every tick; a deferred hourly pass is caught up on a later tick.
+  catchUp: (minute) => minute === RUN_AT_MINUTE,
+  async run(
+    env: Env,
+    _ctx: ExecutionContext,
+    scheduledTime: number,
+    budget?: CronBudget,
+  ): Promise<void> {
     await retryHeld(env); // held items whose queue write failed earlier (no D1 call when none)
     if (new Date(scheduledTime).getUTCMinutes() !== RUN_AT_MINUTE) return;
+    budget?.d1.require(RETENTION_CALLS);
     const out = await runRetention(env, Math.floor(scheduledTime / 1000));
     if (Object.values(out).some((n) => n > 0)) log("info", "safety.retention", out);
   },

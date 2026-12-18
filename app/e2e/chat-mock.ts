@@ -106,7 +106,7 @@ export class ChatMock {
     await page.route(/\/api\/v1\/me$/, (route) =>
       wallet ? json(route, { wallet }) : json(route, { error: { code: "unauthorized", message: "Sign in" } }, 401),
     );
-    await page.route(/\/api\/v1\/blocks/, gone);
+    await page.route(/\/api\/v1\/blocks$/, (route) => (wallet ? json(route, { blocks: [] }) : gone(route)));
     await page.route(/\/api\/v1\/chat\//, async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname.replace(/^.*\/api\/v1\/chat/, "");

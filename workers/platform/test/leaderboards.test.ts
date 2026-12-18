@@ -657,7 +657,7 @@ describe("leaderboard API", () => {
       expect((await lb(`/api/v1/leaderboards/${path}`)).status).toBe(400);
     }
     // A scope nobody built answers empty (and is remembered, so repeats don't reach D1).
-    const unknown = await board("team:nobody/daily");
+    const unknown = await board("tournament:nobody/daily");
     expect(unknown).toMatchObject({ items: [], computedAt: null });
   });
 

@@ -6,6 +6,7 @@
 // person's text (a report you filed keeps the reason, not the reported text).
 import type { Env } from "../lib/env";
 import { ApiException } from "../lib/errors";
+import { exportBlocks } from "./blocks";
 import { decodeCursor, encodeCursor } from "./reports";
 
 export const EXPORT_PAGE = 200;
@@ -86,18 +87,7 @@ function idSource(sql: string): ExportSource {
   };
 }
 
-registerExportSource("blocks", async (env, wallet, cursor, limit) => {
-  // Keyset on the primary key (blocker, blocked), so pages never overlap.
-  const { results } = await env.DB.prepare(
-    `SELECT blocked AS wallet, created_at AS createdAt FROM blocks
-     WHERE blocker = ?1 AND blocked > ?2 ORDER BY blocked LIMIT ?3`,
-  )
-    .bind(wallet, cursor ?? "", limit + 1)
-    .all<{ wallet: string; createdAt: number }>();
-  const rows = results.slice(0, limit);
-  const last = rows[rows.length - 1];
-  return { rows, next: results.length > limit && last ? last.wallet : null };
-});
+registerExportSource("blocks", exportBlocks);
 registerExportSource(
   "reports_filed",
   idSource(

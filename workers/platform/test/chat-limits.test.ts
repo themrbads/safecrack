@@ -9,10 +9,11 @@ import { describe, expect, it, vi } from "vitest";
 import { chatRoom } from "../src/chat/access";
 import { notifier, safety } from "../src/chat/deps";
 import { dmRoomFor } from "../src/chat/dm-pairs";
-import { dmPolicy, groupPolicy } from "../src/chat/policies";
+import { dmPolicy, groupPolicy, messageAdapter } from "../src/chat/policies";
 import { KIND_RULES } from "../src/chat/rules";
 import { MAX_NEW_ROOMS, syncVaultRooms } from "../src/chat/vault";
 import type { ChatRoom } from "../src/realtime/chat-room";
+import { createReport, REPORTS_PER_DAY } from "../src/safety/reports";
 import { clearGraphCache } from "../src/social/graph";
 import { api, randomAddress } from "./helpers";
 import { connectApi, connectRoom, say, until, user, wrap, type User } from "./chat-helpers";
@@ -426,9 +427,74 @@ describe("vault room sync is bounded per tick (should-fix 14)", () => {
     await syncVaultRooms(env, (now + 121) * 1000);
     expect(await locked()).toBe(12);
   });
+
+  it("makes at most 4 new rooms a tick, and the rest come on the next tick", async () => {
+    const { default: deployment } = await import("../../../deployments/devnet.json");
+    const now = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < MAX_NEW_ROOMS + 3; i++)
+      await env.DB.prepare(
+        "INSERT INTO rounds (address, pool, round_id, lock_ts, state, closed_at) VALUES (?, ?, ?, ?, 0, NULL)",
+      )
+        .bind(randomAddress(), deployment.cryptoPool.address, 800_000_000 + i, now + 3_600)
+        .run();
+    const rooms = async () =>
+      (
+        (await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM chat_rooms WHERE kind = 'vault'",
+        ).first()) as {
+          n: number;
+        }
+      ).n;
+    const before = await rooms();
+    await syncVaultRooms(env, now * 1000);
+    expect(await rooms()).toBe(before + MAX_NEW_ROOMS);
+    await syncVaultRooms(env, now * 1000);
+    expect(await rooms()).toBeGreaterThan(before + MAX_NEW_ROOMS);
+  });
 });
 
 describe("moderation's policy hooks (the #38 review)", () => {
+  it("refuses disabled, nonexistent and private messages before contacting a room", async () => {
+    const owner = await user();
+    const outsider = await user();
+    const { room } = await group(owner);
+    const describe = vi.spyOn(messageAdapter, "describe");
+    const report = (bindings: typeof env, reporter: string, targetId: string) =>
+      createReport(bindings, reporter, { targetKind: "message", targetId, reason: "spam" });
+    try {
+      await expect(
+        report({ ...env, FEATURE_CHAT: "off" }, owner.wallet, messageId(room, 1)),
+      ).rejects.toMatchObject({ code: "not_found" });
+      await expect(
+        report(env, owner.wallet, messageId(roomIdFor("vault", randomAddress()), 1)),
+      ).rejects.toMatchObject({
+        code: "not_found",
+      });
+      await expect(report(env, outsider.wallet, messageId(room, 1))).rejects.toMatchObject({
+        code: "not_found",
+      });
+      expect(describe).not.toHaveBeenCalled();
+    } finally {
+      describe.mockRestore();
+    }
+  });
+
+  it("a refused report still spends the reporter's daily limit", async () => {
+    const owner = await user();
+    const outsider = await user();
+    const { room } = await group(owner);
+    const report = () =>
+      createReport(env, outsider.wallet, {
+        targetKind: "message",
+        targetId: messageId(room, 1),
+        reason: "spam",
+      });
+    for (let i = 0; i < REPORTS_PER_DAY; i++)
+      await expect(report()).rejects.toMatchObject({ code: "not_found" });
+    // Past the limit the answer changes, so a prober can't try ids without cost.
+    await expect(report()).rejects.toMatchObject({ code: "rate_limited" });
+  });
+
   it("canReport: a participant can report a DM message, a non-participant can't", async () => {
     const a = randomAddress();
     const b = randomAddress();
@@ -457,7 +523,14 @@ describe("moderation's policy hooks (the #38 review)", () => {
       .run();
     expect(await dmPolicy.canReport(env, b, undefined, id)).toBe(false);
     // A public-room id isn't a DM message.
-    expect(await dmPolicy.canReport(env, a, undefined, messageId("asset:SOL", 1))).toBe(false);
+    expect(
+      await dmPolicy.canReport(
+        env,
+        a,
+        undefined,
+        messageId(roomIdFor("vault", randomAddress()), 1),
+      ),
+    ).toBe(false);
     expect(await dmPolicy.canReport(env, a, undefined, "garbage")).toBe(false);
     // Nobody holds a role in a DM.
     expect(await dmPolicy.roleOf(env, a, undefined)).toBeNull();
@@ -618,8 +691,23 @@ describe("the round-2 re-review (should-fix items)", () => {
     expect(got).toMatchObject({ deleted: true, text: "", orig: "regret" });
   });
 
-  it("the vault tick makes at most 4 new rooms, and the rest come on the next tick", async () => {
-    expect(MAX_NEW_ROOMS).toBe(4);
+  it("held messages: the daily mute survives the 200-message trim", async () => {
+    const room = `asset:T${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const w = randomAddress();
+    await runInDurableObject(chatRoom(env, room), async (o: ChatRoom) => {
+      for (let i = 0; i < CHAT_LIMITS.heldPerWalletPerDay; i++)
+        // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+        (o as any).storeHeld({ from: w, text: `h${i}`, cid: `cid-trim-${i}` });
+      // Other wallets' held messages push all of this wallet's rows out of the 200 kept.
+      for (let i = 0; i < CHAT_LIMITS.heldMax + 5; i++)
+        // biome-ignore lint/suspicious/noExplicitAny: private on purpose
+        (o as any).storeHeld({ from: randomAddress(), text: `x${i}`, cid: `cid-other-${i}` });
+    });
+    const c = await connectRoom(room, w);
+    await c.resume();
+    say(c, "still muted");
+    await until(() => c.of("error").length === 1);
+    expect(c.of("error")[0]).toMatchObject({ code: "muted" });
   });
 
   it("an announcement runs the content check", async () => {

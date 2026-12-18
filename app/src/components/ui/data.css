@@ -1,0 +1,76 @@
+/* DataTable and Meter (components/ui/Data.tsx). Tokens only. */
+.ui-data-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+}
+.ui-data {
+  min-width: 100%;
+  width: max-content;
+}
+.table.ui-data th,
+.table.ui-data td {
+  padding: var(--s-3) var(--s-4);
+  white-space: nowrap;
+}
+.table.ui-data .r {
+  text-align: right;
+}
+.ui-data tbody tr:last-child th,
+.ui-data tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ui-data-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ui-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--control-h);
+  font-size: var(--fs-meta);
+}
+.ui-meter-label {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.ui-meter-bar {
+  display: block;
+  height: var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--bg-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  overflow: hidden;
+}
+.ui-meter-fill {
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  background: var(--ink-1);
+}
+/* Past warnAt the bar gets a hatch as well as a text change, so it never relies on colour. */
+.ui-meter[data-high] .ui-meter-fill {
+  background: repeating-linear-gradient(135deg, var(--ink-1) 0 var(--s-1), var(--ink-3) var(--s-1) var(--s-2));
+}
+.ui-meter-text {
+  color: var(--ink-1);
+  text-align: right;
+}
+@media (max-width: 639px) {
+  .ui-meter {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-meter-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

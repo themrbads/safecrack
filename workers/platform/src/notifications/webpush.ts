@@ -259,7 +259,13 @@ export async function sendPush(
   keys: VapidKeys,
   target: PushTarget,
   payload: string,
-  opts: { ttl: number; urgency: "high" | "normal" | "low"; topic?: string; now: number },
+  opts: {
+    ttl: number;
+    urgency: "high" | "normal" | "low";
+    topic?: string;
+    now: number;
+    fetch?: typeof fetch;
+  },
 ): Promise<{ result: SendResult; status: number }> {
   // Refuse before any work: a registered endpoint that isn't a known push service is bad data.
   if (!isAllowedPushEndpoint(target.endpoint)) return { result: "gone", status: 0 };
@@ -282,7 +288,7 @@ export async function sendPush(
   let res: Response;
   try {
     // No redirects (a push service never redirects a POST) and a hard timeout.
-    res = await fetch(target.endpoint, {
+    res = await (opts.fetch ?? fetch)(target.endpoint, {
       method: "POST",
       headers,
       body,

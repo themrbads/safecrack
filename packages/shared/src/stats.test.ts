@@ -234,3 +234,16 @@ describe("insights", () => {
     expect(out.improvements[0]).toBe("BTC calls: 0%, 100 points behind your best.");
   });
 });
+
+describe("disabled calls", () => {
+  it("never count as hits in the best round, accuracy or perfect tickets", () => {
+    // Beginner vault: legs 3 and 4 are off. Picks and result agree on the off bits (all zero),
+    // which used to read as two free hits. Two of the three active calls are right.
+    const t = foldFacts(emptyTotals("W"), [
+      fact({ picks: 0b00011, resultMask: 0b00101, disabledMask: 0b11000 }),
+    ]);
+    expect(t.calls).toEqual({ total: 3, correct: 1 });
+    expect(t.bestRound?.score).toBe(1);
+    expect(t.perfect).toBe(0);
+  });
+});

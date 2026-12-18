@@ -15,6 +15,7 @@ import {
   BN, PYTH, ROUND, NONE, connect, opsKeypair, loadDeployment, roundPda, ticketsOfRound,
   send, now, log,
 } from "./lib.mjs";
+import { settleable } from "./duel-settle.mjs";
 import {
   ACTIVITY_LOOKBACK, MAX_LIVE_POOLS, MIN_OPS_SOL,
   mayOpenRound, modePoolsOf, openablePools, parseMinOpsSol, roundAllowed,
@@ -277,6 +278,50 @@ async function sweep() {
   }
 }
 
+/**
+ * Head-to-head duels whose round has finished: anyone may settle them (programs/safecrack
+ * settle_duel), so the crank does it and the players never have to. Both payouts go to the players'
+ * own token accounts; the crank makes them if missing (a few cents of rent) so a settle never fails
+ * on that. Bounded per sweep; a failure is logged and the next sweep retries it.
+ */
+async function settleDuels() {
+  const duels = await program.account.duel.all();
+  const accepted = duels.filter((x) => x.account.state === 1);
+  if (!accepted.length) return;
+  const rounds = new Map();
+  for (const key of new Set(accepted.map((x) => x.account.round.toBase58()))) {
+    try {
+      rounds.set(key, (await program.account.round.fetch(new PublicKey(key))).state);
+    } catch {
+      // A round that cannot be read yet is simply left for the next sweep.
+    }
+  }
+  for (const { publicKey, account: du } of settleable(accepted, rounds)) {
+    const challengerToken = getAssociatedTokenAddressSync(mint, du.challenger, true);
+    const opponentToken = getAssociatedTokenAddressSync(mint, du.opponent, true);
+    try {
+      await send(provider, [
+        createAssociatedTokenAccountIdempotentInstruction(ops.publicKey, challengerToken, du.challenger, mint),
+        createAssociatedTokenAccountIdempotentInstruction(ops.publicKey, opponentToken, du.opponent, mint),
+        await program.methods
+          .settleDuel()
+          .accountsPartial({
+            duel: publicKey,
+            round: du.round,
+            rentPayer: du.rentPayer,
+            challengerToken,
+            opponentToken,
+            mint,
+          })
+          .instruction(),
+      ]);
+      log(`settled duel ${publicKey.toBase58().slice(0, 6)}`);
+    } catch (e) {
+      log(`settle duel ${publicKey.toBase58().slice(0, 6)} failed:`, errName(e));
+    }
+  }
+}
+
 const once = process.argv.includes("--once");
 log("crank started as", ops.publicKey.toBase58());
 for (let tick = 0; ; tick++) {
@@ -301,6 +346,11 @@ for (let tick = 0; ; tick++) {
       await sweep();
     } catch (e) {
       log("sweep error:", errName(e));
+    }
+    try {
+      await settleDuels();
+    } catch (e) {
+      log("duel settle error:", errName(e));
     }
   }
   if (once) break;

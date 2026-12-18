@@ -376,9 +376,8 @@ export function foldFacts(totals: PlayerTotals, facts: readonly TicketFact[]): P
       hit ||= isStreakHit(correct, calls.length);
       t.payout += f.payout;
       roundPayout += f.payout;
-      // Keep the existing on-chain 0–5 score for the best-round display.
-      const score = ticketScore(f.picks, mask);
-      if (score > roundBest) roundBest = score;
+      // Best round counts active calls only, so a disabled leg never reads as a hit.
+      if (correct > roundBest) roundBest = correct;
       t.byMode[f.mode] ??= emptyTally();
       const mode = t.byMode[f.mode] as Tally;
       const wk = weekKey(f.settledAt);

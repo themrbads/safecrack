@@ -49,6 +49,9 @@
   width: auto;
   height: 18px;
 }
+.brand .brand-mark {
+  display: none;
+}
 .lockup .idx {
   fill: var(--brass);
 }
@@ -113,6 +116,8 @@
   color: var(--ink-1);
   font-weight: var(--w-medium);
   line-height: 36px;
+  white-space: nowrap; /* "play-USDC" must never break at its hyphen */
+  flex-shrink: 0;
   cursor: pointer;
 }
 .balance-unit {
@@ -1186,6 +1191,29 @@ textarea {
 }
 
 /* ---------- tablet: stack the rail under the builder ---------- */
+/* With every feature on, the header runs out of room below ~1500 px: keep the amount, and keep
+   the unit for screen readers only (the vault page names play-USDC everywhere else). */
+@media (max-width: 1499px) {
+  .balance-unit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Tablets and small laptops: tabs show their icon only; the label stays for screen readers. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .tab > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @media (max-width: 1023px) {
   .play {
     grid-template-columns: minmax(0, 1fr);
@@ -1634,12 +1662,22 @@ a.tab {
     grid-column: 1 / -1;
   }
 }
-/* With the bell there are four buttons in the header; keep them inside a 360 px screen. */
+/* With every feature on, the header holds up to four icon buttons (bell, assistant, theme,
+   sound), the level and the balance. On a narrow phone show only the mark and seat the icon
+   buttons closer, so it all stays inside 360 to 400 px without sideways scroll. */
 @media (max-width: 480px) {
-  .top-end:has(.bell) {
+  .brand .lockup:not(.brand-mark) {
+    display: none;
+  }
+  .brand .brand-mark {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+  .top-end:has(.icon-btn ~ .icon-btn ~ .icon-btn) {
     gap: 0;
   }
-  .top-end:has(.bell) .icon-btn {
+  .top-end:has(.icon-btn ~ .icon-btn ~ .icon-btn) .icon-btn {
     width: 34px;
   }
 }

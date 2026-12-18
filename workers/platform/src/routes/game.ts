@@ -32,6 +32,8 @@ import { localLimit, rateLimit, refundLimit, spendBudget } from "../lib/rate-lim
 import { getHotKey } from "../lib/solana/hot-key";
 import { getRpc, latestBlockhash, sendSigned } from "../lib/solana/rpc";
 import { verifyTurnstile } from "../lib/turnstile";
+import { faucetGuard } from "../security/abuse";
+import { enforcePlayLimits, reserveTicket } from "../security/play-limits";
 import { jsonBody, queryParams, zAddress } from "../lib/validate";
 
 export const RELAY_PER_MINUTE = 6;
@@ -212,6 +214,7 @@ game.post("/game/prepare", jsonBody(PrepareBody), async (c) => {
   if (body.owner === hot.address) throw new ApiException("bad_request", "bad owner");
   const rpc = getRpc(c.env);
   await rateLimit(c.env, `prepare:ip:${ip(c)}`, PREPARE_PER_IP_PER_MINUTE, 60);
+  await enforcePlayLimits(c.env, body.owner, { ticket: true });
   const blockhash = await latestBlockhash(rpc);
   const tx = await prepareTicketTx(
     {
@@ -244,7 +247,14 @@ game.post("/game/faucet", jsonBody(FaucetBody), async (c) => {
     action: "faucet",
   });
   const hot = await getHotKey(c.env);
-  return c.json(await runFaucet(c.env, getRpc(c.env), hot, address(body.owner), ip(c)));
+  await enforcePlayLimits(c.env, body.owner);
+  const guard = await faucetGuard(c.env, body.owner, ip(c));
+  try {
+    return c.json(await runFaucet(c.env, getRpc(c.env), hot, address(body.owner), ip(c)));
+  } catch (err) {
+    await guard.undo();
+    throw err;
+  }
 });
 
 describeRoute({
@@ -271,15 +281,22 @@ game.post("/game/relay", jsonBody(RelayBody), async (c) => {
   await verifyPlayerSignatures(tx, hot.address);
   await rateLimit(c.env, `relay:${check.owner}`, RELAY_PER_MINUTE, 60);
   await rateLimit(c.env, `relay:ip:${ip(c)}`, RELAY_PER_IP_PER_MINUTE, 60);
+  // Play limits (flag): a cool-off or today's limit stops the ticket before it costs anything.
+  const giveBackTicket = await reserveTicket(c.env, check.owner);
   const rpc = getRpc(c.env);
-  await guardSpend(c.env, rpc, hot.address, "relay");
-  const signed = await cosign(tx, hot);
   let signature: Awaited<ReturnType<typeof sendSigned>>;
   try {
-    signature = await sendSigned(rpc, signed, "Ticket");
+    await guardSpend(c.env, rpc, hot.address, "relay");
+    const signed = await cosign(tx, hot);
+    try {
+      signature = await sendSigned(rpc, signed, "Ticket");
+    } catch (err) {
+      // Failed preflight costs the relayer nothing, so it doesn't count against today's budget.
+      await refundLimit(c.env, "budget:relay");
+      throw err;
+    }
   } catch (err) {
-    // Failed preflight costs the relayer nothing, so it doesn't count against today's budget.
-    await refundLimit(c.env, "budget:relay");
+    await giveBackTicket();
     throw err;
   }
   log("info", "relayed ticket", { owner: check.owner, signature });

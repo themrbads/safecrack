@@ -22,6 +22,8 @@ import {
   type SafecrackEvent,
 } from "@safecrack/shared";
 import type { DecodedTx, ProgramIx } from "./decode";
+import { log } from "../lib/log";
+import { runChainHandlers } from "./handlers";
 import type { Value } from "./idl-coder";
 
 export type Source = "backfill" | "poll" | "webhook";
@@ -31,6 +33,17 @@ const ROUND_VOID = 2;
 const POOL_ORACLE = 0;
 /** D1 allows 100 bound parameters per statement. */
 const CHUNK = 90;
+const DERIVE_BATCH_SIZE = 50;
+
+/** Calls made after the indexer write batch, using the same chunk sizes as deriveRounds. */
+export function roundDerivationCalls(
+  rounds: number,
+  outcomeRounds: number,
+  outcomeTickets: number,
+): number {
+  const updates = rounds + Math.ceil(outcomeRounds / CHUNK) + Math.ceil(outcomeTickets / CHUNK);
+  return Math.ceil(rounds / CHUNK) + Math.ceil(updates / DERIVE_BATCH_SIZE);
+}
 
 export interface ApplyResult {
   applied: number;
@@ -68,7 +81,7 @@ export async function applyTransactions(
   db: D1Database,
   input: DecodedTx[],
   source: Source,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; ensureD1?: (calls: number) => void } = {},
 ): Promise<ApplyResult> {
   const unique = [...new Map(input.map((t) => [t.signature, t])).values()].sort(
     (a, b) => a.slot - b.slot,
@@ -92,7 +105,10 @@ export async function applyTransactions(
     touchedRounds: [],
     touchedPools: [],
   };
-  if (!txs.length) return result;
+  if (!txs.length) {
+    opts.ensureD1?.(0);
+    return result;
+  }
 
   const pools = await loadPools(db);
   const rounds = await loadRounds(db, txs);
@@ -113,6 +129,12 @@ export async function applyTransactions(
     for (const ix of tx.ixs) {
       const ctx = { tx, ix, pools, rounds, writer, touched, touchedPools, outcome };
       HANDLERS[ix.name]?.(ctx);
+      // Competition features (duels, tournaments) index their own instructions here.
+      runChainHandlers({
+        tx,
+        ix,
+        writer: { add: (sql, params) => writer.addFeature(sql, params) },
+      });
       // A truncated log may have lost this instruction's events: read the account instead.
       const round = ix.accounts.round;
       if (!tx.logsComplete && round && ix.accounts.pool) {
@@ -121,7 +143,16 @@ export async function applyTransactions(
     }
   }
 
+  // Do not make an indexed transaction visible until every required derivation fits.
+  opts.ensureD1?.(
+    1 +
+      roundDerivationCalls(touched.size, outcome.rounds.size, outcome.tickets.size) +
+      Math.ceil(touchedPools.size / CHUNK),
+  );
   const results = await writer.run();
+  // After the core batch has committed: a feature's table that is missing (migration not applied)
+  // or a bad statement can no longer roll back the read model or leave the tx unmarked.
+  await writer.runFeatures();
   result.newEvents = writer.newEvents(results);
   result.touchedRounds = [...touched];
   result.touchedPools = [...touchedPools];
@@ -145,7 +176,40 @@ function flagRefresh(writer: BatchWriter, round: string, pool: string) {
 class BatchWriter {
   private stmts: D1PreparedStatement[] = [];
   private events: { at: number; event: SafecrackEvent }[] = [];
+  /** Competition features' statements (chain handler registry): their own batch, after the core one. */
+  private feature: D1PreparedStatement[] = [];
   constructor(private db: D1Database) {}
+
+  addFeature(sql: string, params: unknown[]) {
+    this.feature.push(this.db.prepare(sql).bind(...params));
+  }
+
+  /**
+   * Run the feature statements as one batch; if that fails, one by one so a single bad statement
+   * (or one feature whose migration is missing) cannot take the others down. Never throws: what
+   * was lost comes back with a force reindex (every handler statement is idempotent).
+   */
+  async runFeatures(): Promise<void> {
+    if (!this.feature.length) return;
+    try {
+      await this.db.batch(this.feature);
+      return;
+    } catch (err) {
+      log("error", "indexer.handler_batch_failed", {
+        statements: this.feature.length,
+        err: String(err),
+      });
+    }
+    let failed = 0;
+    for (const stmt of this.feature) {
+      try {
+        await stmt.run();
+      } catch {
+        failed++;
+      }
+    }
+    log("warn", "indexer.handler_statements_failed", { failed, of: this.feature.length });
+  }
 
   add(sql: string, params: unknown[]) {
     this.stmts.push(this.db.prepare(sql).bind(...params));
@@ -708,5 +772,5 @@ export async function deriveRounds(
   for (const part of chunks(outcome.tickets)) {
     stmts.push(outcomeUpdate(db, `t.address IN (${marks(part.length)})`, part));
   }
-  for (const part of chunks(stmts, 50)) await db.batch(part);
+  for (const part of chunks(stmts, DERIVE_BATCH_SIZE)) await db.batch(part);
 }

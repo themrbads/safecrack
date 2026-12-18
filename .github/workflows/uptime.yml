@@ -1,0 +1,71 @@
+name: uptime
+
+# A second pair of eyes outside Cloudflare (UptimeRobot is the first, see docs/ops/README.md).
+# Every 30 minutes, at odd minutes (a start-of-hour run is the one GitHub delays). A failure
+# opens ONE issue labelled `uptime` and later runs only comment; recovery closes it. Skips
+# cleanly when the STATUS_URL repo variable (the Worker's base URL) is not set.
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STATUS_URL: ${{ vars.STATUS_URL }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Probe
+        id: probe
+        run: |
+          if [ -z "$STATUS_URL" ]; then echo "STATUS_URL not set: nothing to probe."; echo "skipped=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base="${STATUS_URL%/}"
+          problems=""
+          # Plain health: three tries, so one slow answer is not an outage.
+          ok=0
+          for i in 1 2 3; do
+            if curl -fsS --max-time 10 -o /dev/null "$base/api/v1/health"; then ok=1; break; fi
+            sleep 5
+          done
+          [ "$ok" = 1 ] || problems="/api/v1/health did not answer (3 tries)."
+          # Status page data: 404 means the flag is off, which is fine. "down" is a failure.
+          code=$(curl -sS --max-time 10 -o status.json -w '%{http_code}' "$base/api/v1/status" || echo 000)
+          if [ "$code" = 200 ]; then
+            state=$(jq -r '.status // "unknown"' status.json 2>/dev/null || echo unknown)
+            [ "$state" != "down" ] || problems="$problems Status page says down."
+          elif [ "$code" != 404 ]; then
+            problems="$problems /api/v1/status answered HTTP $code."
+          fi
+          echo "problems=$problems" >> "$GITHUB_OUTPUT"
+          echo "skipped=0" >> "$GITHUB_OUTPUT"
+          echo "${problems:-All good.}"
+
+      - name: Open, update or close the issue
+        if: steps.probe.outputs.skipped != '1'
+        env:
+          PROBLEMS: ${{ steps.probe.outputs.problems }}
+        run: |
+          gh label create uptime --color B60205 --description "Opened by the uptime probe" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[0].number // empty')
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$PROBLEMS" ]; then
+            if [ -z "$open" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --label uptime --title "Safecrack is not answering" \
+                --body "$PROBLEMS"$'\n\n'"First seen by $run. Start with docs/ops/runbooks/README.md."
+            else
+              gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Still failing: $PROBLEMS ($run)"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Recovered ($run)."
+          fi

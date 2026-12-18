@@ -14,6 +14,14 @@ export interface RouteDoc {
   response?: z.ZodType;
   /** Needs the session cookie (requireSession). */
   auth?: boolean;
+  /** Longer text under the summary (public API routes). */
+  description?: string;
+  /** Non-JSON 200 content types (CSV, JSON lines): the example is then a string sample. */
+  contentTypes?: string[];
+  /** An example 200 response body (public API routes have one each). */
+  example?: unknown;
+  /** Public API route: needs an API key (Bearer or X-API-Key), or none when `anonymous`. */
+  publicApi?: { scope: string | null; anonymous?: boolean };
 }
 
 const routes: RouteDoc[] = [];
@@ -41,18 +49,38 @@ const errorSchema = {
   required: ["error"],
 };
 
-export function openapiDocument(version: string): Record<string, unknown> {
+export interface OpenapiOptions {
+  /** Only routes with one of these tags (the public API document uses ["public", "developer"]). */
+  tags?: string[];
+  title?: string;
+  description?: string;
+}
+
+export function openapiDocument(
+  version: string,
+  opts: OpenapiOptions = {},
+): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const r of routes) {
+    if (opts.tags && !r.tags.some((t) => opts.tags?.includes(t))) continue;
     const op: Record<string, unknown> = { summary: r.summary, tags: r.tags };
-    if (r.query) {
-      op.parameters = Object.entries(r.query.shape).map(([name, s]) => ({
-        name,
-        in: "query",
-        required: !(s as z.ZodType).safeParse(undefined).success,
-        schema: schema(s as z.ZodType),
-      }));
-    }
+    if (r.description) op.description = r.description;
+    // OpenAPI requires every {placeholder} in the path to be declared as a path parameter.
+    const pathParams = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({
+      name: m[1],
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+    }));
+    const queryParams = r.query
+      ? Object.entries(r.query.shape).map(([name, s]) => ({
+          name,
+          in: "query",
+          required: !(s as z.ZodType).safeParse(undefined).success,
+          schema: schema(s as z.ZodType),
+        }))
+      : [];
+    if (pathParams.length || queryParams.length) op.parameters = [...pathParams, ...queryParams];
     if (r.body) {
       op.requestBody = {
         required: true,
@@ -62,7 +90,15 @@ export function openapiDocument(version: string): Record<string, unknown> {
     op.responses = {
       "200": {
         description: "OK",
-        content: { "application/json": { schema: r.response ? schema(r.response) : {} } },
+        content: Object.fromEntries(
+          (r.contentTypes ?? ["application/json"]).map((type) => [
+            type,
+            {
+              schema: r.contentTypes ? { type: "string" } : r.response ? schema(r.response) : {},
+              ...(r.example === undefined ? {} : { example: r.example }),
+            },
+          ]),
+        ),
       },
       default: {
         description: "Error",
@@ -70,22 +106,35 @@ export function openapiDocument(version: string): Record<string, unknown> {
       },
     };
     if (r.auth) op.security = [{ session: [] }];
+    if (r.publicApi) {
+      op.security = [{ bearer: [] }, { apiKeyHeader: [] }, ...(r.publicApi.anonymous ? [{}] : [])];
+      if (r.publicApi.scope) op["x-required-scope"] = r.publicApi.scope;
+    }
     paths[r.path] ??= {};
     (paths[r.path] as Record<string, unknown>)[r.method] = op;
   }
   return {
     openapi: "3.1.0",
     info: {
-      title: "Safecrack API",
+      title: opts.title ?? "Safecrack API",
       version,
       description:
+        opts.description ??
         "Safecrack platform API. Money, tickets and results live on the Solana program; this API reads the chain, relays ticket transactions and keeps off-chain app data.",
     },
     servers: [{ url: "/" }],
     paths,
     components: {
       schemas: { Error: errorSchema },
-      securitySchemes: { session: { type: "apiKey", in: "cookie", name: "__Host-sc_session" } },
+      securitySchemes: {
+        session: { type: "apiKey", in: "cookie", name: "__Host-sc_session" },
+        bearer: {
+          type: "http",
+          scheme: "bearer",
+          description: "Authorization: Bearer sk_live_...",
+        },
+        apiKeyHeader: { type: "apiKey", in: "header", name: "X-API-Key" },
+      },
     },
   };
 }

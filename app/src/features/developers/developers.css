@@ -1,0 +1,45 @@
+/* Developer portal. Layout and colour come from the shared parts and tokens; this file only has
+   what no shared part covers: the widget preview frame and the builder's two-column layout. */
+
+.dev-key {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+}
+
+.dev-preview {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 200px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+}
+.dev-builder > * {
+  min-width: 0;
+}
+.dev-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .dev-builder {
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  }
+}
+.dev-method {
+  min-width: 3.5em;
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+}
+.dev-path {
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}

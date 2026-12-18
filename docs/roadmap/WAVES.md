@@ -32,6 +32,8 @@ Helius free RPC (+ webhooks) → indexer → D1
 | Sign-in | `NONCE_SECRET` in `.dev.vars` | `NONCE_SECRET` secret (any random 32 bytes) | separate `NONCE_SECRET` |
 | Deploy | none | `npm run db:migrate:staging` then `npm run deploy:staging` (in `workers/platform`), then `node scripts/smoke.mjs <url>` | same with `:production`, after staging passes |
 
+**Migrate before deploy, always.** Indexer feature handlers (duels, tournaments) write to the tables of their own migrations in a second batch after the core rows. If a migration is missing the indexer keeps working but logs `indexer.handler_batch_failed` and those rows are skipped until a force reindex (`scripts/reindex.mjs`).
+
 Status 2026-12-04: nothing is deployed yet. `account_id` is set in `wrangler.jsonc`. D1/KV ids, secrets and the first deploy wait on HUMAN-NEEDED H0/H4.
 
 ## Wave 0: memory and scaffolding (orchestrator)

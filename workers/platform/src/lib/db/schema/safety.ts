@@ -1,16 +1,26 @@
-// Owned by workstream: moderation. Drizzle mirror of migrations/0010_safety.sql.
-import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+// Owned by workstream: moderation. Drizzle mirrors of the safety migrations.
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const blocks = sqliteTable(
   "blocks",
   {
     blocker: text("blocker").notNull(),
     blocked: text("blocked").notNull(),
+    blockRef: text("block_ref"),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.blocker, t.blocked] }),
     index("idx_blocks_blocked").on(t.blocked, t.blocker),
+    uniqueIndex("idx_blocks_ref").on(t.blocker, t.blockRef),
   ],
 );
 

@@ -12,6 +12,8 @@ import type { Rpc } from "../solana/rpc";
 
 export const RELAYS_PER_DAY = 1_000;
 export const FAUCET_CLAIMS_PER_DAY = 200;
+/** Tickets bought from a Blink (sharing-growth). Its own count, so a link can't use up the game's relays. */
+export const BLINK_BUYS_PER_DAY = 200;
 /** Stop spending below 0.05 SOL; topping up is HUMAN-NEEDED H2/H4. */
 export const HOT_KEY_MIN_LAMPORTS = 50_000_000n;
 const BALANCE_TTL_MS = 60_000;
@@ -41,7 +43,7 @@ export async function guardSpend(
   env: Env,
   rpc: Rpc,
   hot: Address,
-  kind: "relay" | "faucet",
+  kind: "relay" | "faucet" | "blink",
 ): Promise<void> {
   let lamports: bigint;
   try {
@@ -53,5 +55,10 @@ export async function guardSpend(
     log("error", "hot key below its SOL floor", { hot, lamports: String(lamports) });
     throw new ApiException("upstream_unavailable", "The relayer is out of devnet SOL, try later");
   }
-  await spendBudget(env, kind, kind === "relay" ? RELAYS_PER_DAY : FAUCET_CLAIMS_PER_DAY);
+  const perDay = {
+    relay: RELAYS_PER_DAY,
+    faucet: FAUCET_CLAIMS_PER_DAY,
+    blink: BLINK_BUYS_PER_DAY,
+  };
+  await spendBudget(env, kind, perDay[kind]);
 }

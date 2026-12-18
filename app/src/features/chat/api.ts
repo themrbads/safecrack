@@ -1,7 +1,7 @@
 // Chat HTTP calls (workers/platform/src/routes/chat.ts) and the pieces every chat screen shares.
 // Chat lives on the Worker, next to /api/v1/game; the old round server has none, so `chatOrigin`
 // is null there and the screens say chat isn't available here.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ChatPerson, ChatRoomSummary, DmState } from "../../../../packages/shared/src/chat";
 import { accountBase, currentAccount } from "../../lib/auth";
 import { API, errorText } from "../../lib/api";
@@ -94,38 +94,61 @@ export function useUnread(me: string | null | undefined) {
   });
 }
 
-/** Authors the player blocked (public rooms hide them client-side: ADR 0015). */
-export function useBlocked(me: string | null | undefined): Set<string> {
+interface BlockEntry {
+  wallet: string | null;
+  ref?: string;
+}
+
+/** Public message authors are filtered locally; hidden ones use the room's own alias. */
+export function useBlocked(me: string | null | undefined) {
+  const queryClient = useQueryClient();
+  const queryKey = ["chat", "blocks", me] as const;
   const q = useQuery({
-    queryKey: ["chat", "blocks", me],
+    queryKey,
     queryFn: async () => {
       const r = await fetch(`${base}/blocks`, { credentials: "include" });
-      if (!r.ok) return [];
-      const j = (await r.json().catch(() => ({}))) as { blocks?: (string | { wallet: string })[] };
-      return (j.blocks ?? []).map((b) => (typeof b === "string" ? b : b.wallet));
+      if (!r.ok) throw new Error("Couldn't load the blocks.");
+      const { blocks } = (await r.json()) as { blocks: BlockEntry[] };
+      return blocks;
     },
     enabled: !!base && !!me,
     staleTime: 60_000,
   });
-  return new Set(q.data ?? []);
+  return {
+    wallets: new Set(q.data?.flatMap(({ wallet }) => (wallet ? [wallet] : []))),
+    activeRefs: q.data && new Set(q.data.map(({ ref }) => ref)),
+    remember(block: BlockEntry) {
+      queryClient.setQueryData<BlockEntry[]>(queryKey, (rows) =>
+        rows && !rows.some(({ ref }) => ref === block.ref) ? [...rows, block] : rows,
+      );
+      void queryClient.invalidateQueries({ queryKey });
+    },
+  };
 }
 
-/** Authors you blocked from a message whose wallet is hidden: the alias is stable per room. */
-const aliasKey = (roomId: string) => `chat.blocked-aliases:${roomId}`;
-export function readAliasBlocks(roomId: string): string[] {
+interface AliasBlock {
+  alias: string;
+  ref: string;
+}
+
+const aliasKey = (viewer: string, roomId: string) => `chat.blocked-aliases:${viewer}:${roomId}`;
+
+export function readAliasBlocks(viewer: string | null, roomId: string): AliasBlock[] {
+  if (!viewer) return [];
   try {
-    const v = JSON.parse(localStorage.getItem(aliasKey(roomId)) ?? "[]") as unknown;
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    const v = JSON.parse(localStorage.getItem(aliasKey(viewer, roomId)) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is AliasBlock => typeof x?.alias === "string" && typeof x?.ref === "string") : [];
   } catch {
     return [];
   }
 }
-export function addAliasBlock(roomId: string, alias: string): string[] {
-  const next = [...new Set([...readAliasBlocks(roomId), alias])].slice(-200);
+
+export function addAliasBlock(viewer: string, roomId: string, block: AliasBlock): AliasBlock[] {
+  const next = [...readAliasBlocks(viewer, roomId).filter((x) => x.alias !== block.alias), block].slice(-200);
   try {
-    localStorage.setItem(aliasKey(roomId), JSON.stringify(next));
+    localStorage.setItem(aliasKey(viewer, roomId), JSON.stringify(next));
   } catch {
-    /* private mode: the server-side block still holds for groups and DMs */
+    /* The server-side block still applies in private rooms. */
   }
   return next;
 }

@@ -1,0 +1,3 @@
+# cargo audit settings. A waiver needs a dated line in docs/security/waivers.md too.
+[advisories]
+ignore = []

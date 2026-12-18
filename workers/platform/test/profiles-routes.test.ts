@@ -76,6 +76,17 @@ describe("own profile", () => {
       isOwner: true,
     });
     expect(me.sections).toMatchObject({ level: null, achievements: [], tournaments: [] });
+    // Reading your own profile (and stats, series, history) never creates a row.
+    for (const path of [
+      "/profiles/me/stats",
+      "/profiles/me/stats/series?metric=accuracy&period=week",
+      "/profiles/me/history",
+    ])
+      expect((await get(path, a.cookie)).status).toBe(200);
+    const rows = await env.DB.prepare("SELECT COUNT(*) AS n FROM profiles WHERE wallet = ?")
+      .bind(a.wallet)
+      .first<{ n: number }>();
+    expect(rows?.n).toBe(0);
 
     const res = await put(a.cookie, {
       handle: "  Vault_Cracker ",
@@ -372,7 +383,7 @@ describe("stats from the rollup", () => {
     expect((await get("/profiles/by-wallet/not-a-wallet")).status).toBe(400);
   });
 
-  it("getPlayerTotals reads a few wallets cheaply and skips private profiles", async () => {
+  it("getPlayerTotals reads a few wallets cheaply and skips private profiles and hidden wallets", async () => {
     const totals = await getPlayerTotals(env, [PLAYER, "11111111111111111111111111111111"]);
     expect(totals.size).toBe(1);
     expect(totals.get(PLAYER)).toMatchObject({
@@ -385,6 +396,14 @@ describe("stats from the rollup", () => {
     await env.DB.prepare(
       `INSERT INTO profiles (wallet, handle, avatar, profile_visibility, created_at, updated_at)
        VALUES (?, 'shy', 'ring-1', 'private', 1, 1)`,
+    )
+      .bind(PLAYER)
+      .run();
+    expect((await getPlayerTotals(env, [PLAYER])).size).toBe(0);
+    expect((await getPlayerTotals(env, [PLAYER], PLAYER)).size).toBe(1);
+    // A hidden wallet is skipped for everyone but its owner, even on a public profile.
+    await env.DB.prepare(
+      "UPDATE profiles SET profile_visibility = 'public', wallet_visibility = 'hidden' WHERE wallet = ?",
     )
       .bind(PLAYER)
       .run();

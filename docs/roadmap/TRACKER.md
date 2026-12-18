@@ -96,22 +96,22 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.1.10 | Special Vault Modes | Community vaults | W2 | vault-modes | review | #36 | `tag` + `owner` on the row, `GET /modes?tag=`, badge; communities (Wave 3) create pools with the same script |
 | F3.1.11 | Special Vault Modes | Sponsored vaults | W2 | vault-modes | review | #36 | sponsor name shows only with an indexed `PotFunded` from that wallet (test covers other funders); canary: `docs/research/vault-modes-canary.md` (needs the ops key) |
 | F3.1.12 | Special Vault Modes | Tournament vaults | W2 | vault-modes | review | #36 | `tag` = tournament id, same filter and badge; tournaments (Wave 4) create pools with the same script |
-| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | todo |  |  |
-| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | todo |  |  |
-| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | todo |  |  |
-| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | todo |  |  |
-| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | todo |  |  |
-| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | todo |  |  |
-| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | todo |  |  |
-| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | todo |  |  |
-| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | todo |  |  |
-| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | todo |  |  |
-| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | todo |  |  |
-| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | todo |  |  |
-| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | todo |  |  |
-| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | todo |  |  |
-| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | todo |  |  |
-| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | todo |  |  |
+| F3.2.01 | Tournament Mode | Daily tournaments | W4 | tournaments | review | #51 | daily-YYYY-MM-DD created by the job (ADR 0020) |
+| F3.2.02 | Tournament Mode | Weekly tournaments | W4 | tournaments | review | #51 | weekly, Monday start |
+| F3.2.03 | Tournament Mode | Monthly championships | W4 | tournaments | review | #51 | monthly, calendar month |
+| F3.2.04 | Tournament Mode | Seasonal tournaments | W4 | tournaments | review | #51 | 8-week seasons |
+| F3.2.05 | Tournament Mode | Tournament registration | W4 | tournaments | review | #51 | idempotent sign-up, capacity enforced in the insert |
+| F3.2.06 | Tournament Mode | Tournament entry requirements | W4 | tournaments | review | #51 | level, tickets, community, invite, cap; rules shown before trying |
+| F3.2.07 | Tournament Mode | Tournament leaderboards | W4 | tournaments | review | #51 | ranked with RANK(), bestRounds via shared standingsFrom, late tickets rescored, hidden players anonymous |
+| F3.2.08 | Tournament Mode | Tournament history | W4 | tournaments | review | #51 | GET /tournaments (finished list) and /tournaments/mine |
+| F3.2.09 | Tournament Mode | Tournament standings | W4 | tournaments | review | #51 | live standings, your row pinned, friends marked |
+| F3.2.10 | Tournament Mode | Tournament scoring | W4 | tournaments | review | #51 | one scoring file shared by Worker and ops script, rules_hash |
+| F3.2.11 | Tournament Mode | Tournament rewards | W4 | tournaments | review | #51 | Merkle prize list bound to (tournament, wallet, amount), frozen after root; hidden players redacted; relayer submit is HUMAN-NEEDED H-TOUR |
+| F3.2.12 | Tournament Mode | Tournament participation statistics | W4 | tournaments | review | #51 | stats written once at close |
+| F3.2.13 | Tournament Mode | Tournament announcements | W4 | tournaments | review | #51 | organizer announcements, notify entrants once |
+| F3.2.14 | Tournament Mode | Tournament-specific achievements | W4 | tournaments | partial | #51 | completion events feed progression; badge definitions not added |
+| F3.2.15 | Tournament Mode | Tournament finals | W4 | tournaments | review | #51 | series qualifiers seed the final |
+| F3.2.16 | Tournament Mode | Tournament spectator mode | W4 | tournaments | partial | #51 | public standings and prize pages are readable signed out; no live commentary |
 | F3.3.01 | Daily And Weekly Challenges | Get five consecutive predictions correct | W2 | progression | review | #19 |  |
 | F3.3.02 | Daily And Weekly Challenges | Participate in three vaults | W2 | progression | review | #19 |  |
 | F3.3.03 | Daily And Weekly Challenges | Improve your historical accuracy | W2 | progression | review | #19 |  |
@@ -139,38 +139,38 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F3.4.10 | Streak And Mastery System | Mastery progression | W2 | progression | review | #19 |  |
 | F3.4.11 | Streak And Mastery System | Seasonal achievements | W2 | progression | review | #19 |  |
 | F3.4.12 | Streak And Mastery System | Historical records | W2 | progression | review | #19 |  |
-| F3.5.01 | Team Vaults | Create a team | W4 | teams | todo |  |  |
-| F3.5.02 | Team Vaults | Team name and branding | W4 | teams | todo |  |  |
-| F3.5.03 | Team Vaults | Team profile | W4 | teams | todo |  |  |
-| F3.5.04 | Team Vaults | Team invitations | W4 | teams | todo |  |  |
-| F3.5.05 | Team Vaults | Team membership management | W4 | teams | todo |  |  |
-| F3.5.06 | Team Vaults | Team prediction competitions | W4 | teams | todo |  |  |
-| F3.5.07 | Team Vaults | Team accuracy | W4 | teams | todo |  |  |
-| F3.5.08 | Team Vaults | Team rankings | W4 | teams | todo |  |  |
-| F3.5.09 | Team Vaults | Team leaderboards | W4 | teams | todo |  |  |
-| F3.5.10 | Team Vaults | Team challenges | W4 | teams | todo |  |  |
-| F3.5.11 | Team Vaults | Team achievements | W4 | teams | todo |  |  |
-| F3.5.12 | Team Vaults | Team history | W4 | teams | todo |  |  |
-| F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | todo |  |  |
-| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | todo |  |  |
-| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | todo |  |  |
-| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | todo |  |  |
-| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | todo |  |  |
-| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | todo |  |  |
-| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | todo |  |  |
-| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | todo |  |  |
-| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | todo |  |  |
-| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | todo |  |  |
-| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | todo |  |  |
-| F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | todo |  |  |
-| F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | todo |  |  |
-| F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | todo |  |  |
-| F3.7.04 | Spectator Mode | Crowd sentiment | W4 | spectator-events | todo |  |  |
-| F3.7.05 | Spectator Mode | Live result reveals | W4 | spectator-events | todo |  |  |
-| F3.7.06 | Spectator Mode | Spectator comments | W4 | spectator-events | todo |  |  |
-| F3.7.07 | Spectator Mode | Community reactions | W4 | spectator-events | todo |  |  |
-| F3.7.08 | Spectator Mode | Tournament standings | W4 | spectator-events | todo |  |  |
-| F3.7.09 | Spectator Mode | Shareable spectator links | W4 | spectator-events | todo |  |  |
+| F3.7.01 | Spectator Mode | Live vault viewing | W4 | spectator-events | review | #64 | snapshot + /watch page; friends-watching not built |
+| F3.7.02 | Spectator Mode | Tournament spectators | W4 | spectator-events | partial | #64 | tournament standings read behind TODO(tournaments-stub); live page ready |
+| F3.7.03 | Spectator Mode | Live player participation counts | W4 | spectator-events | review | #64 |  |
+| F3.7.04 | Spectator Mode | Crowd sentiment | W4 | spectator-events | review | #64 |  |
+| F3.7.05 | Spectator Mode | Live result reveals | W4 | spectator-events | review | #64 |  |
+| F3.7.06 | Spectator Mode | Spectator comments | W4 | spectator-events | review | #64 |  |
+| F3.7.07 | Spectator Mode | Community reactions | W4 | spectator-events | review | #64 |  |
+| F3.7.08 | Spectator Mode | Tournament standings | W4 | spectator-events | partial | #64 | standings list behind TODO(tournaments-stub) until tournaments merges |
+| F3.7.09 | Spectator Mode | Shareable spectator links | W4 | spectator-events | review | #64 | link works signed out; OG rewrite waits for sharing-growth |
+| F3.5.01 | Team Vaults | Create a team | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.02 | Team Vaults | Team name and branding | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.03 | Team Vaults | Team profile | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.04 | Team Vaults | Team invitations | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.05 | Team Vaults | Team membership management | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.06 | Team Vaults | Team prediction competitions | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.07 | Team Vaults | Team accuracy | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.08 | Team Vaults | Team rankings | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.09 | Team Vaults | Team leaderboards | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.10 | Team Vaults | Team challenges | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.11 | Team Vaults | Team achievements | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.12 | Team Vaults | Team history | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.5.13 | Team Vaults | Team versus team competitions | W4 | teams | review | #57 | Teams API, job, tests and screens behind FEATURE_TEAMS and the teams flag (off) |
+| F3.6.01 | Head-To-Head Challenges | Challenge another player | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.02 | Head-To-Head Challenges | Accept or reject challenges | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.03 | Head-To-Head Challenges | Compete in the same vault | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.04 | Head-To-Head Challenges | Compare prediction accuracy | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.05 | Head-To-Head Challenges | Challenge history | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.06 | Head-To-Head Challenges | Head-to-head records | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.07 | Head-To-Head Challenges | Player rivalries | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.08 | Head-To-Head Challenges | Rematch functionality | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.09 | Head-To-Head Challenges | Public challenge sharing | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
+| F3.6.10 | Head-To-Head Challenges | Challenge leaderboards | W4 | head-to-head | review | #46, #49, #58 | Backend (#46 registry, #49 rules and read model) and the duel screens (#58). Flag head_to_head, off by default. Canary run is H-H2H. |
 | F4.1.01 | Public Player Profiles | Username | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: handle rules, 30 day hold, once a week |
 | F4.1.02 | Public Player Profiles | Display name | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: checked like handles |
 | F4.1.03 | Public Player Profiles | Profile picture | W2 | profiles-stats | review | #21 | Shipped in #28 (profiles core), reviewed with #21: 12 preset rings, no uploads (ADR 0010) |
@@ -209,17 +209,17 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F4.3.05 | Player Reputation | Challenge performance | W2 | profiles-stats | review | #21 | Section slot with empty state. Filled by the challenges provider |
 | F4.3.06 | Player Reputation | Participation history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | F4.3.07 | Player Reputation | Verified achievements | W2 | profiles-stats | review | #21 | Verified chip and evidence signatures in the profile; the achievements are written by the progression provider |
-| F4.4.01 | Player Following System | Follow players | W3 | social-graph | todo |  |  |
-| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | todo |  |  |
-| F4.4.03 | Player Following System | Followers list | W3 | social-graph | todo |  |  |
-| F4.4.04 | Player Following System | Following list | W3 | social-graph | todo |  |  |
-| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | todo |  |  |
-| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | todo |  |  |
-| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | todo |  |  |
-| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | todo |  |  |
-| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | todo |  |  |
-| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | todo |  |  |
-| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | todo |  |  |
+| F4.4.01 | Player Following System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.02 | Player Following System | Unfollow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.03 | Player Following System | Followers list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.04 | Player Following System | Following list | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.05 | Player Following System | Player activity feed | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.06 | Player Following System | Follow notifications | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.07 | Player Following System | Popular player discovery | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.08 | Player Following System | Suggested players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.09 | Player Following System | Follow-based community feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.10 | Player Following System | Privacy controls | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| F4.4.11 | Player Following System | Block and mute functionality | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | F5.1.01 | Community Discussion System | Public discussion feed | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.02 | Community Discussion System | Community posts | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
 | F5.1.03 | Community Discussion System | Text-based discussions | W3 | discussions | review | #34 | Behind FEATURE_DISCUSSIONS and the discussions flag |
@@ -256,7 +256,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.2.16 | Real-Time Community Chat / Tournament Chat | Tournament announcements | W3 | chat | review | #37 | announce route works for any room kind with a staff check |
 | F5.2.17 | Real-Time Community Chat / Private Messaging | Direct messages | W3 | chat | review | #37 | DM rooms with opaque ids (`dm:<24 hex>`, pair in D1), /messages; flag `chat_dms`; hidden wallets never leave the server |
 | F5.2.18 | Real-Time Community Chat / Private Messaging | Private conversations | W3 | chat | review | #37 | members-only history, never indexed |
-| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests |
+| F5.2.19 | Real-Time Community Chat / Private Messaging | Message requests | W3 | chat | review | #37 | request: one 300-char message, accept or silent decline; /messages/requests. The #40 follow-up retries a failed first send on the same attempt |
 | F5.2.20 | Real-Time Community Chat / Private Messaging | Message notifications | W3 | chat | review | #37 | `dm_request` and `dm` notifications carry no text |
 | F5.2.21 | Real-Time Community Chat / Private Messaging | Blocking and reporting | W3 | chat | review | #37 | block removes the room, wipes it and closes sockets; moderation's `canReport` (participant of the room holding the message) and `roleOf` are on the dm and group policies; report is a shim until moderation's `ReportButton` (PR #31) |
 | F5.2.22 | Real-Time Community Chat / Private Messaging | Privacy settings | W3 | chat | review | #37 | recipient's `dm` privacy and read-receipt setting decide |
@@ -306,20 +306,20 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.4.07 | Community Leaderboards | Individual player rankings | W2 | leaderboards | review | #24 | individual rankings: rows link to /u/:handle, my rank pinned, rank chip |
 | F5.4.08 | Community Leaderboards | Community participation statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
 | F5.4.09 | Community Leaderboards | Community accuracy statistics | W2 | leaderboards | review | #24 | engine done, scope data comes from W3/W4 |
-| F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | todo |  |  |
-| F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | todo |  |  |
-| F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | todo |  |  |
-| F5.5.04 | Community Challenges | Five-vault accuracy challenge | W4 | spectator-events | todo |  |  |
-| F5.5.05 | Community Challenges | Community tournament | W4 | spectator-events | todo |  |  |
-| F5.5.06 | Community Challenges | New-member participation challenge | W4 | spectator-events | todo |  |  |
-| F5.5.07 | Community Challenges | Challenge creation | W4 | spectator-events | todo |  |  |
-| F5.5.08 | Community Challenges | Challenge invitations | W4 | spectator-events | todo |  |  |
-| F5.5.09 | Community Challenges | Challenge rules | W4 | spectator-events | todo |  |  |
-| F5.5.10 | Community Challenges | Challenge duration | W4 | spectator-events | todo |  |  |
-| F5.5.11 | Community Challenges | Participation tracking | W4 | spectator-events | todo |  |  |
-| F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | todo |  |  |
-| F5.5.13 | Community Challenges | Final results | W4 | spectator-events | todo |  |  |
-| F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | todo |  |  |
+| F5.5.01 | Community Challenges | SOL community versus BTC community | W4 | spectator-events | review | #64 |  |
+| F5.5.02 | Community Challenges | Community A versus Community B | W4 | spectator-events | review | #64 |  |
+| F5.5.03 | Community Challenges | Weekly prediction challenge | W4 | spectator-events | review | #64 |  |
+| F5.5.04 | Community Challenges | Five-vault accuracy challenge | W4 | spectator-events | review | #64 |  |
+| F5.5.05 | Community Challenges | Community tournament | W4 | spectator-events | partial | #64 | preset listed as coming soon; createCommunityTournament call waits for tournaments |
+| F5.5.06 | Community Challenges | New-member participation challenge | W4 | spectator-events | review | #64 |  |
+| F5.5.07 | Community Challenges | Challenge creation | W4 | spectator-events | review | #64 |  |
+| F5.5.08 | Community Challenges | Challenge invitations | W4 | spectator-events | review | #64 |  |
+| F5.5.09 | Community Challenges | Challenge rules | W4 | spectator-events | review | #64 |  |
+| F5.5.10 | Community Challenges | Challenge duration | W4 | spectator-events | review | #64 |  |
+| F5.5.11 | Community Challenges | Participation tracking | W4 | spectator-events | review | #64 |  |
+| F5.5.12 | Community Challenges | Community standings | W4 | spectator-events | review | #64 |  |
+| F5.5.13 | Community Challenges | Final results | W4 | spectator-events | review | #64 |  |
+| F5.5.14 | Community Challenges | Challenge history | W4 | spectator-events | review | #64 | per-community history done; profile challenges section not wired |
 | F5.6.01 | Community Events | Scheduled community tournaments | W3 | communities | partial | #35 | Needs Wave 4 tournaments; kind is reserved and refused for now |
 | F5.6.02 | Community Events | Special prediction events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
 | F5.6.03 | Community Events | Live discussion events | W3 | communities | review | #35 | Communities API, app and tests in PR #35 (behind FEATURE_COMMUNITIES and the communities flag) |
@@ -359,19 +359,19 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F5.9.08 | Community Notifications | Friend activity | W3 | notifications | review | #33 | 
 | F5.9.09 | Community Notifications | Followed player activity | W3 | notifications | review | #33 | 
 | F5.9.10 | Community Notifications | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
-| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | todo |  |  |
-| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | todo |  |  |
-| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | todo |  |  |
-| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | todo |  |  |
-| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | todo |  |  |
-| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | todo |  |  |
-| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | todo |  |  |
-| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | todo |  |  |
-| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | todo |  |  |
-| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | todo |  |  |
-| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | todo |  |  |
-| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | todo |  |  |
-| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | todo |  |  |
+| F5.10.01 | Social Sharing | Share prediction tickets | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | ticket card + OG tags, share sheet on the receipt (flag `sharing`) |
+| F5.10.02 | Social Sharing | Share winning tickets | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | win card (ticket card with result), `/play/vault/N?t=` |
+| F5.10.03 | Social Sharing | Share vault results | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | vault card + tags on `/play/vault/N`, Share this vault |
+| F5.10.04 | Social Sharing | Share player profiles | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | profile card on `/play/u/:handle`; hides private profiles and hidden wallets; reads `profiles` when profiles ships |
+| F5.10.05 | Social Sharing | Share tournament standings | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | card kind and tags ready with sample data; wired when the tournaments workstream ships its tables |
+| F5.10.06 | Social Sharing | Share achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | achievement card `/play/u/:handle/:id`; wired to real badges when progression ships |
+| F5.10.07 | Social Sharing | Share community competitions | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | card kind and tags ready with sample data; wired when the communities workstream ships |
+| F5.10.08 | Social Sharing | Generate branded social cards | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | own rasterizer + PNG, rendered once into D1, capped, static fallback (ADR 0007) |
+| F5.10.09 | Social Sharing | Open Graph metadata | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | HTMLRewriter tags on `/play/*` share paths, escaped |
+| F5.10.10 | Social Sharing | Deep links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `sharePath()` in shared; `/play/vault`, `/u`, `/t`, `/c`, `/r`; Blinks `actions.json` |
+| F5.10.11 | Social Sharing | X sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | X intent from the share sheet |
+| F5.10.12 | Social Sharing | Telegram sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | Telegram share URL from the share sheet |
+| F5.10.13 | Social Sharing | Discord sharing | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | copy text + link for Discord (no Discord intent exists); bot is Wave 6 |
 | F6.1.01 | Crowd Sentiment | YES/NO distribution | W2 | insights | review | #22 | split per call: `/api/v1/rounds/:id` crowd, `/insights` open vault |
 | F6.1.02 | Crowd Sentiment | Percentage of participants selecting each option | W2 | insights | review | #22 | yes/no % per call; hidden under 3 tickets in the app |
 | F6.1.03 | Crowd Sentiment | Crowd sentiment over time | W2 | insights | review | #22 | 2-minute buckets before lock, curve on `/vault/:roundId` |
@@ -405,46 +405,46 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F6.4.06 | Historical Data Explorer | Player performance history | W2 | insights | review | #22 | lives in profiles-stats; insights shows your ticket per vault and links, no copy |
 | F6.4.07 | Historical Data Explorer | Searchable historical rounds | W2 | insights | review | #22 | filters: dates, asset, keyword, outcome, crowd wrong, market |
 | F6.4.08 | Historical Data Explorer | Exportable historical datasets | W2 | insights | review | #22 | CSV/JSON exports, 5,000 rows, cursor, CC0, ADR 0008 |
-| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | todo |  |  |
-| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | todo |  |  |
-| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | todo |  |  |
-| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | todo |  |  |
-| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | todo |  |  |
-| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | todo |  |  |
-| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo |  |  |
-| F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.04 | Ai Market Analyst | Historical price comparisons | W5 | ai-market-community | todo |  |  |
-| F7.2.05 | Ai Market Analyst | Market volatility explanations | W5 | ai-market-community | todo |  |  |
-| F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | todo |  |  |
-| F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | todo |  |  |
-| F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | todo |  |  |
-| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | todo |  |  |
-| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | todo |  |  |
-| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | todo |  |  |
-| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | todo |  |  |
-| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | todo |  |  |
-| F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | todo |  |  |
-| F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | todo |  |  |
-| F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | todo |  |  |
-| F7.4.04 | Ai Community Features | Community activity summaries | W5 | ai-market-community | todo |  |  |
-| F7.4.05 | Ai Community Features | Moderation assistance | W5 | ai-market-community | todo |  |  |
-| F7.4.06 | Ai Community Features | Spam detection | W5 | ai-market-community | todo |  |  |
-| F7.4.07 | Ai Community Features | Search across community discussions | W5 | ai-market-community | todo |  |  |
-| F7.5.01 | Ai Engineering Concepts | Large language models | W5 | analytics-data | todo |  |  |
-| F7.5.02 | Ai Engineering Concepts | Prompt engineering | W5 | analytics-data | todo |  |  |
-| F7.5.03 | Ai Engineering Concepts | Structured outputs | W5 | analytics-data | todo |  |  |
-| F7.5.04 | Ai Engineering Concepts | Function calling | W5 | analytics-data | todo |  |  |
-| F7.5.05 | Ai Engineering Concepts | Tool calling | W5 | analytics-data | todo |  |  |
-| F7.5.06 | Ai Engineering Concepts | Embeddings | W5 | analytics-data | todo |  |  |
-| F7.5.07 | Ai Engineering Concepts | Vector databases | W5 | analytics-data | todo |  |  |
-| F7.5.08 | Ai Engineering Concepts | Retrieval-Augmented Generation | W5 | analytics-data | todo |  |  |
-| F7.5.09 | Ai Engineering Concepts | AI evaluation | W5 | analytics-data | todo |  |  |
-| F7.5.10 | Ai Engineering Concepts | Hallucination prevention | W5 | analytics-data | todo |  |  |
-| F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | todo |  |  |
-| F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | todo |  |  |
-| F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | todo |  |  |
+| F7.2.01 | Ai Market Analyst | Market summaries | W5 | ai-market-community | review | #66 | market_summaries: one row per asset per vault, template first, AI replaces it (`aimarket/`) |
+| F7.2.02 | Ai Market Analyst | SOL market summaries | W5 | ai-market-community | review | #66 | SOL brief from `market_facts` |
+| F7.2.03 | Ai Market Analyst | BTC market summaries | W5 | ai-market-community | review | #66 | BTC brief from `market_facts` |
+| F7.2.04 | Ai Market Analyst | Historical price comparisons | W5 | ai-market-community | review | #66 | 7 and 30 day history from CoinGecko daily closes in `market_history` |
+| F7.2.05 | Ai Market Analyst | Market volatility explanations | W5 | ai-market-community | review | #66 | volatility label from realised volatility (RMS of 15 min returns), never from the model |
+| F7.2.06 | Ai Market Analyst | Relevant market information | W5 | ai-market-community | review | #66 | facts: price, 15m/1h/24h/7d change, range, vault result, crowd |
+| F7.2.07 | Ai Market Analyst | Data-based market summaries | W5 | ai-market-community | review | #66 | validator rejects any number not in the facts; fixed disclaimer line |
+| F7.2.08 | Ai Market Analyst | Historical market context | W5 | ai-market-community | review | #66 | best and worst day of the last 30 in the facts |
+| F7.4.01 | Ai Community Features | Community discussion summaries | W5 | ai-market-community | review | #66 | daily digest per public community (`aicommunity/digest.ts`), flag `FEATURE_AI_COMMUNITY` |
+| F7.4.02 | Ai Community Features | Tournament summaries | W5 | ai-market-community | partial | #66 | shared types and `ai_digests.kind = tournament` are ready; the close hook waits for the tournaments tables to merge (not built yet) |
+| F7.4.03 | Ai Community Features | Trending topic identification | W5 | ai-market-community | review | #66 | top terms counted in code (`topic_trends`), model names the top 3 when budget allows |
+| F7.4.04 | Ai Community Features | Community activity summaries | W5 | ai-market-community | review | #66 | digest carries new members, events and announcements counts |
+| F7.4.05 | Ai Community Features | Moderation assistance | W5 | ai-market-community | review | #66 | classifier raises to hold only, never block; moderator row with why-held and right/wrong marks (`ai_feedback`); `MODERATION_CLASSIFIER=ai` |
+| F7.4.06 | Ai Community Features | Spam detection | W5 | ai-market-community | review | #66 | heuristic signals first, model only in the grey band or for new accounts, 150 calls a day |
+| F7.4.07 | Ai Community Features | Search across community discussions | W5 | ai-market-community | review | #66 | Vectorize `safecrack-posts` (needs HUMAN-NEEDED H-AIMC); keyword fallback until then; 20 searches a day per player |
+| F7.5.01 | Ai Engineering Concepts | Large language models | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.02 | Ai Engineering Concepts | Prompt engineering | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.03 | Ai Engineering Concepts | Structured outputs | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.04 | Ai Engineering Concepts | Function calling | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.05 | Ai Engineering Concepts | Tool calling | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.06 | Ai Engineering Concepts | Embeddings | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.07 | Ai Engineering Concepts | Vector databases | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.08 | Ai Engineering Concepts | Retrieval-Augmented Generation | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.09 | Ai Engineering Concepts | AI evaluation | W5 | analytics-data | review |  | eval harness scripts/ai-eval.mjs built and tested; first run is a dry run (assistant not on main), see docs/analytics/ai-eval-results.md |
+| F7.5.10 | Ai Engineering Concepts | Hallucination prevention | W5 | analytics-data | review |  | grounded-number check in the harness and the validator toggle on /assistant/how-it-works |
+| F7.5.11 | Ai Engineering Concepts | Model inference | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.12 | Ai Engineering Concepts | AI security | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.5.13 | Ai Engineering Concepts | Data privacy | W5 | analytics-data | review |  | ADR 0037; docs/research/ notes; docs/analytics/ |
+| F7.1.01 | Ai Player Assistant | Explain player statistics | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.02 | Ai Player Assistant | Summarize prediction history | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.03 | Ai Player Assistant | Explain performance trends | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.04 | Ai Player Assistant | Answer questions about historical vaults | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.05 | Ai Player Assistant | Explain game mechanics | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.06 | Ai Player Assistant | Assist with onboarding | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.1.07 | Ai Player Assistant | Summarize community discussions | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| F7.3.01 | Ai Player Intelligence | How accurate have my SOL predictions been? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.02 | Ai Player Intelligence | What is my longest winning streak? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.03 | Ai Player Intelligence | How has my performance changed this month? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.04 | Ai Player Intelligence | How often do I disagree with the crowd? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F7.3.05 | Ai Player Intelligence | What are my strongest prediction categories? | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
 | F8.1.01 | Wallet Integrations | Phantom | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag; Lighthouse checks allowed |
 | F8.1.02 | Wallet Integrations | Solflare | W1 | app-foundation | review | #12 | Wallet Standard; behind `wallet-connect` flag |
 | F8.1.03 | Wallet Integrations | Wallet Standard | W1 | app-foundation | review | #12 | `lib/wallets/standard.ts`; docs/research/wallet-standard.md |
@@ -469,16 +469,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.2.11 | Solana Payment Infrastructure | Priority fees | W1 | platform-core | review | #11 | 20k µlamports on our txs; relayed priority fee capped at 200k |
 | F8.2.12 | Solana Payment Infrastructure | Compute budget | W1 | platform-core | review | #11 | SetComputeUnitLimit ≤ 400k enforced by the relayer |
 | F8.2.13 | Solana Payment Infrastructure | Transaction history | W1 | platform-core | todo |  | indexer workstream's ticket history API |
-| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | todo |  |  |
-| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | todo |  |  |
-| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | todo |  |  |
-| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | todo |  |  |
-| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | todo |  |  |
-| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | todo |  |  |
-| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | todo |  |  |
-| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | todo |  |  |
-| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | todo |  |  |
-| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | todo |  |  |
+| F8.3.01 | Oracle Integrations | Pyth Network | W6 | solana-extras | review | #56 | Pyth accounts read by oracleJob (D1). [ADR 0034](../adr/0034-solana-extras.md); behind FEATURE_ORACLE_PANEL |
+| F8.3.02 | Oracle Integrations | Switchboard | W6 | solana-extras | partial |  | Researched, not built: Crossbar is dev-only rate limited and unreachable from here. [ADR 0034](../adr/0034-solana-extras.md) D2 |
+| F8.3.03 | Oracle Integrations | SOL/USD price feeds | W6 | solana-extras | review | #56 | SOL/USD in /api/v1/oracle/status |
+| F8.3.04 | Oracle Integrations | BTC/USD price feeds | W6 | solana-extras | review | #56 | BTC/USD in /api/v1/oracle/status |
+| F8.3.05 | Oracle Integrations | Price confidence intervals | W6 | solana-extras | review | #56 | confidence in bps and too-wide flag in /oracle/status |
+| F8.3.06 | Oracle Integrations | Price timestamps | W6 | solana-extras | review | #56 | publishTime and ageSecs in /oracle/status |
+| F8.3.07 | Oracle Integrations | Price freshness checks | W6 | solana-extras | review | #56 | fresh | stale | missing verdict using the program's 180 s window |
+| F8.3.08 | Oracle Integrations | Oracle update monitoring | W6 | solana-extras | review | #56 | oracle_health row per feed, gaps logged and gapSince shown |
+| F8.3.09 | Oracle Integrations | Historical price information | W6 | solana-extras | review | #56 | GET /api/v1/oracle/history from price_snapshots (7 days, 200 points) |
+| F8.3.10 | Oracle Integrations | Price settlement verification | W6 | solana-extras | partial | #56 | Blocked: public-api's verify route is not on main yet. `oracleStatus` and `price_snapshots` already hold what the oracle block needs (price, confidence, publish time, age); wiring is one call once the route exists |
 | F8.4.01 | Blockchain Infrastructure | Helius | W1 | indexer | review | #13 | Helius free: RPC_URL secret + rawDevnet webhook (setup is H5). ADR 0003 |
 | F8.4.02 | Blockchain Infrastructure | QuickNode | W1 | indexer | partial | #13 | Not used: ADR 0001 picked Helius free; the Rpc interface takes any URL |
 | F8.4.03 | Blockchain Infrastructure | Solana RPC | W1 | indexer | review | #13 | rpc.ts: getSignaturesForAddress, getTransaction, getMultipleAccounts, 429 backoff |
@@ -488,91 +488,91 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F8.4.07 | Blockchain Infrastructure | Blockchain event processing | W1 | indexer | review | #13 | IDL-driven decoder + order-free apply; events → safecrack-events queue + VaultRoom |
 | F8.4.08 | Blockchain Infrastructure | Historical transaction retrieval | W1 | indexer | review | #13 | Cursor backfill in the cron + scripts/reindex.mjs (full rebuild + verify) |
 | F8.4.09 | Blockchain Infrastructure | Webhook integrations | W1 | indexer | review | #13 | POST /api/v1/internal/helius, constant-time secret check, dedupe by signature |
-| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | todo |  |  |
-| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | todo |  |  |
-| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | todo |  |  |
-| F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | todo |  |  |
-| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | todo |  |  |
-| F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | todo |  |  |
-| F8.5.07 | Additional Ecosystem Opportunities | DeFi partnerships | W6 | solana-extras | todo |  |  |
-| F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | todo |  |  |
-| F8.5.09 | Additional Ecosystem Opportunities | Solana mobile experiences | W6 | solana-extras | todo |  |  |
-| F8.5.10 | Additional Ecosystem Opportunities | Third-party application integrations | W6 | solana-extras | todo |  |  |
-| F8.6.01 | Partner-Sponsored Vaults | DeFi protocols | W6 | partners | todo |  |  |
-| F8.6.02 | Partner-Sponsored Vaults | NFT communities | W6 | partners | todo |  |  |
-| F8.6.03 | Partner-Sponsored Vaults | Solana infrastructure providers | W6 | partners | todo |  |  |
-| F8.6.04 | Partner-Sponsored Vaults | Wallet providers | W6 | partners | todo |  |  |
-| F8.6.05 | Partner-Sponsored Vaults | Token ecosystems | W6 | partners | todo |  |  |
-| F8.6.06 | Partner-Sponsored Vaults | Developer communities | W6 | partners | todo |  |  |
-| F8.6.07 | Partner-Sponsored Vaults | Solana ecosystem organizations | W6 | partners | todo |  |  |
-| F8.6.08 | Partner-Sponsored Vaults | Sponsored vault creation | W6 | partners | todo |  |  |
-| F8.6.09 | Partner-Sponsored Vaults | Partner branding | W6 | partners | todo |  |  |
-| F8.6.10 | Partner-Sponsored Vaults | Custom descriptions | W6 | partners | todo |  |  |
-| F8.6.11 | Partner-Sponsored Vaults | Sponsored prize pools | W6 | partners | todo |  |  |
-| F8.6.12 | Partner-Sponsored Vaults | Partner announcements | W6 | partners | todo |  |  |
-| F8.6.13 | Partner-Sponsored Vaults | Campaign tracking | W6 | partners | todo |  |  |
-| F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | todo |  |  |
-| F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | todo |  |  |
-| F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | todo |  |  |
+| F8.5.01 | Additional Ecosystem Opportunities | Solana Pay | W6 | solana-extras | partial | #56 | QR code on /connect opens the vault (hand-written encoder, no network). Ticket purchase by wallet scan needs the sharing-growth Actions endpoint. FEATURE_SOLANA_PAY. [ADR 0034](../adr/0034-solana-extras.md) D3 |
+| F8.5.02 | Additional Ecosystem Opportunities | Token-2022 fundamentals | W6 | solana-extras | review | #56 | Non-transferable Token-2022 mint, metadata in the mint. Backend done, devnet smoke pending ([HUMAN-NEEDED](HUMAN-NEEDED.md)). [ADR 0034](../adr/0034-solana-extras.md) D4; FEATURE_CREDENTIALS |
+| F8.5.03 | Additional Ecosystem Opportunities | NFT achievement credentials | W6 | solana-extras | review | #56 | Claim needs the player's signed message; hidden wallets must confirm the public link. Gallery UI next. FEATURE_CREDENTIALS |
+| F8.5.04 | Additional Ecosystem Opportunities | On-chain identity | W6 | solana-extras | partial | #56 | Researched, not built: no free resolver without a key or card was confirmed. [ADR 0034](../adr/0034-solana-extras.md) D5 |
+| F8.5.05 | Additional Ecosystem Opportunities | Digital collectibles | W6 | solana-extras | review | #56 | Season badges use the same claim flow (`id@season`); gallery at /play/me/credentials. FEATURE_CREDENTIALS |
+| F8.5.06 | Additional Ecosystem Opportunities | Ecosystem quests | W6 | solana-extras | partial | #56 | A mint writes one `ecosystem.credential.claimed` progression event (deterministic id, verified by the chain mint). The quest definition that counts it belongs to progression. Wallet-connect and partner-vault quests need chain evidence, so not built |
+| F8.5.07 | Additional Ecosystem Opportunities | DeFi partnerships | W6 | solana-extras | review | #56 | DeFi partner one-pager drafted in docs/partnerships/partners-one-pager.md. Outreach is Heris's |
+| F8.5.08 | Additional Ecosystem Opportunities | Wallet partnerships | W6 | solana-extras | review | #56 | Wallet partner one-pager drafted in docs/partnerships/partners-one-pager.md. Outreach is Heris's |
+| F8.5.09 | Additional Ecosystem Opportunities | Solana mobile experiences | W6 | solana-extras | partial | #56 | MWA check not run: it needs a package download and an Android device. Steps are in docs/research/dialect-and-wallet-reach.md and HUMAN-NEEDED |
+| F8.5.10 | Additional Ecosystem Opportunities | Third-party application integrations | W6 | solana-extras | review | #56 | Covered by the public API and widget once they ship; linked from docs/partnerships/partners-one-pager.md |
+| F8.6.01 | Partner-Sponsored Vaults | DeFi protocols | W6 | partners | review | #65 | apply form with `kind` defi; admin approves (`/partners/apply`, `/partners/admin`) |
+| F8.6.02 | Partner-Sponsored Vaults | NFT communities | W6 | partners | review | #65 | kind nft |
+| F8.6.03 | Partner-Sponsored Vaults | Solana infrastructure providers | W6 | partners | review | #65 | kind infra |
+| F8.6.04 | Partner-Sponsored Vaults | Wallet providers | W6 | partners | review | #65 | kind wallet |
+| F8.6.05 | Partner-Sponsored Vaults | Token ecosystems | W6 | partners | review | #65 | kind token |
+| F8.6.06 | Partner-Sponsored Vaults | Developer communities | W6 | partners | review | #65 | kind dev_community |
+| F8.6.07 | Partner-Sponsored Vaults | Solana ecosystem organizations | W6 | partners | review | #65 | kind ecosystem_org |
+| F8.6.08 | Partner-Sponsored Vaults | Sponsored vault creation | W6 | partners | review | #65 | campaign request, then admin builds the vault with `scripts/partner-vault.mjs` (canary first); ADR 0030 |
+| F8.6.09 | Partner-Sponsored Vaults | Partner branding | W6 | partners | review | #65 | accent, tagline, logo as a theme layer with a contrast fallback; ADR 0031 |
+| F8.6.10 | Partner-Sponsored Vaults | Custom descriptions | W6 | partners | review | #65 | description up to 600 chars, escaped everywhere |
+| F8.6.11 | Partner-Sponsored Vaults | Sponsored prize pools | W6 | partners | review | #65 | partner wallet calls `fund_pot`; `PotFunded` from team wallets is the proof with explorer link; Worker never moves money |
+| F8.6.12 | Partner-Sponsored Vaults | Partner announcements | W6 | partners | review | #65 | 1 a day, content check, admin approval, then `notify()` to followers only (`partner_announcement`) |
+| F8.6.13 | Partner-Sponsored Vaults | Campaign tracking | W6 | partners | review | #65 | `partner_campaigns` and `partner_campaign_daily`, `partnersJob` rollup at minute % 10 |
+| F8.6.14 | Partner-Sponsored Vaults | Partner analytics | W6 | partners | review | #65 | counts only, cells under 5 players hidden; ADR 0032 |
+| F8.6.15 | Partner-Sponsored Vaults | Co-branded competitions | W6 | partners | partial | #65 | partial: the co-branded campaign cards ship on `/p/:slug`; competition standings (`/p/:slug/c/:id`) wait for `tournaments` |
+| F8.6.16 | Partner-Sponsored Vaults | Partner dashboards | W6 | partners | review | #65 | `/partners/:slug` dashboard: campaigns, analytics, announcements, rewards, settings |
 | F9.1.01 | Public Safecrack Api | Retrieve active vaults | W6 | public-api | todo |  |  |
 | F9.1.02 | Public Safecrack Api | Retrieve upcoming vaults | W6 | public-api | todo |  |  |
 | F9.1.03 | Public Safecrack Api | Retrieve historical vaults | W6 | public-api | todo |  |  |
 | F9.1.04 | Public Safecrack Api | Retrieve vault results | W6 | public-api | todo |  |  |
 | F9.1.05 | Public Safecrack Api | Retrieve crowd sentiment | W6 | public-api | todo |  |  |
-| F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | todo |  |  |
-| F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | todo |  |  |
-| F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | todo |  |  |
-| F9.1.09 | Public Safecrack Api | Retrieve tournament information | W6 | public-api | todo |  |  |
-| F9.1.10 | Public Safecrack Api | Retrieve community information | W6 | public-api | todo |  |  |
-| F9.1.11 | Public Safecrack Api | Verify settlement results | W6 | public-api | todo |  |  |
-| F9.1.12 | Public Safecrack Api | Access historical datasets | W6 | public-api | todo |  |  |
-| F9.2.01 | Safecrack Sdk | Fetch vault information | W6 | sdk-webhooks | todo |  |  |
-| F9.2.02 | Safecrack Sdk | Retrieve player statistics | W6 | sdk-webhooks | todo |  |  |
-| F9.2.03 | Safecrack Sdk | Subscribe to vault events | W6 | sdk-webhooks | todo |  |  |
-| F9.2.04 | Safecrack Sdk | Retrieve crowd sentiment | W6 | sdk-webhooks | todo |  |  |
-| F9.2.05 | Safecrack Sdk | Retrieve tournament information | W6 | sdk-webhooks | todo |  |  |
-| F9.2.06 | Safecrack Sdk | Access historical results | W6 | sdk-webhooks | todo |  |  |
-| F9.2.07 | Safecrack Sdk | Verify round information | W6 | sdk-webhooks | todo |  |  |
-| F9.2.08 | Safecrack Sdk | Integrate prediction experiences | W6 | sdk-webhooks | todo |  |  |
-| F9.3.01 | Webhook Infrastructure | Vault created | W6 | sdk-webhooks | todo |  |  |
-| F9.3.02 | Webhook Infrastructure | Vault opened | W6 | sdk-webhooks | todo |  |  |
-| F9.3.03 | Webhook Infrastructure | Vault locked | W6 | sdk-webhooks | todo |  |  |
-| F9.3.04 | Webhook Infrastructure | Ticket submitted | W6 | sdk-webhooks | todo |  |  |
-| F9.3.05 | Webhook Infrastructure | Ticket confirmed | W6 | sdk-webhooks | todo |  |  |
-| F9.3.06 | Webhook Infrastructure | Vault settled | W6 | sdk-webhooks | todo |  |  |
-| F9.3.07 | Webhook Infrastructure | Winner identified | W6 | sdk-webhooks | todo |  |  |
-| F9.3.08 | Webhook Infrastructure | Prize pool updated | W6 | sdk-webhooks | todo |  |  |
-| F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | todo |  |  |
-| F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | todo |  |  |
-| F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | todo |  |  |
-| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | todo |  |  |
-| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | todo |  |  |
-| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | todo |  |  |
-| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | todo |  |  |
-| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | todo |  |  |
-| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | todo |  |  |
-| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | todo |  |  |
-| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | todo |  |  |
-| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | todo |  |  |
-| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | todo |  |  |
-| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | todo |  |  |
-| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | todo |  |  |
-| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | todo |  |  |
-| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | todo |  |  |
-| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | todo |  |  |
-| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | todo |  |  |
-| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | todo |  |  |
-| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | todo |  |  |
-| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | todo |  |  |
-| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | todo |  |  |
-| F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | todo |  |  |
-| F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | todo |  |  |
-| F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | todo |  |  |
-| F9.6.04 | White-Label Experiences | Configurable game experiences | W6 | partners | todo |  |  |
-| F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | todo |  |  |
-| F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | todo |  |  |
-| F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | todo |  |  |
+| F9.1.06 | Public Safecrack Api | Retrieve player profiles | W6 | public-api | review | #52 | GET /public/profiles/:handle: handle lookup only, getProfileCards (anonymous viewer), private profile is 404 |
+| F9.1.07 | Public Safecrack Api | Retrieve player statistics | W6 | public-api | review | #52 | GET /public/profiles/:handle/stats: null stats when the wallet is hidden |
+| F9.1.08 | Public Safecrack Api | Retrieve leaderboards | W6 | public-api | review | #52 | GET /public/leaderboards/:board: global and public community boards, hide_from_boards players left out, cursor |
+| F9.1.09 | Public Safecrack Api | Retrieve tournament information | W6 | public-api | review | #52 | GET /public/tournaments, /tournaments/:id: route, schemas and sandbox data done; live rows wired when tournaments (#51) ships |
+| F9.1.10 | Public Safecrack Api | Retrieve community information | W6 | public-api | review | #52 | GET /public/communities, /communities/:slug: public communities only, owner through getProfileCards |
+| F9.1.11 | Public Safecrack Api | Verify settlement results | W6 | public-api | review | #52 | GET /public/rounds/:roundId/verify: prices, picks per pattern, program numbers and recompute() from packages/shared |
+| F9.1.12 | Public Safecrack Api | Access historical datasets | W6 | public-api | review | #52 | GET /public/datasets, /datasets/:name.csv or .jsonl: reuses insights exports, 30 days and 2,000 rows a request, cursor in x-next-cursor |
+| F9.2.01 | Safecrack Sdk | Fetch vault information | W6 | sdk-webhooks | partial | #62 | client built, data routes not merged yet. `vaults.list/all/get` in packages/sdk; answers once public-api serves `/vaults` (#public-api) |
+| F9.2.02 | Safecrack Sdk | Retrieve player statistics | W6 | sdk-webhooks | partial | #62 | client built, data routes not merged yet. `profiles.get/stats`; hidden wallet gives `stats: null` |
+| F9.2.03 | Safecrack Sdk | Subscribe to vault events | W6 | sdk-webhooks | review | #62 | `events.poll` (cursor, ETag, backoff), `GET /public/events`, and webhooks with `verifyWebhook` |
+| F9.2.04 | Safecrack Sdk | Retrieve crowd sentiment | W6 | sdk-webhooks | partial | #62 | client built, data routes not merged yet. `vaults.crowd` |
+| F9.2.05 | Safecrack Sdk | Retrieve tournament information | W6 | sdk-webhooks | partial | #62 | client built, data routes not merged yet. `tournaments.list/get`; data wired when tournaments ships |
+| F9.2.06 | Safecrack Sdk | Access historical results | W6 | sdk-webhooks | partial | #62 | client built, data routes not merged yet. `vaults.all`, `vaults.result`, `datasets.stream` |
+| F9.2.07 | Safecrack Sdk | Verify round information | W6 | sdk-webhooks | partial | #62 | client built, data routes not merged yet. `rounds.verify` re-computes winners locally; proof shape in sdk/src/verify.ts, wired when public-api serves `/rounds/:id/verify` |
+| F9.2.08 | Safecrack Sdk | Integrate prediction experiences | W6 | sdk-webhooks | review | #62 | `PredictionCard` builds the embed URL and snippet; the widget itself is embed-portal |
+| F9.3.01 | Webhook Infrastructure | Vault created | W6 | sdk-webhooks | review | #62 | VaultCreated webhook, flag `FEATURE_WEBHOOKS` (off) |
+| F9.3.02 | Webhook Infrastructure | Vault opened | W6 | sdk-webhooks | review | #62 | VaultOpened webhook |
+| F9.3.03 | Webhook Infrastructure | Vault locked | W6 | sdk-webhooks | review | #62 | VaultLocked webhook |
+| F9.3.04 | Webhook Infrastructure | Ticket submitted | W6 | sdk-webhooks | review | #62 | TicketSubmitted webhook; ticket address withheld for hidden players |
+| F9.3.05 | Webhook Infrastructure | Ticket confirmed | W6 | sdk-webhooks | review | #62 | TicketConfirmed webhook |
+| F9.3.06 | Webhook Infrastructure | Vault settled | W6 | sdk-webhooks | review | #62 | VaultSettled webhook |
+| F9.3.07 | Webhook Infrastructure | Winner identified | W6 | sdk-webhooks | review | #62 | WinnerIdentified webhook; hidden-wallet winner is "Hidden player" |
+| F9.3.08 | Webhook Infrastructure | Prize pool updated | W6 | sdk-webhooks | review | #62 | PrizePoolUpdated webhook, coalesced to one per pool per 30 s |
+| F9.3.09 | Webhook Infrastructure | Tournament started | W6 | sdk-webhooks | partial | #62 | mapping and fixtures built; wired when tournaments ships |
+| F9.3.10 | Webhook Infrastructure | Tournament completed | W6 | sdk-webhooks | partial | #62 | mapping and fixtures built; wired when tournaments ships |
+| F9.3.11 | Webhook Infrastructure | Player achievement unlocked | W6 | sdk-webhooks | review | #62 | AchievementUnlocked webhook; a private profile sends none |
+| F9.4.01 | Embeddable Vault Widget | Mini vault display | W6 | embed-portal | review | #55 |  |
+| F9.4.02 | Embeddable Vault Widget | Live countdown | W6 | embed-portal | review | #55 |  |
+| F9.4.03 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | review | #55 |  |
+| F9.4.04 | Embeddable Vault Widget | Current pot | W6 | embed-portal | review | #55 |  |
+| F9.4.05 | Embeddable Vault Widget | Vault information | W6 | embed-portal | review | #55 |  |
+| F9.4.06 | Embeddable Vault Widget | Tournament information | W6 | embed-portal | building |  | Seam in place (`runningTournament`); card shows when tournaments ship |
+| F9.4.07 | Embeddable Vault Widget | External application branding | W6 | embed-portal | review | #55 |  |
+| F9.4.08 | Embeddable Vault Widget | Configurable themes | W6 | embed-portal | review | #55 |  |
+| F9.4.09 | Embeddable Vault Widget | Responsive layout | W6 | embed-portal | review | #55 |  |
+| F9.4.10 | Embeddable Vault Widget | Deep links to Safecrack | W6 | embed-portal | review | #55 |  |
+| F9.5.01 | Developer Portal | Developer registration | W6 | embed-portal | review | #55 | Sends a Turnstile token (action developer_register, via lib/turnstile) when the build has VITE_TURNSTILE_SITE_KEY; needs public-api (#50) on main to work end to end |
+| F9.5.02 | Developer Portal | API key management | W6 | embed-portal | review | #55 | Needs public-api (#50) on main to work end to end |
+| F9.5.03 | Developer Portal | API documentation | W6 | embed-portal | review | #55 | Reads the server OpenAPI; shows a not-live state until #50 is on main |
+| F9.5.04 | Developer Portal | SDK documentation | W6 | embed-portal | planned |  |  |
+| F9.5.05 | Developer Portal | Integration guides | W6 | embed-portal | building |  | Start page only; per-language guides still to write |
+| F9.5.06 | Developer Portal | Webhook configuration | W6 | embed-portal | planned |  |  |
+| F9.5.07 | Developer Portal | API usage dashboard | W6 | embed-portal | planned |  |  |
+| F9.5.08 | Developer Portal | Rate limit information | W6 | embed-portal | review | #55 | Limits page |
+| F9.5.09 | Developer Portal | Developer sandbox | W6 | embed-portal | planned |  |  |
+| F9.5.10 | Developer Portal | Example applications | W6 | embed-portal | review | #55 | examples/node-vault-watcher, examples/static-embed |
+| F9.5.11 | Developer Portal | Integration troubleshooting | W6 | embed-portal | review | #55 | Help page |
+| F9.6.01 | White-Label Experiences | Partner-specific vaults | W6 | partners | review | #65 | a sponsored vault is the partner-specific vault (vault-modes theme, partner branding) |
+| F9.6.02 | White-Label Experiences | Partner-specific competitions | W6 | partners | partial | #65 | partial: waits for `tournaments`; the partner page and campaign cards are ready for it |
+| F9.6.03 | White-Label Experiences | Custom branding | W6 | partners | review | #65 | same as F8.6.09 |
+| F9.6.04 | White-Label Experiences | Configurable game experiences | W6 | partners | review | #65 | partner picks from vault-modes themes and call sets, no new rules |
+| F9.6.05 | White-Label Experiences | Partner analytics | W6 | partners | review | #65 | same as F8.6.14 |
+| F9.6.06 | White-Label Experiences | Partner API permissions | W6 | partners | partial | #65 | partial: scopes are stored and shown (`partner_key_grants`, `scopesForKey`); public-api middleware reads them when it lands |
+| F9.6.07 | White-Label Experiences | Reward configuration | W6 | partners | review | #65 | XP and a badge for played and won, events `partner:<campaign>:<wallet>:<kind>`, no money |
 | F10.1.01 | Retention Features | Daily challenges | W2 | progression | review | #19 |  |
 | F10.1.02 | Retention Features | Weekly challenges | W2 | progression | review | #19 |  |
 | F10.1.03 | Retention Features | Streaks | W2 | progression | review | #19 |  |
@@ -585,14 +585,14 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.1.10 | Retention Features | Followed-player activity | W2 | progression | review | #19 | engine done, events from W3/W4 |
 | F10.1.11 | Retention Features | Relevant notifications | W2 | progression | review | #19 | engine done, events from W3/W4 |
 | F10.1.12 | Retention Features | Seasonal competitions | W2 | progression | review | #19 |  |
-| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | todo |  |  |
-| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | todo |  |  |
-| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | todo |  |  |
-| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | todo |  |  |
-| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | todo |  |  |
-| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | todo |  |  |
-| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | todo |  |  |
-| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | todo |  |  |
+| F10.2.01 | Referral System | Referral links | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/play/r/:code`, cookie + localStorage 30 days, first touch |
+| F10.2.02 | Referral System | Referral codes | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | 8-char codes, one per wallet per campaign |
+| F10.2.03 | Referral System | Invitation tracking | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/me/invites`: pending, played, didn't count (totals only; reasons stay private) |
+| F10.2.04 | Referral System | Referral attribution | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | once at first sign-in, never overwritten; qualifies on an indexed ticket |
+| F10.2.05 | Referral System | Referral analytics | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `/referrals/me` counts + `share_clicked` in PostHog |
+| F10.2.06 | Referral System | Referral campaigns | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | campaign table, caps and dates; `scripts/referral-campaign.mjs` |
+| F10.2.07 | Referral System | Abuse prevention | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | self/linked/existing/IP-bucket rejects, per-referrer caps, Turnstile, admin flags. Prod needs the Turnstile widget (HUMAN-NEEDED) |
+| F10.2.08 | Referral System | Referral achievements | W2 | sharing-growth | review | [#23](https://github.com/themrbads/safecrack/pull/23) | `ReferralQualified` event; the queue consumer pays the referrer 50 XP once per referred wallet (max 20), keyed in progression's ledger. No badge yet (progression derives badges from play) |
 | F10.3.01 | Notification System | Browser notifications | W3 | notifications | review | #33 | 
 | F10.3.02 | Notification System | PWA push notifications | W3 | notifications | review | #33 | 
 | F10.3.03 | Notification System | New vault notifications | W3 | notifications | review | #33 | 
@@ -604,16 +604,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.3.09 | Notification System | Challenge invitations | W3 | notifications | review | #33 | kind `challenge_invite`; the caller is Wave 4 |
 | F10.3.10 | Notification System | Weekly performance summaries | W3 | notifications | review | #33 | 
 | F10.3.11 | Notification System | Notification preferences | W3 | notifications | review | #33 | 
-| F10.4.01 | Distribution Channels | X | W6 | solana-extras | todo |  |  |
-| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | todo |  |  |
-| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | todo |  |  |
-| F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | todo |  |  |
-| F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | todo |  |  |
-| F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | todo |  |  |
-| F10.4.07 | Distribution Channels | Community campaigns | W6 | solana-extras | todo |  |  |
-| F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | todo |  |  |
-| F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | todo |  |  |
-| F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | todo |  |  |
+| F10.4.01 | Distribution Channels | X | W6 | solana-extras | review | #56 | X: no free posting API, so share-intent links only. Plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.02 | Distribution Channels | Telegram | W6 | solana-extras | review | #56 | POST /api/v1/bots/telegram, commands and result posts; needs TELEGRAM_BOT_TOKEN and secret (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D7 |
+| F10.4.03 | Distribution Channels | Discord | W6 | solana-extras | review | #56 | Discord interactions and channel-webhook formatter; needs DISCORD_PUBLIC_KEY (HUMAN-NEEDED). [ADR 0034](../adr/0034-solana-extras.md) D6 |
+| F10.4.04 | Distribution Channels | Solana communities | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.05 | Distribution Channels | Partner websites | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.06 | Distribution Channels | Embedded widgets | W6 | solana-extras | review | #56 | Widget ships with the public API; plan in docs/partnerships/distribution.md |
+| F10.4.07 | Distribution Channels | Community campaigns | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.08 | Distribution Channels | Creator partnerships | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
+| F10.4.09 | Distribution Channels | Referral campaigns | W6 | solana-extras | review | #56 | Referral links come from sharing-growth; plan in docs/partnerships/distribution.md |
+| F10.4.10 | Distribution Channels | Ecosystem events | W6 | solana-extras | review | #56 | Outreach plan in docs/partnerships/distribution.md. Outreach is Heris's |
 | F10.5.01 | Product Analytics | Landing page visits | W1 | app-foundation | review | #12 | `landing_viewed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.02 | Product Analytics | Practice mode usage | W1 | app-foundation | review | #12 | `practice_started`/`practice_completed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.03 | Product Analytics | Wallet connection rate | W1 | app-foundation | review | #12 | `wallet_connected`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
@@ -626,8 +626,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F10.5.10 | Product Analytics | Monthly active users | W1 | app-foundation | review | #12 | identified persons per month; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.11 | Product Analytics | Retention | W1 | app-foundation | review | #12 | PostHog retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F10.5.12 | Product Analytics | Churn | W1 | app-foundation | review | #12 | inverse of retention on `ticket_submitted`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
-| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | todo |  | needs communities first; add events there using analytics-events.md |
-| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  | needs tournaments first; add events there using analytics-events.md |
+| F10.5.13 | Product Analytics | Community engagement | W1 | app-foundation | review |  | fires `community_joined` and `community_post_created` |
+| F10.5.14 | Product Analytics | Tournament participation | W1 | app-foundation | todo |  | event `tournament_joined` is defined and tested (packages/shared/src/analytics.ts) but nothing fires it: tournaments don't exist yet |
 | F10.5.15 | Product Analytics | Referral conversion | W1 | app-foundation | review | #12 | `share_clicked` → `ticket_tailed`; event + funnel defined in docs/research/analytics-events.md; insight built in PostHog once the key is set (H1) |
 | F11.1.01 | Cloudflare Workers | Backend APIs | W1 | platform-core | review | #11 | Hono /api/v1 |
 | F11.1.02 | Cloudflare Workers | Request handling | W1 | platform-core | review | #11 | request ids, body limit, JSON logs |
@@ -637,7 +637,7 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.1.06 | Cloudflare Workers | Data processing | W1 | platform-core | review | #11 | chain account decoders in packages/shared |
 | F11.1.07 | Cloudflare Workers | Third-party API integration | W1 | platform-core | review | #11 | Solana RPC (RPC_URL required), Turnstile siteverify |
 | F11.1.08 | Cloudflare Workers | Partner API endpoints | W1 | platform-core | todo |  | Wave 6 developer platform |
-| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | partial | #11 | used nonces and expired sessions pruned during sign-ins; cron belongs to the indexer |
+| F11.1.09 | Cloudflare Workers | Scheduled operations | W1 | platform-core | review | #11 | indexer-first cron, shared outbound budget and staggered background jobs (ADR 0019) |
 | F11.2.01 | Cloudflare Durable Objects | Real-time vault coordination | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | VaultRoom DO, one per pool (ADR 0005) |
 | F11.2.02 | Cloudflare Durable Objects | Vault-specific state | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | pot, rounds, tickets, crowd kept in DO SQLite; replay ring of 256 |
 | F11.2.03 | Cloudflare Durable Objects | WebSocket connections | W1 | realtime | review | https://github.com/themrbads/safecrack/pull/10 | hibernating WebSockets at /api/v1/vaults/:pool/live |
@@ -669,27 +669,27 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F11.6.04 | Cloudflare Queues | Analytics events | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
 | F11.6.05 | Cloudflare Queues | Webhook delivery | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
 | F11.6.06 | Cloudflare Queues | Background processing | W1 | platform-core | todo |  | no queue needed in W1; later waves add it |
-| F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | todo |  |  |
-| F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | todo |  |  |
-| F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | todo |  |  |
-| F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | todo |  |  |
-| F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | todo |  |  |
-| F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | todo |  |  |
-| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | todo |  |  |
-| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo |  |  |
-| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | todo |  |  |
-| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | todo |  |  |
-| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo |  |  |
-| F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | todo |  |  |
-| F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | todo |  |  |
-| F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | todo |  |  |
-| F11.9.04 | Additional Cloudflare Services | Turnstile | W7 | observability-reliability | todo |  |  |
-| F11.9.05 | Additional Cloudflare Services | Cloudflare Access | W7 | observability-reliability | todo |  |  |
-| F11.9.06 | Additional Cloudflare Services | Browser Rendering | W7 | observability-reliability | todo |  |  |
-| F11.9.07 | Additional Cloudflare Services | Vectorize | W7 | observability-reliability | todo |  |  |
-| F11.9.08 | Additional Cloudflare Services | Hyperdrive | W7 | observability-reliability | todo |  |  |
-| F11.9.09 | Additional Cloudflare Services | Analytics | W7 | observability-reliability | todo |  |  |
-| F11.9.10 | Additional Cloudflare Services | Wrangler CLI | W7 | observability-reliability | todo |  |  |
+| F11.9.01 | Additional Cloudflare Services | Cloudflare Pages | W7 | observability-reliability | review | #63 | Not used: Workers static assets serve the app (ADR 0035 d6, cloudflare-extras.md) |
+| F11.9.02 | Additional Cloudflare Services | Cloudflare CDN | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; nothing to configure (cloudflare-extras.md) |
+| F11.9.03 | Additional Cloudflare Services | DNS | W7 | observability-reliability | review | #63 | Used as it comes with workers.dev; Terraform manages no DNS yet (cloudflare-extras.md) |
+| F11.9.04 | Additional Cloudflare Services | Turnstile | W7 | observability-reliability | review | #63 | Used (faucet); widget now declared in infra/terraform |
+| F11.9.05 | Additional Cloudflare Services | Cloudflare Access | W7 | observability-reliability | review | #63 | Not used: Zero Trust sign-up asks for payment details; admin pages use ADMIN_WALLETS + session |
+| F11.9.06 | Additional Cloudflare Services | Browser Rendering | W7 | observability-reliability | review | #63 | Decided: later (Wave 5 share cards), within the free allowance; nothing built here |
+| F11.9.07 | Additional Cloudflare Services | Vectorize | W7 | observability-reliability | review | #63 | Decided: later (Wave 5); nothing built here |
+| F11.9.08 | Additional Cloudflare Services | Hyperdrive | W7 | observability-reliability | review | #63 | Not needed: no external Postgres |
+| F11.9.09 | Additional Cloudflare Services | Analytics | W7 | observability-reliability | review | #63 | GraphQL Analytics API feeds the quota meter (needs a read token, HUMAN-NEEDED); meter reads "unknown" without it |
+| F11.9.10 | Additional Cloudflare Services | Wrangler CLI | W7 | observability-reliability | review | #63 | Used; deploys by hand with the repo-local login, never in agent sessions |
+| F11.8.01 | Cloudflare Workers Ai | Player intelligence | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F11.8.02 | Cloudflare Workers Ai | Market summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| F11.8.03 | Cloudflare Workers Ai | AI assistants | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F11.8.04 | Cloudflare Workers Ai | Historical performance explanations | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| F11.8.05 | Cloudflare Workers Ai | Community summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| F11.7.01 | Cloudflare Workflows | Vault lifecycle orchestration | W7 | crank-cloudflare | review | #47 | `RoundLifecycle` Workflow per round (`workers/crank/src/lifecycle.ts`) (shadow and live flags off) |
+| F11.7.02 | Cloudflare Workflows | Multi-step background processes | W7 | crank-cloudflare | review | #47 | steps: lock, start price, end price, close, pay in batches (shadow and live flags off) |
+| F11.7.03 | Cloudflare Workflows | Scheduled operations | W7 | crank-cloudflare | review | #47 | `step.sleepUntil` lock and end; loop alarm from `nextDueAt` (shadow and live flags off) |
+| F11.7.04 | Cloudflare Workflows | Retry handling | W7 | crank-cloudflare | review | #47 | step retries (5, exponential), fatal errors do not retry (shadow and live flags off) |
+| F11.7.05 | Cloudflare Workflows | Settlement workflow coordination | W7 | crank-cloudflare | review | #47 | close and pay steps, loop backstop after 40 s (shadow and live flags off) |
+| F11.7.06 | Cloudflare Workflows | Failure recovery | W7 | crank-cloudflare | review | #47 | replay-safe steps, cron revives the loop; tests cover it (shadow and live flags off) |
 | F12.1.01 | Core Infrastructure | Workers | W0 | adr | evaluate |  |  |
 | F12.1.02 | Core Infrastructure | Durable Objects | W0 | adr | evaluate |  |  |
 | F12.1.03 | Core Infrastructure | D1 | W0 | adr | evaluate |  |  |
@@ -745,12 +745,12 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.6.03 | Analytics And Observability | Funnels | W0 | adr | evaluate |  |  |
 | F12.6.04 | Analytics And Observability | Feature flags | W0 | adr | evaluate |  |  |
 | F12.6.05 | Analytics And Observability | Experiments | W0 | adr | evaluate |  |  |
-| F12.6.06 | Analytics And Observability | Error monitoring | W0 | adr | evaluate |  |  |
-| F12.6.07 | Analytics And Observability | Performance monitoring | W0 | adr | evaluate |  |  |
+| F12.6.06 | Analytics And Observability | Error monitoring | W0 | adr | review | #63 | Settled by ADR 0035 d1: Sentry only if DSN, else PostHog $exception, else logs |
+| F12.6.07 | Analytics And Observability | Performance monitoring | W0 | adr | review | #63 | Settled by ADR 0035 d2: SLIs from the minute sampler; no per-request tracing |
 | F12.6.08 | Analytics And Observability | Application tracing | W0 | adr | evaluate |  |  |
 | F12.6.09 | Analytics And Observability | Infrastructure dashboards | W0 | adr | evaluate |  |  |
 | F12.6.10 | Analytics And Observability | Metrics visualization | W0 | adr | evaluate |  |  |
-| F12.6.11 | Analytics And Observability | Monitoring | W0 | adr | evaluate |  |  |
+| F12.6.11 | Analytics And Observability | Monitoring | W0 | adr | review | #63 | Settled by ADR 0035 d2-d3: sampler + UptimeRobot + GitHub probe |
 | F12.6.12 | Analytics And Observability | Distributed tracing | W0 | adr | evaluate |  |  |
 | F12.6.13 | Analytics And Observability | Metrics | W0 | adr | evaluate |  |  |
 | F12.6.14 | Analytics And Observability | Logs | W0 | adr | evaluate |  |  |
@@ -762,9 +762,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.7.05 | Communication And Notifications | Browser notifications | W0 | adr | evaluate |  |  |
 | F12.7.06 | Communication And Notifications | PWA push notifications | W0 | adr | evaluate |  |  |
 | F12.7.07 | Communication And Notifications | User messaging | W0 | adr | evaluate |  |  |
-| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  |  |
-| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  |  |
-| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  |  |
+| F12.7.08 | Communication And Notifications | Solana ecosystem messaging and notifications | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D8 (no free channel confirmed; registry email drafted for Heris) |
+| F12.7.09 | Communication And Notifications | Discord API | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D6 (webhooks plus HTTP interactions, no gateway) |
+| F12.7.10 | Communication And Notifications | Telegram Bot API | W0 | adr | evaluate |  | Decided: [ADR 0034](../adr/0034-solana-extras.md) D7 (webhook secret header, replies in the response) |
 | F12.7.11 | Communication And Notifications | X API | W0 | adr | evaluate |  |  |
 | F12.8.01 | Ai And Data Intelligence | OpenAI API | W0 | adr | evaluate |  |  |
 | F12.8.02 | Ai And Data Intelligence | Cloudflare Workers AI | W0 | adr | evaluate |  |  |
@@ -773,9 +773,9 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F12.8.05 | Ai And Data Intelligence | Python | W0 | adr | evaluate |  |  |
 | F12.8.06 | Ai And Data Intelligence | Pandas | W0 | adr | evaluate |  |  |
 | F12.8.07 | Ai And Data Intelligence | Scikit-learn | W0 | adr | evaluate |  |  |
-| F12.9.01 | Deployment And Developer Infrastructure | GitHub Actions | W0 | adr | evaluate |  |  |
+| F12.9.01 | Deployment And Developer Infrastructure | GitHub Actions | W0 | adr | review | #63 | Settled by ADR 0035 d5: manual deploy with approval, probes, backups |
 | F12.9.02 | Deployment And Developer Infrastructure | Docker | W0 | adr | evaluate |  |  |
-| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | evaluate |  |  |
+| F12.9.03 | Deployment And Developer Infrastructure | Terraform | W0 | adr | partial | #63 | ADR decision made; infra/terraform written but never planned (no terraform here, needs H-OBS token) |
 | F12.9.04 | Deployment And Developer Infrastructure | Vercel | W0 | adr | evaluate |  |  |
 | F12.9.05 | Deployment And Developer Infrastructure | Cloudflare Pages | W0 | adr | evaluate |  |  |
 | F12.9.06 | Deployment And Developer Infrastructure | OpenAPI | W0 | adr | evaluate |  |  |
@@ -825,15 +825,15 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P05.05 | Price Oracle Infrastructure | Price snapshots | W1 | chain-v2 | review | #9 | start/end snapshots stored on Round; `PriceRecorded` event kept by name (ADR 0004 D) |
 | P05.06 | Price Oracle Infrastructure | Settlement calculations | W1 | chain-v2 | review | #9 | result mask in math.rs (now with switched-off legs); fuzz tests vs reference; money conservation test |
 | P05.07 | Price Oracle Infrastructure | Oracle failure handling | W1 | chain-v2 | review | #9 | missing price after the window → anyone can void, tickets refunded, carry kept; void exercised on devnet canary round 2 |
-| P06.01 | Vault Lifecycle Engine | Round creation | W7 | crank-cloudflare | todo |  |  |
-| P06.02 | Vault Lifecycle Engine | Round scheduling | W7 | crank-cloudflare | todo |  |  |
-| P06.03 | Vault Lifecycle Engine | Ticket locking | W7 | crank-cloudflare | todo |  |  |
-| P06.04 | Vault Lifecycle Engine | Round transitions | W7 | crank-cloudflare | todo |  |  |
-| P06.05 | Vault Lifecycle Engine | Outcome verification | W7 | crank-cloudflare | todo |  |  |
-| P06.06 | Vault Lifecycle Engine | Settlement | W7 | crank-cloudflare | todo |  |  |
-| P06.07 | Vault Lifecycle Engine | Results recording | W7 | crank-cloudflare | todo |  |  |
-| P06.08 | Vault Lifecycle Engine | Failure recovery | W7 | crank-cloudflare | todo |  |  |
-| P06.09 | Vault Lifecycle Engine | Event notifications | W7 | crank-cloudflare | todo |  |  |
+| P06.01 | Vault Lifecycle Engine | Round creation | W7 | crank-cloudflare | review | #47 | `open_round` by the loop (`tick.ts`, `exec.ts`) (shadow and live flags off) |
+| P06.02 | Vault Lifecycle Engine | Round scheduling | W7 | crank-cloudflare | review | #47 | planner `crank-plan.ts` and `nextDueAt` (shadow and live flags off) |
+| P06.03 | Vault Lifecycle Engine | Ticket locking | W7 | crank-cloudflare | review | #47 | lock price recorded at lock time (Workflow step) (shadow and live flags off) |
+| P06.04 | Vault Lifecycle Engine | Round transitions | W7 | crank-cloudflare | review | #47 | oldest round closes first, others wait (shadow and live flags off) |
+| P06.05 | Vault Lifecycle Engine | Outcome verification | W7 | crank-cloudflare | review | #47 | settle only with both prices on chain; void after the window (shadow and live flags off) |
+| P06.06 | Vault Lifecycle Engine | Settlement | W7 | crank-cloudflare | review | #47 | `settle` and claims (`exec.ts`) (shadow and live flags off) |
+| P06.07 | Vault Lifecycle Engine | Results recording | W7 | crank-cloudflare | review | #47 | `crank_runs`, `crank_shadow_log`, `/status` (shadow and live flags off) |
+| P06.08 | Vault Lifecycle Engine | Failure recovery | W7 | crank-cloudflare | review | #47 | retry, backstop, sweep, single-writer guard (shadow and live flags off) |
+| P06.09 | Vault Lifecycle Engine | Event notifications | W7 | crank-cloudflare | review | #47 | indexer emits the events from the crank's transactions (ADR 0022 decision 6) (shadow and live flags off) |
 | P07.01 | Player Performance System | Prediction history | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | P07.02 | Player Performance System | Accuracy calculations | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
 | P07.03 | Player Performance System | Player statistics | W2 | profiles-stats | review | #21 | Rollup, stats route and `/me/stats` |
@@ -848,8 +848,8 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P08.05 | Competitive System | Head-to-head challenges | W4 | tournaments | todo |  |  |
 | P08.06 | Competitive System | Team competitions | W4 | tournaments | todo |  |  |
 | P08.07 | Competitive System | Achievements | W4 | tournaments | todo |  |  |
-| P09.01 | Social System | Follow players | W3 | social-graph | todo |  |  |
-| P09.02 | Social System | Activity feeds | W3 | social-graph | todo |  |  |
+| P09.01 | Social System | Follow players | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
+| P09.02 | Social System | Activity feeds | W3 | social-graph | review | #32 | flag FEATURE_SOCIAL_GRAPH, off by default |
 | P09.03 | Social System | Comments | W3 | social-graph | todo |  |  |
 | P09.04 | Social System | Reactions | W3 | social-graph | todo |  |  |
 | P09.05 | Social System | Direct messages | W3 | social-graph | review | #37 | built by chat: DMs and requests (see F5.2.17 to 22) |
@@ -878,44 +878,52 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P11.05 | Notification Infrastructure | User notification preferences | W3 | notifications | review | #33 | 
 | P11.06 | Notification Infrastructure | Event-triggered notifications | W3 | notifications | review | #33 | 
 | P11.07 | Notification Infrastructure | Notification history | W3 | notifications | review | #33 | 
-| P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | todo |  |  |
-| P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | todo |  |  |
-| P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | todo |  |  |
-| P12.04 | Analytics Platform | Player analytics | W5 | analytics-data | todo |  |  |
-| P12.05 | Analytics Platform | Crowd sentiment analytics | W5 | analytics-data | todo |  |  |
-| P12.06 | Analytics Platform | Historical performance | W5 | analytics-data | todo |  |  |
-| P12.07 | Analytics Platform | Product dashboards | W5 | analytics-data | todo |  |  |
+| P12.01 | Analytics Platform | Event tracking | W5 | analytics-data | partial |  | `community_joined`, `community_post_created` fire; `assistant_asked`, `ai_answer_rated`, `tournament_joined` are defined and tested but fired by features not on main yet |
+| P12.02 | Analytics Platform | Conversion funnels | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.03 | Analytics Platform | Retention analytics | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.04 | Analytics Platform | Player analytics | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.05 | Analytics Platform | Crowd sentiment analytics | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.06 | Analytics Platform | Historical performance | W5 | analytics-data | review |  | ADR 0037; /admin/analytics, flag off |
+| P12.07 | Analytics Platform | Product dashboards | W5 | analytics-data | review |  | /admin/analytics behind `analytics_admin` and FEATURE_ANALYTICS (both off); ADR 0037 |
 | P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | todo |  |  |
 | P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | todo |  |  |
 | P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | todo |  |  |
 | P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | todo |  |  |
 | P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo |  |  |
 | P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo |  |  |
-| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | todo |  |  |
-| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | todo |  |  |
+| P14.01 | Safecrack Developer Platform | Public REST API | W6 | public-api | review | #52 | foundation (#50) plus every data route (#52); behind FEATURE_PUBLIC_API |
+| P14.02 | Safecrack Developer Platform | OpenAPI documentation | W6 | public-api | review | #52 | GET /api/v1/public/openapi.json: every route has an example; test checks refs and size |
+| P13.01 | Ai Player Intelligence | AI assistant | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.02 | Ai Player Intelligence | Historical statistics analysis | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.03 | Ai Player Intelligence | Natural-language queries | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.04 | Ai Player Intelligence | Player performance summaries | W5 | ai-assistant | review | #48 | gateway, tools, guard, FAQ, /assistant routes, 58-case replay eval, /assistant page; all behind FEATURE_AI and ai_assistant (off). Live neuron measurement needs H-AI |
+| P13.05 | Ai Player Intelligence | Market summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
+| P13.06 | Ai Player Intelligence | Community discussion summaries | W5 | ai-assistant | todo | #48 | not done here: the assistant tool only returns "not available"; the summaries belong to ai-market-community |
 | P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | todo |  |  |
-| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | todo |  |  |
-| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | todo |  |  |
-| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | todo |  |  |
-| P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | todo |  |  |
+| P14.03 | Safecrack Developer Platform | TypeScript SDK | W6 | public-api | partial | #62 | built by sdk-webhooks: packages/sdk, tarball via GitHub release until npm publish (HUMAN-NEEDED) |
+| P14.04 | Safecrack Developer Platform | API authentication | W6 | public-api | review |  | API keys in Authorization or X-API-Key, scopes, checksum, 30 s revoke cache (foundation PR) |
+| P14.05 | Safecrack Developer Platform | API keys | W6 | public-api | review |  | developer register, keys (shown once, SHA-256 stored), rotate, revoke, usage (foundation PR). Portal screens are embed-portal |
+| P14.06 | Safecrack Developer Platform | Rate limiting | W6 | public-api | review |  | tiers sandbox/free/partner, minute limit in isolate, day cap via DO blocks, RateLimit headers, usage flush (foundation PR) |
+| P14.07 | Safecrack Developer Platform | Webhook subscriptions | W6 | public-api | review | #62 | built by sdk-webhooks: /developer/webhooks/*, signing, retries, dead letters (ADR 0028) |
 | P14.08 | Safecrack Developer Platform | Developer portal | W6 | public-api | todo |  |  |
-| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | todo |  |  |
-| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | todo |  |  |
-| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | todo |  |  |
-| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | todo |  |  |
-| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | todo |  |  |
-| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | todo |  |  |
-| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | todo |  |  |
-| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | todo |  |  |
-| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | todo |  |  |
-| P16.01 | Partner Ecosystem | Partner registration | W6 | partners | todo |  |  |
-| P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | todo |  |  |
-| P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | todo |  |  |
-| P16.04 | Partner Ecosystem | Campaign management | W6 | partners | todo |  |  |
-| P16.05 | Partner Ecosystem | Custom branding | W6 | partners | todo |  |  |
-| P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | todo |  |  |
-| P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | todo |  |  |
-| P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | todo |  |  |
+| P14.09 | Safecrack Developer Platform | Sandbox environment | W6 | public-api | review | #52 | sk_test_ keys answer all routes from packages/shared fixtures with no D1 reads |
+=======
+| P15.01 | Embeddable Vault Widget | JavaScript embed | W6 | embed-portal | review | #55 |  |
+| P15.02 | Embeddable Vault Widget | Iframe integration | W6 | embed-portal | review | #55 |  |
+| P15.03 | Embeddable Vault Widget | Live vault information | W6 | embed-portal | review | #55 |  |
+| P15.04 | Embeddable Vault Widget | Crowd sentiment | W6 | embed-portal | review | #55 |  |
+| P15.05 | Embeddable Vault Widget | Countdown | W6 | embed-portal | review | #55 |  |
+| P15.06 | Embeddable Vault Widget | Theme configuration | W6 | embed-portal | review | #55 |  |
+| P15.07 | Embeddable Vault Widget | Responsive widget | W6 | embed-portal | review | #55 |  |
+| P15.08 | Embeddable Vault Widget | External integration | W6 | embed-portal | review | #55 |  |
+| P16.01 | Partner Ecosystem | Partner registration | W6 | partners | review | #65 | registration, slug rules, Turnstile (needs site key, H-PARTNERS), admin approval log |
+| P16.02 | Partner Ecosystem | Partner dashboards | W6 | partners | review | #65 | dashboard |
+| P16.03 | Partner Ecosystem | Sponsored vaults | W6 | partners | review | #65 | sponsored vaults (admin step plus partner funding) |
+| P16.04 | Partner Ecosystem | Campaign management | W6 | partners | review | #65 | campaign request, cancel, open cap of 3 |
+| P16.05 | Partner Ecosystem | Custom branding | W6 | partners | review | #65 | branding |
+| P16.06 | Partner Ecosystem | Partner analytics | W6 | partners | review | #65 | analytics |
+| P16.07 | Partner Ecosystem | Reward configuration | W6 | partners | review | #65 | reward configuration |
+| P16.08 | Partner Ecosystem | Integration permissions | W6 | partners | partial | #65 | partial: same as F9.6.06 |
 | P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | todo |  |  |
 | P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | todo |  |  |
 | P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | todo |  |  |
@@ -926,6 +934,16 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | todo |  |  |
 | P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | todo |  |  |
 | P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | todo |  |  |
+| P17.01 | Production Infrastructure | CI/CD | W7 | observability-reliability | partial | #63 | Workflows written (deploy, uptime, backup, terraform-plan) but none has run on GitHub yet; needs the environments and secrets in H-OBS |
+| P17.02 | Production Infrastructure | Automated testing | W7 | observability-reliability | review | #63 | Worker, app and e2e tests run in ci.yml; deploy.yml runs them again before db:migrate |
+| P17.03 | Production Infrastructure | Security testing | W7 | observability-reliability | partial | #63 | Waits for security-compliance: its scan jobs join deploy.yml once they land |
+| P17.04 | Production Infrastructure | Monitoring | W7 | observability-reliability | review | #63 | Behind FEATURE_STATUS: /health/deep, minute sampler, /status, quota meter and shedding, burn alerts; docs/ops/slos.md |
+| P17.05 | Production Infrastructure | Logging | W7 | observability-reliability | review | #63 | One JSON log shape with requestId; request id on every error response and the app error screen. OTLP export not wired (needs Grafana secrets) |
+| P17.06 | Production Infrastructure | Error tracking | W7 | observability-reliability | review | #63 | Behind FEATURE_ERROR_REPORTING: redacting, capped reporter to Sentry (if DSN) or PostHog; wired into onError, cron, queue, indexer |
+| P17.07 | Production Infrastructure | Load testing | W7 | observability-reliability | partial | #63 | Load scripts exist; only dry-run and the target guard were exercised. No measured run; capacity.md is estimates (H-OBS) |
+| P17.08 | Production Infrastructure | Backups | W7 | observability-reliability | partial | #63 | backup-d1.mjs and backup.yml written; the age and remote paths are untested. D1 Time Travel is the only backup until H-OBS is done |
+| P17.09 | Production Infrastructure | Disaster recovery | W7 | observability-reliability | partial | #63 | Runbooks and a local restore drill (2026-12-07) only; no remote drill (H-OBS) |
+| P17.10 | Production Infrastructure | Production deployment | W7 | observability-reliability | partial | #63 | deploy.yml and docs/ops/release.md written; never run (needs H-OBS environments) |
 | F17.1.01 | Source Of Truth | On-chain authoritative game state | W1 | platform-core | review | #11 | chain decides tickets and money; API only reads and relays |
 | F17.1.02 | Source Of Truth | Off-chain application state | W1 | platform-core | review | #11 | D1 holds players, sessions, feedback only |
 | F17.1.03 | Source Of Truth | Cached information | W1 | platform-core | review | #11 | /state 3 s per-isolate cache behind the GameReads seam |
@@ -946,23 +964,23 @@ Part 13 (curriculum) is tracked in `docs/learn/CURRICULUM.md`.
 | F17.3.04 | Idempotency | Notifications | W1 | indexer | review | #13 | chain_events ON CONFLICT DO NOTHING RETURNING: only new events published; consumers dedupe on id |
 | F17.3.05 | Idempotency | Webhooks | W1 | indexer | review | #13 | Helius retries are no-ops (indexed_txs); tested |
 | F17.3.06 | Idempotency | Settlement | W1 | indexer | review | #13 | Settle upsert + derived outcome; reconcile repairs from the Round account |
-| F17.4.01 | Security | Private keys | W7 | security-compliance | todo |  |  |
-| F17.4.02 | Security | Signing secrets | W7 | security-compliance | todo |  |  |
-| F17.4.03 | Security | API secrets | W7 | security-compliance | todo |  |  |
-| F17.4.04 | Security | Administrative credentials | W7 | security-compliance | todo |  |  |
-| F17.4.05 | Security | Secure environment variables | W7 | security-compliance | todo |  |  |
-| F17.4.06 | Security | Server-side validation | W7 | security-compliance | todo |  |  |
-| F17.4.07 | Security | Access control | W7 | security-compliance | todo |  |  |
-| F17.4.08 | Security | Signature verification | W7 | security-compliance | todo |  |  |
-| F17.4.09 | Security | Rate limiting | W7 | security-compliance | todo |  |  |
-| F17.4.10 | Security | Transaction verification | W7 | security-compliance | todo |  |  |
-| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | todo |  |  |
-| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | todo |  |  |
-| F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | todo |  |  |
-| F17.5.04 | Reliability | What happens when a WebSocket disconnects? | W7 | observability-reliability | todo |  |  |
-| F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | todo |  |  |
-| F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | todo |  |  |
-| F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | todo |  |  |
+| F17.4.01 | Security | Private keys | W7 | security-compliance | review | #68 | program audit + invariants/fuzz tests; secrets.md inventory; scripts/check-secrets |
+| F17.4.02 | Security | Signing secrets | W7 | security-compliance | review | #68 | rotation via *_PREVIOUS secrets (nonce, helius webhook); rotate-secrets.mjs; docs/security/secrets.md |
+| F17.4.03 | Security | API secrets | W7 | security-compliance | review | #68 | gitleaks rules, check-secrets, security.yml; IP_HASH_SECRET falls back to NONCE_SECRET |
+| F17.4.04 | Security | Administrative credentials | W7 | security-compliance | review | #68 | admin fresh sign-in + admin_audit (FEATURE_ADMIN_FRESH_SIGNIN, off) |
+| F17.4.05 | Security | Secure environment variables | W7 | security-compliance | review | #68 | env inventory + check-secrets; app/public/_headers; CSP report-only (FEATURE_CSP_ENFORCE, off) |
+| F17.4.06 | Security | Server-side validation | W7 | security-compliance | review | #68 | CSRF origin check, SSRF helper, SQL lint, XSS corpus tests; legal + 18+ gate (FEATURE_AGE_GATE, off) |
+| F17.4.07 | Security | Access control | W7 | security-compliance | review | #68 | authz matrix test over every route; abuse holds admin routes (FEATURE_ABUSE_RULES, off) |
+| F17.4.08 | Security | Signature verification | W7 | security-compliance | review | #68 | relay tamper tests; rotation helper tests |
+| F17.4.09 | Security | Rate limiting | W7 | security-compliance | review | #68 | rate-limit table test, write backstop, faucet/referral abuse rules, play limits + cool-off (FEATURE_PLAY_LIMITS, off) |
+| F17.4.10 | Security | Transaction verification | W7 | security-compliance | review | #68 | relay tamper tests; ADR 0036; research notes |
+| F17.5.01 | Reliability | What happens when an API fails? | W7 | observability-reliability | partial | #63 | Existing offline screen + degraded banner + runbook. No retry-then-cached-view behaviour was built |
+| F17.5.02 | Reliability | What happens when a transaction is delayed? | W7 | observability-reliability | partial | #63 | Runbook only; relies on existing pending-ticket and relay behaviour, no new test |
+| F17.5.03 | Reliability | What happens when an oracle becomes stale? | W7 | observability-reliability | review | #63 | Health degraded, degraded banner, rounds void; test + oracle-stale runbook |
+| F17.5.04 | Reliability | What happens when a WebSocket disconnects? | W7 | observability-reliability | review | #63 | Reconnect then /state polling (e2e); runbook websocket-disconnect |
+| F17.5.05 | Reliability | What happens when a background job fails? | W7 | observability-reliability | review | #63 | job_runs rows + dead-letter view in /admin/ops; test + runbook job-failing |
+| F17.5.06 | Reliability | What happens when a user submits the same request twice? | W7 | observability-reliability | review | #63 | Idempotency keys on relay, faucet, posts; double-click e2e; runbook duplicate-requests |
+| F17.5.07 | Reliability | What happens when a service becomes unavailable? | W7 | observability-reliability | review | #63 | Helius, Pyth, PostHog, Turnstile down: app still plays (e2e); runbook dependency-down |
 | F17.6.01 | Data Integrity | Blockchain transactions | W1 | indexer | review | #13 | indexed_txs + chain_events with deterministic ids; full rebuild from chain |
 | F17.6.02 | Data Integrity | Ticket records | W1 | indexer | review | #13 | Tickets survive account close (claim closes them); verify vs chain counts |
 | F17.6.03 | Data Integrity | Player records | W1 | indexer | review | #13 | /players/:wallet/tickets and /summary from tickets; profiles workstream adds the rest |

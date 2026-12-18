@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   areFriends,
   bellFollowerIds,
-  clearGraphCache,
   followingIds,
   getPrivacy,
   isFollowing,
@@ -14,24 +13,9 @@ import {
   severFollows,
 } from "../src/social/graph";
 import { randomAddress } from "./helpers";
+import { resetSocial } from "./social-helpers";
 
 const db = env.DB;
-
-export async function resetSocial() {
-  clearGraphCache();
-  await db.batch(
-    [
-      "follows",
-      "follow_counts",
-      "follow_seen",
-      "privacy_settings",
-      "mutes",
-      "activities",
-      "player_discovery",
-      "social_state",
-    ].map((t) => db.prepare(`DELETE FROM ${t}`)),
-  );
-}
 
 async function edge(a: string, b: string, status = "active", bell = 0) {
   await db

@@ -1,0 +1,64 @@
+name: terraform-plan
+
+# Drift check for infra/terraform. Manual only. No state is stored: the job imports what exists
+# into an empty state and runs `plan`. Exit code 2 (drift) fails the job so it is noticed.
+# Skips cleanly without the token. Never applies. See infra/terraform/README.md.
+#
+# Needs: secret CLOUDFLARE_API_TOKEN (read-only), secret CLOUDFLARE_ACCOUNT_ID,
+# variable TF_VARS (the contents of terraform.tfvars, see terraform.tfvars.example),
+# variable TF_IMPORT_IDS (lines of NAME=value for import.sh: D1_ID_PRODUCTION=... etc.).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VARS: ${{ vars.TF_VARS }}
+      TF_IMPORT_IDS: ${{ vars.TF_IMPORT_IDS }}
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - name: Check the setup
+        id: setup
+        working-directory: .
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$TF_VARS" ]; then
+            echo "Terraform plan is not set up yet (see the header of this file). Skipping."
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == '1'
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.setup.outputs.ready == '1'
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+      - name: Init
+        if: steps.setup.outputs.ready == '1'
+        run: terraform init -input=false
+      - name: Import what exists, then plan
+        if: steps.setup.outputs.ready == '1'
+        run: |
+          printf '%s\n' "$TF_VARS" > terraform.tfvars
+          set -a; printf '%s\n' "$TF_IMPORT_IDS" > /tmp/ids.env; . /tmp/ids.env; set +a
+          ./import.sh
+          set +e
+          terraform plan -input=false -detailed-exitcode -no-color | tee plan.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "### Terraform plan"
+            case $code in 0) echo "No drift.";; 2) echo "**Drift found.** Read the plan below before changing anything.";; *) echo "Plan failed.";; esac
+            echo '```'; tail -n 80 plan.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code

@@ -1,11 +1,14 @@
-// Landing page: the live board, the 32-ticket odds array and the practice round.
+// Landing page: the live board, the 32-ticket odds array, the practice round, and the
+// product tour and roadmap (landing-features.ts says what is live and what is coming).
 // The page reads fine without any of this; the board only fills in when the round
 // server answers.
 
 import "./lib/storage-keys"; // must run before anything reads localStorage
 import "./tokens.css";
+import "./components/ui/ui.css"; // the badge, used by the tour and roadmap cards
 import "./landing.css";
 import "./lib/sw-register";
+import { renderFeatures } from "./landing-tour";
 import { getState } from "./lib/api";
 import { explorer, mmss, short, usdc } from "./lib/format";
 import { renderRoll } from "./lib/roll";
@@ -35,6 +38,10 @@ const showTheme = () => {
 themeBtn.addEventListener("click", theme.toggle);
 theme.subscribe(showTheme);
 showTheme();
+
+/* ---------- product tour and roadmap, from landing-features.ts ---------- */
+
+renderFeatures();
 
 /* ---------- live board ---------- */
 

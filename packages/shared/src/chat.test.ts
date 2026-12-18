@@ -12,6 +12,7 @@ describe("roomIdFor", () => {
     ["tournament", "t-42", "tournament:t-42"],
     ["community", "sol", "community:sol"],
     ["group", "g_1", "group:g_1"],
+    ["team", "k3m9x2", "team:k3m9x2"],
     ["dm", "0123456789abcdef01234567", "dm:0123456789abcdef01234567"],
   ] as const)("%s %s → %s", (kind, ref, id) => {
     expect(roomIdFor(kind, ref)).toBe(id);
@@ -23,6 +24,8 @@ describe("roomIdFor", () => {
     ["vault", undefined],
     ["asset", "S"],
     ["group", "a:b"],
+    ["team", "a:b"],
+    ["team", undefined],
     ["group", "x".repeat(65)],
     ["dm", A],
     ["dm", `${A}:${B}`], // a pair of wallets is not a room ref any more

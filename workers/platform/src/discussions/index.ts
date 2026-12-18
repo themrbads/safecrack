@@ -5,7 +5,7 @@ import { hashToken, SESSION_COOKIE } from "../auth/session";
 import { nowSecs } from "../lib/db";
 import type { AppBindings } from "../lib/env";
 
-export { scopedRecentPosts } from "./feed";
+export { postsByIds, scopedRecentPosts } from "./feed";
 export { mediaCleanupJob } from "./media";
 export { postAdapter } from "./posts";
 export type { DiscussionEnv } from "./rows";

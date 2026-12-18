@@ -5,7 +5,7 @@ import { z } from "zod";
  * class, named by its room id. This file is shared by the Worker and the app.
  *
  * Room ids (contract 4 in docs/roadmap/briefs/wave3-contracts.md):
- *   global · vault:<pool> · asset:<SYMBOL> · tournament:<id> · community:<id> · group:<id>
+ *   global · vault:<pool> · asset:<SYMBOL> · tournament:<id> · community:<id> · group:<id> · team:<id>
  *   dm:<24 hex>              (opaque: random, kept with the two wallets in D1 `chat_dm_pairs`, so a
  *                             room id, URL or log line never names a wallet)
  */
@@ -17,6 +17,7 @@ export const ROOM_KINDS = [
   "community",
   "group",
   "dm",
+  "team",
 ] as const;
 export const roomKind = z.enum(ROOM_KINDS);
 export type RoomKind = z.infer<typeof roomKind>;
@@ -56,6 +57,7 @@ export function roomIdFor(kind: RoomKind, ref?: string): string {
     case "tournament":
     case "community":
     case "group":
+    case "team":
       if (ref && SLUG.test(ref)) return `${kind}:${ref}`;
       break;
     case "dm":
@@ -265,6 +267,8 @@ export const chatClientFrame = z.discriminatedUnion("t", [
     reply_to: z.number().int().min(1).optional(),
   }),
   z.object({ t: z.literal("typing") }),
+  /** Spectator reaction (vault and tournament rooms, FEATURE_SPECTATOR). Never stored. */
+  z.object({ t: z.literal("react"), emoji: z.string().max(8) }),
   z.object({ t: z.literal("read"), upto: z.number().int().min(0) }),
   z.object({ t: z.literal("resume"), since_seq: z.number().int().min(0) }),
   z.object({ t: z.literal("ping") }),
@@ -316,6 +320,8 @@ export type ChatServerFrame =
   /** Your message was held for review: only you see it, it has no seq. */
   | { t: "held"; id: string; cid?: string; text: string; at: number }
   | { t: "typing"; who: string[] }
+  /** Reaction counts of the last 5 s window (spectator mode). Counts only, never stored. */
+  | { t: "reactions"; counts: Record<string, number> }
   | { t: "read"; who: string; upto: number }
   | { t: "presence"; count: number }
   | { t: "state"; status: RoomStatus; read_only: boolean }

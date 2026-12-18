@@ -29,6 +29,15 @@ describe("notification kinds", () => {
     }
   });
 
+  it("team_invite names the team and links to its page", () => {
+    const v = { actor: "ana", count: 1, data: { team: "Red Foxes", slug: "red-foxes" } };
+    expect(renderNotification("team_invite", v).title).toBe("ana invited you to Red Foxes");
+    expect(renderNotification("team_invite", v).url).toBe("/team/red-foxes");
+    expect(renderNotification("team_invite", { actor: "ana", count: 1, data: {} }).url).toBe(
+      "/teams",
+    );
+  });
+
   it("never puts an outside URL in a deep link", () => {
     const r = renderNotification("mention", {
       actor: "a",

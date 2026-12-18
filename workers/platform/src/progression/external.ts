@@ -21,6 +21,16 @@ export interface ExternalEvent {
 export const isExternalType = (t: string): t is ExternalEventType =>
   (EXTERNAL_EVENT_TYPES as readonly string[]).includes(t);
 
+/** The insert for one external event, to batch with others (same dedupe as `ingestExternalEvent`). */
+export function externalEventStatement(db: D1Database, e: ExternalEvent): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO progression_events (id, wallet, type, occurred_at, data, created_at)
+       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+    )
+    .bind(e.id, e.wallet, e.type, e.occurredAt, JSON.stringify(e.data ?? {}), nowSecs());
+}
+
 export async function ingestExternalEvent(
   db: D1Database,
   e: ExternalEvent,

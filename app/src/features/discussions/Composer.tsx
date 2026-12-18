@@ -1,6 +1,7 @@
 import { DISCUSSION_LIMITS as L, MEDIA_LIMITS } from "@safecrack/shared/discussions";
 import type { PostView } from "@safecrack/shared/discussions";
 import { useId, useRef, useState } from "react";
+import { track } from "../../lib/analytics";
 import { useFlag } from "../../lib/flags";
 import { DiscussError, discuss, mediaUrl } from "./api";
 
@@ -74,6 +75,9 @@ export function Composer({
     setErr(null);
     try {
       const { post } = await discuss.create({ body: text, parentId, media: images.filter(Boolean) });
+      if (post.scope !== "public") {
+        track("community_post_created", { kind: parentId ? "reply" : "post", has_media: images.some(Boolean) });
+      }
       setText("");
       setImages([]);
       onPosted(post);

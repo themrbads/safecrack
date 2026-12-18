@@ -1,0 +1,26 @@
+/* Legal pages and the footer links. Layout only: parts come from components/ui. */
+.lg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+  margin-top: var(--s-6);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line-1);
+  font-size: var(--fs-meta);
+}
+.lg-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.lg-foot a:hover {
+  color: var(--ink-1);
+  text-decoration: underline;
+}
+.lg-exit {
+  display: grid;
+  place-items: center;
+  min-height: 70dvh;
+}

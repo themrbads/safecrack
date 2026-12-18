@@ -1,0 +1,44 @@
+# cargo deny settings (run by .github/workflows/security.yml).
+# Advisories and sources fail the job. Licences run as a separate, non-blocking step.
+# A waiver needs a dated line in docs/security/waivers.md, with the same id here.
+
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+# Warn about yanked crates; only direct dependencies of our own crates count as "unmaintained",
+# because the Solana toolchain pulls in many crates we cannot replace.
+yanked = "warn"
+unmaintained = "workspace"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "Zlib",
+]
+
+[bans]
+# Solana crates pull several versions of the same crate; that is not a security problem.
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "warn"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

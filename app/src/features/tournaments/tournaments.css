@@ -1,0 +1,66 @@
+/* Tournaments (workstream: tournaments). Everything visual is a shared part from components/ui.
+   Only layout that no part gives lives here: the main column + aside, the rank column and the
+   check/text helpers. Tokens only. */
+
+/* Main column plus a 360px aside from 1024px up; one column (aside after the main part) below. */
+.tn-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .tn-layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+/* A rank number in a ListRow's leading slot: a fixed width so names line up down the list. */
+.tn-rank {
+  min-width: var(--s-6);
+  color: var(--ink-1);
+  font-weight: var(--w-medium);
+  text-align: right;
+}
+.tn-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.tn-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.tn-points {
+  color: var(--ink-1);
+  font-weight: var(--w-medium);
+}
+.tn-cta {
+  color: var(--ink-1);
+  font-size: var(--fs-meta);
+  font-weight: var(--w-medium);
+}
+.tn-fine {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.tn-rules {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 62ch;
+  margin: 0;
+  padding-left: var(--s-5);
+  color: var(--ink-2);
+}
+/* A loading row: the height of a real ListRow. */
+.tn-skel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--control-h);
+  padding: var(--s-3) var(--s-4);
+}

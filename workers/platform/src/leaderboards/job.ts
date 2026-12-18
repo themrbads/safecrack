@@ -224,6 +224,7 @@ export const hourly = (now: number) => Math.floor(now / 60) % 60 === 0;
 
 export const leaderboardsJob: Job = {
   name: "leaderboards",
+  due: (minute) => minute === 0 || minute % 5 === 3,
   async run(env, _ctx, scheduledTime) {
     if (!enabled(env)) return;
     const now = Math.floor(scheduledTime / 1000);

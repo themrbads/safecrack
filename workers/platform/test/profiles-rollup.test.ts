@@ -104,6 +104,8 @@ describe("backfilled stats equal a hand count", () => {
         correct: 2,
         no_calls: 1,
         current_streak: 1,
+        // The two disabled calls aren't hits: 2 of the 3 active calls were right.
+        best_score: 2,
       });
       expect(await statsOf("3SRDqfkz8WodNBxKL1bByRYckziP54jcBcGCRGaLnQjR")).toMatchObject({
         correct: 1,
@@ -231,6 +233,53 @@ describe("idempotency", () => {
     await env.DB.prepare("DELETE FROM stats_cursor").run();
     await drain(env.DB, NOW);
     expect(await statsSnapshot()).toEqual(once);
+  });
+
+  it("a cron-sized tick stays within 8 D1 calls, until the whole backlog is counted", async () => {
+    await apply(TXS);
+    // Count D1 round trips: a batch is one, and so is each statement run on its own.
+    let calls = 0;
+    const real = new WeakMap<object, D1PreparedStatement>();
+    const wrap = (stmt: D1PreparedStatement): D1PreparedStatement => {
+      const proxy = new Proxy(stmt, {
+        get(t, k) {
+          const v = Reflect.get(t, k, t);
+          if (k === "bind") return (...a: unknown[]) => wrap(t.bind(...a));
+          if (k === "all" || k === "first" || k === "run" || k === "raw")
+            return (...a: unknown[]) => {
+              calls += 1;
+              return (v as (...x: unknown[]) => unknown).apply(t, a);
+            };
+          return typeof v === "function" ? v.bind(t) : v;
+        },
+      });
+      real.set(proxy, stmt);
+      return proxy;
+    };
+    const db = {
+      prepare: (sql: string) => wrap(env.DB.prepare(sql)),
+      batch: (stmts: D1PreparedStatement[]) => {
+        calls += 1;
+        return env.DB.batch(stmts.map((x) => real.get(x) ?? x));
+      },
+    } as unknown as D1Database;
+    let most = 0;
+    for (let i = 0; i < 40; i++) {
+      calls = 0;
+      await rollupStep(db, {
+        now: NOW,
+        catchUp: i % 2 === 0,
+        pageSize: 12,
+        ticketPage: 16,
+        roundPage: 3,
+      });
+      most = Math.max(most, calls);
+    }
+    expect(most).toBeLessThanOrEqual(8);
+    const rows = await env.DB.prepare("SELECT COUNT(*) AS n FROM stats_tickets").first<{
+      n: number;
+    }>();
+    expect(rows?.n).toBe(10);
   });
 
   it("rebuild equals incremental, fed a few transactions at a time", async () => {
@@ -361,6 +410,8 @@ describe("bounded scheduled work", () => {
     await addLateTicket("historic-late");
     expect((await rollupStep(env.DB, { now: NOW })).queued).toBe(true);
     expect((await statsOf(wallet)).tickets).toBe(1);
+    // The tick that counted the ticket only queued the refold; the next quiet tick takes a page.
+    expect((await rollupStep(env.DB, { now: NOW })).queued).toBe(true);
     const first = await env.DB.prepare(
       "SELECT last_lock, totals FROM stats_refolds WHERE wallet = ?",
     )

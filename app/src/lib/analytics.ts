@@ -4,6 +4,7 @@
 // of the app don't carry it. The event list and what each one measures:
 // docs/research/analytics-events.md.
 
+import { allowedProps, ANALYTICS_EVENT_PROPS } from "@safecrack/shared";
 import type { PostHog } from "posthog-js";
 
 export const EVENTS = [
@@ -26,6 +27,17 @@ export const EVENTS = [
   "round_viewed",
   "export_clicked",
   "quest_claimed",
+  // Wave 5 (analytics-data): buckets and counts only, see ANALYTICS_EVENT_PROPS.
+  "community_joined",
+  "community_post_created",
+  "tournament_joined",
+  "assistant_asked",
+  "ai_answer_rated",
+  "assistant_question",
+  "assistant_answer",
+  // Call prices (ADR 0038): side, amount bucket, vault and call index only.
+  "call_trade",
+  "call_claim",
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 export type Props = Record<string, string | number | boolean | null | undefined>;
@@ -79,7 +91,11 @@ function run(fn: Call) {
   else if (queue.length < 100) queue.push(fn);
 }
 
-export const track = (event: EventName, props?: Props) => run((p) => p.capture(event, props));
+/** The newer events send only the properties listed in ANALYTICS_EVENT_PROPS; the rest is dropped. */
+const isListed = (event: string): event is keyof typeof ANALYTICS_EVENT_PROPS => event in ANALYTICS_EVENT_PROPS;
+export const trackProps = (event: EventName, props?: Props): Props | undefined => (isListed(event) ? allowedProps(event, props) : props);
+
+export const track = (event: EventName, props?: Props) => run((p) => p.capture(event, trackProps(event, props)));
 export const identify = (address: string, props?: Props) => run((p) => p.identify(address, props));
 export const captureError = (err: unknown, props?: Props) => run((p) => p.captureException(err, props));
 
@@ -110,9 +126,20 @@ function localFlags(): Record<string, boolean> {
 }
 let overrides = localFlags();
 
-/** Is the flag on? Local override first, then PostHog, else off. */
+/** Flags a build turns on for everyone: VITE_DEFAULT_FLAGS="turnstile,other" (production sets turnstile). */
+export function buildFlags(list: string | undefined): Set<string> {
+  return new Set(
+    (list ?? "")
+      .split(",")
+      .map((f) => f.trim())
+      .filter(Boolean),
+  );
+}
+
+/** Is the flag on? Local override first, then the build's own flags, then PostHog, else off. */
 export function isFlagOn(name: string): boolean {
   if (name in overrides) return !!overrides[name];
+  if (buildFlags(import.meta.env.VITE_DEFAULT_FLAGS).has(name)) return true;
   return ph?.isFeatureEnabled(name) ?? false;
 }
 

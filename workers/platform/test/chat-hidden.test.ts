@@ -3,8 +3,10 @@
 // room ids and invite answers. One test per surface, each looking for the raw wallet string.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { EXPORT_PAGE } from "../src/safety/export";
+import { encodeCursor } from "../src/safety/reports";
 import { clearGraphCache } from "../src/social/graph";
-import { api } from "./helpers";
+import { api, randomAddress } from "./helpers";
 import { connectApi, hideWallet, say, until, user, wrap, type User } from "./chat-helpers";
 
 let ip = 20;
@@ -167,9 +169,9 @@ describe("hidden wallets stay hidden", () => {
     expect(mine).not.toContain(ghost.wallet);
   });
 
-  it("blocking a hidden author works by message, with no alias-to-wallet lookup", async () => {
+  it("blocking a hidden author preserves privacy and can be undone only by the blocker", async () => {
     const ghost = await user();
-    await hideWallet(ghost.wallet);
+    const handle = await hideWallet(ghost.wallet);
     const reader = await user();
     const { room } = (await (await post(ghost, "/groups", { name: "blocks" })).json()) as {
       group: { id: string };
@@ -185,7 +187,41 @@ describe("hidden wallets stay hidden", () => {
     const seq = cr.of("msg").find((m) => m.text === "first").seq;
     const res = await post(reader, `/rooms/${encodeURIComponent(room)}/messages/${seq}/block`);
     expect(res.status).toBe(200);
-    expect(await text(res)).not.toContain(ghost.wallet);
+    const { ref } = await res.json<{ ref: string }>();
+    expect(ref).toMatch(/^b_[a-f0-9]{32}$/);
+    const direct = (method: "POST" | "DELETE") =>
+      api(`/api/v1/blocks/${ghost.wallet}`, { method, cookie: reader.cookie });
+    // A hidden wallet and an address nobody has used give the same answer, and write nothing.
+    const stranger = randomAddress();
+    const probe = (method: "POST" | "DELETE", wallet: string) =>
+      api(`/api/v1/blocks/${wallet}`, { method, cookie: reader.cookie });
+    for (const method of ["POST", "DELETE"] as const) {
+      const hiddenRes = await probe(method, ghost.wallet);
+      const unknownRes = await probe(method, stranger);
+      expect(hiddenRes.status).toBe(404);
+      expect(unknownRes.status).toBe(404);
+      const shape = async (res: Response) => {
+        const { error } = (await res.json()) as { error: { code: string; message: string } };
+        return { code: error.code, message: error.message };
+      };
+      expect(await shape(hiddenRes)).toEqual(await shape(unknownRes));
+    }
+    expect(
+      await env.DB.prepare("SELECT 1 FROM blocks WHERE blocker = ? AND blocked = ?")
+        .bind(reader.wallet, stranger)
+        .first(),
+    ).toBeNull();
+    expect((await direct("POST")).status).toBe(404);
+    // The block made from chat is still there: only its reference removes it.
+    expect((await direct("DELETE")).status).toBe(404);
+    const listed = await api("/api/v1/blocks", { cookie: reader.cookie });
+    const list = await text(listed);
+    expect(list).not.toContain(ghost.wallet);
+    expect(list).not.toContain(handle);
+    expect(JSON.parse(list).blocks).toEqual([{ wallet: null, ref, createdAt: expect.any(Number) }]);
+    const del = (u: User) => api(`/api/v1/blocks/${ref}`, { method: "DELETE", cookie: u.cookie });
+    // A different wallet presenting the ref sees the same idempotent response but can't remove it.
+    expect(await (await del(ghost)).json()).toEqual({ wallet: null, blocked: false });
     // Later messages no longer reach the blocker, live or from history.
     say(cg, "second");
     await new Promise((r) => setTimeout(r, 80));
@@ -194,6 +230,53 @@ describe("hidden wallets stay hidden", () => {
       await api(`/api/v1/chat/rooms/${encodeURIComponent(room)}/history`, { cookie: reader.cookie })
     ).json()) as { messages: { text: string }[] };
     expect(hist.messages.some((m) => m.text === "second")).toBe(false);
+
+    expect(await (await del(reader)).json()).toEqual({ wallet: null, blocked: false });
+    expect(await (await del(reader)).json()).toEqual({ wallet: null, blocked: false });
+    const restored = await api(`/api/v1/chat/rooms/${encodeURIComponent(room)}/history`, {
+      cookie: reader.cookie,
+    });
+    const restoredText = await text(restored);
+    expect(restoredText).toContain("first");
+    expect(restoredText).not.toContain(ghost.wallet);
+  });
+
+  it("self-export pages use opaque cursors and never export a hidden wallet address", async () => {
+    const reader = await user();
+    const ghost = await user();
+    const handle = await hideWallet(ghost.wallet);
+    const wallets = Array.from({ length: EXPORT_PAGE + 1 }, () => randomAddress());
+    wallets[EXPORT_PAGE - 1] = ghost.wallet;
+    const refs = wallets.map((_, i) => `b_${i.toString(16).padStart(32, "0")}`);
+    for (let i = 0; i < wallets.length; i += 50) {
+      await env.DB.batch(
+        wallets
+          .slice(i, i + 50)
+          .map((wallet, j) =>
+            env.DB.prepare(
+              "INSERT INTO blocks (blocker, blocked, created_at, block_ref) VALUES (?, ?, ?, ?)",
+            ).bind(reader.wallet, wallet, 1, refs[i + j]),
+          ),
+      );
+    }
+    const page = (cursor: string) =>
+      api(`/api/v1/me/data-export?cursor=${encodeURIComponent(cursor)}`, { cookie: reader.cookie });
+    const read = await page(encodeCursor({ source: "blocks", cursor: null }));
+    expect(read.status).toBe(200);
+    const body = await text(read);
+    expect(body).not.toContain(ghost.wallet);
+    expect(body).not.toContain(handle);
+    const first = JSON.parse(body);
+    expect(first.rows).toHaveLength(EXPORT_PAGE);
+    expect(first.rows.at(-1)).toEqual({ wallet: null, ref: refs[EXPORT_PAGE - 1], createdAt: 1 });
+    expect(first.next).toBe(encodeCursor({ source: "blocks", cursor: refs[EXPORT_PAGE - 1] }));
+    const second = await page(first.next);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({
+      source: "blocks",
+      rows: [{ wallet: wallets.at(-1), ref: refs.at(-1), createdAt: 1 }],
+    });
+    expect((await page(encodeCursor({ source: "blocks", cursor: ghost.wallet }))).status).toBe(400);
   });
 });
 

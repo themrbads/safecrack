@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { roomIdFor } from "@safecrack/shared/chat";
 import { describe, expect, it } from "vitest";
 import { chatRoom } from "../src/chat/access";
+import { ensureRoom } from "../src/chat/rooms";
 import { messageAdapter } from "../src/chat/policies";
 import { canRead, receiptsOn, scopeFor, writeRefusal, type AccessInput } from "../src/chat/rules";
 import { connectRoom, say, until } from "./chat-helpers";
@@ -60,6 +61,21 @@ describe("room rules table", () => {
       true,
       null,
     ],
+    // Team chat: the `team` scope policy (active roster) decides; closed until it registers.
+    ["team non-member", { ...base, kind: "team", policyRead: false }, false, "not_available"],
+    [
+      "team signed out",
+      { ...base, kind: "team", wallet: null, policyRead: false },
+      false,
+      "signed_out",
+    ],
+    ["team member", { ...base, kind: "team", policyRead: true, policyWrite: true }, true, null],
+    [
+      "team member removed mid-session",
+      { ...base, kind: "team", policyRead: false, policyWrite: false },
+      false,
+      "not_available",
+    ],
     ["group non-member", { ...base, kind: "group" }, false, "not_available"],
     [
       "group invited",
@@ -113,12 +129,14 @@ describe("room rules table", () => {
     expect(scopeFor("dm", "a:b")).toEqual({ kind: "dm" });
     expect(scopeFor("group", "g1")).toEqual({ kind: "group", id: "g1" });
     expect(scopeFor("community", "c1")).toEqual({ kind: "community", id: "c1" });
+    expect(scopeFor("team", "k3m9x2")).toEqual({ kind: "team", id: "k3m9x2" });
   });
 });
 
 describe("message content adapter (moderation)", () => {
   it("describes, removes and restores a message through its room", async () => {
     const id = "asset:BTC";
+    await ensureRoom(env, { kind: "asset", ref: "BTC" });
     const w = randomAddress();
     const c = await connectRoom(id, w);
     await c.resume();
@@ -126,6 +144,7 @@ describe("message content adapter (moderation)", () => {
     await until(() => c.of("msg").length === 1);
     const mid = c.of("msg")[0].id as string;
     expect(mid).toBe(`${id}#${c.of("msg")[0].seq}`);
+    expect(await messageAdapter.describe({ ...env, FEATURE_CHAT: "off" }, mid)).toBeNull();
     expect(await messageAdapter.describe(env, mid)).toMatchObject({
       author: w,
       text: "report me",
