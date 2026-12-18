@@ -115,6 +115,7 @@
   --page-max: 1200px;
 
   /* layers: every fixed or sticky thing takes one of these, never a bare number */
+  --z-dock: 10;
   --z-header: 20;
   --z-bar: 30;
   --z-toast: 40;

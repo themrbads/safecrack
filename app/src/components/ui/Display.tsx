@@ -139,6 +139,7 @@ export function ListRow({
  */
 export function EmptyState({
   icon,
+  art,
   title,
   tone = "empty",
   compact,
@@ -147,10 +148,11 @@ export function EmptyState({
   children,
 }: {
   icon?: IconName;
+  /** Brand artwork instead of the icon (the vault door). */
+  art?: ReactNode;
   title: ReactNode;
   tone?: "empty" | "error";
   compact?: boolean;
-  /** Heading level of the title: 2 when it sits straight under the page title, 3 inside a section. */
   /** Heading level of the title. 3 sits under a Section; use 2 when the state is the whole screen. */
   level?: 2 | 3;
   action?: ReactNode;
@@ -163,7 +165,8 @@ export function EmptyState({
       data-compact={compact ? "" : undefined}
       role={tone === "error" ? "alert" : undefined}
     >
-      {(icon || tone === "error") && (
+      {art}
+      {!art && (icon || tone === "error") && (
         <span className="ui-empty-icon">
           <Icon name={icon ?? "Alert"} />
         </span>
@@ -180,15 +183,20 @@ export function ErrorState({
   title = "Couldn't load this",
   level,
   onRetry,
+  retryLabel = "Try again",
+  art,
   children = "Check your connection and try again. Your tickets and wallet are safe.",
 }: {
   title?: ReactNode;
   level?: 2 | 3;
   onRetry?: () => void;
+  retryLabel?: string;
+  /** Brand artwork in place of the alert icon (the vault door). */
+  art?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <EmptyState tone="error" title={title} level={level} action={onRetry && <Button onClick={onRetry}>Try again</Button>}>
+    <EmptyState tone="error" art={art} title={title} level={level} action={onRetry && <Button onClick={onRetry}>{retryLabel}</Button>}>
       {children}
     </EmptyState>
   );
