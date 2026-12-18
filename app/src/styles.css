@@ -1189,6 +1189,15 @@ textarea {
   margin: 0 auto;
   padding: var(--s-6) var(--s-4);
 }
+/* Old loading blocks, still used by Notifications (inbox, prefs), Modes and Quests. Delete these
+   when those screens move to the shared Skeleton part. */
+.sk {
+  border-radius: var(--r-2);
+  background: var(--bg-3);
+}
+.sk-wide {
+  height: 480px;
+}
 
 /* ---------- tablet: stack the rail under the builder ---------- */
 /* With every feature on, the header runs out of room below ~1500 px: keep the amount, and keep
