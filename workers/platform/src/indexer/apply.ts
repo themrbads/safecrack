@@ -691,18 +691,19 @@ const SCORE = `(${LEGS} - ((${XOR} & 1) + ((${XOR} >> 1) & 1) + ((${XOR} >> 2) &
 
 /**
  * Pool carry = carry left by its latest settled round (by slot). Only moves forward: a pool
- * row is written only when a newer settle than the one it holds is known.
+ * row is written only when a newer settle than the one it holds is known. Starts from the pool, so
+ * each lookup is one step in rounds_settled_by_pool_slot (migration 0042).
  */
 export async function derivePools(db: D1Database, pools: string[]): Promise<void> {
   for (const part of chunks(pools)) {
     await db
       .prepare(
         `UPDATE pools SET carry = x.carry_after, carry_slot = x.closed_slot
-         FROM (SELECT r.pool, r.carry_after, r.closed_slot FROM rounds r
-               WHERE r.pool IN (${marks(part.length)}) AND r.state = 1
+         FROM (SELECT r.pool, r.carry_after, r.closed_slot FROM pools p CROSS JOIN rounds r
+               WHERE p.address IN (${marks(part.length)}) AND r.pool = p.address AND r.state = 1
                  AND r.carry_after IS NOT NULL AND r.closed_slot IS NOT NULL
                  AND r.closed_slot = (SELECT MAX(r2.closed_slot) FROM rounds r2
-                   WHERE r2.pool = r.pool AND r2.state = 1 AND r2.carry_after IS NOT NULL)) AS x
+                   WHERE r2.pool = p.address AND r2.state = 1 AND r2.carry_after IS NOT NULL)) AS x
          WHERE pools.address = x.pool AND pools.carry_slot < x.closed_slot`,
       )
       .bind(...part)

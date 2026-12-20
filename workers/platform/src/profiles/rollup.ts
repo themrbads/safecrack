@@ -309,9 +309,11 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
         "SELECT rowid AS id, signature, ok FROM indexed_txs WHERE rowid > ? ORDER BY rowid LIMIT ?",
       )
       .bind(cursor.rowid, pageSize),
+    // Start from the queue, not from every settled round: CROSS JOIN fixes the order, `pending > 0`
+    // lets the partial index apply, and `+r.state` keeps the lookup on the address.
     db
-      .prepare(`SELECT s.round FROM stats_rounds s JOIN rounds r ON r.address = s.round
-        WHERE s.pending = 2 AND r.state IN (1, 2) ORDER BY s.updated_at, s.round LIMIT ?`)
+      .prepare(`SELECT s.round FROM stats_rounds s CROSS JOIN rounds r ON r.address = s.round
+        WHERE s.pending = 2 AND s.pending > 0 AND +r.state IN (1, 2) ORDER BY s.updated_at, s.round LIMIT ?`)
       .bind(roundPage + 1),
   ]);
   const feed = feedPage?.results ?? [];
@@ -345,8 +347,9 @@ export async function rollupStep(db: D1Database, opts: StepOptions): Promise<Ste
   }
   if (opts.catchUp) {
     lookups.push(
+      // `pending > 0` lets the partial index apply; without it this reads the whole table.
       db.prepare(`SELECT round FROM stats_rounds
-         WHERE pending = 1 ORDER BY updated_at, round LIMIT 20`),
+         WHERE pending = 1 AND pending > 0 ORDER BY updated_at, round LIMIT 20`),
       db
         .prepare(`SELECT r.address AS round FROM rounds r LEFT JOIN stats_rounds s ON s.round = r.address
          WHERE r.lock_ts > ? AND r.state IN (1, 2) AND COALESCE(s.pending, 0) = 0

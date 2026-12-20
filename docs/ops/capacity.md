@@ -40,6 +40,9 @@ A "daily active player" is one person with about 1.5 sessions of about 10 minute
 | Event queue consumer runs | ~1,440 requests, ~4,300 queue operations |
 | Health sampler and job results (ADR 0035) | ~4,100 D1 writes, ~3 subrequests per tick |
 | Uptime probes and the status page | ~100 requests |
+| Minute cron, D1 rows read | ~0.5M (simulated at 1,570 rounds, no visitors, chain RPC off) |
+
+On 20 December 2026 Cloudflare warned that D1 reads had reached 94% of the day's 5M. The same simulation put the cron alone at ~3.1M a day, and ~1.8M with half the rounds: several queries walked every settled round (or its chat room) on each run, and a round is added every 15 minutes. Cloudflare's own figures (`wrangler d1 insights safecrack --sort-by=reads`) added the chat room lookup, the biggest single reader, which the simulation had no rooms to show. Staging spends from the same 5M, at least 1.5M of it that day. Migration 0042 and the query changes next to it stopped that. `workers/platform/test/read-cost.test.ts` fails if one of them starts to read the whole history again. Check a new cron query with `EXPLAIN QUERY PLAN` and its `meta.rows_read`: an index in the plan is not enough, because `state = 1` matches nearly every round.
 
 ## How many players fit
 
