@@ -64,6 +64,8 @@ export async function readFeed(db: D1Database, now: number): Promise<FeedResult>
   const keys = new Set<string>();
 
   const WINDOW = `WITH x AS (SELECT rowid AS rid, signature FROM indexed_txs WHERE rowid > ?1 ORDER BY rowid LIMIT ?2)`;
+  // CROSS JOIN and `+r.state` make SQLite start from the small feed page. Left to itself it starts
+  // from every settled round, which reads the whole history on each run (test/read-cost.test.ts).
   const reads = [
     db
       .prepare(`${WINDOW} SELECT MAX(rid) AS last_rid, COUNT(*) AS n,
@@ -71,12 +73,12 @@ export async function readFeed(db: D1Database, now: number): Promise<FeedResult>
       .bind(from, FEED_PAGE),
     db
       .prepare(`${WINDOW}
-        SELECT r.closed_at AS at FROM x JOIN rounds r ON r.closed_sig = x.signature
-        WHERE r.state = 1 AND r.closed_at IS NOT NULL
+        SELECT r.closed_at AS at FROM x CROSS JOIN rounds r ON r.closed_sig = x.signature
+        WHERE +r.state = 1 AND r.closed_at IS NOT NULL
         UNION
-        SELECT r.closed_at FROM x JOIN tickets t ON t.entry_sig = x.signature
-          JOIN rounds r ON r.address = t.round
-        WHERE r.state = 1 AND r.closed_at IS NOT NULL`)
+        SELECT r.closed_at FROM x CROSS JOIN tickets t ON t.entry_sig = x.signature
+          CROSS JOIN rounds r ON r.address = t.round
+        WHERE +r.state = 1 AND r.closed_at IS NOT NULL`)
       .bind(from, FEED_PAGE),
     db
       .prepare(`${WINDOW}

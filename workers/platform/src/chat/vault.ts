@@ -95,8 +95,10 @@ export async function syncVaultRooms(
          WHERE state IN (1, 2) AND lock_ts > ?1 - 172800 AND closed_at > ?1 - 3600
        LIMIT 100`,
     ).bind(now),
+    // Name the statuses: `!= 'closed'` cannot use idx_chat_rooms_kind past `kind`, so it read every
+    // vault room ever made, once a minute.
     env.DB.prepare(
-      "SELECT id, status, read_only, closes_at FROM chat_rooms WHERE kind = 'vault' AND status != 'closed' LIMIT 200",
+      "SELECT id, status, read_only, closes_at FROM chat_rooms WHERE kind = 'vault' AND status IN ('open', 'locked') LIMIT 200",
     ),
   ]);
   const existing = new Map(((rooms?.results ?? []) as RoomRow[]).map((r) => [r.id, r]));

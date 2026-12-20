@@ -201,12 +201,13 @@ interface CrowdRow {
 async function sweep(db: D1Database, now: number, limit: number): Promise<string[]> {
   // Both reads use an index: rounds by (state, lock) and (lock), round_crowd by lock (NULLs).
   // Newest first, so a pile of stuck old rounds can't crowd out the vaults that matter now.
+  // `+lock_ts` stops SQLite walking all of rounds_by_lock to save itself this small sort.
   const [src, gaps] = await db.batch<SourceRound | CrowdRow>([
     db
       .prepare(
         `SELECT address, state, lock_ts, has_result, result_mask, tickets FROM rounds
          WHERE state = 0 OR lock_ts >= ? OR lock_ts IS NULL OR lock_ts = 0
-         ORDER BY lock_ts DESC LIMIT 500`,
+         ORDER BY +lock_ts DESC LIMIT 500`,
       )
       .bind(now - SWEEP_RECENT_SECS),
     // Rows rolled up before the indexer knew the lock time, which it knows now.
